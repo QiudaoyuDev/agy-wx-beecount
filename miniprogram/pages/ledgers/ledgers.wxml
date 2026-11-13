@@ -1,0 +1,142 @@
+<!-- 蜜蜂记账 - 账本管理 (pages/ledgers/ledgers.wxml) -->
+<view class="ledgers-page">
+
+  <!-- 顶部标题与新建入口 -->
+  <view class="page-top-bar">
+    <view class="top-title-col">
+      <text class="top-page-title">我的账本</text>
+      <text class="top-page-subtitle">管理与切换个人或小家协同账本</text>
+    </view>
+    <view class="btn-create-ledger" hover-class="touch-active" bindtap="openCreateDialog">
+      <text class="btn-create-icon">+</text>
+      <text class="btn-create-text">新建账本</text>
+    </view>
+  </view>
+
+  <scroll-view class="ledgers-scroll" scroll-y enable-passive>
+
+    <!-- 加载中 -->
+    <view class="loading-box" wx:if="{{loading && !refreshing}}">
+      <view class="loading-spinner"></view>
+      <text class="loading-text">正在加载账本列表...</text>
+    </view>
+
+    <!-- 账本列表 -->
+    <view class="ledgers-list" wx:else>
+      <block wx:for="{{ledgers}}" wx:key="_id">
+        <view class="ledger-card {{item.isActive ? 'active-card' : ''}} fade-in">
+          
+          <!-- 卡片头部：图标、名称、使用中徽标、操作 -->
+          <view class="card-header-row" bindtap="onSelectLedger" data-ledger="{{item}}">
+            <view class="ledger-icon-box {{item.isShared ? 'shared-icon-box' : 'personal-icon-box'}}">
+              <text class="ledger-type-emoji">{{item.isShared ? '🤝' : '📒'}}</text>
+            </view>
+            <view class="ledger-title-col">
+              <view class="name-status-row">
+                <text class="ledger-card-name">{{item.name}}</text>
+                <view class="active-badge" wx:if="{{item.isActive}}">
+                  <text class="badge-dot">●</text>
+                  <text class="badge-text">使用中</text>
+                </view>
+              </view>
+              <text class="ledger-card-desc">{{item.remark || item.typeLabel}}</text>
+            </view>
+            
+            <!-- 更多操作按钮 -->
+            <view class="card-action-btn" catchtap="onLedgerActionMenu" data-ledger="{{item}}">
+              <text class="action-dots">···</text>
+            </view>
+          </view>
+
+          <!-- 分割线 -->
+          <view class="card-divider"></view>
+
+          <!-- 卡片底部元信息：成员统计、笔数、快捷切换 -->
+          <view class="card-footer-row">
+            <view class="meta-left">
+              <view class="meta-chip">
+                <text class="chip-label">{{item.typeLabel}}</text>
+              </view>
+              <view class="meta-chip" wx:if="{{item.isShared}}">
+                <text class="chip-label">👥 {{item.memberCount}}位成员</text>
+              </view>
+              <view class="meta-chip">
+                <text class="chip-label">📝 {{item.recordCount}}笔</text>
+              </view>
+            </view>
+
+            <view class="meta-right">
+              <view class="btn-switch-active" wx:if="{{!item.isActive}}" hover-class="touch-active" catchtap="onSelectLedger" data-ledger="{{item}}">
+                <text class="switch-text">切换至该账本</text>
+              </view>
+              <view class="current-indicator" wx:else>
+                <text class="current-text">✓ 当前选定</text>
+              </view>
+            </view>
+          </view>
+
+        </view>
+      </block>
+    </view>
+
+    <!-- 底部留白 -->
+    <view class="bottom-padding safe-bottom"></view>
+
+  </scroll-view>
+
+  <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
+  <view class="modal-overlay {{showCreateDialog ? 'show' : ''}}" bindtap="closeCreateDialog" wx:if="{{showCreateDialog}}">
+    <view class="modal-sheet" catchtap="true">
+      <view class="sheet-header">
+        <text class="sheet-title">新建账本</text>
+        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog">
+          <text class="close-icon">✕</text>
+        </view>
+      </view>
+
+      <view class="sheet-body">
+        <!-- 账本类型单选 -->
+        <view class="form-item">
+          <text class="form-label">账本类型</text>
+          <view class="type-selector-row">
+            <view class="type-option {{newLedgerType === 'personal' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="personal">
+              <text class="option-emoji">📒</text>
+              <view class="option-texts">
+                <text class="option-title">个人专属</text>
+                <text class="option-subtitle">仅自己可见与记账</text>
+              </view>
+            </view>
+            <view class="type-option {{newLedgerType === 'shared' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="shared">
+              <text class="option-emoji">🤝</text>
+              <view class="option-texts">
+                <text class="option-title">多人协同</text>
+                <text class="option-subtitle">小家情侣朋友共享</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 账本名称输入 -->
+        <view class="form-item">
+          <text class="form-label">账本名称 <text class="req">*</text></text>
+          <input class="form-input" placeholder="例如：日常开销、旅行日记、装修" placeholder-class="input-placeholder" maxlength="20" value="{{newLedgerName}}" bindinput="onNameInput" />
+        </view>
+
+        <!-- 账本备注输入 -->
+        <view class="form-item">
+          <text class="form-label">账本描述（选填）</text>
+          <input class="form-input" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="40" value="{{newLedgerRemark}}" bindinput="onRemarkInput" />
+        </view>
+
+        <!-- 确认按钮 -->
+        <view class="sheet-actions">
+          <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog">取消</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" bindtap="submitCreateLedger">立即创建</button>
+        </view>
+      </view>
+
+      <view class="sheet-safe safe-bottom"></view>
+    </view>
+  </view>
+
+</view>

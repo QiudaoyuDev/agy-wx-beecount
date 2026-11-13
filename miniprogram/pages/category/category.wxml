@@ -1,0 +1,148 @@
+<!-- pages/category/category.wxml -->
+<view class="category-container safe-bottom">
+
+  <!-- 1. 分类类型分段切换器 (支出 / 收入) -->
+  <view class="segmented-bar-wrap">
+    <view class="segmented-bar">
+      <view
+        class="segment-item {{activeTab === 'expense' ? 'active' : ''}}"
+        bindtap="onSwitchTab"
+        data-tab="expense"
+      >
+        <text class="segment-text">支出分类</text>
+        <text class="segment-count">({{expenseCategories.length}})</text>
+      </view>
+      <view
+        class="segment-item {{activeTab === 'income' ? 'active' : ''}}"
+        bindtap="onSwitchTab"
+        data-tab="income"
+      >
+        <text class="segment-text">收入分类</text>
+        <text class="segment-count">({{incomeCategories.length}})</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-state">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在加载分类...</text>
+  </view>
+
+  <block wx:else>
+    <!-- 2. 分类网格 (4列布局，对齐 BeeCount Flutter _CategoryGridView) -->
+    <view class="category-grid">
+      <block wx:for="{{displayList}}" wx:key="_id">
+        <view class="category-card" bindtap="onCategoryTap" data-item="{{item}}">
+          <view class="card-icon-circle" style="background-color: {{item.color}}18; border-color: {{item.color}}40;">
+            <text class="card-emoji">{{item.emoji}}</text>
+          </view>
+          <text class="card-name">{{item.name}}</text>
+          <text class="card-count">{{item.transactionCount || 0}} 笔</text>
+        </view>
+      </block>
+
+      <!-- 添加分类卡片 -->
+      <view class="category-card add-card" bindtap="onOpenAddModal">
+        <view class="card-icon-circle add-circle">
+          <text class="add-plus-icon">＋</text>
+        </view>
+        <text class="card-name add-text">新建分类</text>
+        <text class="card-count add-sub">自定义</text>
+      </view>
+    </view>
+
+    <!-- 底部操作提示 -->
+    <view class="footer-tip">
+      <text>💡 点击任意分类卡片可修改名称、图标或进行删除管理</text>
+    </view>
+  </block>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+  <!-- 3. 添加 / 编辑分类模态弹窗 -->
+  <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal">
+    <view class="modal-sheet" catchtap="true">
+      <view class="modal-header">
+        <text class="modal-title">{{isEditing ? '编辑分类' : '新建' + (activeTab === 'expense' ? '支出' : '收入') + '分类'}}</text>
+        <view class="modal-close" bindtap="onCloseModal">✕</view>
+      </view>
+
+      <view class="modal-body">
+        <!-- 分类预览卡片 -->
+        <view class="preview-card-wrap">
+          <view class="preview-card" style="border-color: {{selectedColor}};">
+            <view class="preview-icon-circle" style="background-color: {{selectedColor}}20;">
+              <text class="preview-emoji">{{selectedEmoji}}</text>
+            </view>
+            <text class="preview-name">{{inputName || '分类名称'}}</text>
+          </view>
+        </view>
+
+        <!-- 分类名称输入 -->
+        <view class="form-item">
+          <text class="form-label">分类名称 (最多6字)</text>
+          <view class="input-wrap">
+            <input
+              type="text"
+              class="name-input"
+              maxlength="6"
+              placeholder="请输入分类名称，如餐饮、打车"
+              value="{{inputName}}"
+              bindinput="onNameInput"
+            />
+            <text class="input-counter">{{inputName.length}}/6</text>
+          </view>
+        </view>
+
+        <!-- 图标 Emoji 选择器 -->
+        <view class="form-item">
+          <text class="form-label">选择图标</text>
+          <scroll-view class="emoji-scroll" scroll-x enable-flex>
+            <view class="emoji-grid">
+              <block wx:for="{{presetEmojis}}" wx:key="*this">
+                <view
+                  class="emoji-item {{selectedEmoji === item ? 'emoji-selected' : ''}}"
+                  bindtap="onSelectEmoji"
+                  data-emoji="{{item}}"
+                >
+                  <text class="emoji-char">{{item}}</text>
+                </view>
+              </block>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 主题色选择器 -->
+        <view class="form-item">
+          <text class="form-label">主题色彩</text>
+          <view class="color-palette">
+            <block wx:for="{{presetColors}}" wx:key="*this">
+              <view
+                class="color-dot {{selectedColor === item ? 'color-selected' : ''}}"
+                style="background-color: {{item}};"
+                bindtap="onSelectColor"
+                data-color="{{item}}"
+              >
+                <text wx:if="{{selectedColor === item}}" class="color-check">✓</text>
+              </view>
+            </block>
+          </view>
+        </view>
+      </view>
+
+      <view class="modal-footer">
+        <button
+          wx:if="{{isEditing && editingCategory && !editingCategory.isOther}}"
+          class="btn-delete"
+          bindtap="onDeleteCategory"
+        >
+          删除分类
+        </button>
+        <button class="btn-confirm" bindtap="onSaveCategory">保存分类</button>
+      </view>
+    </view>
+  </view>
+
+</view>

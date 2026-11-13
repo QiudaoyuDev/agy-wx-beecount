@@ -1,0 +1,701 @@
+/* miniprogram/pages/record/editor.wxss */
+
+.editor-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #F7F8FA;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* =======================================================
+   1. 顶部主色区域与金额展示
+   ======================================================= */
+
+.header-card {
+  background: linear-gradient(180deg, #F8C91C 0%, #F5BE0B 100%);
+  padding: 16rpx 28rpx 28rpx;
+  border-bottom-left-radius: 36rpx;
+  border-bottom-right-radius: 36rpx;
+  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.25);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+/* 顶部类型分段器 */
+.segment-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.segment-pill {
+  display: flex;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 999rpx;
+  padding: 6rpx;
+  width: 520rpx;
+}
+
+.segment-item {
+  flex: 1;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #333333;
+  padding: 12rpx 0;
+  border-radius: 999rpx;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.segment-item.active {
+  background-color: #FFFFFF;
+  color: #1F1F1F;
+  font-weight: 700;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+  transform: scale(1.02);
+}
+
+/* 金额输入与表达式展示盒子 */
+.amount-display-box {
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 24rpx 28rpx;
+  box-shadow: 0 6rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.amount-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.selected-category-pill {
+  display: inline-flex;
+  align-items: center;
+  background: #FFF8E1;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid rgba(248, 201, 28, 0.5);
+}
+
+.transfer-pill {
+  background: #E6F7FF;
+  border-color: #91D5FF;
+}
+
+.pill-emoji {
+  font-size: 28rpx;
+  margin-right: 8rpx;
+}
+
+.pill-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.formula-preview {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.formula-text {
+  font-size: 26rpx;
+  color: #8C8C8C;
+  font-variant-numeric: tabular-nums;
+}
+
+.formula-result {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #EF6C00;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 金额大字实时显示 */
+.amount-main-row {
+  display: flex;
+  align-items: baseline;
+  padding: 4rpx 0;
+}
+
+.currency-symbol {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  margin-right: 12rpx;
+  font-family: -apple-system, sans-serif;
+}
+
+.amount-number {
+  font-size: 64rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  letter-spacing: -1rpx;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  word-break: break-all;
+}
+
+.amount-placeholder {
+  color: #BFBFBF;
+}
+
+.cursor-blink {
+  width: 4rpx;
+  height: 52rpx;
+  background-color: #F8C91C;
+  margin-left: 8rpx;
+  border-radius: 2rpx;
+  animation: blink 1s infinite;
+  align-self: center;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* =======================================================
+   2. 内容滚动区域：分类网格与转账
+   ======================================================= */
+
+.editor-content-scroll {
+  flex: 1;
+  height: 0;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 分类网格 (5列) */
+.category-grid-section {
+  padding: 24rpx 20rpx 12rpx;
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  row-gap: 24rpx;
+  column-gap: 12rpx;
+}
+
+.category-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.category-hover {
+  opacity: 0.8;
+  transform: scale(0.94);
+}
+
+.category-icon-wrapper {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #F5F6F8;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.category-emoji {
+  font-size: 44rpx;
+}
+
+.category-label {
+  font-size: 24rpx;
+  color: #595959;
+  margin-top: 10rpx;
+  line-height: 1.2;
+  text-align: center;
+  max-width: 120rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-active .category-icon-wrapper {
+  box-shadow: 0 8rpx 20rpx rgba(248, 201, 28, 0.45);
+  transform: scale(1.12);
+}
+
+.category-active .category-label {
+  color: #1F1F1F;
+  font-weight: 700;
+}
+
+/* 转账卡片 */
+.transfer-card-section {
+  padding: 32rpx 28rpx;
+}
+
+.transfer-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 36rpx 28rpx;
+  margin-bottom: 16rpx;
+}
+
+.transfer-account-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.transfer-label {
+  font-size: 24rpx;
+  color: #8C8C8C;
+  margin-bottom: 12rpx;
+}
+
+.transfer-account-value {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.account-icon-tag {
+  font-size: 32rpx;
+}
+
+.account-name-text {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.arrow-down {
+  font-size: 18rpx;
+  color: #BFBFBF;
+}
+
+.transfer-swap-btn {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: #FFF8E1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 20rpx;
+  border: 1rpx solid #F8C91C;
+  transition: transform 0.2s ease;
+}
+
+.swap-hover {
+  transform: rotate(180deg) scale(0.9);
+}
+
+.swap-icon {
+  font-size: 36rpx;
+  color: #EF6C00;
+  font-weight: bold;
+}
+
+.transfer-tip {
+  font-size: 24rpx;
+  color: #8C8C8C;
+  text-align: center;
+  padding: 0 16rpx;
+}
+
+/* =======================================================
+   3. 辅助工具栏：账户、日期、凭证、备注
+   ======================================================= */
+
+.auxiliary-section {
+  padding: 12rpx 24rpx 24rpx;
+}
+
+.aux-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.aux-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1rpx solid #E8E8E8;
+  border-radius: 999rpx;
+  padding: 12rpx 24rpx;
+  gap: 8rpx;
+}
+
+.aux-chip-active {
+  background: #FFF8E1;
+  border-color: #F8C91C;
+}
+
+.aux-icon {
+  font-size: 28rpx;
+}
+
+.aux-text {
+  font-size: 26rpx;
+  color: #1F1F1F;
+  font-weight: 500;
+}
+
+.aux-arrow {
+  font-size: 18rpx;
+  color: #BFBFBF;
+}
+
+/* 凭证缩略图展示 */
+.receipt-preview-wrap {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 16rpx;
+}
+
+.receipt-thumb {
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: 16rpx;
+  border: 2rpx solid #F8C91C;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
+}
+
+.receipt-del-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -10rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: #F5222D;
+  color: #FFFFFF;
+  font-size: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.receipt-hint {
+  font-size: 22rpx;
+  color: #8C8C8C;
+  margin-left: 16rpx;
+  vertical-align: middle;
+}
+
+/* 备注输入框 */
+.note-input-wrap {
+  display: flex;
+  align-items: center;
+  background: #FFFFFF;
+  border-radius: 20rpx;
+  padding: 16rpx 24rpx;
+  border: 1rpx solid #EEEEEE;
+  margin-bottom: 16rpx;
+}
+
+.note-prefix-icon {
+  font-size: 32rpx;
+  margin-right: 12rpx;
+}
+
+.note-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #1F1F1F;
+}
+
+.note-placeholder {
+  color: #BFBFBF;
+}
+
+.note-clear-btn {
+  font-size: 28rpx;
+  color: #BFBFBF;
+  padding: 8rpx 12rpx;
+}
+
+/* 快捷备注标签 */
+.quick-tags-scroll {
+  display: flex;
+  gap: 12rpx;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 4rpx;
+}
+
+.quick-tag-item {
+  display: inline-block;
+  font-size: 24rpx;
+  color: #595959;
+  background: #FFFFFF;
+  border: 1rpx solid #E8E8E8;
+  border-radius: 999rpx;
+  padding: 8rpx 22rpx;
+  transition: all 0.15s ease;
+}
+
+.quick-tag-item:active {
+  background: #FFF8E1;
+  color: #EF6C00;
+  border-color: #F8C91C;
+}
+
+/* =======================================================
+   4. 底部定制数字键盘 (4x4 Matrix)
+   ======================================================= */
+
+.keypad-container {
+  background: #FFFFFF;
+  border-top-left-radius: 32rpx;
+  border-top-right-radius: 32rpx;
+  box-shadow: 0 -6rpx 24rpx rgba(0, 0, 0, 0.05);
+  padding: 16rpx 16rpx calc(env(safe-area-inset-bottom) + 12rpx);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+/* 键盘顶部操作条 */
+.keypad-action-bar {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 14rpx;
+  padding: 0 4rpx;
+}
+
+.action-btn-secondary {
+  flex: 1;
+  height: 72rpx;
+  border-radius: 18rpx;
+  background: #F7F8FA;
+  border: 1rpx solid #E4E7ED;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333333;
+  gap: 8rpx;
+}
+
+.action-btn-primary {
+  flex: 1;
+  height: 72rpx;
+  border-radius: 18rpx;
+  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.35);
+}
+
+.btn-hover {
+  opacity: 0.85;
+  transform: scale(0.98);
+}
+
+/* 4x4 键盘网格 */
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12rpx;
+}
+
+.key-btn {
+  height: 96rpx;
+  background: #FFFFFF;
+  border-radius: 18rpx;
+  border: 1rpx solid #E8EBEF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.03);
+  transition: all 0.1s ease;
+}
+
+.key-hover {
+  background-color: #ECEEF2;
+  transform: scale(0.96);
+}
+
+.key-btn-secondary {
+  background: #F5F6F8;
+}
+
+.key-btn-date {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.key-sub-icon {
+  font-size: 26rpx;
+}
+
+.key-sub-label {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #595959;
+  margin-top: 4rpx;
+}
+
+.key-btn-op {
+  background: #FFF8E1;
+  color: #EF6C00;
+  font-size: 44rpx;
+  font-weight: 700;
+  border-color: rgba(248, 201, 28, 0.4);
+}
+
+.op-active {
+  background: #F8C91C;
+  color: #1F1F1F;
+  border-color: #F8C91C;
+  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.4);
+}
+
+.key-btn-delete {
+  background: #F5F6F8;
+}
+
+.delete-icon {
+  font-size: 40rpx;
+  color: #595959;
+}
+
+.key-btn-submit {
+  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  color: #1F1F1F;
+  font-size: 32rpx;
+  font-weight: 700;
+  border-color: #F8C91C;
+  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.3);
+}
+
+.key-submit-hover {
+  opacity: 0.88;
+  transform: scale(0.96);
+}
+
+/* =======================================================
+   5. 底部账户选择弹窗 (Action Sheet)
+   ======================================================= */
+
+.account-modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  animation: fadeIn 0.2s ease;
+}
+
+.account-modal-sheet {
+  width: 100%;
+  background: #FFFFFF;
+  border-top-left-radius: 36rpx;
+  border-top-right-radius: 36rpx;
+  padding: 32rpx 32rpx calc(env(safe-area-inset-bottom) + 32rpx);
+  animation: slideUp 0.25s cubic-bezier(0.175, 0.885, 0.32, 1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.modal-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.modal-close {
+  font-size: 36rpx;
+  color: #8C8C8C;
+  padding: 8rpx;
+}
+
+.modal-account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.modal-account-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #F7F8FA;
+  border-radius: 20rpx;
+  padding: 24rpx 28rpx;
+  border: 1rpx solid transparent;
+}
+
+.account-item-hover {
+  background: #ECEEF2;
+}
+
+.modal-account-active {
+  background: #FFF8E1;
+  border-color: #F8C91C;
+}
+
+.modal-acc-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.modal-acc-emoji {
+  font-size: 36rpx;
+}
+
+.modal-acc-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.modal-acc-check {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #EF6C00;
+}

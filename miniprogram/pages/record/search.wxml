@@ -1,0 +1,204 @@
+<!-- miniprogram/pages/record/search.wxml -->
+<view class="search-page safe-bottom">
+  <!-- 顶部固定搜索区域 -->
+  <view class="search-header-sticky">
+    <!-- 搜索输入框 -->
+    <view class="search-input-box">
+      <text class="search-icon">🔍</text>
+      <input
+        class="search-input"
+        placeholder="搜索备注、分类、金额..."
+        placeholder-class="search-placeholder"
+        value="{{keyword}}"
+        bindinput="onKeywordInput"
+        bindconfirm="onKeywordConfirm"
+        confirm-type="search"
+        focus="{{true}}"
+      />
+      <text class="search-clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword">✕</text>
+    </view>
+
+    <!-- 筛选工具栏 -->
+    <view class="filter-toolbar">
+      <!-- 类型筛选分段 -->
+      <view class="filter-type-pill">
+        <view
+          class="type-chip {{selectedType === 'all' ? 'type-chip-active' : ''}}"
+          bindtap="onTypeChange"
+          data-type="all"
+        >
+          全部
+        </view>
+        <view
+          class="type-chip {{selectedType === 'expense' ? 'type-chip-active' : ''}}"
+          bindtap="onTypeChange"
+          data-type="expense"
+        >
+          支出
+        </view>
+        <view
+          class="type-chip {{selectedType === 'income' ? 'type-chip-active' : ''}}"
+          bindtap="onTypeChange"
+          data-type="income"
+        >
+          收入
+        </view>
+      </view>
+
+      <!-- 账户筛选下拉 -->
+      <picker
+        mode="selector"
+        range="{{accountOptions}}"
+        value="{{accountIndex}}"
+        bindchange="onAccountChange"
+      >
+        <view class="filter-dropdown-chip {{selectedAccount !== '全部账户' ? 'chip-active' : ''}}">
+          <text class="chip-text">{{selectedAccount}}</text>
+          <text class="chip-arrow">▼</text>
+        </view>
+      </picker>
+
+      <!-- 日期范围筛选下拉 -->
+      <picker
+        mode="selector"
+        range="{{dateRangeOptions}}"
+        value="{{dateRangeIndex}}"
+        bindchange="onDateRangeChange"
+      >
+        <view class="filter-dropdown-chip {{selectedDateRange !== '全部时间' ? 'chip-active' : ''}}">
+          <text class="chip-text">{{selectedDateRange}}</text>
+          <text class="chip-arrow">▼</text>
+        </view>
+      </picker>
+
+      <!-- 重置筛选按钮 -->
+      <view class="reset-filter-btn" wx:if="{{isFiltered}}" bindtap="resetFilters">
+        重置
+      </view>
+    </view>
+
+    <!-- 统计卡片 (仅当有搜索结果或处于筛选状态时展示) -->
+    <view class="search-summary-card" wx:if="{{records.length > 0}}">
+      <view class="summary-item">
+        <text class="summary-label">找到账单</text>
+        <text class="summary-val">{{records.length}} 笔</text>
+      </view>
+      <view class="summary-divider"></view>
+      <view class="summary-item">
+        <text class="summary-label">总支出</text>
+        <text class="summary-val expense-val">{{totalExpenseFormatted}}</text>
+      </view>
+      <view class="summary-divider"></view>
+      <view class="summary-item">
+        <text class="summary-label">总收入</text>
+        <text class="summary-val income-val">{{totalIncomeFormatted}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 搜索结果列表 -->
+  <scroll-view
+    scroll-y
+    class="results-scroll"
+    refresher-enabled
+    refresher-triggered="{{isRefreshing}}"
+    bindrefresherrefresh="onRefresh"
+    enable-passive
+  >
+    <!-- 正在加载状态 -->
+    <view class="loading-state" wx:if="{{isLoading}}">
+      <view class="loading-spinner"></view>
+      <text class="loading-text">搜索账单中...</text>
+    </view>
+
+    <!-- 搜索结果列表 -->
+    <view class="results-list" wx:elif="{{records.length > 0}}">
+      <view
+        wx:for="{{records}}"
+        wx:key="id"
+        class="record-card bee-card"
+        bindtap="onRecordTap"
+        bindlongpress="onRecordLongPress"
+        data-record="{{item}}"
+        hover-class="card-hover"
+      >
+        <!-- 左侧分类图标 -->
+        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#F8C91C'}}">
+          <text class="record-emoji">{{item.categoryEmoji || '🔖'}}</text>
+        </view>
+
+        <!-- 中间信息 -->
+        <view class="record-info">
+          <view class="record-title-row">
+            <text class="record-cat-name">{{item.categoryName || '其他'}}</text>
+            <text class="record-note" wx:if="{{item.note}}">{{item.note}}</text>
+          </view>
+          <view class="record-meta-row">
+            <text class="meta-date">{{item.date}} {{item.time ? item.time : ''}}</text>
+            <view class="meta-badge account-badge">
+              <text>{{item.account || '微信'}}</text>
+            </view>
+            <view class="meta-badge receipt-badge" wx:if="{{item.attachmentUrl}}">
+              <text>📷 凭证</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 右侧金额与更多操作指示 -->
+        <view class="record-amount-col">
+          <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
+            {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
+          </text>
+          <text class="record-more-hint">点击操作 ›</text>
+        </view>
+      </view>
+      <view class="list-end-hint">已展示全部结果</view>
+    </view>
+
+    <!-- 空状态 (未找到结果) -->
+    <view class="empty-state" wx:elif="{{hasSearched}}">
+      <text class="empty-icon">🔍</text>
+      <text class="empty-title">未找到相关账单</text>
+      <text class="empty-subtitle">尝试换个关键词，或清除筛选条件</text>
+      <button class="empty-reset-btn" bindtap="resetFilters" wx:if="{{isFiltered}}">清除所有筛选</button>
+    </view>
+
+    <!-- 初始待搜索状态 -->
+    <view class="empty-state" wx:else>
+      <text class="empty-icon">📝</text>
+      <text class="empty-title">搜索账单明细</text>
+      <text class="empty-subtitle">支持搜索备注关键词、分类名称、金额</text>
+    </view>
+  </scroll-view>
+
+  <!-- 账单操作弹窗 (Action Sheet) -->
+  <view class="action-sheet-mask" wx:if="{{showActionSheet}}" bindtap="closeActionSheet">
+    <view class="action-sheet-box" catchtap="stopPropagation">
+      <view class="sheet-record-brief">
+        <text class="brief-title">{{activeRecord.categoryName}}</text>
+        <text class="brief-amount {{activeRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
+          {{activeRecord.type === 'income' ? '+' : '-'}}¥{{activeRecord.amountFormatted}}
+        </text>
+      </view>
+      <view class="sheet-actions">
+        <view class="sheet-action-btn edit-action" bindtap="editActiveRecord">
+          <text class="action-btn-icon">✏️</text>
+          <text class="action-btn-text">编辑此笔账单</text>
+        </view>
+        <view
+          class="sheet-action-btn preview-action"
+          wx:if="{{activeRecord.attachmentUrl}}"
+          bindtap="viewActiveReceipt"
+        >
+          <text class="action-btn-icon">📷</text>
+          <text class="action-btn-text">查看账单凭证</text>
+        </view>
+        <view class="sheet-action-btn delete-action" bindtap="deleteActiveRecord">
+          <text class="action-btn-icon">🗑️</text>
+          <text class="action-btn-text">删除账单</text>
+        </view>
+      </view>
+      <view class="sheet-cancel-btn" bindtap="closeActionSheet">取消</view>
+    </view>
+  </view>
+</view>

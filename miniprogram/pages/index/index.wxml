@@ -1,0 +1,192 @@
+<!-- 蜜蜂记账 - 明细首页 (pages/index/index.wxml) -->
+<view class="page-container">
+
+  <!-- 1. 自定义沉浸式头部 (对齐 BeeCount Flutter PrimaryHeader) -->
+  <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
+    <!-- 顶部状态栏及标题栏 -->
+    <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
+      <!-- 左侧：蜜蜂图标 + 标题 + 账本切换胶囊 -->
+      <view class="header-left">
+        <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
+        <text class="app-title">蜜蜂记账</text>
+        <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
+          <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
+          <text class="capsule-arrow">▾</text>
+        </view>
+      </view>
+
+      <!-- 右侧：快捷工具 (账单搜索 + 敏感金额显隐) -->
+      <view class="header-right-tools">
+        <view class="tool-btn" hover-class="touch-active" bindtap="goToSearch">
+          <text class="tool-icon">🔍</text>
+        </view>
+        <view class="tool-btn" hover-class="touch-active" bindtap="toggleHideAmounts">
+          <text class="tool-icon">{{hideAmounts ? '🙈' : '👁️'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 月份选择与顶部收支微型看板 -->
+    <view class="month-bar">
+      <!-- 月份选择器 -->
+      <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
+        <view class="month-selector" hover-class="touch-active">
+          <text class="year-text">{{displayYear}}</text>
+          <view class="month-row">
+            <text class="month-text">{{displayMonth}}</text>
+            <text class="month-arrow">▾</text>
+          </view>
+        </view>
+      </picker>
+
+      <view class="v-divider"></view>
+
+      <!-- 快速总览三栏 -->
+      <view class="header-totals">
+        <view class="total-col">
+          <text class="total-label">当月收入</text>
+          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + monthIncome}}</text>
+        </view>
+        <view class="total-col">
+          <text class="total-label">当月支出</text>
+          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + monthExpense}}</text>
+        </view>
+        <view class="total-col">
+          <text class="total-label">当月结余</text>
+          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + balance}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 页面主体滚动内容 -->
+  <scroll-view class="main-content" scroll-y enable-passive>
+    
+    <!-- 2. 蜂蜜金月度总览大卡片 (Honey Gold Summary Card) -->
+    <view class="summary-card-wrapper fade-in">
+      <view class="summary-card">
+        <view class="summary-card-header">
+          <view class="summary-title-row">
+            <text class="card-badge">当月支出看板</text>
+            <text class="card-date">{{selectedMonth}}</text>
+          </view>
+          <view class="main-expense-box">
+            <text class="currency-symbol">¥</text>
+            <text class="main-expense-num amount-font">{{hideAmounts ? '****' : monthExpense}}</text>
+          </view>
+        </view>
+
+        <!-- 三列核心统计指标 -->
+        <view class="summary-metrics-row">
+          <view class="metric-item">
+            <text class="metric-label">当月收入</text>
+            <text class="metric-val amount-font">{{hideAmounts ? '****' : '¥' + monthIncome}}</text>
+          </view>
+          <view class="metric-item">
+            <text class="metric-label">本月结余</text>
+            <text class="metric-val amount-font {{balance >= 0 ? 'surplus' : 'deficit'}}">
+              {{hideAmounts ? '****' : (balance >= 0 ? '+' : '') + '¥' + balance}}
+            </text>
+          </view>
+          <view class="metric-item">
+            <text class="metric-label">日均支出</text>
+            <text class="metric-val amount-font">{{hideAmounts ? '****' : '¥' + dailyAverage}}</text>
+          </view>
+        </view>
+
+        <!-- 预算进度指示条 (如开启预算) -->
+        <view class="budget-progress-section" wx:if="{{budgetEnabled}}">
+          <view class="budget-info-row">
+            <text class="budget-label">预算已使用 {{budgetRate}}%</text>
+            <text class="budget-remain">剩余 ¥{{budgetLeft}}</text>
+          </view>
+          <view class="progress-bar-bg">
+            <view class="progress-bar-fill {{budgetRate >= 100 ? 'overflow' : ''}}" style="width: {{budgetRate}}%;"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 3. 日期分组流水记录列表 -->
+    <view class="records-container">
+      
+      <!-- 加载中状态 -->
+      <view class="loading-state" wx:if="{{loading && !refreshing}}">
+        <view class="loading-spinner"></view>
+        <text class="loading-tip">正在同步账本数据...</text>
+      </view>
+
+      <!-- 空数据状态 -->
+      <view class="bee-empty fade-in" wx:elif="{{!hasRecords}}">
+        <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
+        <text class="bee-empty-text">本月还没有记账记录哦</text>
+        <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
+          <text class="btn-text">立即记一笔 ✍️</text>
+        </view>
+      </view>
+
+      <!-- 有记录的分组列表 -->
+      <view class="day-group-list" wx:else>
+        <block wx:for="{{groupedRecords}}" wx:key="date">
+          <view class="day-group fade-in">
+            <!-- 日期分组头 -->
+            <view class="day-header">
+              <view class="day-header-left">
+                <text class="day-date">{{item.dateLabel}}</text>
+                <text class="day-weekday">{{item.weekday}}</text>
+                <text class="day-tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+              </view>
+              <view class="day-header-right amount-font">
+                <text class="day-sub-exp" wx:if="{{item.dayExpense > 0}}">支 {{hideAmounts ? '***' : item.dayExpenseFormatted}}</text>
+                <text class="day-sub-inc" wx:if="{{item.dayIncome > 0}}">收 {{hideAmounts ? '***' : item.dayIncomeFormatted}}</text>
+              </view>
+            </view>
+
+            <!-- 每一笔流水项 -->
+            <view class="records-card">
+              <block wx:for="{{item.items}}" wx:for-item="record" wx:key="id">
+                <view class="record-row" hover-class="touch-active" bindtap="onRecordTap" data-item="{{record}}">
+                  <!-- 分类图标徽章 -->
+                  <view class="category-icon-box" style="background-color: {{record.color}}18; border-color: {{record.color}}40;">
+                    <text class="category-emoji">{{record.emoji}}</text>
+                  </view>
+
+                  <!-- 记录中间信息 -->
+                  <view class="record-center">
+                    <view class="record-title-row">
+                      <text class="category-name">{{record.categoryName}}</text>
+                      <text class="account-pill">{{record.displayAccount}}</text>
+                    </view>
+                    <text class="record-note" wx:if="{{record.note}}">{{record.note}}</text>
+                  </view>
+
+                  <!-- 右侧金额显示 -->
+                  <view class="record-right">
+                    <text class="record-amount amount-font {{record.isExpense ? 'amount-expense' : 'amount-income'}}">
+                      {{hideAmounts ? '****' : record.formattedAmount}}
+                    </text>
+                  </view>
+                </view>
+              </block>
+            </view>
+          </view>
+        </block>
+
+        <view class="list-bottom-tips">
+          <text>— 蜜蜂记账 · 每一笔都清晰 —</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部安全留白，避免被 FAB 和 TabBar 遮挡 -->
+    <view class="bottom-padding safe-bottom"></view>
+  </scroll-view>
+
+  <!-- 4. 浮动记账按钮 (FAB Floating Action Button) -->
+  <view class="fab-wrapper safe-bottom">
+    <view class="fab-btn" hover-class="touch-active" bindtap="goToAddRecord">
+      <text class="fab-icon">+</text>
+    </view>
+  </view>
+
+</view>

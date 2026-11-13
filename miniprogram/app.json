@@ -1,0 +1,57 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/analytics/analytics",
+    "pages/ledgers/ledgers",
+    "pages/mine/mine",
+    "pages/record/editor",
+    "pages/record/search",
+    "pages/budget/budget",
+    "pages/category/category",
+    "pages/account/account",
+    "pages/share/invite",
+    "pages/settings/about"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#F8C91C",
+    "navigationBarTitleText": "蜜蜂记账",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F8FA"
+  },
+  "tabBar": {
+    "color": "#8C8C8C",
+    "selectedColor": "#F8C91C",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "明细",
+        "iconPath": "images/tabbar/detail.png",
+        "selectedIconPath": "images/tabbar/detail_active.png"
+      },
+      {
+        "pagePath": "pages/analytics/analytics",
+        "text": "图表",
+        "iconPath": "images/tabbar/chart.png",
+        "selectedIconPath": "images/tabbar/chart_active.png"
+      },
+      {
+        "pagePath": "pages/ledgers/ledgers",
+        "text": "账本",
+        "iconPath": "images/tabbar/ledger.png",
+        "selectedIconPath": "images/tabbar/ledger_active.png"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的",
+        "iconPath": "images/tabbar/mine.png",
+        "selectedIconPath": "images/tabbar/mine_active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

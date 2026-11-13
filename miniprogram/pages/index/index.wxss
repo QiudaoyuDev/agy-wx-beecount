@@ -1,0 +1,549 @@
+/**
+ * 蜜蜂记账 - 明细首页样式 (pages/index/index.wxss)
+ * iOS 规范质感、120Hz 丝滑交互、精准安全区域适配
+ */
+
+.page-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--background);
+  position: relative;
+}
+
+/* =======================================================
+   1. 自定义沉浸式头部 (BeeCount PrimaryHeader)
+   ======================================================= */
+
+.custom-header {
+  background: linear-gradient(180deg, #F8C91C 0%, #F6C112 100%);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4rpx 16rpx rgba(248, 201, 28, 0.25);
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24rpx;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.bee-logo {
+  width: 52rpx;
+  height: 52rpx;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+}
+
+.app-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+  letter-spacing: -0.5rpx;
+}
+
+.ledger-capsule {
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.08);
+  padding: 8rpx 18rpx;
+  border-radius: var(--radius-full);
+  max-width: 220rpx;
+  backdrop-filter: blur(8px);
+}
+
+.ledger-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capsule-arrow {
+  font-size: 20rpx;
+  color: #1F1F1F;
+  margin-left: 6rpx;
+  opacity: 0.7;
+}
+
+.header-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-left: 12rpx;
+}
+
+.tool-btn {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.tool-icon {
+  font-size: 28rpx;
+}
+
+/* 月份选择栏与快速总览 */
+.month-bar {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 28rpx 20rpx;
+}
+
+.month-selector {
+  display: flex;
+  flex-direction: column;
+  padding-right: 16rpx;
+}
+
+.year-text {
+  font-size: 22rpx;
+  color: rgba(31, 31, 31, 0.65);
+  font-weight: 500;
+}
+
+.month-row {
+  display: flex;
+  align-items: center;
+  margin-top: 2rpx;
+}
+
+.month-text {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.month-arrow {
+  font-size: 24rpx;
+  color: #1F1F1F;
+  margin-left: 6rpx;
+  opacity: 0.6;
+}
+
+.v-divider {
+  width: 2rpx;
+  height: 52rpx;
+  background-color: rgba(0, 0, 0, 0.1);
+  margin: 0 20rpx;
+}
+
+.header-totals {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.total-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.total-label {
+  font-size: 22rpx;
+  color: rgba(31, 31, 31, 0.65);
+}
+
+.total-val {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+  margin-top: 2rpx;
+}
+
+/* =======================================================
+   2. 蜂蜜金月度总览大卡片 (Summary Card)
+   ======================================================= */
+
+.main-content {
+  flex: 1;
+}
+
+.summary-card-wrapper {
+  padding: 24rpx 24rpx 16rpx;
+}
+
+.summary-card {
+  background: linear-gradient(135deg, #FFFDF5 0%, #FFFFFF 100%);
+  border-radius: var(--radius-lg);
+  padding: 32rpx;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.05);
+  border: 1.5rpx solid rgba(248, 201, 28, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.summary-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8rpx;
+  background: linear-gradient(90deg, #F8C91C 0%, #EF6C00 100%);
+}
+
+.summary-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-badge {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.card-date {
+  font-size: 22rpx;
+  color: var(--text-muted);
+}
+
+.main-expense-box {
+  display: flex;
+  align-items: baseline;
+  margin-top: 12rpx;
+}
+
+.currency-symbol {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-right: 8rpx;
+}
+
+.main-expense-num {
+  font-size: 64rpx;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+  letter-spacing: -1rpx;
+}
+
+.summary-metrics-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid #F0F0F0;
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-label {
+  font-size: 22rpx;
+  color: var(--text-secondary);
+}
+
+.metric-val {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 6rpx;
+}
+
+.metric-val.surplus {
+  color: var(--income-green);
+}
+
+.metric-val.deficit {
+  color: var(--expense-red);
+}
+
+/* 预算进度条 */
+.budget-progress-section {
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx dashed #EBEBEB;
+}
+
+.budget-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.budget-label {
+  font-size: 22rpx;
+  color: var(--text-secondary);
+}
+
+.budget-remain {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--energy-orange);
+}
+
+.progress-bar-bg {
+  width: 100%;
+  height: 12rpx;
+  border-radius: var(--radius-full);
+  background-color: #F0F0F0;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #F8C91C 0%, #EF6C00 100%);
+  border-radius: var(--radius-full);
+  transition: width 0.3s ease;
+}
+
+.progress-bar-fill.overflow {
+  background: var(--expense-red);
+}
+
+/* =======================================================
+   3. 流水列表 (Date Grouped Records)
+   ======================================================= */
+
+.records-container {
+  padding: 8rpx 24rpx 160rpx;
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80rpx 0;
+}
+
+.loading-spinner {
+  width: 50rpx;
+  height: 50rpx;
+  border: 4rpx solid rgba(248, 201, 28, 0.2);
+  border-top-color: #F8C91C;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-tip {
+  font-size: 26rpx;
+  color: var(--text-secondary);
+  margin-top: 18rpx;
+}
+
+/* 空状态卡片 */
+.empty-action-btn {
+  margin-top: 24rpx;
+  background-color: var(--honey-gold);
+  padding: 16rpx 40rpx;
+  border-radius: var(--radius-full);
+  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.35);
+}
+
+.empty-action-btn .btn-text {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+/* 日期分组 */
+.day-group {
+  margin-bottom: 24rpx;
+}
+
+.day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 8rpx 14rpx;
+}
+
+.day-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.day-date {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.day-weekday {
+  font-size: 24rpx;
+  color: var(--text-muted);
+}
+
+.day-tag {
+  font-size: 20rpx;
+  padding: 2rpx 10rpx;
+  background-color: rgba(248, 201, 28, 0.2);
+  color: #8C6B00;
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+}
+
+.day-header-right {
+  display: flex;
+  gap: 16rpx;
+  font-size: 24rpx;
+  color: var(--text-secondary);
+}
+
+.day-sub-exp {
+  color: var(--text-secondary);
+}
+
+.day-sub-inc {
+  color: var(--income-green);
+}
+
+.records-card {
+  background-color: var(--surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.record-row {
+  display: flex;
+  align-items: center;
+  padding: 24rpx;
+  border-bottom: 1rpx solid #F5F5F5;
+  transition: background-color var(--transition-fast);
+}
+
+.record-row:last-child {
+  border-bottom: none;
+}
+
+.category-icon-box {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid transparent;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
+.category-emoji {
+  font-size: 38rpx;
+}
+
+.record-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.record-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.category-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-pill {
+  font-size: 20rpx;
+  color: var(--text-secondary);
+  background-color: var(--surface-alt);
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-xs);
+}
+
+.record-note {
+  font-size: 24rpx;
+  color: var(--text-muted);
+  margin-top: 6rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.record-right {
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.record-amount {
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+}
+
+.list-bottom-tips {
+  text-align: center;
+  padding: 36rpx 0 20rpx;
+  font-size: 22rpx;
+  color: var(--text-muted);
+}
+
+/* =======================================================
+   4. 浮动记账按钮 (Floating Action Button)
+   ======================================================= */
+
+.fab-wrapper {
+  position: fixed;
+  right: 36rpx;
+  bottom: calc(120rpx + env(safe-area-inset-bottom));
+  z-index: 99;
+}
+
+.fab-btn {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #F8C91C 0%, #FFA000 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12rpx 32rpx rgba(248, 201, 28, 0.45);
+  transition: transform var(--transition-spring);
+}
+
+.fab-btn:active {
+  transform: scale(0.92);
+}
+
+.fab-icon {
+  font-size: 56rpx;
+  font-weight: 300;
+  color: #1F1F1F;
+  line-height: 1;
+  margin-top: -6rpx;
+}

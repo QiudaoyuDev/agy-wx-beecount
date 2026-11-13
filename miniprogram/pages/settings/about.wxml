@@ -1,0 +1,108 @@
+<!-- pages/settings/about.wxml -->
+<view class="about-container safe-bottom">
+
+  <!-- 1. 品牌 Hero 展区 -->
+  <view class="brand-hero">
+    <image class="brand-logo" src="/images/logo2.png" mode="aspectFit" />
+    <view class="brand-title-wrap" bindtap="onShowDeveloperStory">
+      <text class="brand-name">蜜蜂记账</text>
+      <text class="story-icon">📖</text>
+    </view>
+    <view class="version-badge">Version {{version}}</view>
+    <text class="brand-slogan">极简纯粹 · 轻快高效的多人记账小助手</text>
+  </view>
+
+  <!-- 2. 社区与社交链接 -->
+  <view class="social-card bee-card">
+    <view class="social-header">开源社区与关注我们</view>
+    <view class="social-grid">
+      <view class="social-btn" bindtap="onCopySocialLink" data-type="website">
+        <text class="social-emoji">🌐</text>
+        <text class="social-label">官方网站</text>
+      </view>
+      <view class="social-btn" bindtap="onCopySocialLink" data-type="github">
+        <text class="social-emoji">🐙</text>
+        <text class="social-label">GitHub</text>
+      </view>
+      <view class="social-btn" bindtap="onCopySocialLink" data-type="xiaohongshu">
+        <text class="social-emoji">📕</text>
+        <text class="social-label">小红书</text>
+      </view>
+      <view class="social-btn" bindtap="onCopySocialLink" data-type="douyin">
+        <text class="social-emoji">🎵</text>
+        <text class="social-label">抖音号</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3. 用户反馈表单卡片 -->
+  <view class="feedback-card bee-card">
+    <view class="feedback-card-header">
+      <text class="feedback-card-title">意见反馈与功能建议</text>
+      <text class="feedback-card-subtitle">您的每个想法都让蜜蜂记账变得更好</text>
+    </view>
+
+    <!-- 反馈类型选择 -->
+    <view class="feedback-types-row">
+      <block wx:for="{{feedbackTypes}}" wx:key="key">
+        <view
+          class="type-chip {{selectedType === item.key ? 'active' : ''}}"
+          bindtap="onSelectType"
+          data-type="{{item.key}}"
+        >
+          <text class="type-emoji">{{item.emoji}}</text>
+          <text class="type-label">{{item.label}}</text>
+        </view>
+      </block>
+    </view>
+
+    <!-- 反馈内容文本框 -->
+    <view class="textarea-wrap">
+      <textarea
+        class="feedback-textarea"
+        placeholder="请详细描述您遇到的问题或期望实现的功能..."
+        maxlength="200"
+        value="{{feedbackContent}}"
+        bindinput="onContentInput"
+      />
+      <text class="char-count">{{feedbackContent.length}}/200</text>
+    </view>
+
+    <!-- 截图上传区 -->
+    <view class="image-upload-section">
+      <view class="upload-label-row">
+        <text class="upload-label">截图上传 (可选，最多3张)</text>
+      </view>
+
+      <view class="images-preview-row">
+        <block wx:for="{{uploadedImages}}" wx:key="*this">
+          <view class="img-preview-box">
+            <image class="preview-thumb" src="{{item}}" mode="aspectFill" />
+            <view class="img-remove-btn" bindtap="onRemoveImage" data-index="{{index}}">✕</view>
+          </view>
+        </block>
+
+        <!-- 添加图片按钮 -->
+        <view wx:if="{{uploadedImages.length < 3}}" class="upload-add-btn" bindtap="onChooseImage">
+          <text class="upload-plus">＋</text>
+          <text class="upload-text">添加截图</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 提交按钮 -->
+    <button class="btn-primary submit-btn" bindtap="onSubmitFeedback" loading="{{isSubmitting}}">
+      <text>提交反馈</text>
+    </button>
+  </view>
+
+  <!-- 4. 底部版权 -->
+  <view class="about-footer">
+    <text class="footer-copy">Copyright © 2026 BeeCount Team. All rights reserved.</text>
+    <text class="footer-motto">为极简生活与小家协作而设计</text>
+  </view>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+</view>

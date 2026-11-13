@@ -1,0 +1,430 @@
+/**
+ * 蜜蜂记账 - 明细首页 (pages/index/index.js)
+ * 1:1 对齐 Flutter BeeCount 首页交互、色彩与视觉规范
+ */
+const app = getApp();
+const { callCloud } = require("../../utils/cloud");
+const { formatAmount } = require("../../utils/format");
+const { getCategoryMeta } = require("../../utils/icons");
+
+Page({
+  data: {
+    statusBarHeight: 20,
+    navBarContentHeight: 44,
+    capsuleRightOffset: 96,
+    selectedMonth: "",
+    displayYear: "",
+    displayMonth: "",
+    currentLedger: null,
+    ledgers: [],
+    showLedgerSheet: false,
+    hideAmounts: false,
+    loading: true,
+    refreshing: false,
+
+    // 月度统计
+    monthExpense: "0.00",
+    monthIncome: "0.00",
+    balance: "0.00",
+    dailyAverage: "0.00",
+    budget: "0.00",
+    budgetEnabled: false,
+    budgetRate: 0,
+    budgetLeft: "0.00",
+    recordCount: 0,
+
+    // 按日期分组的流水
+    groupedRecords: [],
+    hasRecords: false,
+  },
+
+  onLoad() {
+    this.initLayoutMetrics();
+    this.initCurrentDate();
+
+    // 读取本地金额隐私设置
+    const savedHideAmounts = wx.getStorageSync("beecount_hide_amounts") || false;
+    this.setData({ hideAmounts: !!savedHideAmounts });
+
+    // 等待登录与小家账本初始化完毕
+    app.whenLoginReady((loginData) => {
+      if (loginData.currentLedger) {
+        this.setData({ currentLedger: loginData.currentLedger });
+      }
+      this.loadLedgersList();
+      this.loadDashboardData();
+    });
+  },
+
+  onShow() {
+    // 每次前台展示，同步刷新最新流水与账本状态
+    if (app.globalData.isLoggedIn) {
+      if (app.globalData.currentLedger) {
+        this.setData({ currentLedger: app.globalData.currentLedger });
+      }
+      this.loadDashboardData(false);
+    }
+  },
+
+  /**
+   * 初始化状态栏与胶囊安全距离
+   */
+  initLayoutMetrics() {
+    const sys = app.globalData.systemInfo || (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync());
+    const statusBarHeight = sys.statusBarHeight || 20;
+
+    let capsule = { top: statusBarHeight + 6, height: 32, right: (sys.screenWidth || 375) - 10, width: 88 };
+    if (wx.getMenuButtonBoundingClientRect) {
+      try {
+        capsule = wx.getMenuButtonBoundingClientRect();
+      } catch (e) {
+        console.warn("getMenuButtonBoundingClientRect fail", e);
+      }
+    }
+
+    const screenWidth = sys.screenWidth || 375;
+    const navBarContentHeight = (capsule.top - statusBarHeight) * 2 + capsule.height;
+    const capsuleRightOffset = screenWidth - capsule.left + 10;
+
+    this.setData({
+      statusBarHeight,
+      navBarContentHeight: Math.max(navBarContentHeight, 44),
+      capsuleRightOffset: Math.max(capsuleRightOffset, 96),
+    });
+  },
+
+  /**
+   * 默认设定为当月
+   */
+  initCurrentDate() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const selectedMonth = `${year}-${month}`;
+
+    this.setData({
+      selectedMonth,
+      displayYear: `${year}年`,
+      displayMonth: `${month}月`,
+    });
+  },
+
+  /**
+   * 月份切换事件响应
+   */
+  onMonthChange(e) {
+    const val = e.detail.value; // "YYYY-MM"
+    if (!val) return;
+    const [year, month] = val.split("-");
+    this.setData({
+      selectedMonth: val,
+      displayYear: `${year}年`,
+      displayMonth: `${month}月`,
+      loading: true,
+    });
+    this.loadDashboardData();
+  },
+
+  /**
+   * 加载用户账本列表（用于账本快速切换）
+   */
+  async loadLedgersList() {
+    try {
+      const res = await callCloud("ledger/list", {}, { showError: false });
+      if (res && Array.isArray(res.ledgers)) {
+        this.setData({ ledgers: res.ledgers });
+        if (!this.data.currentLedger && res.ledgers.length > 0) {
+          this.setData({ currentLedger: res.ledgers[0] });
+          app.setCurrentLedger(res.ledgers[0]);
+        }
+      }
+    } catch (err) {
+      console.warn("loadLedgersList fail:", err);
+    }
+  },
+
+  /**
+   * 获取月度流水与汇总数据
+   */
+  async loadDashboardData(showLoading = true) {
+    if (showLoading) {
+      this.setData({ loading: true });
+    }
+
+    try {
+      const { selectedMonth, currentLedger } = this.data;
+      const ledgerId = currentLedger ? currentLedger._id : undefined;
+
+      // 计算所选月份的日期边界 [start, end)
+      const [yearStr, monthStr] = selectedMonth.split("-");
+      const year = parseInt(yearStr, 10);
+      const month = parseInt(monthStr, 10);
+
+      const start = `${year}-${String(month).padStart(2, "0")}-01`;
+      let nextYear = year;
+      let nextMonth = month + 1;
+      if (nextMonth > 12) {
+        nextYear += 1;
+        nextMonth = 1;
+      }
+      const end = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
+
+      // 1. 调用聚合仪表盘
+      const dashboardPromise = callCloud(
+        "ledger/dashboard/get",
+        { ledgerId },
+        { showError: false }
+      );
+
+      // 2. 调用当前月份全部记录
+      const recordsPromise = callCloud(
+        "record/list",
+        {
+          ledgerId,
+          start,
+          end,
+          pageSize: 50,
+          metadataMode: "full",
+        },
+        { showError: false }
+      );
+
+      const [dashRes, recordsRes] = await Promise.all([dashboardPromise, recordsPromise]);
+
+      // 处理明细列表并按日期分组
+      const rawRecords = (recordsRes && recordsRes.records) || [];
+      const grouped = this.groupRecordsByDate(rawRecords);
+
+      // 计算月度收支汇总
+      let totalExpense = 0;
+      let totalIncome = 0;
+      rawRecords.forEach((item) => {
+        const amt = Number(item.amount) || 0;
+        if (item.type === "expense") totalExpense += amt;
+        if (item.type === "income") totalIncome += amt;
+      });
+
+      // 计算日均支出
+      const now = new Date();
+      let daysCount = 30;
+      if (year === now.getFullYear() && month === now.getMonth() + 1) {
+        daysCount = Math.max(1, now.getDate());
+      } else {
+        daysCount = new Date(year, month, 0).getDate();
+      }
+      const dailyAvg = (totalExpense / daysCount).toFixed(2);
+
+      // 预算处理
+      const budget = (dashRes && dashRes.budget) || 0;
+      const budgetEnabled = !!(dashRes && dashRes.budgetEnabled && budget > 0);
+      const budgetRate = budgetEnabled ? Math.min(100, Math.round((totalExpense / budget) * 100)) : 0;
+      const budgetLeft = budgetEnabled ? Math.max(0, budget - totalExpense).toFixed(2) : "0.00";
+
+      this.setData({
+        loading: false,
+        refreshing: false,
+        monthExpense: totalExpense.toFixed(2),
+        monthIncome: totalIncome.toFixed(2),
+        balance: (totalIncome - totalExpense).toFixed(2),
+        dailyAverage: dailyAvg,
+        budget: budget.toFixed(2),
+        budgetEnabled,
+        budgetRate,
+        budgetLeft,
+        recordCount: rawRecords.length,
+        hasRecords: rawRecords.length > 0,
+        groupedRecords: grouped,
+      });
+    } catch (err) {
+      console.error("loadDashboardData error:", err);
+      this.setData({ loading: false, refreshing: false });
+    }
+  },
+
+  /**
+   * 将记录数组按日期归组并计算每日收支小计
+   */
+  groupRecordsByDate(records) {
+    if (!Array.isArray(records) || records.length === 0) return [];
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const yesterdayDate = new Date(now.getTime() - 86400000);
+    const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getDate()).padStart(2, "0")}`;
+
+    const weekDays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const groupsMap = {};
+
+    records.forEach((record) => {
+      const dateStr = (record.date || "").slice(0, 10);
+      if (!groupsMap[dateStr]) {
+        const d = new Date(dateStr.replace(/-/g, "/"));
+        let dateLabel = `${d.getMonth() + 1}月${d.getDate()}日`;
+        let tag = "";
+        if (dateStr === todayStr) {
+          tag = "今天";
+        } else if (dateStr === yesterdayStr) {
+          tag = "昨天";
+        }
+        const weekday = weekDays[d.getDay()] || "";
+
+        groupsMap[dateStr] = {
+          date: dateStr,
+          dateLabel,
+          tag,
+          weekday,
+          dayExpense: 0,
+          dayIncome: 0,
+          items: [],
+        };
+      }
+
+      const meta = getCategoryMeta(record.categoryIcon || record.categoryName);
+      const amt = Number(record.amount) || 0;
+      const isExpense = record.type === "expense";
+      const isIncome = record.type === "income";
+
+      if (isExpense) groupsMap[dateStr].dayExpense += amt;
+      if (isIncome) groupsMap[dateStr].dayIncome += amt;
+
+      groupsMap[dateStr].items.push({
+        ...record,
+        id: record._id || record.id,
+        emoji: meta.emoji,
+        color: meta.color,
+        categoryName: record.categoryName || record.parentCategory || meta.name || "其他",
+        isExpense,
+        isIncome,
+        formattedAmount: isExpense ? `-${amt.toFixed(2)}` : `+${amt.toFixed(2)}`,
+        displayAccount: record.account || "微信支付",
+      });
+    });
+
+    // 日期倒序排序
+    return Object.keys(groupsMap)
+      .sort((a, b) => b.localeCompare(a))
+      .map((k) => ({
+        ...groupsMap[k],
+        dayExpenseFormatted: groupsMap[k].dayExpense.toFixed(2),
+        dayIncomeFormatted: groupsMap[k].dayIncome.toFixed(2),
+      }));
+  },
+
+  /**
+   * 切换金额敏感隐私显示
+   */
+  toggleHideAmounts() {
+    const nextVal = !this.data.hideAmounts;
+    this.setData({ hideAmounts: nextVal });
+    wx.setStorageSync("beecount_hide_amounts", nextVal);
+    wx.vibrateShort && wx.vibrateShort({ type: "light" });
+  },
+
+  /**
+   * 打开账本切换菜单
+   */
+  onTapLedgerSelector() {
+    const { ledgers, currentLedger } = this.data;
+    if (!ledgers || ledgers.length <= 1) {
+      wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+      return;
+    }
+
+    const itemList = ledgers.map((l) => {
+      const activeMark = currentLedger && currentLedger._id === l._id ? " (当前)" : "";
+      return `${l.name}${activeMark}`;
+    });
+    itemList.push("+ 管理/新建账本");
+
+    wx.showActionSheet({
+      itemList,
+      success: async (res) => {
+        if (res.tapIndex === ledgers.length) {
+          wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+          return;
+        }
+
+        const selected = ledgers[res.tapIndex];
+        if (selected && (!currentLedger || selected._id !== currentLedger._id)) {
+          wx.showLoading({ title: "正在切换...", mask: true });
+          try {
+            await callCloud("ledger/current/set", { ledgerId: selected._id });
+            this.setData({ currentLedger: selected });
+            app.setCurrentLedger(selected);
+            await this.loadDashboardData(true);
+            wx.hideLoading();
+            wx.showToast({ title: `已切换至: ${selected.name}`, icon: "none" });
+          } catch (e) {
+            wx.hideLoading();
+          }
+        }
+      },
+    });
+  },
+
+  /**
+   * 单击流水项操作（查看/编辑/删除）
+   */
+  onRecordTap(e) {
+    const item = e.currentTarget.dataset.item;
+    if (!item) return;
+
+    wx.showActionSheet({
+      itemList: ["编辑记录", "删除记录"],
+      itemColor: "#1F1F1F",
+      success: (res) => {
+        if (res.tapIndex === 0) {
+          // 编辑
+          wx.navigateTo({
+            url: `/pages/record/editor?id=${item.id}&ledgerId=${item.ledgerId}`,
+          });
+        } else if (res.tapIndex === 1) {
+          // 删除确认
+          wx.showModal({
+            title: "删除确认",
+            content: `确定要删除这笔 ${item.categoryName} (${item.formattedAmount}元) 的记账吗？`,
+            confirmColor: "#F5222D",
+            confirmText: "删除",
+            success: async (mRes) => {
+              if (mRes.confirm) {
+                try {
+                  wx.showLoading({ title: "正在删除...", mask: true });
+                  await callCloud("record/delete", { recordId: item.id });
+                  wx.hideLoading();
+                  wx.showToast({ title: "已删除", icon: "success" });
+                  this.loadDashboardData(false);
+                } catch (err) {
+                  wx.hideLoading();
+                }
+              }
+            },
+          });
+        }
+      },
+    });
+  },
+
+  /**
+   * 跳转搜索页
+   */
+  goToSearch() {
+    wx.navigateTo({ url: "/pages/record/search" });
+  },
+
+  /**
+   * 跳转记账页
+   */
+  goToAddRecord() {
+    wx.vibrateShort && wx.vibrateShort({ type: "light" });
+    wx.navigateTo({ url: "/pages/record/editor" });
+  },
+
+  /**
+   * 下拉刷新
+   */
+  async onPullDownRefresh() {
+    this.setData({ refreshing: true });
+    await this.loadDashboardData(false);
+    wx.stopPullDownRefresh();
+  },
+});

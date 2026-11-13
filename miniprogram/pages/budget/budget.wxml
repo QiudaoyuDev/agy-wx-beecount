@@ -1,0 +1,204 @@
+<!-- pages/budget/budget.wxml -->
+<view class="budget-container safe-bottom">
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-state">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在加载预算数据...</text>
+  </view>
+
+  <block wx:else>
+    <!-- 1. 未开启/未设置总预算的空状态 -->
+    <view wx:if="{{!budgetEnabled || monthlyBudget <= 0}}" class="empty-budget-card bee-card">
+      <view class="empty-icon-wrap">
+        <text class="empty-icon">👛</text>
+      </view>
+      <view class="empty-title">尚未设置月度总预算</view>
+      <view class="empty-desc">设置预算可帮助你实时把控消费进度，避免超支</view>
+      <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal">
+        <text class="btn-icon">＋</text>
+        <text>添加月度总预算</text>
+      </button>
+      <view wx:else class="editor-tip">当前账本由所有者管理预算设置</view>
+    </view>
+
+    <!-- 2. 月度总预算概览卡片 (已设置) -->
+    <view wx:else class="budget-card bee-card">
+      <view class="budget-card-header">
+        <view class="card-title-group">
+          <text class="card-title">月度总预算</text>
+          <text class="budget-total-tag">¥{{monthlyBudget}}</text>
+        </view>
+        <view wx:if="{{isOwner}}" class="edit-btn" bindtap="onOpenTotalBudgetModal">
+          <text class="edit-text">编辑</text>
+        </view>
+      </view>
+
+      <!-- 进度条与状态提示 -->
+      <view class="progress-section">
+        <view class="progress-bar-bg">
+          <view class="progress-bar-fill progress-{{progressStatus}}" style="width: {{progressPercent}}%;"></view>
+        </view>
+        <view class="progress-meta">
+          <text class="progress-rate-text">已使用 {{progressPercent}}%</text>
+          <text wx:if="{{progressStatus === 'danger'}}" class="status-badge danger">⚠️ 已超支</text>
+          <text wx:elif="{{progressStatus === 'warning'}}" class="status-badge warning">⚡ 接近预算</text>
+          <text wx:else class="status-badge normal">🌱 预算充裕</text>
+        </view>
+      </view>
+
+      <!-- 核心金额数据 (已用 vs 剩余) -->
+      <view class="amount-row">
+        <view class="amount-col">
+          <text class="amount-label">本月已用</text>
+          <view class="amount-val-wrap">
+            <text class="currency-symbol">¥</text>
+            <text class="amount-val">{{usedAmount}}</text>
+          </view>
+        </view>
+        <view class="amount-divider"></view>
+        <view class="amount-col text-right">
+          <text class="amount-label">本月剩余</text>
+          <view class="amount-val-wrap {{remainingAmount < 0 ? 'text-danger' : 'text-success'}}">
+            <text class="currency-symbol">¥</text>
+            <text class="amount-val">{{remainingAmount}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 日均可用提示条 (BeeCount 标志性 Feature) -->
+      <view class="daily-available-bar">
+        <view class="daily-col">
+          <text class="daily-icon">⏳</text>
+          <text class="daily-text">本月还剩 {{daysRemaining}} 天</text>
+        </view>
+        <view class="daily-col text-right">
+          <text class="daily-text">日均可用 </text>
+          <text class="daily-val">¥{{dailyAvailable}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 3. 分类预算列表 -->
+    <view class="section-card bee-card">
+      <view class="section-header">
+        <view class="section-title-wrap">
+          <text class="section-title">分类预算</text>
+          <text class="section-count">{{categoryBudgets.length}} 个</text>
+        </view>
+        <view wx:if="{{isOwner}}" class="add-category-budget-btn" bindtap="onOpenAddCategoryBudgetModal">
+          <text class="add-plus">＋</text>
+          <text class="add-text">添加</text>
+        </view>
+      </view>
+
+      <!-- 分类预算列表项 -->
+      <view wx:if="{{categoryBudgets.length > 0}}" class="category-budget-list">
+        <block wx:for="{{categoryBudgets}}" wx:key="categoryId">
+          <view class="category-budget-item" bindtap="onEditCategoryBudget" data-index="{{index}}">
+            <view class="cat-icon-badge" style="background-color: {{item.color}}20;">
+              <text class="cat-emoji">{{item.emoji}}</text>
+            </view>
+            <view class="cat-info-area">
+              <view class="cat-header-row">
+                <text class="cat-name">{{item.categoryName}}</text>
+                <view class="cat-amount-summary">
+                  <text class="cat-used">¥{{item.used}}</text>
+                  <text class="cat-sep">/</text>
+                  <text class="cat-budget">¥{{item.budget}}</text>
+                </view>
+              </view>
+              <!-- 分类微进度条 -->
+              <view class="cat-bar-bg">
+                <view class="cat-bar-fill progress-{{item.status}}" style="width: {{item.percent}}%;"></view>
+              </view>
+              <view class="cat-footer-row">
+                <text class="cat-pct-text">{{item.percent}}%</text>
+                <text class="cat-remain-text {{item.remaining < 0 ? 'text-danger' : ''}}">
+                  {{item.remaining < 0 ? '超支 ¥' + (-item.remaining) : '剩 ¥' + item.remaining}}
+                </text>
+              </view>
+            </view>
+            <text class="arrow-right">›</text>
+          </view>
+        </block>
+      </view>
+
+      <view wx:else class="category-empty-hint">
+        <text class="hint-text">暂无分类预算，点击右上角「添加」为餐饮、购物等设立限额</text>
+      </view>
+    </view>
+
+    <!-- 4. 偏好开关卡片 -->
+    <view class="settings-card bee-card">
+      <view class="settings-cell">
+        <view class="settings-cell-left">
+          <text class="cell-icon">👁️</text>
+          <view class="cell-text-wrap">
+            <text class="cell-title">在首页显示月度预算</text>
+            <text class="cell-desc">在首页总览卡片中直接查看本月预算消耗进度</text>
+          </view>
+        </view>
+        <switch checked="{{showOnHome}}" color="#F8C91C" bindchange="onToggleShowHome" />
+      </view>
+    </view>
+  </block>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+  <!-- 5. 预算编辑抽屉/弹窗 -->
+  <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseModal">
+    <view class="modal-sheet" catchtap="true">
+      <view class="modal-header">
+        <text class="modal-title">{{modalTitle}}</text>
+        <view class="modal-close" bindtap="onCloseModal">✕</view>
+      </view>
+
+      <view class="modal-body">
+        <!-- 分类选择器 (分类预算模式) -->
+        <view wx:if="{{modalType === 'category'}}" class="form-item">
+          <text class="form-label">选择分类</text>
+          <picker range="{{availableCategories}}" range-key="name" value="{{selectedCategoryIndex}}" bindchange="onCategoryChange">
+            <view class="picker-display">
+              <view class="picker-left">
+                <text class="picker-emoji">{{availableCategories[selectedCategoryIndex].emoji}}</text>
+                <text class="picker-name">{{availableCategories[selectedCategoryIndex].name}}</text>
+              </view>
+              <text class="picker-arrow">切换分类 ›</text>
+            </view>
+          </picker>
+        </view>
+
+        <!-- 金额输入 -->
+        <view class="form-item">
+          <text class="form-label">月度预算限额</text>
+          <view class="amount-input-box">
+            <text class="input-currency">¥</text>
+            <input
+              type="digit"
+              class="amount-input"
+              placeholder="0.00"
+              value="{{inputAmount}}"
+              bindinput="onAmountInput"
+              auto-focus
+            />
+          </view>
+          <text class="input-tip">支持设置 1 ~ 999,999 元</text>
+        </view>
+      </view>
+
+      <view class="modal-footer">
+        <button
+          wx:if="{{(modalType === 'total' && budgetEnabled) || (modalType === 'category' && editingCategoryBudget)}}"
+          class="btn-delete"
+          bindtap="onDeleteCurrentBudget"
+        >
+          删除
+        </button>
+        <button class="btn-confirm" bindtap="onSaveBudget">确认保存</button>
+      </view>
+    </view>
+  </view>
+
+</view>

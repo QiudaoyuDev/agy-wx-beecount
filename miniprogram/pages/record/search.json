@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "账单搜索",
+  "navigationBarBackgroundColor": "#F8C91C",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F8FA",
+  "enablePullDownRefresh": true,
+  "usingComponents": {}
+}

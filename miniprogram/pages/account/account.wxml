@@ -1,0 +1,188 @@
+<!-- pages/account/account.wxml -->
+<view class="account-container safe-bottom">
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-state">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在统计资产账户...</text>
+  </view>
+
+  <block wx:else>
+    <!-- 1. 净资产汇总卡片 (BeeCount 经典黄金卡片) -->
+    <view class="net-worth-card bee-card">
+      <view class="card-bg-decoration"></view>
+      <view class="net-worth-header">
+        <text class="net-worth-label">净资产 (Net Worth)</text>
+        <view class="net-worth-badge">
+          <text class="badge-dot"></text>
+          <text class="badge-text">实时汇总</text>
+        </view>
+      </view>
+
+      <view class="net-worth-main">
+        <text class="currency-symbol">¥</text>
+        <text class="net-worth-amount">{{netWorth}}</text>
+      </view>
+
+      <view class="net-worth-stats-row">
+        <view class="stat-col">
+          <text class="stat-label">总资产 (Assets)</text>
+          <text class="stat-val text-income">+¥{{totalAssets}}</text>
+        </view>
+        <view class="stat-sep"></view>
+        <view class="stat-col text-right">
+          <text class="stat-label">总负债 (Liabilities)</text>
+          <text class="stat-val text-expense">-¥{{totalLiabilities}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 2. 资产账户分组 -->
+    <view class="account-section bee-card">
+      <view class="section-header">
+        <view class="section-title-wrap">
+          <text class="section-icon">📈</text>
+          <text class="section-title">资产账户</text>
+          <text class="section-count">{{assetAccounts.length}} 个</text>
+        </view>
+        <view class="add-account-link" bindtap="onOpenAddAccountModal">
+          <text class="add-icon">＋</text>
+          <text class="add-label">新增</text>
+        </view>
+      </view>
+
+      <view class="account-list">
+        <block wx:for="{{assetAccounts}}" wx:key="id">
+          <view class="account-item" bindtap="onAccountTap" data-account="{{item}}">
+            <view class="account-icon-wrap" style="background-color: {{item.color}}15; border-color: {{item.color}}40;">
+              <text class="account-emoji">{{item.emoji}}</text>
+            </view>
+            <view class="account-info">
+              <text class="account-name">{{item.name}}</text>
+              <text class="account-type-tag">{{item.typeName}}</text>
+            </view>
+            <view class="account-balance-wrap">
+              <text class="balance-symbol">¥</text>
+              <text class="balance-num">{{item.balanceFormatted}}</text>
+            </view>
+            <text class="item-arrow">›</text>
+          </view>
+        </block>
+      </view>
+    </view>
+
+    <!-- 3. 负债账户分组 (信用卡等) -->
+    <view wx:if="{{liabilityAccounts.length > 0}}" class="account-section bee-card">
+      <view class="section-header">
+        <view class="section-title-wrap">
+          <text class="section-icon">💳</text>
+          <text class="section-title">负债账户</text>
+          <text class="section-count">{{liabilityAccounts.length}} 个</text>
+        </view>
+      </view>
+
+      <view class="account-list">
+        <block wx:for="{{liabilityAccounts}}" wx:key="id">
+          <view class="account-item" bindtap="onAccountTap" data-account="{{item}}">
+            <view class="account-icon-wrap liability" style="background-color: {{item.color}}15; border-color: {{item.color}}40;">
+              <text class="account-emoji">{{item.emoji}}</text>
+            </view>
+            <view class="account-info">
+              <text class="account-name">{{item.name}}</text>
+              <text class="account-type-tag text-expense">信用卡 · 待还款</text>
+            </view>
+            <view class="account-balance-wrap text-expense">
+              <text class="balance-symbol">-¥</text>
+              <text class="balance-num">{{item.balanceFormatted}}</text>
+            </view>
+            <text class="item-arrow">›</text>
+          </view>
+        </block>
+      </view>
+    </view>
+
+    <!-- 提示卡片 -->
+    <view class="account-hint-card">
+      <text class="hint-icon">💡</text>
+      <text class="hint-text">点击任意账户可快速调整余额或重命名；记账时选择对应账户将自动沉淀资金变动。</text>
+    </view>
+  </block>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+  <!-- 4. 账户新增 / 编辑模态弹窗 -->
+  <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal">
+    <view class="modal-sheet" catchtap="true">
+      <view class="modal-header">
+        <text class="modal-title">{{isEditing ? '编辑账户' : '添加新账户'}}</text>
+        <view class="modal-close" bindtap="onCloseModal">✕</view>
+      </view>
+
+      <view class="modal-body">
+        <!-- 账户类型选择 -->
+        <view class="form-item">
+          <text class="form-label">账户分类</text>
+          <picker
+            range="{{accountTypeOptions}}"
+            range-key="label"
+            value="{{selectedTypeIndex}}"
+            bindchange="onTypeChange"
+          >
+            <view class="picker-display">
+              <view class="picker-left">
+                <text class="picker-emoji">{{accountTypeOptions[selectedTypeIndex].emoji}}</text>
+                <text class="picker-name">{{accountTypeOptions[selectedTypeIndex].label}}</text>
+                <text wx:if="{{accountTypeOptions[selectedTypeIndex].isLiability}}" class="liability-badge">负债类</text>
+              </view>
+              <text class="picker-arrow">切换分类 ›</text>
+            </view>
+          </picker>
+        </view>
+
+        <!-- 账户名称 -->
+        <view class="form-item">
+          <text class="form-label">账户名称 (最多12字)</text>
+          <view class="input-wrap">
+            <input
+              type="text"
+              class="name-input"
+              maxlength="12"
+              placeholder="如微信零钱、招商储蓄卡、白条"
+              value="{{inputName}}"
+              bindinput="onNameInput"
+            />
+          </view>
+        </view>
+
+        <!-- 当前余额 -->
+        <view class="form-item">
+          <text class="form-label">当前账户余额 (¥)</text>
+          <view class="amount-input-box">
+            <text class="input-currency">¥</text>
+            <input
+              type="digit"
+              class="amount-input"
+              placeholder="0.00"
+              value="{{inputBalance}}"
+              bindinput="onBalanceInput"
+            />
+          </view>
+          <text class="input-tip">若为信用卡，输入当前未还账单金额即可</text>
+        </view>
+      </view>
+
+      <view class="modal-footer">
+        <button
+          wx:if="{{isEditing && editingAccount}}"
+          class="btn-delete"
+          bindtap="onDeleteAccount"
+        >
+          删除账户
+        </button>
+        <button class="btn-confirm" bindtap="onSaveAccount">确认保存</button>
+      </view>
+    </view>
+  </view>
+
+</view>
