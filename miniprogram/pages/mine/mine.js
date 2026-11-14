@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 我的/个人中心 (pages/mine/mine.js)
+ * 悦记 - 我的/个人中心 (pages/mine/mine.js)
  * 1:1 对齐 Flutter BeeCount MinePage 视觉与功能架构
  */
 const app = getApp();

@@ -1,10 +1,10 @@
 /**
- * 蜜蜂记账 - 全局样式规范 (app.wxss)
+ * 悦记 - 全局样式规范 (app.wxss)
  * Design Tokens, Safe Area, Reusable Components & 120Hz Animation
  */
 
 page {
-  /* --- 蜜蜂记账 核心色彩体系 --- */
+  /* --- 悦记 核心色彩体系 --- */
   --honey-gold: #F8C91C;
   --honey-gold-light: #FFF8E1;
   --honey-gold-hover: #E5B814;

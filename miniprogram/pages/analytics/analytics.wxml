@@ -1,4 +1,4 @@
-<!-- 蜜蜂记账 - 收支图表分析 (pages/analytics/analytics.wxml) -->
+<!-- 悦记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
 <view class="analytics-page">
 
   <!-- 顶部控制面板 -->

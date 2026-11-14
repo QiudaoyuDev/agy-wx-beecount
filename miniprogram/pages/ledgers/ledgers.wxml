@@ -1,4 +1,4 @@
-<!-- 蜜蜂记账 - 账本管理 (pages/ledgers/ledgers.wxml) -->
+<!-- 悦记 - 账本管理 (pages/ledgers/ledgers.wxml) -->
 <view class="ledgers-page">
 
   <!-- 顶部标题与新建入口 -->

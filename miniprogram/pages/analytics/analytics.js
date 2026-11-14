@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 收支图表分析 (pages/analytics/analytics.js)
+ * 悦记 - 收支图表分析 (pages/analytics/analytics.js)
  * 1:1 对齐 Flutter BeeCount AnalyticsPage
  */
 const app = getApp();

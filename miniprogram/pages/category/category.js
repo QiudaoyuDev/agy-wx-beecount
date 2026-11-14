@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 分类管理页面 (category.js)
+ * 悦记 - 分类管理页面 (category.js)
  * 1:1 匹配 BeeCount Flutter CategoryManagePage
  */
 const app = getApp();

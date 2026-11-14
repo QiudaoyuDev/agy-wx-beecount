@@ -1,5 +1,5 @@
 {
-  "description": "蜜蜂记账微信小程序",
+  "description": "悦记微信小程序",
   "packOptions": {
     "ignore": [],
     "include": []
@@ -31,7 +31,7 @@
   "compileType": "miniprogram",
   "libVersion": "3.3.4",
   "appid": "wxbee0000000000000",
-  "projectname": "agy-wx-beecount",
+  "projectname": "yueji",
   "miniprogramRoot": "miniprogram/",
   "cloudfunctionRoot": "cloudfunctions/",
   "condition": {}

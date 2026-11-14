@@ -1,4 +1,4 @@
-<!-- 蜜蜂记账 - 我的/个人中心 (pages/mine/mine.wxml) -->
+<!-- 悦记 - 我的/个人中心 (pages/mine/mine.wxml) -->
 <view class="mine-page">
 
   <scroll-view class="mine-scroll" scroll-y enable-passive>
@@ -115,13 +115,13 @@
           <text class="bee-cell-arrow">›</text>
         </view>
 
-        <!-- 关于蜜蜂记账 -->
+        <!-- 关于悦记 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/about">
           <view class="menu-icon-box icon-about">
             <text class="menu-emoji">🐝</text>
           </view>
           <view class="menu-content">
-            <text class="menu-title">关于蜜蜂记账</text>
+            <text class="menu-title">关于悦记</text>
             <text class="menu-subtitle">版本 1.0.0 · 简洁温暖的家庭记账</text>
           </view>
           <text class="bee-cell-arrow">›</text>
@@ -132,7 +132,7 @@
     <!-- 底部品牌标语 -->
     <view class="app-branding-footer">
       <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-      <text class="footer-slogan">BeeCount · 简单·清晰·温暖</text>
+      <text class="footer-slogan">悦记 · 简单·清晰·温暖</text>
     </view>
 
     <view class="bottom-padding safe-bottom"></view>

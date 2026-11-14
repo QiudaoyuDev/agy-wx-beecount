@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 小家账本邀请与加入 (invite.js)
+ * 悦记 - 小家账本邀请与加入 (invite.js)
  * 1:1 匹配 BeeCount Flutter InvitePage & JoinSharedLedgerPage
  */
 const app = getApp();
@@ -249,7 +249,7 @@ Page({
   // 微信分享配置
   onShareAppMessage() {
     const { ledgerName, generatedToken } = this.data;
-    const title = `【蜜蜂记账】邀请你加入小家账本「${ledgerName || "小家"}」共同协作`;
+    const title = `【悦记】邀请你加入小家账本「${ledgerName || "小家"}」共同协作`;
     const path = `/pages/share/invite?inviteCode=${generatedToken}`;
 
     return {

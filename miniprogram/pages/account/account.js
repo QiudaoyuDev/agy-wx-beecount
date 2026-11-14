@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 资产账户管理页面 (account.js)
+ * 悦记 - 资产账户管理页面 (account.js)
  * 1:1 匹配 BeeCount Flutter AccountsPage
  */
 const app = getApp();

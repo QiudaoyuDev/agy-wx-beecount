@@ -1,4 +1,4 @@
-# 蜜蜂记账 (BeeCount) 微信小程序
+# 悦记 微信小程序
 
 > 纯粹、高效、治愈的微信云开发双人/个人记账小程序。1:1 还原 BeeCount 经典设计语言，适配 iPhone 16 Pro / 17 Pro 灵动岛与底部安全区域，120Hz 流畅交互体验。
 
@@ -44,7 +44,7 @@ agy-wx-beecount/
 │       ├── category/                # 分类管理（收支分类增删改、图标色板）
 │       ├── account/                 # 资产账户（资产负债卡片、账户余额维护）
 │       ├── share/                   # 邀请共享（8位邀请码、微信好友分享）
-│       └── settings/                # 关于蜜蜂记账（版本信息、故事、反馈建议）
+│       └── settings/                # 关于悦记（版本信息、故事、反馈建议）
 ├── cloudfunctions/
 │   └── ourNest/                     # 核心业务云函数 (WeChat CloudBase)
 │       ├── index.js                 # 统一路由网关分发

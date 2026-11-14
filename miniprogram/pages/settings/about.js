@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 关于我们与反馈建议 (about.js)
+ * 悦记 - 关于我们与反馈建议 (about.js)
  * 1:1 匹配 BeeCount Flutter AboutPage
  */
 const app = getApp();
@@ -40,8 +40,8 @@ Page({
   // 开发者故事弹窗
   onShowDeveloperStory() {
     wx.showModal({
-      title: "关于蜜蜂记账",
-      content: "蜜蜂记账诞生于对极简生活与家庭协作的美好追求。我们希望用最轻快纯粹的体验，帮助每个人和小家清晰打理财务，如蜜蜂筑巢般积累点滴幸福。\n\n项目完全开源，感谢所有陪伴蜜蜂成长的贡献者与用户！",
+      title: "关于悦记",
+      content: "悦记诞生于对极简生活与家庭协作的美好追求。我们希望用最轻快纯粹的体验，帮助每个人和小家清晰打理财务，在每一次记录中积累点滴幸福。\n\n项目完全开源，感谢所有陪伴悦记成长的贡献者与用户！",
       showCancel: false,
       confirmText: "温暖前行",
       confirmColor: "#F8C91C",
@@ -183,7 +183,7 @@ Page({
 
       wx.showModal({
         title: "感谢反馈",
-        content: "我们已收到您的宝贵意见，蜜蜂团队会认真阅读并持续打磨产品体验！",
+        content: "我们已收到您的宝贵意见，悦记团队会认真阅读并持续打磨产品体验！",
         showCancel: false,
         confirmColor: "#F8C91C",
       });

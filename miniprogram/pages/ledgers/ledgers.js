@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 账本管理 (pages/ledgers/ledgers.js)
+ * 悦记 - 账本管理 (pages/ledgers/ledgers.js)
  * 1:1 对齐 Flutter BeeCount LedgersPageNew
  */
 const app = getApp();

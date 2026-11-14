@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 主应用入口 (app.js)
+ * 悦记 - 主应用入口 (app.js)
  */
 const { callCloud } = require("./utils/cloud");
 
@@ -25,7 +25,7 @@ App({
   loginReadyCallbacks: [],
 
   onLaunch(options) {
-    console.log("[BeeCount] App onLaunch:", options);
+    console.log("[悦记] App onLaunch:", options);
 
     // 1. 初始化云开发环境
     this.initCloud();
@@ -85,13 +85,13 @@ App({
         right: windowInfo.screenWidth ? windowInfo.screenWidth - (safeArea.right || 0) : 0,
       };
 
-      console.log("[BeeCount] Insets computed:", {
+      console.log("[悦记] Insets computed:", {
         statusBarHeight,
         navHeight,
         bottomInset,
       });
     } catch (err) {
-      console.warn("[BeeCount] initSystemInfo error:", err);
+      console.warn("[悦记] initSystemInfo error:", err);
     }
   },
 
@@ -101,7 +101,7 @@ App({
   async autoLogin() {
     try {
       const data = await callCloud("auth/login", {}, { showError: false });
-      console.log("[BeeCount] autoLogin success:", data);
+      console.log("[悦记] autoLogin success:", data);
 
       this.globalData.openid = data.openid || "";
       this.globalData.user = data.user || null;
@@ -119,7 +119,7 @@ App({
         }
       }
     } catch (err) {
-      console.warn("[BeeCount] autoLogin failed or offline:", err);
+      console.warn("[悦记] autoLogin failed or offline:", err);
     }
   },
 
