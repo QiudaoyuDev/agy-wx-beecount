@@ -210,13 +210,18 @@
   color: var(--text-primary);
 }
 
-.about-title-row {
+.about-desc-row {
   display: flex;
   align-items: center;
+  gap: 12rpx;
+  margin-top: 4rpx;
+}
+
+.about-desc-row .menu-subtitle {
+  margin-top: 0;
 }
 
 .about-version-tag {
-  margin-left: 14rpx;
   font-size: 20rpx;
   font-weight: 600;
   color: var(--energy-orange);
@@ -224,6 +229,8 @@
   padding: 2rpx 14rpx;
   border-radius: var(--radius-full);
   line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .menu-item-static {

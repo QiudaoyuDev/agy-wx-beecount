@@ -121,11 +121,11 @@
             <text class="menu-emoji">🐝</text>
           </view>
           <view class="menu-content">
-            <view class="about-title-row">
-              <text class="menu-title">关于悦记</text>
+            <text class="menu-title">关于悦记</text>
+            <view class="about-desc-row">
+              <text class="menu-subtitle">简单温暖的个人与共享记账</text>
               <text class="about-version-tag">版本 {{appVersion}}</text>
             </view>
-            <text class="menu-subtitle">简单温暖的家庭记账</text>
           </view>
         </view>
       </view>
@@ -134,7 +134,7 @@
     <!-- 底部品牌标语 -->
     <view class="app-branding-footer">
       <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-      <text class="footer-slogan">悦记 · 简单温暖的家庭记账</text>
+      <text class="footer-slogan">悦记 · 简单温暖的个人与共享记账</text>
     </view>
 
     <view class="bottom-padding safe-bottom"></view>
