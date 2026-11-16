@@ -338,9 +338,6 @@
   margin-left: 8rpx;
   line-height: 1;
 }
-  color: var(--text-muted);
-  margin-left: 12rpx;
-}
 
 /* 提示卡片 */
 .account-hint-card {
@@ -568,5 +565,4 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
-}
 }

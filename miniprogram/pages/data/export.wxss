@@ -310,8 +310,6 @@
   line-height: 1;
   border: none;
 }
-  justify-content: center;
-}
 
 .btn-icon {
   margin-right: 8rpx;
