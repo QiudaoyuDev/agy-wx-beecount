@@ -22,6 +22,8 @@ Page({
     ledgerName: '',
     record: null,
     loading: true,
+    showDeleteModal: false,
+    deletingLoading: false,
   },
 
   onLoad(options) {
@@ -138,48 +140,74 @@ Page({
   },
 
   /**
-   * 触发删除账单确认
+   * 触发删除账单确认：唤起悦记主题风自定义二次确认弹窗
    */
   onDeleteTap() {
     const record = this.data.record;
     if (!record) return;
 
-    wx.showModal({
-      title: '删除确认',
-      content: `确定要删除这笔 ¥${record.amountFormatted} 的记录吗？删除后不可恢复。`,
-      confirmText: '删除',
-      confirmColor: '#F5222D',
-      cancelText: '取消',
-      success: async (modalRes) => {
-        if (!modalRes.confirm) return;
+    // 轻微触觉震动反馈
+    wx.vibrateShort && wx.vibrateShort({ type: 'medium' });
 
-        wx.showLoading({ title: '正在删除...', mask: true });
-        try {
-          await callCloud('record/delete', {
-            recordId: record.id,
-            syncVersion: record.syncVersion,
-          });
-
-          wx.hideLoading();
-          wx.showToast({ title: '删除成功', icon: 'success' });
-
-          // 通知上一页更新数据
-          this.notifyPreviousPageRefresh();
-
-          setTimeout(() => {
-            wx.navigateBack();
-          }, 400);
-        } catch (err) {
-          wx.hideLoading();
-          console.error('[Detail] deleteRecord error:', err);
-          wx.showToast({
-            title: err.message || '删除失败，请重试',
-            icon: 'none',
-          });
-        }
-      },
+    this.setData({
+      showDeleteModal: true,
+      deletingLoading: false,
     });
   },
+
+  /**
+   * 关闭自定义删除确认弹窗
+   */
+  closeDeleteModal() {
+    if (this.data.deletingLoading) return;
+    this.setData({
+      showDeleteModal: false,
+      deletingLoading: false,
+    });
+  },
+
+  /**
+   * 确认执行删除账单
+   */
+  async confirmDeleteRecord() {
+    const record = this.data.record;
+    if (!record || this.data.deletingLoading) return;
+
+    this.setData({ deletingLoading: true });
+    try {
+      await callCloud('record/delete', {
+        recordId: record.id,
+        syncVersion: record.syncVersion,
+      });
+
+      this.setData({
+        showDeleteModal: false,
+        deletingLoading: false,
+      });
+
+      wx.showToast({ title: '已删除', icon: 'success', duration: 1500 });
+
+      // 通知上一页更新数据
+      this.notifyPreviousPageRefresh();
+
+      setTimeout(() => {
+        wx.navigateBack();
+      }, 500);
+    } catch (err) {
+      console.error('[Detail] deleteRecord error:', err);
+      this.setData({ deletingLoading: false });
+      wx.showToast({
+        title: (err && err.message) || '删除失败，请重试',
+        icon: 'none',
+      });
+    }
+  },
+
+  /**
+   * 阻止弹窗蒙层穿透
+   */
+  preventTouchMove() {},
+  preventBubble() {},
 
   /**
    * 通知上级页面刷新数据

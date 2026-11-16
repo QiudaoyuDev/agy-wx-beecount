@@ -181,4 +181,56 @@
     <text class="empty-title">账单不存在或已被删除</text>
     <button class="empty-back-btn" bindtap="goBack">返回上一页</button>
   </view>
+
+  <!-- 悦记专属自定义删除二次确认弹窗 -->
+  <view class="bee-modal-overlay {{showDeleteModal ? 'modal-show' : ''}}"
+        wx:if="{{showDeleteModal}}"
+        catchtouchmove="preventTouchMove"
+        bindtap="closeDeleteModal">
+    <view class="bee-modal-card" catchtap="preventBubble">
+      <!-- 顶部警示/删除图标徽标 -->
+      <view class="modal-badge-wrapper">
+        <view class="modal-badge-outer">
+          <view class="modal-badge-inner">
+            <text class="modal-badge-icon">🗑️</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 弹窗标题与描述 -->
+      <view class="modal-text-content">
+        <text class="modal-title">确认删除这笔账单？</text>
+        <text class="modal-desc">删除后该笔账单记录将无法恢复，相关月度统计与账户结余将同步更新。</text>
+      </view>
+
+      <!-- 待删除账单预览信息卡片 -->
+      <view class="modal-record-card" wx:if="{{record}}">
+        <view class="modal-record-left">
+          <view class="modal-cat-icon" style="background-color: {{record.categoryColor || '#F8C91C'}}20; border-color: {{record.categoryColor || '#F8C91C'}}40;">
+            <text class="modal-cat-emoji">{{record.categoryEmoji || '🔖'}}</text>
+          </view>
+          <view class="modal-record-info">
+            <view class="modal-record-title">
+              <text class="modal-cat-name">{{record.categoryName || '日常记账'}}</text>
+              <text class="modal-acc-tag">{{record.account || '默认账户'}}</text>
+            </view>
+            <text class="modal-record-sub">{{record.date || ''}} {{record.note ? '· ' + record.note : ''}}</text>
+          </view>
+        </view>
+        <view class="modal-record-amount {{record.type === 'income' ? 'color-income' : 'color-expense'}} font-tabular">
+          {{record.type === 'income' ? '+' : '-'}}¥{{record.amountFormatted}}
+        </view>
+      </view>
+
+      <!-- 底部操作按钮组 -->
+      <view class="modal-btn-group">
+        <button class="modal-btn modal-btn-cancel" bindtap="closeDeleteModal" hover-class="btn-hover" disabled="{{deletingLoading}}">
+          取消
+        </button>
+        <button class="modal-btn modal-btn-danger" bindtap="confirmDeleteRecord" hover-class="btn-danger-hover" loading="{{deletingLoading}}" disabled="{{deletingLoading}}">
+          确认删除
+        </button>
+      </view>
+    </view>
+  </view>
 </view>

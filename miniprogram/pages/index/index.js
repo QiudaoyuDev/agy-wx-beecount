@@ -38,9 +38,13 @@ Page({
     groupedRecords: [],
     hasRecords: false,
 
-    // 滑动快捷删除状态
+    // 滑动快捷删除状态（仅支持从右往左滑动展示右侧删除）
     openedRecordId: "",
-    swipeDirection: "", // "right" | "left"
+
+    // 自定义删除二次确认弹窗（UI 适配小程序主体）
+    showDeleteModal: false,
+    deletingRecord: null,
+    deletingLoading: false,
   },
 
   onLoad() {
@@ -127,7 +131,6 @@ Page({
       displayMonth: `${month}月`,
       loading: true,
       openedRecordId: "",
-      swipeDirection: "",
     });
     this.loadDashboardData();
   },
@@ -378,7 +381,7 @@ Page({
 
     // 若此前已有展开项且不是当前项，自动收起
     if (this.data.openedRecordId && this.data.openedRecordId !== id) {
-      this.setData({ openedRecordId: "", swipeDirection: "" });
+      this.setData({ openedRecordId: "" });
     }
 
     this.touchStartX = touch.clientX;
@@ -391,11 +394,12 @@ Page({
    * 手势触摸移动
    */
   onTouchMove(e) {
-    // 微信小程序中可静默监听，坐标计算在 touchend 中做判定
+    // 静默监听，计算在 touchend 中统一判定
   },
 
   /**
    * 手势触摸结束
+   * 严格规范：仅支持从右往左滑动（deltaX < -35）展示删除；从左往右滑动（deltaX > 35）仅收起当前已展开项，彻底避免误触！
    */
   onTouchEnd(e) {
     if (!this.touchStartX || !this.touchStartY) return;
@@ -408,32 +412,24 @@ Page({
     this.touchStartX = 0;
     this.touchStartY = 0;
 
-    // 如果垂直滑动过大，忽略横滑
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.5) {
+    // 垂直位移显著大于水平位移时，视为垂直滚动页面，忽略手势
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
       return;
     }
 
-    // 滑动触发阈值 (横向位移大于 35px)
-    if (Math.abs(deltaX) > 35) {
-      if (deltaX > 35) {
-        // 向右滑动 (右滑快捷删除)
-        this.setData({
-          openedRecordId: id,
-          swipeDirection: "right",
-        });
-        wx.vibrateShort && wx.vibrateShort({ type: "light" });
-      } else if (deltaX < -35) {
-        // 向左滑动 (滑出右侧删除)
-        this.setData({
-          openedRecordId: id,
-          swipeDirection: "left",
-        });
-        wx.vibrateShort && wx.vibrateShort({ type: "light" });
+    // 从右往左滑动（手指向左移动，位移为负）展示删除操作
+    if (deltaX < -35) {
+      this.setData({ openedRecordId: id });
+      wx.vibrateShort && wx.vibrateShort({ type: "light" });
+    } else if (deltaX > 35) {
+      // 从左往右滑动（手指向右移动）：若该项处于展开状态则将其平滑收起；若未展开则绝不响应任何动作（杜绝误触）
+      if (this.data.openedRecordId === id) {
+        this.setData({ openedRecordId: "" });
       }
     } else if (deltaTime < 250 && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
-      // 轻点触发：若当前项已展开，则收起
+      // 轻点已展开项：收起
       if (this.data.openedRecordId === id) {
-        this.setData({ openedRecordId: "", swipeDirection: "" });
+        this.setData({ openedRecordId: "" });
       }
     }
   },
@@ -443,7 +439,7 @@ Page({
    */
   onPageTap() {
     if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: "", swipeDirection: "" });
+      this.setData({ openedRecordId: "" });
     }
   },
 
@@ -457,12 +453,12 @@ Page({
 
     // 若当前项处于滑开状态，点击收起而不跳转
     if (this.data.openedRecordId === item.id) {
-      this.setData({ openedRecordId: "", swipeDirection: "" });
+      this.setData({ openedRecordId: "" });
       return;
     }
     // 若其他项处于滑开状态，点击任意项先收起
     if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: "", swipeDirection: "" });
+      this.setData({ openedRecordId: "" });
       return;
     }
 
@@ -473,38 +469,78 @@ Page({
   },
 
   /**
-   * 滑动快捷删除操作（带二次确认与即时收支看板刷新）
+   * 滑动快捷删除：唤起悦记主题风自定义二次确认弹窗
    */
   onDeleteRecord(e) {
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
-    wx.showModal({
-      title: "删除确认",
-      content: `确定要删除这笔「${item.categoryName}」(${item.formattedAmount}元) 的记账吗？`,
-      confirmColor: "#F5222D",
-      confirmText: "删除",
-      success: async (mRes) => {
-        if (mRes.confirm) {
-          try {
-            wx.showLoading({ title: "正在删除...", mask: true });
-            await callCloud("record/delete", { recordId: item.id });
-            
-            // 收起滑开状态
-            this.setData({ openedRecordId: "", swipeDirection: "" });
+    // 轻微触觉震动反馈
+    wx.vibrateShort && wx.vibrateShort({ type: "medium" });
 
-            wx.hideLoading();
-            wx.showToast({ title: "已删除", icon: "success" });
-
-            // 重新刷新月度收支与流水
-            await this.loadDashboardData(false);
-          } catch (err) {
-            wx.hideLoading();
-          }
-        }
-      },
+    // 唤起自定义确认弹窗
+    this.setData({
+      showDeleteModal: true,
+      deletingRecord: item,
+      deletingLoading: false,
     });
   },
+
+  /**
+   * 关闭自定义删除确认弹窗
+   */
+  closeDeleteModal() {
+    if (this.data.deletingLoading) return;
+    this.setData({
+      showDeleteModal: false,
+      deletingRecord: null,
+      deletingLoading: false,
+    });
+  },
+
+  /**
+   * 确认执行删除账单
+   */
+  async confirmDeleteRecord() {
+    const record = this.data.deletingRecord;
+    if (!record || this.data.deletingLoading) return;
+
+    this.setData({ deletingLoading: true });
+
+    try {
+      await callCloud("record/delete", { recordId: record.id });
+
+      // 重置状态与关闭弹窗
+      this.setData({
+        showDeleteModal: false,
+        deletingRecord: null,
+        deletingLoading: false,
+        openedRecordId: "",
+      });
+
+      wx.showToast({
+        title: "已删除",
+        icon: "success",
+        duration: 1500,
+      });
+
+      // 重新静默刷新月度收支与流水
+      await this.loadDashboardData(false);
+    } catch (err) {
+      console.error("confirmDeleteRecord error:", err);
+      this.setData({ deletingLoading: false });
+      wx.showToast({
+        title: (err && err.message) || "删除失败，请重试",
+        icon: "none",
+      });
+    }
+  },
+
+  /**
+   * 阻止弹窗蒙层穿透
+   */
+  preventTouchMove() {},
+  preventBubble() {},
 
   /**
    * 跳转搜索页
