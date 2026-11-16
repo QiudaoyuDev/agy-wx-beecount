@@ -7,6 +7,7 @@ const { callCloud } = require("../../utils/cloud");
 
 Page({
   data: {
+    appVersion: "1.0.0",
     user: null,
     currentLedger: null,
     stats: {

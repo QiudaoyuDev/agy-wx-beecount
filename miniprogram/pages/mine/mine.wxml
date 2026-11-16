@@ -115,16 +115,18 @@
           <text class="bee-cell-arrow">›</text>
         </view>
 
-        <!-- 关于悦记 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/about">
+        <!-- 关于悦记 (直接展示关于、版本与标语，移除子级菜单) -->
+        <view class="menu-item menu-item-static">
           <view class="menu-icon-box icon-about">
             <text class="menu-emoji">🐝</text>
           </view>
           <view class="menu-content">
-            <text class="menu-title">关于悦记</text>
-            <text class="menu-subtitle">版本 1.0.0 · 简洁温暖的家庭记账</text>
+            <view class="about-title-row">
+              <text class="menu-title">关于悦记</text>
+              <text class="about-version-tag">版本 {{appVersion}}</text>
+            </view>
+            <text class="menu-subtitle">简单温暖的家庭记账</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
         </view>
       </view>
     </view>
@@ -132,7 +134,7 @@
     <!-- 底部品牌标语 -->
     <view class="app-branding-footer">
       <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-      <text class="footer-slogan">悦记 · 简单·清晰·温暖</text>
+      <text class="footer-slogan">悦记 · 简单温暖的家庭记账</text>
     </view>
 
     <view class="bottom-padding safe-bottom"></view>

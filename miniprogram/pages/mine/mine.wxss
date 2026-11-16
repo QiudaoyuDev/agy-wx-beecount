@@ -210,6 +210,26 @@
   color: var(--text-primary);
 }
 
+.about-title-row {
+  display: flex;
+  align-items: center;
+}
+
+.about-version-tag {
+  margin-left: 14rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--energy-orange);
+  background-color: #FFF7E6;
+  padding: 2rpx 14rpx;
+  border-radius: var(--radius-full);
+  line-height: 1.4;
+}
+
+.menu-item-static {
+  cursor: default;
+}
+
 .menu-subtitle {
   font-size: 22rpx;
   color: var(--text-secondary);
