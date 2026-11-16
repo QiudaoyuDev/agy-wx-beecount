@@ -16,11 +16,11 @@
    ======================================================= */
 
 .custom-header {
-  background: linear-gradient(180deg, #F8C91C 0%, #F6C112 100%);
+  background-color: var(--honey-gold);
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 4rpx 16rpx rgba(248, 201, 28, 0.25);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
 }
 
 .nav-bar {
@@ -56,11 +56,14 @@
 .ledger-capsule {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   background-color: rgba(0, 0, 0, 0.08);
-  padding: 8rpx 18rpx;
+  height: 52rpx;
+  padding: 0 18rpx;
   border-radius: var(--radius-full);
   max-width: 220rpx;
-  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+  line-height: 1;
 }
 
 .ledger-name {
@@ -70,6 +73,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1;
 }
 
 .capsule-arrow {
@@ -77,6 +81,9 @@
   color: #1F1F1F;
   margin-left: 6rpx;
   opacity: 0.7;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
 }
 
 .header-right-tools {
@@ -87,18 +94,24 @@
 }
 
 .tool-btn {
-  width: 64rpx;
-  height: 64rpx;
+  width: 60rpx;
+  height: 60rpx;
   border-radius: var(--radius-full);
-  background-color: rgba(255, 255, 255, 0.35);
+  background-color: rgba(255, 255, 255, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.04);
+  line-height: 1;
+  box-sizing: border-box;
 }
 
 .tool-icon {
   font-size: 28rpx;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* 月份选择栏与快速总览 */
@@ -183,10 +196,10 @@
 }
 
 .summary-card {
-  background: linear-gradient(135deg, #FFFDF5 0%, #FFFFFF 100%);
+  background-color: #FFFFFF;
   border-radius: var(--radius-lg);
   padding: 32rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-sm);
   border: 1.5rpx solid rgba(248, 201, 28, 0.35);
   position: relative;
   overflow: hidden;
@@ -198,8 +211,8 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 8rpx;
-  background: linear-gradient(90deg, #F8C91C 0%, #EF6C00 100%);
+  height: 6rpx;
+  background-color: var(--honey-gold);
 }
 
 .summary-title-row {
@@ -309,7 +322,7 @@
 
 .progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #F8C91C 0%, #EF6C00 100%);
+  background-color: var(--honey-gold);
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
 }
@@ -360,12 +373,18 @@
   padding: 16rpx 40rpx;
   border-radius: var(--radius-full);
   box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-sizing: border-box;
 }
 
 .empty-action-btn .btn-text {
   font-size: 26rpx;
   font-weight: 600;
   color: #1F1F1F;
+  line-height: 1;
 }
 
 /* 日期分组 */
@@ -378,39 +397,51 @@
   align-items: center;
   justify-content: space-between;
   padding: 12rpx 8rpx 14rpx;
+  line-height: 1;
 }
 
 .day-header-left {
   display: flex;
   align-items: center;
   gap: 12rpx;
+  line-height: 1;
 }
 
 .day-date {
   font-size: 26rpx;
   font-weight: 600;
   color: var(--text-secondary);
+  line-height: 1;
 }
 
 .day-weekday {
   font-size: 24rpx;
   color: var(--text-muted);
+  line-height: 1;
 }
 
 .day-tag {
   font-size: 20rpx;
-  padding: 2rpx 10rpx;
+  height: 32rpx;
+  padding: 0 10rpx;
   background-color: rgba(248, 201, 28, 0.2);
   color: #8C6B00;
   border-radius: var(--radius-xs);
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-sizing: border-box;
 }
 
 .day-header-right {
   display: flex;
+  align-items: center;
   gap: 16rpx;
   font-size: 24rpx;
   color: var(--text-secondary);
+  line-height: 1;
 }
 
 .day-sub-exp {
@@ -458,13 +489,14 @@
 .swipe-delete-btn {
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #FF4D4F 0%, #F5222D 100%);
+  background-color: var(--expense-red);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: #FFFFFF;
-  box-shadow: inset 0 0 12rpx rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+  line-height: 1;
 }
 
 .delete-icon {
@@ -582,12 +614,14 @@
   width: 112rpx;
   height: 112rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #F8C91C 0%, #FFA000 100%);
+  background-color: var(--honey-gold);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 12rpx 32rpx rgba(248, 201, 28, 0.45);
+  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.4);
   transition: transform var(--transition-spring);
+  box-sizing: border-box;
+  line-height: 1;
 }
 
 .fab-btn:active {
@@ -599,7 +633,11 @@
   font-weight: 300;
   color: #1F1F1F;
   line-height: 1;
-  margin-top: -6rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
 }
 
 /* =======================================================
@@ -666,11 +704,12 @@
   width: 80rpx;
   height: 80rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #FFF1F0 0%, #FFCCC7 100%);
+  background-color: #FFF1F0;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 4rpx 12rpx rgba(245, 34, 45, 0.15);
+  line-height: 1;
 }
 
 .modal-badge-icon {
@@ -799,7 +838,10 @@
 .modal-btn {
   flex: 1;
   height: 84rpx;
-  line-height: 84rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 22rpx;
   font-size: 28rpx;
   font-weight: 600;
@@ -807,6 +849,7 @@
   padding: 0;
   margin: 0;
   border: none;
+  box-sizing: border-box;
 }
 
 .modal-btn::after {
@@ -819,9 +862,9 @@
 }
 
 .modal-btn-danger {
-  background: linear-gradient(135deg, #FF4D4F 0%, #D9363E 100%);
+  background-color: var(--expense-red);
   color: #FFFFFF;
-  box-shadow: 0 8rpx 20rpx rgba(245, 34, 45, 0.25);
+  box-shadow: 0 6rpx 16rpx rgba(245, 34, 45, 0.2);
 }
 
 .btn-hover {

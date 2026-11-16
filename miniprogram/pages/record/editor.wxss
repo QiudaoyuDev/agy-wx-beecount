@@ -14,11 +14,11 @@
    ======================================================= */
 
 .header-card {
-  background: linear-gradient(180deg, #F8C91C 0%, #F5BE0B 100%);
+  background: #F8C91C;
   padding: 16rpx 28rpx 28rpx;
   border-bottom-left-radius: 36rpx;
   border-bottom-right-radius: 36rpx;
-  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.25);
+  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.2);
   flex-shrink: 0;
   z-index: 10;
 }
@@ -40,12 +40,15 @@
 
 .segment-item {
   flex: 1;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 28rpx;
   font-weight: 500;
   color: #333333;
   padding: 12rpx 0;
   border-radius: 999rpx;
+  line-height: 1;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -494,14 +497,15 @@
   flex: 1;
   height: 72rpx;
   border-radius: 18rpx;
-  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  background: #F8C91C;
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
   font-size: 28rpx;
   font-weight: 700;
   color: #1F1F1F;
-  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.35);
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.3);
 }
 
 .btn-hover {
@@ -524,6 +528,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
+  text-align: center;
+  box-sizing: border-box;
   font-size: 40rpx;
   font-weight: 600;
   color: #1F1F1F;
@@ -546,11 +553,12 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  line-height: 1.1;
+  line-height: 1;
 }
 
 .key-sub-icon {
   font-size: 26rpx;
+  line-height: 1;
 }
 
 .key-sub-label {
@@ -558,6 +566,7 @@
   font-weight: 600;
   color: #595959;
   margin-top: 4rpx;
+  line-height: 1;
 }
 
 .key-btn-op {
@@ -582,15 +591,17 @@
 .delete-icon {
   font-size: 40rpx;
   color: #595959;
+  line-height: 1;
 }
 
 .key-btn-submit {
-  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  background: #F8C91C;
   color: #1F1F1F;
   font-size: 32rpx;
   font-weight: 700;
   border-color: #F8C91C;
-  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.3);
+  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.25);
+  line-height: 1;
 }
 
 .key-submit-hover {

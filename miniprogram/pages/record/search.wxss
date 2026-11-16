@@ -86,6 +86,10 @@
   font-weight: 500;
   color: #595959;
   border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   transition: all 0.2s ease;
 }
 
@@ -360,7 +364,11 @@
   font-size: 28rpx;
   font-weight: 600;
   border-radius: 999rpx;
-  padding: 12rpx 48rpx;
+  padding: 14rpx 48rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .loading-state {
@@ -482,4 +490,5 @@
   font-size: 30rpx;
   font-weight: 600;
   color: #595959;
+  line-height: 1;
 }

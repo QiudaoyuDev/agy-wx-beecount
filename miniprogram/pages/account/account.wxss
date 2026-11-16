@@ -38,26 +38,18 @@
   color: var(--text-secondary);
 }
 
-/* 净资产汇总黄金卡片 */
+/* 净资产汇总黄金卡片 (BeeCount 4.0 纯色规范) */
 .net-worth-card {
   position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #FFDF40 0%, #F8C91C 40%, #E8A800 100%);
+  background: var(--honey-gold);
   border-radius: var(--radius-md);
   padding: 36rpx 32rpx 32rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 10rpx 26rpx rgba(248, 201, 28, 0.4);
+  border: 2rpx solid #E5B814;
 }
 
 .card-bg-decoration {
-  position: absolute;
-  right: -20rpx;
-  top: -20rpx;
-  width: 180rpx;
-  height: 180rpx;
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  pointer-events: none;
+  display: none;
 }
 
 .net-worth-header {
@@ -72,14 +64,16 @@
   font-weight: 600;
   color: #593E00;
   letter-spacing: 0.5rpx;
+  line-height: 1;
 }
 
 .net-worth-badge {
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.45);
-  padding: 4rpx 14rpx;
+  background: rgba(255, 255, 255, 0.6);
+  padding: 6rpx 14rpx;
   border-radius: 20rpx;
+  line-height: 1;
 }
 
 .badge-dot {
@@ -88,12 +82,14 @@
   background: #52C41A;
   border-radius: 50%;
   margin-right: 8rpx;
+  flex-shrink: 0;
 }
 
 .badge-text {
   font-size: 20rpx;
   font-weight: 600;
   color: #593E00;
+  line-height: 1;
 }
 
 .net-worth-main {
@@ -107,6 +103,7 @@
   font-weight: 700;
   color: #261B00;
   margin-right: 6rpx;
+  line-height: 1;
 }
 
 .net-worth-amount {
@@ -115,16 +112,16 @@
   color: #261B00;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   letter-spacing: -1rpx;
+  line-height: 1;
 }
 
 .net-worth-stats-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.05);
   border-radius: var(--radius-sm);
   padding: 18rpx 24rpx;
-  backdrop-filter: blur(8px);
 }
 
 .stat-col {
@@ -142,13 +139,15 @@
   display: block;
   font-size: 22rpx;
   color: #664700;
-  margin-bottom: 4rpx;
+  margin-bottom: 6rpx;
+  line-height: 1;
 }
 
 .stat-val {
   font-size: 30rpx;
   font-weight: 700;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1;
 }
 
 .text-income {
@@ -202,21 +201,25 @@
 .add-account-link {
   display: flex;
   align-items: center;
+  justify-content: center;
   background: var(--honey-gold-light);
-  padding: 6rpx 18rpx;
+  padding: 8rpx 20rpx;
   border-radius: 20rpx;
+  line-height: 1;
 }
 
 .add-icon {
   font-size: 26rpx;
   color: #8C5300;
   margin-right: 4rpx;
+  line-height: 1;
 }
 
 .add-label {
   font-size: 24rpx;
   font-weight: 600;
   color: #8C5300;
+  line-height: 1;
 }
 
 /* 账户列表项 */
@@ -248,15 +251,20 @@
   justify-content: center;
   margin-right: 20rpx;
   flex-shrink: 0;
+  line-height: 1;
 }
 
 .account-emoji {
   font-size: 38rpx;
+  line-height: 1;
 }
 
 .account-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .account-name {
@@ -264,22 +272,25 @@
   font-size: 28rpx;
   font-weight: 600;
   color: var(--text-primary);
-  margin-bottom: 4rpx;
+  margin-bottom: 6rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;
 }
 
 .account-type-tag {
   display: inline-block;
   font-size: 22rpx;
   color: var(--text-secondary);
+  line-height: 1;
 }
 
 .account-balance-wrap {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   margin-left: 16rpx;
+  line-height: 1;
 }
 
 .balance-symbol {
@@ -287,6 +298,7 @@
   font-weight: 600;
   color: var(--text-primary);
   margin-right: 2rpx;
+  line-height: 1;
 }
 
 .balance-num {
@@ -294,16 +306,19 @@
   font-weight: 700;
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1;
 }
 
 .item-edit-btn {
-  padding: 8rpx 14rpx;
+  width: 48rpx;
+  height: 48rpx;
   margin-left: 14rpx;
   background: #F5F7FA;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
   transition: all var(--transition-fast);
 }
 
@@ -314,10 +329,15 @@
 
 .item-edit-btn .edit-icon {
   font-size: 24rpx;
+  line-height: 1;
 }
 
 .item-arrow {
   font-size: 32rpx;
+  color: var(--text-muted);
+  margin-left: 8rpx;
+  line-height: 1;
+}
   color: var(--text-muted);
   margin-left: 12rpx;
 }
@@ -528,9 +548,12 @@
   font-size: 28rpx;
   font-weight: 600;
   height: 84rpx;
-  line-height: 84rpx;
   padding: 0 36rpx;
   border-radius: 42rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .btn-confirm {
@@ -538,9 +561,12 @@
   background: var(--honey-gold);
   color: #1F1F1F;
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 700;
   height: 84rpx;
-  line-height: 84rpx;
   border-radius: 42rpx;
-  box-shadow: 0 8rpx 20rpx rgba(248, 201, 28, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 }

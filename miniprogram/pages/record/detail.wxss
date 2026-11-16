@@ -362,13 +362,14 @@
 .action-btn-primary {
   flex: 2;
   height: 88rpx;
-  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  background: #F8C91C;
   border-radius: 24rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
   gap: 12rpx;
-  box-shadow: 0 6rpx 16rpx rgba(248, 201, 28, 0.4);
+  box-shadow: 0 6rpx 16rpx rgba(248, 201, 28, 0.3);
   transition: all 0.15s ease;
 }
 
@@ -513,7 +514,7 @@
   width: 80rpx;
   height: 80rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #FFF1F0 0%, #FFCCC7 100%);
+  background: #FFF1F0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -663,11 +664,13 @@
 .modal-btn-cancel {
   background: #F2F3F5;
   color: #4E5969;
+  line-height: 1;
 }
 
 .modal-btn-danger {
-  background: linear-gradient(135deg, #FF4D4F 0%, #D9363E 100%);
+  background: #FF4D4F;
   color: #FFFFFF;
+  line-height: 1;
   box-shadow: 0 8rpx 20rpx rgba(245, 34, 45, 0.25);
 }
 

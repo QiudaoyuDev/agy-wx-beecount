@@ -128,7 +128,10 @@
   color: var(--text-muted);
   transition: transform var(--transition-fast);
   transform: rotate(0deg);
-  margin-top: 4rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .arrow-icon.rotated {
@@ -221,9 +224,12 @@
   font-weight: 700;
   padding: 0 28rpx;
   height: 64rpx;
-  line-height: 64rpx;
   border-radius: 32rpx;
-  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  border: none;
 }
 
 /* 动画 */

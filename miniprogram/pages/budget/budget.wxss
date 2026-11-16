@@ -76,23 +76,24 @@
 }
 
 .add-budget-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   background: var(--honey-gold);
   color: #1F1F1F;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   padding: 0 48rpx;
   height: 84rpx;
-  line-height: 84rpx;
+  line-height: 1;
   border-radius: 42rpx;
-  box-shadow: 0 8rpx 20rpx rgba(248, 201, 28, 0.35);
+  border: none;
 }
 
 .btn-icon {
   margin-right: 8rpx;
-  font-size: 34rpx;
+  font-size: 32rpx;
+  line-height: 1;
 }
 
 .editor-tip {
@@ -169,15 +170,15 @@
 }
 
 .progress-normal {
-  background: linear-gradient(90deg, #F8C91C 0%, #52C41A 100%);
+  background: var(--income-green);
 }
 
 .progress-warning {
-  background: linear-gradient(90deg, #F8C91C 0%, #FA8C16 100%);
+  background: var(--energy-orange);
 }
 
 .progress-danger {
-  background: linear-gradient(90deg, #FA8C16 0%, #F5222D 100%);
+  background: var(--expense-red);
 }
 
 .progress-meta {
@@ -682,22 +683,28 @@
 .btn-delete {
   background: #FFF1F0;
   color: #F5222D;
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 600;
-  height: 90rpx;
-  line-height: 90rpx;
+  height: 84rpx;
   padding: 0 40rpx;
-  border-radius: 45rpx;
+  border-radius: 42rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .btn-confirm {
   flex: 1;
   background: var(--honey-gold);
   color: #1F1F1F;
-  font-size: 30rpx;
-  font-weight: 600;
-  height: 90rpx;
-  line-height: 90rpx;
-  border-radius: 45rpx;
-  box-shadow: 0 8rpx 20rpx rgba(248, 201, 28, 0.35);
+  font-size: 28rpx;
+  font-weight: 700;
+  height: 84rpx;
+  border-radius: 42rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 }

@@ -115,7 +115,7 @@
 /* 海报头部 */
 .poster-header {
   padding: 32rpx 32rpx 24rpx;
-  background: linear-gradient(180deg, rgba(248, 201, 28, 0.12) 0%, rgba(255, 255, 255, 0) 100%);
+  background: #FFF8E1;
 }
 
 .brand-row {
@@ -607,18 +607,20 @@
   font-size: 26rpx;
   font-weight: 600;
   color: #333333;
+  line-height: 1;
 }
 
 .action-btn-save {
   flex: 1.4;
-  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
-  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.4);
+  background: #F8C91C;
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.3);
 }
 
 .action-btn-save .btn-text {
   font-size: 26rpx;
   font-weight: 700;
   color: #1F1F1F;
+  line-height: 1;
 }
 
 .action-btn-share {
@@ -631,8 +633,10 @@
   font-size: 26rpx;
   font-weight: 600;
   color: #1890FF;
+  line-height: 1;
 }
 
 .btn-icon {
   font-size: 28rpx;
+  line-height: 1;
 }

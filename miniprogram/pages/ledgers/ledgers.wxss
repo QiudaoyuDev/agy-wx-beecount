@@ -42,10 +42,11 @@
 .btn-create-ledger {
   display: flex;
   align-items: center;
-  background: linear-gradient(135deg, #F8C91C 0%, #FFA000 100%);
+  justify-content: center;
+  background: var(--honey-gold);
   padding: 14rpx 28rpx;
   border-radius: var(--radius-full);
-  box-shadow: 0 6rpx 16rpx rgba(248, 201, 28, 0.35);
+  line-height: 1;
 }
 
 .btn-create-icon {
@@ -60,6 +61,7 @@
   font-size: 26rpx;
   font-weight: 700;
   color: #1F1F1F;
+  line-height: 1;
 }
 
 /* =======================================================
@@ -114,8 +116,7 @@
 
 .ledger-card.active-card {
   border-color: rgba(248, 201, 28, 0.8);
-  background: linear-gradient(135deg, #FFFDF6 0%, #FFFFFF 100%);
-  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.18);
+  background: #FFFDF5;
 }
 
 .card-header-row {
@@ -242,25 +243,35 @@
 }
 
 .btn-switch-active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background-color: var(--surface-alt);
   padding: 10rpx 20rpx;
   border-radius: var(--radius-full);
+  line-height: 1;
 }
 
 .switch-text {
   font-size: 24rpx;
   font-weight: 600;
   color: var(--energy-orange);
+  line-height: 1;
 }
 
 .current-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 10rpx 16rpx;
+  line-height: 1;
 }
 
 .current-text {
   font-size: 24rpx;
   font-weight: 700;
   color: #D48806;
+  line-height: 1;
 }
 
 /* =======================================================
@@ -411,23 +422,28 @@
 
 .btn-cancel {
   flex: 1;
-  height: 88rpx;
-  line-height: 88rpx;
+  height: 84rpx;
   background-color: var(--surface-alt);
   color: var(--text-secondary);
   font-size: 28rpx;
   font-weight: 600;
   border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .btn-submit {
   flex: 2;
-  height: 88rpx;
-  line-height: 88rpx;
-  background: linear-gradient(135deg, #F8C91C 0%, #FFA000 100%);
+  height: 84rpx;
+  background: var(--honey-gold);
   color: #1F1F1F;
   font-size: 28rpx;
   font-weight: 700;
   border-radius: var(--radius-full);
-  box-shadow: 0 6rpx 18rpx rgba(248, 201, 28, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }

@@ -188,10 +188,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding-top: 10rpx;
+  justify-content: center;
   position: relative;
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .day-cell-hover {
@@ -207,12 +207,14 @@
   align-items: center;
   justify-content: center;
   position: relative;
+  line-height: 1;
 }
 
 .day-number {
   font-size: 28rpx;
   font-weight: 600;
   color: #1F1F1F;
+  line-height: 1;
 }
 
 .today-dot {
@@ -471,11 +473,12 @@
   width: 104rpx;
   height: 104rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  background: #F8C91C;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.45);
+  line-height: 1;
+  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.4);
   z-index: 100;
   transition: transform 0.15s ease;
 }
@@ -485,9 +488,11 @@
 }
 
 .fab-icon {
-  font-size: 60rpx;
+  font-size: 56rpx;
   font-weight: 300;
   color: #1F1F1F;
   line-height: 1;
-  margin-top: -6rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
