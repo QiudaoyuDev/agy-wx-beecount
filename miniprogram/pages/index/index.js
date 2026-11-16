@@ -1,5 +1,5 @@
 /**
- * 蜜蜂记账 - 明细首页 (pages/index/index.js)
+ * 悦记 - 明细首页 (pages/index/index.js)
  * 1:1 对齐 Flutter BeeCount 首页交互、色彩与视觉规范
  * 支持单条流水直接跳转详情页 + 右滑/左滑快捷删除
  */

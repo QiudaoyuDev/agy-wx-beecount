@@ -1,14 +1,14 @@
-<!-- 蜜蜂记账 - 明细首页 (pages/index/index.wxml) -->
+<!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
 <view class="page-container">
 
   <!-- 1. 自定义沉浸式头部 (对齐 BeeCount Flutter PrimaryHeader) -->
   <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
     <!-- 顶部状态栏及标题栏 -->
     <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
-      <!-- 左侧：蜜蜂图标 + 标题 + 账本切换胶囊 -->
+      <!-- 左侧：应用图标 + 标题 + 账本切换胶囊 -->
       <view class="header-left">
         <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="app-title">蜜蜂记账</text>
+        <text class="app-title">悦记</text>
         <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
           <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
           <text class="capsule-arrow">▾</text>
@@ -192,7 +192,7 @@
         </block>
 
         <view class="list-bottom-tips">
-          <text>— 蜜蜂记账 · 每一笔都清晰 —</text>
+          <text>— 悦记 · 每一笔都清晰 —</text>
         </view>
       </view>
     </view>

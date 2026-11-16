@@ -125,7 +125,7 @@ App({
       const fallbackData = {
         openid: "",
         isOffline: true,
-        user: { nickName: "记账小蜜蜂", userNo: "0001" },
+        user: { nickName: "悦记用户", userNo: "0001" },
         currentLedger: { name: "日常账本", _id: "" },
         stats: { recordCount: 0, ledgerCount: 1 },
       };
