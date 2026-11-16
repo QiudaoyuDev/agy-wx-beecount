@@ -1,0 +1,184 @@
+<!-- miniprogram/pages/record/detail.wxml -->
+<view class="detail-page safe-bottom">
+  <!-- 加载状态 -->
+  <view class="loading-state" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在加载账单详情...</text>
+  </view>
+
+  <block wx:elif="{{record}}">
+    <scroll-view scroll-y class="detail-scroll" enable-passive>
+      <!-- 顶部大额金额 Hero 卡片 -->
+      <view class="hero-amount-card">
+        <!-- 分类圆形图标 -->
+        <view class="hero-icon-box" style="background-color: {{record.categoryColor || '#F8C91C'}}">
+          <text class="hero-emoji">{{record.categoryEmoji || '🔖'}}</text>
+        </view>
+
+        <!-- 分类名称与类型标签 -->
+        <view class="hero-meta-row">
+          <text class="hero-category-title">{{record.categoryName || '其他'}}</text>
+          <view class="hero-type-tag {{record.type === 'income' ? 'tag-income' : (record.isTransfer ? 'tag-transfer' : 'tag-expense')}}">
+            {{record.type === 'income' ? '收入' : (record.isTransfer ? '转账' : '支出')}}
+          </view>
+        </view>
+
+        <!-- 大字号金额展示 -->
+        <view class="hero-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
+          <text class="amount-sign">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}¥</text>
+          <text class="amount-digits">{{record.amountFormatted}}</text>
+        </view>
+
+        <!-- 账户简要胶囊 -->
+        <view class="hero-account-capsule">
+          <text class="capsule-icon">{{record.accountEmoji || '💳'}}</text>
+          <text class="capsule-name">{{record.account || '默认账户'}}</text>
+        </view>
+      </view>
+
+      <!-- 核心详情信息卡片 -->
+      <view class="info-card bee-card">
+        <!-- 账本归属 -->
+        <view class="info-row">
+          <view class="row-label">
+            <text class="row-icon">📒</text>
+            <text class="label-text">账本归属</text>
+          </view>
+          <view class="row-val">
+            <text class="val-text bold">{{ledgerName || '日常账本'}}</text>
+          </view>
+        </view>
+
+        <view class="row-divider"></view>
+
+        <!-- 支付/收款账户 -->
+        <view class="info-row">
+          <view class="row-label">
+            <text class="row-icon">💳</text>
+            <text class="label-text">资产账户</text>
+          </view>
+          <view class="row-val">
+            <text class="val-text">{{record.account || '微信钱包'}}</text>
+          </view>
+        </view>
+
+        <view class="row-divider"></view>
+
+        <!-- 记录日期与时间 -->
+        <view class="info-row">
+          <view class="row-label">
+            <text class="row-icon">📅</text>
+            <text class="label-text">记账时间</text>
+          </view>
+          <view class="row-val">
+            <text class="val-text font-tabular">{{record.fullDateTimeStr}}</text>
+          </view>
+        </view>
+
+        <view class="row-divider"></view>
+
+        <!-- 记账成员 -->
+        <view class="info-row">
+          <view class="row-label">
+            <text class="row-icon">👤</text>
+            <text class="label-text">记账成员</text>
+          </view>
+          <view class="row-val member-val">
+            <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill"></image>
+            <text class="val-text">{{record.memberName || '我'}}</text>
+          </view>
+        </view>
+
+        <view class="row-divider"></view>
+
+        <!-- 备注文字 -->
+        <view class="info-row note-row">
+          <view class="row-label">
+            <text class="row-icon">✍️</text>
+            <text class="label-text">备注说明</text>
+          </view>
+          <view class="row-val note-val">
+            <text class="val-text {{record.note ? '' : 'text-muted'}}">{{record.note || '无备注'}}</text>
+          </view>
+        </view>
+
+        <!-- 标签 Tags (若有) -->
+        <block wx:if="{{record.tags && record.tags.length > 0}}">
+          <view class="row-divider"></view>
+          <view class="info-row tags-row">
+            <view class="row-label">
+              <text class="row-icon">🏷️</text>
+              <text class="label-text">标签分类</text>
+            </view>
+            <view class="row-val tags-val">
+              <view class="tag-chip" wx:for="{{record.tags}}" wx:key="*this">{{item}}</view>
+            </view>
+          </view>
+        </block>
+
+        <!-- 票据凭证图片 -->
+        <view class="row-divider"></view>
+        <view class="receipt-section">
+          <view class="receipt-header">
+            <view class="row-label">
+              <text class="row-icon">📷</text>
+              <text class="label-text">票据凭证</text>
+            </view>
+            <text class="receipt-count-tip" wx:if="{{record.attachmentUrl}}">1 张凭证图片</text>
+          </view>
+
+          <view class="receipt-preview-box" wx:if="{{record.attachmentUrl}}">
+            <image
+              class="receipt-image"
+              src="{{record.attachmentUrl}}"
+              mode="aspectFill"
+              bindtap="previewReceipt"
+            ></image>
+            <view class="receipt-zoom-hint" bindtap="previewReceipt">
+              <text class="zoom-icon">🔍</text>
+              <text class="zoom-text">点击全屏查看凭证</text>
+            </view>
+          </view>
+
+          <view class="no-receipt-box" wx:else>
+            <text class="no-receipt-text">本笔账单未附带票据凭证</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="scroll-bottom-spacer"></view>
+    </scroll-view>
+
+    <!-- 底部固定操作栏 -->
+    <view class="detail-action-bar">
+      <!-- 删除按钮 -->
+      <view
+        class="action-btn-danger"
+        bindtap="onDeleteTap"
+        hover-class="btn-danger-hover"
+        wx:if="{{record.canDelete !== false}}"
+      >
+        <text class="action-btn-icon">🗑️</text>
+        <text class="action-btn-text">删除账单</text>
+      </view>
+
+      <!-- 编辑按钮 -->
+      <view
+        class="action-btn-primary"
+        bindtap="onEditTap"
+        hover-class="btn-primary-hover"
+        wx:if="{{record.canEdit !== false}}"
+      >
+        <text class="action-btn-icon">✏️</text>
+        <text class="action-btn-text">编辑修改</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 错误或记录不存在状态 -->
+  <view class="empty-state" wx:else>
+    <text class="empty-icon">📂</text>
+    <text class="empty-title">账单不存在或已被删除</text>
+    <button class="empty-back-btn" bindtap="goBack">返回上一页</button>
+  </view>
+</view>

@@ -1,6 +1,7 @@
 /**
- * 悦记 - 明细首页 (pages/index/index.js)
+ * 蜜蜂记账 - 明细首页 (pages/index/index.js)
  * 1:1 对齐 Flutter BeeCount 首页交互、色彩与视觉规范
+ * 支持单条流水直接跳转详情页 + 右滑/左滑快捷删除
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -36,6 +37,10 @@ Page({
     // 按日期分组的流水
     groupedRecords: [],
     hasRecords: false,
+
+    // 滑动快捷删除状态
+    openedRecordId: "",
+    swipeDirection: "", // "right" | "left"
   },
 
   onLoad() {
@@ -46,18 +51,8 @@ Page({
     const savedHideAmounts = wx.getStorageSync("beecount_hide_amounts") || false;
     this.setData({ hideAmounts: !!savedHideAmounts });
 
-    // 超时兜底防死锁：若 3 秒内未完成数据同步，强制关闭加载动画
-    this.loadingTimer = setTimeout(() => {
-      if (this.data.loading) {
-        this.setData({ loading: false });
-      }
-    }, 3000);
-
     // 等待登录与小家账本初始化完毕
     app.whenLoginReady((loginData) => {
-      if (this.loadingTimer) {
-        clearTimeout(this.loadingTimer);
-      }
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
@@ -131,6 +126,8 @@ Page({
       displayYear: `${year}年`,
       displayMonth: `${month}月`,
       loading: true,
+      openedRecordId: "",
+      swipeDirection: "",
     });
     this.loadDashboardData();
   },
@@ -164,20 +161,6 @@ Page({
     try {
       const { selectedMonth, currentLedger } = this.data;
       const ledgerId = currentLedger ? currentLedger._id : undefined;
-
-      if (!ledgerId) {
-        this.setData({
-          loading: false,
-          refreshing: false,
-          hasRecords: false,
-          groupedRecords: [],
-          monthExpense: "0.00",
-          monthIncome: "0.00",
-          balance: "0.00",
-          dailyAverage: "0.00",
-        });
-        return;
-      }
 
       // 计算所选月份的日期边界 [start, end)
       const [yearStr, monthStr] = selectedMonth.split("-");
@@ -387,42 +370,137 @@ Page({
   },
 
   /**
-   * 单击流水项操作（查看/编辑/删除）
+   * 手势触摸开始
+   */
+  onTouchStart(e) {
+    const touch = e.touches[0];
+    const id = e.currentTarget.dataset.id;
+
+    // 若此前已有展开项且不是当前项，自动收起
+    if (this.data.openedRecordId && this.data.openedRecordId !== id) {
+      this.setData({ openedRecordId: "", swipeDirection: "" });
+    }
+
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
+    this.touchCurrentId = id;
+    this.touchStartTime = Date.now();
+  },
+
+  /**
+   * 手势触摸移动
+   */
+  onTouchMove(e) {
+    // 微信小程序中可静默监听，坐标计算在 touchend 中做判定
+  },
+
+  /**
+   * 手势触摸结束
+   */
+  onTouchEnd(e) {
+    if (!this.touchStartX || !this.touchStartY) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - this.touchStartX;
+    const deltaY = touch.clientY - this.touchStartY;
+    const id = e.currentTarget.dataset.id;
+    const deltaTime = Date.now() - (this.touchStartTime || 0);
+
+    this.touchStartX = 0;
+    this.touchStartY = 0;
+
+    // 如果垂直滑动过大，忽略横滑
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.5) {
+      return;
+    }
+
+    // 滑动触发阈值 (横向位移大于 35px)
+    if (Math.abs(deltaX) > 35) {
+      if (deltaX > 35) {
+        // 向右滑动 (右滑快捷删除)
+        this.setData({
+          openedRecordId: id,
+          swipeDirection: "right",
+        });
+        wx.vibrateShort && wx.vibrateShort({ type: "light" });
+      } else if (deltaX < -35) {
+        // 向左滑动 (滑出右侧删除)
+        this.setData({
+          openedRecordId: id,
+          swipeDirection: "left",
+        });
+        wx.vibrateShort && wx.vibrateShort({ type: "light" });
+      }
+    } else if (deltaTime < 250 && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
+      // 轻点触发：若当前项已展开，则收起
+      if (this.data.openedRecordId === id) {
+        this.setData({ openedRecordId: "", swipeDirection: "" });
+      }
+    }
+  },
+
+  /**
+   * 点击页面空白区域时自动收起已展开的删除项
+   */
+  onPageTap() {
+    if (this.data.openedRecordId) {
+      this.setData({ openedRecordId: "", swipeDirection: "" });
+    }
+  },
+
+  /**
+   * 单击流水项：直接跳转至明细详情页
+   * 若当前已有展开的删除项，则优先收起展开项
    */
   onRecordTap(e) {
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
-    wx.showActionSheet({
-      itemList: ["编辑记录", "删除记录"],
-      itemColor: "#1F1F1F",
-      success: (res) => {
-        if (res.tapIndex === 0) {
-          // 编辑
-          wx.navigateTo({
-            url: `/pages/record/editor?id=${item.id}&ledgerId=${item.ledgerId}`,
-          });
-        } else if (res.tapIndex === 1) {
-          // 删除确认
-          wx.showModal({
-            title: "删除确认",
-            content: `确定要删除这笔 ${item.categoryName} (${item.formattedAmount}元) 的记账吗？`,
-            confirmColor: "#F5222D",
-            confirmText: "删除",
-            success: async (mRes) => {
-              if (mRes.confirm) {
-                try {
-                  wx.showLoading({ title: "正在删除...", mask: true });
-                  await callCloud("record/delete", { recordId: item.id });
-                  wx.hideLoading();
-                  wx.showToast({ title: "已删除", icon: "success" });
-                  this.loadDashboardData(false);
-                } catch (err) {
-                  wx.hideLoading();
-                }
-              }
-            },
-          });
+    // 若当前项处于滑开状态，点击收起而不跳转
+    if (this.data.openedRecordId === item.id) {
+      this.setData({ openedRecordId: "", swipeDirection: "" });
+      return;
+    }
+    // 若其他项处于滑开状态，点击任意项先收起
+    if (this.data.openedRecordId) {
+      this.setData({ openedRecordId: "", swipeDirection: "" });
+      return;
+    }
+
+    // 直接跳转至明细详情页
+    wx.navigateTo({
+      url: `/pages/record/detail?id=${item.id}&ledgerId=${item.ledgerId || ""}`,
+    });
+  },
+
+  /**
+   * 滑动快捷删除操作（带二次确认与即时收支看板刷新）
+   */
+  onDeleteRecord(e) {
+    const item = e.currentTarget.dataset.item;
+    if (!item) return;
+
+    wx.showModal({
+      title: "删除确认",
+      content: `确定要删除这笔「${item.categoryName}」(${item.formattedAmount}元) 的记账吗？`,
+      confirmColor: "#F5222D",
+      confirmText: "删除",
+      success: async (mRes) => {
+        if (mRes.confirm) {
+          try {
+            wx.showLoading({ title: "正在删除...", mask: true });
+            await callCloud("record/delete", { recordId: item.id });
+            
+            // 收起滑开状态
+            this.setData({ openedRecordId: "", swipeDirection: "" });
+
+            wx.hideLoading();
+            wx.showToast({ title: "已删除", icon: "success" });
+
+            // 重新刷新月度收支与流水
+            await this.loadDashboardData(false);
+          } catch (err) {
+            wx.hideLoading();
+          }
         }
       },
     });

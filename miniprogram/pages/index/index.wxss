@@ -428,16 +428,87 @@
   overflow: hidden;
 }
 
+/* =======================================================
+   滑动快捷删除与单元格结构 (Swipe to Delete)
+   ======================================================= */
+
+.swipe-cell-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1rpx solid #F5F5F5;
+}
+
+.swipe-cell-wrapper:last-child {
+  border-bottom: none;
+}
+
+/* 右滑露出的左侧快捷删除操作项 */
+.swipe-actions-left {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 160rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+/* 左滑露出的右侧快捷删除操作项 */
+.swipe-actions-right {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 160rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.swipe-delete-btn {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #FF4D4F 0%, #F5222D 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  box-shadow: inset 0 0 12rpx rgba(0, 0, 0, 0.1);
+}
+
+.delete-icon {
+  font-size: 32rpx;
+}
+
+.delete-text {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-top: 4rpx;
+}
+
+/* 上层记录主体项（带平滑位移过渡） */
 .record-row {
+  position: relative;
+  z-index: 2;
+  background-color: var(--surface);
   display: flex;
   align-items: center;
   padding: 24rpx;
-  border-bottom: 1rpx solid #F5F5F5;
-  transition: background-color var(--transition-fast);
+  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform;
 }
 
-.record-row:last-child {
-  border-bottom: none;
+.record-row.swiped-right {
+  transform: translateX(160rpx);
+}
+
+.record-row.swiped-left {
+  transform: translateX(-160rpx);
 }
 
 .category-icon-box {

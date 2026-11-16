@@ -343,6 +343,17 @@ Page({
   },
 
   /**
+   * 查看账单详情
+   */
+  viewActiveDetail() {
+    const record = this.data.activeRecord;
+    this.closeActionSheet();
+    wx.navigateTo({
+      url: `/pages/record/detail?id=${record.id}&ledgerId=${this.data.ledgerId}`,
+    });
+  },
+
+  /**
    * 前往编辑
    */
   editActiveRecord() {

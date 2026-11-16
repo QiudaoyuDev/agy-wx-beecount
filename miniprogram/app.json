@@ -6,6 +6,7 @@
     "pages/mine/mine",
     "pages/record/editor",
     "pages/record/search",
+    "pages/record/detail",
     "pages/budget/budget",
     "pages/category/category",
     "pages/account/account",

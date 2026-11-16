@@ -181,6 +181,10 @@
         </text>
       </view>
       <view class="sheet-actions">
+        <view class="sheet-action-btn detail-action" bindtap="viewActiveDetail">
+          <text class="action-btn-icon">📄</text>
+          <text class="action-btn-text">查看账单详情</text>
+        </view>
         <view class="sheet-action-btn edit-action" bindtap="editActiveRecord">
           <text class="action-btn-icon">✏️</text>
           <text class="action-btn-text">编辑此笔账单</text>

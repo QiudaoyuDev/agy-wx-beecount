@@ -1,4 +1,4 @@
-<!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
+<!-- 蜜蜂记账 - 明细首页 (pages/index/index.wxml) -->
 <view class="page-container">
 
   <!-- 1. 自定义沉浸式头部 (对齐 BeeCount Flutter PrimaryHeader) -->
@@ -8,7 +8,7 @@
       <!-- 左侧：蜜蜂图标 + 标题 + 账本切换胶囊 -->
       <view class="header-left">
         <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="app-title">悦记</text>
+        <text class="app-title">蜜蜂记账</text>
         <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
           <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
           <text class="capsule-arrow">▾</text>
@@ -60,7 +60,7 @@
   </view>
 
   <!-- 页面主体滚动内容 -->
-  <scroll-view class="main-content" scroll-y enable-passive>
+  <scroll-view class="main-content" scroll-y enable-passive bindtap="onPageTap">
     
     <!-- 2. 蜂蜜金月度总览大卡片 (Honey Gold Summary Card) -->
     <view class="summary-card-wrapper fade-in">
@@ -142,29 +142,56 @@
               </view>
             </view>
 
-            <!-- 每一笔流水项 -->
+            <!-- 每一笔流水项 (支持手势右滑/左滑快捷删除与点击查看详情) -->
             <view class="records-card">
               <block wx:for="{{item.items}}" wx:for-item="record" wx:key="id">
-                <view class="record-row" hover-class="touch-active" bindtap="onRecordTap" data-item="{{record}}">
-                  <!-- 分类图标徽章 -->
-                  <view class="category-icon-box" style="background-color: {{record.color}}18; border-color: {{record.color}}40;">
-                    <text class="category-emoji">{{record.emoji}}</text>
-                  </view>
-
-                  <!-- 记录中间信息 -->
-                  <view class="record-center">
-                    <view class="record-title-row">
-                      <text class="category-name">{{record.categoryName}}</text>
-                      <text class="account-pill">{{record.displayAccount}}</text>
+                <view class="swipe-cell-wrapper">
+                  <!-- 右滑露出的左侧删除操作按钮 -->
+                  <view class="swipe-actions-left" wx:if="{{record.id === openedRecordId && swipeDirection === 'right'}}">
+                    <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active">
+                      <text class="delete-icon">🗑️</text>
+                      <text class="delete-text">删除</text>
                     </view>
-                    <text class="record-note" wx:if="{{record.note}}">{{record.note}}</text>
                   </view>
 
-                  <!-- 右侧金额显示 -->
-                  <view class="record-right">
-                    <text class="record-amount amount-font {{record.isExpense ? 'amount-expense' : 'amount-income'}}">
-                      {{hideAmounts ? '****' : record.formattedAmount}}
-                    </text>
+                  <!-- 左滑露出的右侧删除操作按钮 -->
+                  <view class="swipe-actions-right" wx:if="{{record.id === openedRecordId && swipeDirection === 'left'}}">
+                    <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active">
+                      <text class="delete-icon">🗑️</text>
+                      <text class="delete-text">删除</text>
+                    </view>
+                  </view>
+
+                  <!-- 主体记录卡片内容 -->
+                  <view class="record-row {{record.id === openedRecordId ? (swipeDirection === 'right' ? 'swiped-right' : 'swiped-left') : ''}}"
+                        bindtouchstart="onTouchStart"
+                        bindtouchmove="onTouchMove"
+                        bindtouchend="onTouchEnd"
+                        bindtouchcancel="onTouchEnd"
+                        data-id="{{record.id}}"
+                        data-item="{{record}}"
+                        catchtap="onRecordTap"
+                        hover-class="touch-active">
+                    <!-- 分类图标徽章 -->
+                    <view class="category-icon-box" style="background-color: {{record.color}}18; border-color: {{record.color}}40;">
+                      <text class="category-emoji">{{record.emoji}}</text>
+                    </view>
+
+                    <!-- 记录中间信息 -->
+                    <view class="record-center">
+                      <view class="record-title-row">
+                        <text class="category-name">{{record.categoryName}}</text>
+                        <text class="account-pill">{{record.displayAccount}}</text>
+                      </view>
+                      <text class="record-note" wx:if="{{record.note}}">{{record.note}}</text>
+                    </view>
+
+                    <!-- 右侧金额显示 -->
+                    <view class="record-right">
+                      <text class="record-amount amount-font {{record.isExpense ? 'amount-expense' : 'amount-income'}}">
+                        {{hideAmounts ? '****' : record.formattedAmount}}
+                      </text>
+                    </view>
                   </view>
                 </view>
               </block>
@@ -173,7 +200,7 @@
         </block>
 
         <view class="list-bottom-tips">
-          <text>— 悦记 · 每一笔都清晰 —</text>
+          <text>— 蜜蜂记账 · 每一笔都清晰 —</text>
         </view>
       </view>
     </view>
