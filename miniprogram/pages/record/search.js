@@ -211,8 +211,8 @@ Page({
       return {
         ...item,
         id: item._id || item.id,
-        categoryEmoji: meta.emoji,
-        categoryColor: meta.color,
+        iconPath: meta.iconPath || '/icons/category/category-other.svg',
+        categoryColor: meta.color || '#FACB16',
         amountFormatted: formatAmount(num, { showSymbol: false }),
       };
     });

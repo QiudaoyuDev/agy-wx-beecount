@@ -1,8 +1,36 @@
 // miniprogram/pages/report/share_card.js
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
-const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format');
+const { formatAmount, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
+
+/**
+ * 辅助绘制圆角矩形
+ */
+function drawRoundRect(ctx, x, y, width, height, radius, fill, stroke) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.arcTo(x + width, y, x + width, y + radius, radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.arcTo(x + width, y + height, x + width - radius, y + height, radius);
+  ctx.lineTo(x + radius, y + height);
+  ctx.arcTo(x, y + height, x, y + height - radius, radius);
+  ctx.lineTo(x, y + radius);
+  ctx.arcTo(x, y, x + radius, y, radius);
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 Page({
   data: {
@@ -13,9 +41,9 @@ Page({
 
     selectedMonth: '', // "YYYY-MM"
     displayYearMonth: '', // "2026年11月"
-    cardStyle: 'gold', // 'gold' | 'clean'
+    hideAmount: false, // 隐私保护开关：隐藏金额
 
-    // 统计数据
+    // 核心财务统计
     monthExpense: 0,
     monthIncome: 0,
     balanceNum: 0,
@@ -24,7 +52,7 @@ Page({
     balanceFormatted: '0.00',
     savingsRate: '0%',
 
-    // 关键指标
+    // 关键统计事实
     activeDays: 0,
     totalRecordsCount: 0,
     dailyAverageFormatted: '0.00',
@@ -48,10 +76,10 @@ Page({
     this.setData({
       selectedMonth: defaultMonth,
       displayYearMonth: `${y}年${m}月`,
-      cardStyle: options.style || 'gold',
+      hideAmount: options.hideAmount === 'true' || false,
     });
 
-    app.whenLoginReady((loginData) => {
+    app.whenLoginReady(() => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
       const ledgerName = (current && current.name) || '日常账本';
@@ -75,15 +103,15 @@ Page({
   },
 
   /**
-   * 切换海报卡片风格
+   * 切换隐藏/显示金额隐私模式
    */
-  switchStyle(e) {
-    const style = e.currentTarget.dataset.style;
-    if (style === this.data.cardStyle) return;
+  togglePrivacy() {
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (_) {}
-    this.setData({ cardStyle: style });
+    this.setData({
+      hideAmount: !this.data.hideAmount,
+    });
   },
 
   /**
@@ -101,7 +129,7 @@ Page({
   },
 
   /**
-   * 拉取月度报表数据
+   * 拉取月度报表数据（支持多页加载完整月度记录）
    */
   async loadMonthReportData({ silent = false } = {}) {
     const ledgerId = this.data.ledgerId;
@@ -121,18 +149,31 @@ Page({
     const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
 
     try {
-      const res = await callCloud(
-        'record/list',
-        {
+      const records = [];
+      let cursor = null;
+      let hasMore = true;
+      let pageCount = 0;
+
+      // 遍历拉取该月完整记录（最多拉取 6 页 300 笔）
+      while (hasMore && pageCount < 6) {
+        pageCount++;
+        const params = {
           ledgerId,
           start,
           end,
           pageSize: 50,
-        },
-        { showError: false }
-      );
+        };
+        if (cursor) {
+          params.cursor = cursor;
+        }
 
-      const records = res.records || [];
+        const res = await callCloud('record/list', params, { showError: false });
+        const list = res.records || [];
+        records.push(...list);
+
+        hasMore = Boolean(res.hasMore && res.nextCursor);
+        cursor = res.nextCursor;
+      }
 
       let expSum = 0;
       let incSum = 0;
@@ -142,7 +183,7 @@ Page({
 
       records.forEach((r) => {
         const amt = Number(r.amount) || 0;
-        daySet.add(r.date);
+        if (r.date) daySet.add(r.date);
 
         if (r.type === 'income') {
           incSum += amt;
@@ -171,15 +212,15 @@ Page({
         savingsRate = `${rate.toFixed(1)}%`;
       }
 
-      // 计算分类 Top 5
+      // 计算分类 Top 5 (排名前五项)
       const sortedCats = Object.values(catMap).sort((a, b) => b.amount - a.amount);
       const top5 = sortedCats.slice(0, 5).map((c) => {
         const meta = getCategoryMeta(c.icon || c.name);
-        const percent = expSum > 0 ? ((c.amount / expSum) * 100).toFixed(1) : 0;
+        const percent = expSum > 0 ? ((c.amount / expSum) * 100).toFixed(1) : '0';
         return {
           name: c.name,
-          emoji: meta.emoji,
-          color: meta.color,
+          emoji: meta.emoji || '🔖',
+          color: meta.color || '#FACB16',
           amount: c.amount,
           amountFormatted: formatAmount(c.amount, { showSymbol: false }),
           percent: Number(percent),
@@ -192,10 +233,8 @@ Page({
 
       let largestExpenseData = null;
       if (maxExpenseRecord) {
-        const meta = getCategoryMeta(maxExpenseRecord.categoryIcon || maxExpenseRecord.categoryName);
         largestExpenseData = {
           ...maxExpenseRecord,
-          categoryEmoji: meta.emoji,
           amountFormatted: formatAmount(Number(maxExpenseRecord.amount), { showSymbol: false }),
         };
       }
@@ -222,7 +261,7 @@ Page({
   },
 
   /**
-   * 复制格式化文本账单
+   * 复制格式化文本账单（支持隐私保护状态）
    */
   copyTextSummary() {
     try {
@@ -241,19 +280,20 @@ Page({
       totalRecordsCount,
       dailyAverageFormatted,
       topCategories,
+      hideAmount,
     } = this.data;
 
     let text = `【悦记 · ${displayYearMonth} 财务账单】\n`;
-    text += `📒 账本：${ledgerName}\n`;
-    text += `💸 总支出：¥${monthExpenseFormatted}\n`;
-    text += `💰 总收入：¥${monthIncomeFormatted}\n`;
-    text += `🌟 本月结余：${balanceNum >= 0 ? '+' : '-'}¥${balanceFormatted}（储蓄率 ${savingsRate}）\n`;
-    text += `🗓️ 记账 ${activeDays} 天，累计 ${totalRecordsCount} 笔，日均支出 ¥${dailyAverageFormatted}\n`;
+    text += `📒 账本：${ledgerName || '日常账本'}\n`;
+    text += `💸 当月总支出：${hideAmount ? '****' : '¥' + monthExpenseFormatted}\n`;
+    text += `💰 总收入：${hideAmount ? '****' : '¥' + monthIncomeFormatted}\n`;
+    text += `🌟 月度结余：${hideAmount ? '****' : (balanceNum >= 0 ? '+' : '') + '¥' + balanceFormatted + '（储蓄率 ' + savingsRate + '）'}\n`;
+    text += `🗓️ 记账 ${activeDays} 天 · 累计 ${totalRecordsCount} 笔 · 日均支出 ¥${dailyAverageFormatted}\n`;
 
     if (topCategories.length > 0) {
-      text += `\n🏆 支出 Top 榜：\n`;
+      text += `\n🏆 支出分类排行 Top 5：\n`;
       topCategories.forEach((c, idx) => {
-        text += `  ${idx + 1}. ${c.emoji} ${c.name}：¥${c.amountFormatted} (${c.percent}%)\n`;
+        text += `  ${idx + 1}. ${c.name}：¥${c.amountFormatted} (${c.percent}%)\n`;
       });
     }
 
@@ -263,7 +303,7 @@ Page({
       data: text,
       success: () => {
         wx.showToast({
-          title: '账单文本已复制！',
+          title: '账单文本已复制',
           icon: 'success',
         });
       },
@@ -287,23 +327,22 @@ Page({
       .exec((res) => {
         if (!res || !res[0] || !res[0].node) {
           wx.hideLoading();
-          // 降级提示
           this.copyTextSummary();
           return;
         }
 
         const canvas = res[0].node;
         const ctx = canvas.getContext('2d');
-        const dpr = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 2;
+        const dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || 2;
 
         const width = 750;
-        const height = 1200;
+        const height = 1334;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.scale(dpr, dpr);
 
         try {
-          this.drawPosterOnCanvas(ctx, width, height, () => {
+          this.drawPosterOnCanvas(ctx, canvas, width, height, () => {
             wx.canvasToTempFilePath({
               canvas,
               x: 0,
@@ -332,12 +371,11 @@ Page({
   },
 
   /**
-   * 在 Canvas 上绘制精致的账单海报
+   * 在 2D Canvas 上绘制对标 BeeCount BeePaper 的纸质出版物级海报
    */
-  drawPosterOnCanvas(ctx, w, h, callback) {
+  drawPosterOnCanvas(ctx, canvas, w, h, callback) {
     const {
       displayYearMonth,
-      userNickname,
       ledgerName,
       monthExpenseFormatted,
       monthIncomeFormatted,
@@ -348,127 +386,254 @@ Page({
       totalRecordsCount,
       dailyAverageFormatted,
       topCategories,
-      cardStyle,
+      largestExpense,
+      hideAmount,
     } = this.data;
 
-    // 1. 背景绘制 (带圆角和暖色卡片底色)
-    ctx.fillStyle = cardStyle === 'gold' ? '#FFFDF8' : '#FFFFFF';
+    // 1. 全局温润纸质底色 #FFFEFA 与边框
+    ctx.fillStyle = '#FFFEFA';
     ctx.fillRect(0, 0, w, h);
 
-    // 顶部品牌条
-    ctx.fillStyle = '#F8C91C';
-    ctx.fillRect(0, 0, w, 24);
-
-    // 2. 头部品牌徽标与月份
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillStyle = '#1F1F1F';
-    ctx.fillText('🐝 悦记 · 财务月报', 50, 90);
-
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillStyle = '#EF6C00';
-    ctx.fillText(displayYearMonth, w - 210, 90);
-
-    // 用户与账本名
-    ctx.font = '28px sans-serif';
-    ctx.fillStyle = '#595959';
-    ctx.fillText(`${userNickname} · ${ledgerName}`, 50, 140);
-
-    // 分隔虚线
-    ctx.strokeStyle = '#E8E8E8';
+    // 细致内衬边框
+    ctx.strokeStyle = '#E8E7DD';
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(50, 170);
-    ctx.lineTo(w - 50, 170);
-    ctx.stroke();
+    ctx.strokeRect(32, 32, w - 64, h - 64);
 
-    // 3. 核心金额数字
-    ctx.font = '26px sans-serif';
-    ctx.fillStyle = '#8C8C8C';
-    ctx.fillText('当月总支出', 50, 220);
+    // 2. 头部品牌徽标与账本
+    const drawHeaderContent = (logoImg) => {
+      if (logoImg) {
+        ctx.drawImage(logoImg, 48, 48, 44, 44);
+      } else {
+        drawRoundRect(ctx, 48, 48, 44, 44, 10, '#FACB16', null);
+      }
 
-    ctx.font = 'bold 64px sans-serif';
-    ctx.fillStyle = '#F5222D';
-    ctx.fillText(`-¥${monthExpenseFormatted}`, 50, 290);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 28px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('悦记', 104, 78);
 
-    // 收入与结余并排盒子
-    ctx.fillStyle = '#F7F8FA';
-    ctx.fillRect(50, 320, w - 100, 100);
+      ctx.font = 'bold 13px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('MONTH IN REVIEW', 172, 76);
 
-    ctx.font = '24px sans-serif';
-    ctx.fillStyle = '#8C8C8C';
-    ctx.fillText('总收入', 90, 360);
-    ctx.fillText('本月结余', 310, 360);
-    ctx.fillText('储蓄率', 530, 360);
+      // 右侧账本标签
+      ctx.textAlign = 'right';
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText(ledgerName || '日常账本', 702, 78);
+      ctx.textAlign = 'left';
 
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#52C41A';
-    ctx.fillText(`+¥${monthIncomeFormatted}`, 90, 400);
+      // 顶部细线
+      ctx.strokeStyle = '#E8E7DD';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(48, 114);
+      ctx.lineTo(702, 114);
+      ctx.stroke();
 
-    ctx.fillStyle = balanceNum >= 0 ? '#1890FF' : '#F5222D';
-    ctx.fillText(`${balanceNum >= 0 ? '+' : ''}¥${balanceFormatted}`, 310, 400);
+      // 3. 标题与副标
+      ctx.font = 'bold 48px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText(displayYearMonth, 48, 178);
 
-    ctx.fillStyle = '#1F1F1F';
-    ctx.fillText(savingsRate, 530, 400);
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('月度财务报告 · 精打细算 理性消费', 48, 216);
 
-    // 4. 关键指标胶囊
-    ctx.fillStyle = '#FFF8E1';
-    ctx.fillRect(50, 450, 190, 80);
-    ctx.fillRect(280, 450, 190, 80);
-    ctx.fillRect(510, 450, 190, 80);
+      // 4. 核心当月总支出 Hero
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('当月总支出 · CNY', 48, 276);
 
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#1F1F1F';
-    ctx.fillText(`${activeDays} 天`, 75, 495);
-    ctx.fillText(`${totalRecordsCount} 笔`, 305, 495);
-    ctx.fillText(`¥${dailyAverageFormatted}`, 525, 495);
+      ctx.font = 'bold 66px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      const expenseDisplay = hideAmount ? '¥ ****' : `¥ ${monthExpenseFormatted}`;
+      ctx.fillText(expenseDisplay, 48, 350);
 
-    ctx.font = '18px sans-serif';
-    ctx.fillStyle = '#8C8C8C';
-    ctx.fillText('记账天数', 75, 520);
-    ctx.fillText('累计笔数', 305, 520);
-    ctx.fillText('日均消费', 525, 520);
+      // 5. 成对核心指标卡片 (总收入 & 月度结余)
+      drawRoundRect(ctx, 48, 388, 654, 112, 18, '#F7F7F2', null);
 
-    // 5. 分类排行榜
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillStyle = '#1F1F1F';
-    ctx.fillText('支出分类排行 Top', 50, 580);
+      // 左列：总收入
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('总收入', 76, 426);
 
-    let currentY = 630;
-    topCategories.slice(0, 5).forEach((c, idx) => {
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillStyle = idx === 0 ? '#EF6C00' : '#595959';
-      ctx.fillText(`${idx + 1}. ${c.emoji} ${c.name}`, 50, currentY);
+      ctx.font = 'bold 30px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      const incomeDisplay = hideAmount ? '****' : `¥ ${monthIncomeFormatted}`;
+      ctx.fillText(incomeDisplay, 76, 470);
 
-      ctx.font = '24px sans-serif';
-      ctx.fillStyle = '#1F1F1F';
-      ctx.fillText(`¥${c.amountFormatted} (${c.percent}%)`, w - 240, currentY);
+      // 中间分割线
+      ctx.strokeStyle = '#E8E7DD';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(375, 412);
+      ctx.lineTo(375, 476);
+      ctx.stroke();
 
-      // 进度条
-      ctx.fillStyle = '#F0F2F5';
-      ctx.fillRect(50, currentY + 12, w - 100, 10);
-      ctx.fillStyle = c.color || '#F8C91C';
-      ctx.fillRect(50, currentY + 12, Math.max(10, ((w - 100) * c.percent) / 100), 10);
+      // 右列：月度结余
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('月度结余', 405, 426);
 
-      currentY += 70;
-    });
+      ctx.font = 'bold 30px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      const balanceSign = balanceNum >= 0 ? '+' : '';
+      const balanceDisplay = hideAmount ? '****' : `${balanceSign}¥ ${balanceFormatted}`;
+      ctx.fillText(balanceDisplay, 405, 470);
 
-    // 6. 底部 Slogan
-    ctx.strokeStyle = '#EAEAEA';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(50, h - 140);
-    ctx.lineTo(w - 50, h - 140);
-    ctx.stroke();
+      if (!hideAmount) {
+        ctx.textAlign = 'right';
+        ctx.font = '18px -apple-system, sans-serif';
+        ctx.fillStyle = '#8C8D88';
+        ctx.fillText(`储蓄率 ${savingsRate}`, 674, 470);
+        ctx.textAlign = 'left';
+      }
 
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#1F1F1F';
-    ctx.fillText('悦记 · 每一笔都清晰', 50, h - 90);
+      // 6. 事实数据胶囊条 (Facts Strip)
+      drawRoundRect(ctx, 48, 524, 654, 58, 12, '#F7F7F2', null);
 
-    ctx.font = '22px sans-serif';
-    ctx.fillStyle = '#8C8C8C';
-    ctx.fillText('简单温暖的个人与共享记账', 50, h - 55);
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('记账天数', 76, 560);
+      ctx.fillStyle = '#292D31';
+      ctx.font = 'bold 20px -apple-system, sans-serif';
+      ctx.fillText(`${activeDays} 天`, 160, 560);
 
-    if (callback) callback();
+      ctx.fillStyle = '#C2C2BB';
+      ctx.fillText('·', 270, 560);
+
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('记账笔数', 305, 560);
+      ctx.fillStyle = '#292D31';
+      ctx.font = 'bold 20px -apple-system, sans-serif';
+      ctx.fillText(`${totalRecordsCount} 笔`, 389, 560);
+
+      ctx.fillStyle = '#C2C2BB';
+      ctx.fillText('·', 490, 560);
+
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('日均支出', 525, 560);
+      ctx.fillStyle = '#292D31';
+      ctx.font = 'bold 20px -apple-system, sans-serif';
+      ctx.fillText(`¥${dailyAverageFormatted}`, 609, 560);
+
+      // 7. 分类排行 TOP 5 (精简克制条目)
+      ctx.font = 'bold 26px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('支出分类排行 Top 5', 48, 630);
+
+      ctx.textAlign = 'right';
+      ctx.font = '18px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText(`共 ${topCategories.length} 个分类`, 702, 630);
+      ctx.textAlign = 'left';
+
+      let currentY = 675;
+      if (topCategories.length === 0) {
+        ctx.font = '22px -apple-system, sans-serif';
+        ctx.fillStyle = '#8C8D88';
+        ctx.fillText('当月暂无支出分类明细', 48, currentY);
+        currentY += 40;
+      } else {
+        topCategories.slice(0, 5).forEach((c, idx) => {
+          // 序号与名称
+          ctx.font = 'bold 22px -apple-system, sans-serif';
+          ctx.fillStyle = '#8C8D88';
+          ctx.fillText(String(idx + 1), 48, currentY);
+
+          ctx.fillStyle = '#292D31';
+          ctx.fillText(c.name, 74, currentY);
+
+          // 金额与占比
+          ctx.textAlign = 'right';
+          ctx.font = 'bold 22px -apple-system, sans-serif';
+          ctx.fillStyle = '#292D31';
+          ctx.fillText(`¥${c.amountFormatted}`, 630, currentY);
+
+          ctx.font = '18px -apple-system, sans-serif';
+          ctx.fillStyle = '#8C8D88';
+          ctx.fillText(`${c.percent}%`, 702, currentY);
+          ctx.textAlign = 'left';
+
+          // 统一进度条（品牌暖金点缀）
+          const barY = currentY + 10;
+          drawRoundRect(ctx, 48, barY, 654, 6, 3, '#E8E7DD', null);
+          const fillW = Math.max(8, Math.min(654, (654 * c.percent) / 100));
+          drawRoundRect(ctx, 48, barY, fillW, 6, 3, '#FACB16', null);
+
+          currentY += 60;
+        });
+      }
+
+      // 8. 单笔最大支出高光卡片 (若有)
+      if (largestExpense && currentY <= 1040) {
+        const maxBoxY = Math.max(currentY + 16, 1000);
+        drawRoundRect(ctx, 48, maxBoxY, 654, 76, 14, '#F7F7F2', '#E8E7DD');
+
+        ctx.font = '18px -apple-system, sans-serif';
+        ctx.fillStyle = '#8C8D88';
+        ctx.fillText('本月单笔最大支出', 68, maxBoxY + 30);
+
+        ctx.textAlign = 'right';
+        ctx.fillText(largestExpense.date || '', 682, maxBoxY + 30);
+        ctx.textAlign = 'left';
+
+        ctx.font = 'bold 22px -apple-system, sans-serif';
+        ctx.fillStyle = '#292D31';
+        const noteStr = largestExpense.note ? ` · ${largestExpense.note}` : '';
+        ctx.fillText(`${largestExpense.categoryName}${noteStr}`, 68, maxBoxY + 58);
+
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 24px -apple-system, sans-serif';
+        ctx.fillText(`-¥${largestExpense.amountFormatted}`, 682, maxBoxY + 58);
+        ctx.textAlign = 'left';
+      }
+
+      // 9. 海报底栏 (BeePosterFooter)
+      ctx.strokeStyle = '#E8E7DD';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(48, 1170);
+      ctx.lineTo(702, 1170);
+      ctx.stroke();
+
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('悦记 · 每一笔都清晰', 48, 1220);
+
+      ctx.font = '18px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('简单温暖的个人与共享记账', 48, 1255);
+
+      ctx.font = '15px -apple-system, sans-serif';
+      ctx.fillStyle = '#B5B5AC';
+      ctx.fillText('github.com/TNT-Likely/BeeCount', 48, 1285);
+
+      // 右下角小徽章
+      drawRoundRect(ctx, 646, 1205, 56, 56, 14, '#F7F7F2', '#E8E7DD');
+      if (logoImg) {
+        ctx.drawImage(logoImg, 658, 1217, 32, 32);
+      }
+
+      if (callback) callback();
+    };
+
+    // 尝试异步加载本地 Logo 图片
+    if (canvas && canvas.createImage) {
+      const img = canvas.createImage();
+      img.onload = () => {
+        drawHeaderContent(img);
+      };
+      img.onerror = () => {
+        drawHeaderContent(null);
+      };
+      img.src = '/images/logo2.png';
+    } else {
+      drawHeaderContent(null);
+    }
   },
 
   /**
@@ -505,7 +670,7 @@ Page({
    */
   onShareAppMessage() {
     return {
-      title: `我已生成 ${this.data.displayYearMonth} 财务账单，快来查看！`,
+      title: `悦记 · ${this.data.displayYearMonth} 财务账单报告`,
       path: `/pages/index/index`,
     };
   },

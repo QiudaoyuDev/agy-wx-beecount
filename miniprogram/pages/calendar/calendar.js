@@ -99,7 +99,7 @@ Page({
           ledgerId,
           start,
           end,
-          pageSize: 50,
+          pageSize: 200, // 月度记录最多 200 条，确保全月数据不被截断
         },
         { showError: false }
       );
@@ -182,11 +182,26 @@ Page({
 
       let expenseShort = '';
       if (hasExpense) {
-        expenseShort =
-          dayData.expense >= 1000
-            ? `${(dayData.expense / 1000).toFixed(1)}k`
-            : String(Math.round(dayData.expense));
+        const v = dayData.expense;
+        expenseShort = v >= 10000
+          ? `${(v / 10000).toFixed(1)}w`
+          : v >= 1000
+            ? `${(v / 1000).toFixed(1)}k`
+            : String(Math.round(v));
       }
+
+      let incomeShort = '';
+      if (hasIncome) {
+        const v = dayData.income;
+        incomeShort = v >= 10000
+          ? `${(v / 10000).toFixed(1)}w`
+          : v >= 1000
+            ? `${(v / 1000).toFixed(1)}k`
+            : String(Math.round(v));
+      }
+
+      // hasRecords: 有任意记录（用于控制空状态样式）
+      const hasRecords = hasExpense || hasIncome;
 
       calendarDays.push({
         dayNum: day,
@@ -194,9 +209,11 @@ Page({
         isToday,
         hasExpense,
         hasIncome,
+        hasRecords,
         expenseTotal: dayData.expense,
         incomeTotal: dayData.income,
         expenseShort,
+        incomeShort,
       });
     }
 
@@ -388,6 +405,7 @@ Page({
 
   /**
    * 为选中日期直接新增一笔交易
+   * editor 是 tabBar 页，不能用 navigateTo，改用 switchTab + 全局状态传参
    */
   addRecordForSelectedDate() {
     try {
@@ -395,8 +413,12 @@ Page({
     } catch (_) {}
 
     const date = this.data.selectedDate || formatDate(new Date(), 'YYYY-MM-DD');
-    wx.navigateTo({
-      url: `/pages/record/editor?date=${date}&ledgerId=${this.data.ledgerId}`,
+    // 通过 globalData 传递预设日期，editor 的 onShow 中读取并消费
+    app.globalData.pendingRecordDate = date;
+    app.globalData.pendingRecordLedgerId = this.data.ledgerId;
+
+    wx.switchTab({
+      url: '/pages/record/editor',
     });
   },
 });

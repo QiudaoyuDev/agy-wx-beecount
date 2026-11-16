@@ -12,16 +12,16 @@
     <view class="account-hero-card bee-card" style="border-top: 8rpx solid {{account.color || '#F8C91C'}};">
       <view class="hero-top-row">
         <view class="account-meta">
-          <view class="account-icon-wrap" style="background-color: {{account.color}}20;">
-            <text class="account-emoji">{{account.emoji}}</text>
+          <view class="account-icon-wrap" style="background-color: {{account.color || '#FACB16'}}20;">
+            <image class="account-detail-svg" src="{{account.icon || '/icons/account/bank_card.svg'}}" mode="aspectFit"></image>
           </view>
           <view class="account-names">
             <text class="account-name">{{account.name}}</text>
             <text class="account-type {{account.isLiability ? 'liability-tag' : ''}}">{{account.typeName}}</text>
           </view>
         </view>
-        <view class="edit-balance-btn" bindtap="onOpenEditModal">
-          <text class="edit-icon">✏️</text>
+        <view class="edit-balance-btn" hover-class="touch-active" bindtap="onOpenEditModal">
+          <image class="edit-btn-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
           <text class="edit-text">校准余额</text>
         </view>
       </view>
@@ -86,14 +86,14 @@
             <view class="record-items-list">
               <block wx:for="{{group.items}}" wx:key="_id">
                 <view class="record-item" bindtap="onRecordTap" data-item="{{item}}">
-                  <view class="item-icon-circle" style="background-color: {{item.categoryColor || '#F8C91C'}}20;">
-                    <text class="item-emoji">{{item.categoryEmoji || '🏷️'}}</text>
+                  <view class="item-icon-circle" style="background-color: {{item.categoryColor || '#FACB16'}}18;">
+                    <image class="item-category-svg" src="{{item.iconPath || '/icons/ui/Tag.svg'}}" mode="aspectFit"></image>
                   </view>
                   <view class="item-info">
                     <text class="item-category">{{item.categoryName || '日常支出'}}</text>
                     <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
                   </view>
-                  <view class="item-amount" style="color: {{item.typeColor}};">
+                  <view class="item-amount amount-font tabular-nums" style="color: {{item.typeColor}};">
                     <text>{{item.type === 'expense' ? '-' : item.type === 'income' ? '+' : ''}}¥{{item.amountFormatted}}</text>
                   </view>
                   <text class="item-arrow">›</text>
@@ -106,7 +106,7 @@
 
       <!-- 空记录状态 -->
       <view wx:else class="empty-state bee-card">
-        <text class="empty-icon">👛</text>
+        <image class="empty-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
         <text class="empty-title">该账户暂无交易明细</text>
         <text class="empty-desc">在记账时选取「{{accountName}}」即可记录账户资金变动</text>
         <button class="btn-primary add-first-btn" bindtap="onAddTransaction">
@@ -125,7 +125,9 @@
     <view class="modal-sheet" catchtap="true">
       <view class="modal-header">
         <text class="modal-title">校准账户余额</text>
-        <view class="modal-close" bindtap="onCloseEditModal">✕</view>
+        <view class="modal-close" hover-class="touch-active" bindtap="onCloseEditModal">
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
 
       <view class="modal-body">

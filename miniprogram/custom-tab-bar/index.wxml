@@ -1,0 +1,59 @@
+<!-- miniprogram/custom-tab-bar/index.wxml -->
+<!-- BeeCount Telegram-style Floating Capsule TabBar (_BeeBottomBar) -->
+<view class="bee-tab-bar-container">
+  <view class="bee-tab-bar">
+    <block wx:for="{{list}}" wx:key="pagePath">
+      <!-- Center Tab Item: 记账 -->
+      <view
+        wx:if="{{item.isCenter}}"
+        class="bee-tab-item bee-tab-item-center"
+        data-path="{{item.pagePath}}"
+        data-index="{{index}}"
+        bindtap="switchTab"
+        hover-class="bee-tab-hover"
+        hover-stay-time="120"
+      >
+        <view class="bee-center-wrapper {{selected === index ? 'bee-center-active' : ''}}">
+          <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}}">
+            <image
+              class="bee-center-icon"
+              src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
+              mode="aspectFit"
+            />
+          </view>
+          <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
+        </view>
+      </view>
+
+      <!-- Standard Tab Items: 明细 / 洞察 / 资产 / 我的 -->
+      <view
+        wx:else
+        class="bee-tab-item"
+        data-path="{{item.pagePath}}"
+        data-index="{{index}}"
+        bindtap="switchTab"
+        hover-class="bee-tab-hover"
+        hover-stay-time="120"
+      >
+        <view class="bee-tab-capsule {{selected === index ? 'bee-tab-capsule-active' : ''}}">
+          <!-- Mine Avatar Tab -->
+          <block wx:if="{{index === 4 && avatarUrl}}">
+            <image
+              class="bee-tab-avatar {{selected === 4 ? 'bee-tab-avatar-active' : ''}}"
+              src="{{avatarUrl}}"
+              mode="aspectFill"
+            />
+          </block>
+          <block wx:else>
+            <image
+              class="bee-tab-icon"
+              src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
+              mode="aspectFit"
+            />
+          </block>
+          <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
+        </view>
+      </view>
+    </block>
+  </view>
+</view>

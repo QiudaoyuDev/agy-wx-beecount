@@ -4,7 +4,7 @@
   <view class="search-header-sticky">
     <!-- 搜索输入框 -->
     <view class="search-input-box">
-      <text class="search-icon">🔍</text>
+      <image class="search-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
       <input
         class="search-input"
         placeholder="搜索备注、分类、金额..."
@@ -15,7 +15,9 @@
         confirm-type="search"
         focus="{{true}}"
       />
-      <text class="search-clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword">✕</text>
+      <view class="search-clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword">
+        <image class="search-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+      </view>
     </view>
 
     <!-- 筛选工具栏 -->
@@ -123,8 +125,8 @@
         hover-class="card-hover"
       >
         <!-- 左侧分类图标 -->
-        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#F8C91C'}}">
-          <text class="record-emoji">{{item.categoryEmoji || '🔖'}}</text>
+        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#FACB16'}}18;">
+          <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
         </view>
 
         <!-- 中间信息 -->
@@ -139,14 +141,14 @@
               <text>{{item.account || '微信'}}</text>
             </view>
             <view class="meta-badge receipt-badge" wx:if="{{item.attachmentUrl}}">
-              <text>📷 凭证</text>
+              <text>凭证</text>
             </view>
           </view>
         </view>
 
         <!-- 右侧金额与更多操作指示 -->
         <view class="record-amount-col">
-          <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
+          <text class="record-amount font-tabular {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
             {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
           </text>
           <text class="record-more-hint">点击操作 ›</text>
@@ -157,7 +159,7 @@
 
     <!-- 空状态 (未找到结果) -->
     <view class="empty-state" wx:elif="{{hasSearched}}">
-      <text class="empty-icon">🔍</text>
+      <image class="empty-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
       <text class="empty-title">未找到相关账单</text>
       <text class="empty-subtitle">尝试换个关键词，或清除筛选条件</text>
       <button class="empty-reset-btn" bindtap="resetFilters" wx:if="{{isFiltered}}">清除所有筛选</button>
@@ -165,7 +167,7 @@
 
     <!-- 初始待搜索状态 -->
     <view class="empty-state" wx:else>
-      <text class="empty-icon">📝</text>
+      <image class="empty-svg" src="/icons/ui/ReceiptText.svg" mode="aspectFit"></image>
       <text class="empty-title">搜索账单明细</text>
       <text class="empty-subtitle">支持搜索备注关键词、分类名称、金额</text>
     </view>
@@ -176,17 +178,17 @@
     <view class="action-sheet-box" catchtap="stopPropagation">
       <view class="sheet-record-brief">
         <text class="brief-title">{{activeRecord.categoryName}}</text>
-        <text class="brief-amount {{activeRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
+        <text class="brief-amount font-tabular {{activeRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
           {{activeRecord.type === 'income' ? '+' : '-'}}¥{{activeRecord.amountFormatted}}
         </text>
       </view>
       <view class="sheet-actions">
         <view class="sheet-action-btn detail-action" bindtap="viewActiveDetail">
-          <text class="action-btn-icon">📄</text>
+          <image class="action-btn-svg" src="/icons/ui/ReceiptText.svg" mode="aspectFit"></image>
           <text class="action-btn-text">查看账单详情</text>
         </view>
         <view class="sheet-action-btn edit-action" bindtap="editActiveRecord">
-          <text class="action-btn-icon">✏️</text>
+          <image class="action-btn-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
           <text class="action-btn-text">编辑此笔账单</text>
         </view>
         <view
@@ -194,11 +196,11 @@
           wx:if="{{activeRecord.attachmentUrl}}"
           bindtap="viewActiveReceipt"
         >
-          <text class="action-btn-icon">📷</text>
+          <image class="action-btn-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
           <text class="action-btn-text">查看账单凭证</text>
         </view>
         <view class="sheet-action-btn delete-action" bindtap="deleteActiveRecord">
-          <text class="action-btn-icon">🗑️</text>
+          <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
           <text class="action-btn-text">删除账单</text>
         </view>
       </view>

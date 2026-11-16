@@ -183,7 +183,7 @@
 }
 
 .day-cell {
-  height: 104rpx;
+  height: 96rpx;
   border-radius: 18rpx;
   display: flex;
   flex-direction: column;
@@ -192,6 +192,7 @@
   position: relative;
   transition: all 0.15s ease;
   box-sizing: border-box;
+  padding: 6rpx 2rpx;
 }
 
 .day-cell-hover {
@@ -244,41 +245,41 @@
   font-weight: 700;
 }
 
-/* 收支小圆点指示器 */
-.day-indicators {
-  display: flex;
-  gap: 6rpx;
-  margin-top: 4rpx;
-  height: 8rpx;
-}
+/* 收支指示点 (移除，改为直接显示金额) */
 
-.indicator-dot {
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-}
-
-.dot-expense {
-  background-color: #F5222D;
-}
-
-.dot-income {
-  background-color: #52C41A;
-}
-
-/* 微量金额文字 */
-.day-micro-amount {
-  margin-top: 4rpx;
+/* 日期格金额区域 */
+.day-amount-area {
   height: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2rpx;
   overflow: hidden;
 }
 
-.micro-text {
-  font-size: 16rpx;
+/* 微量金额文字 */
+.micro-amount {
+  font-size: 17rpx;
   font-weight: 600;
-  transform: scale(0.85);
-  display: inline-block;
   line-height: 1;
+  display: inline-block;
+  transform: scale(0.9);
+  transform-origin: center;
+  letter-spacing: -0.5rpx;
+}
+
+.expense-micro {
+  color: #F5222D;
+}
+
+.income-micro {
+  color: #52C41A;
+}
+
+/* 有记录的日期格底部微线指示 */
+.day-has-records::after {
+  content: '';
+  display: none; /* 通过金额文字代替点指示 */
 }
 
 /* =======================================================
@@ -438,28 +439,23 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60rpx 0;
-  gap: 16rpx;
+  padding: 48rpx 0 36rpx;
+  gap: 12rpx;
 }
 
 .empty-icon {
-  font-size: 72rpx;
+  font-size: 60rpx;
 }
 
 .empty-text {
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: #BFBFBF;
+  font-weight: 500;
 }
 
-.empty-record-btn {
-  margin-top: 10rpx;
-  background: #F8C91C;
-  color: #1F1F1F;
-  font-size: 26rpx;
-  font-weight: 600;
-  border-radius: 999rpx;
-  padding: 8rpx 44rpx;
-  line-height: 2;
+.empty-hint {
+  font-size: 24rpx;
+  color: #D9D9D9;
 }
 
 /* =======================================================

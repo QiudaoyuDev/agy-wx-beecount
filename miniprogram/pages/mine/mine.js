@@ -10,6 +10,10 @@ Page({
     appVersion: "1.0.0",
     user: null,
     currentLedger: null,
+    greeting: {
+      text: "早安",
+      icon: "🌅",
+    },
     stats: {
       recordDays: 1,
       recordCount: 0,
@@ -17,6 +21,7 @@ Page({
     },
     loading: true,
     refreshing: false,
+    canChooseAvatar: true,
 
     // 修改昵称弹窗
     showEditNickModal: false,
@@ -25,6 +30,22 @@ Page({
   },
 
   onLoad() {
+    this.updateGreeting();
+    const canChooseAvatar =
+      typeof wx.canIUse === "function"
+        ? wx.canIUse("button.open-type.chooseAvatar")
+        : true;
+    this.setData({ canChooseAvatar });
+
+    // 优先读取本地持久化头像，提升初次加载体验
+    const cachedAvatar = wx.getStorageSync("user_avatar");
+    if (cachedAvatar) {
+      const currentUser = this.data.user || {};
+      this.setData({
+        user: { ...currentUser, avatarUrl: cachedAvatar },
+      });
+    }
+
     app.whenLoginReady((loginData) => {
       this.initUserData(loginData);
       this.loadUserData();
@@ -32,9 +53,43 @@ Page({
   },
 
   onShow() {
+    this.updateGreeting();
+    if (typeof this.getTabBar === "function" && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 4 });
+    }
     if (app.globalData.isLoggedIn) {
       this.loadUserData(false);
     }
+  },
+
+  /**
+   * 动态计算问候语 (早安 🌅 / 午安 ☀️ / 晚安 🌙)
+   */
+  updateGreeting() {
+    const h = new Date().getHours();
+    let text = "早安";
+    let icon = "🌅";
+
+    if (h >= 5 && h < 11) {
+      text = "早安";
+      icon = "🌅";
+    } else if (h >= 11 && h < 13) {
+      text = "午安";
+      icon = "☀️";
+    } else if (h >= 13 && h < 18) {
+      text = "下午好";
+      icon = "☀️";
+    } else if (h >= 18 && h < 23) {
+      text = "晚上好";
+      icon = "🌙";
+    } else {
+      text = "晚安";
+      icon = "🌙";
+    }
+
+    this.setData({
+      greeting: { text, icon },
+    });
   },
 
   /**
@@ -53,6 +108,15 @@ Page({
       days = Math.max(1, Math.ceil(diff / (24 * 3600 * 1000)));
     }
 
+    const cachedAvatar = wx.getStorageSync("user_avatar");
+    if (user) {
+      if (cachedAvatar && (!user.avatarUrl || user.avatarUrl.startsWith("/images/"))) {
+        user.avatarUrl = cachedAvatar;
+      } else if (user.avatarUrl) {
+        wx.setStorageSync("user_avatar", user.avatarUrl);
+      }
+    }
+
     this.setData({
       user,
       currentLedger,
@@ -62,6 +126,139 @@ Page({
         ledgerCount: stats.ledgerCount || 1,
       },
     });
+  },
+
+  /**
+   * 微信开放能力头像选择回调 (open-type="chooseAvatar")
+   */
+  onChooseAvatar(e) {
+    const avatarUrl = e && e.detail && e.detail.avatarUrl;
+    if (avatarUrl) {
+      this.handleAvatarUpdate(avatarUrl);
+    } else {
+      console.warn("onChooseAvatar returned empty avatarUrl, fallback to chooseMedia");
+      this.chooseMediaFallback();
+    }
+  },
+
+  /**
+   * 点击头像备用触发逻辑（当 open-type="chooseAvatar" 在某些端不可用时兜底）
+   */
+  onAvatarTap() {
+    if (!this.data.canChooseAvatar) {
+      this.chooseMediaFallback();
+    }
+  },
+
+  /**
+   * 降级使用 wx.chooseMedia / wx.chooseImage 选择头像
+   */
+  chooseMediaFallback() {
+    if (typeof wx.chooseMedia === "function") {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ["image"],
+        sizeType: ["compressed"],
+        sourceType: ["album", "camera"],
+        success: (res) => {
+          const tempFilePath =
+            res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+          if (tempFilePath) {
+            this.handleAvatarUpdate(tempFilePath);
+          }
+        },
+        fail: (err) => {
+          if (err && err.errMsg && !err.errMsg.includes("cancel")) {
+            console.warn("chooseMedia fallback failed:", err);
+          }
+        },
+      });
+    } else if (typeof wx.chooseImage === "function") {
+      wx.chooseImage({
+        count: 1,
+        sizeType: ["compressed"],
+        sourceType: ["album", "camera"],
+        success: (res) => {
+          const tempFilePath = res.tempFilePaths && res.tempFilePaths[0];
+          if (tempFilePath) {
+            this.handleAvatarUpdate(tempFilePath);
+          }
+        },
+        fail: (err) => {
+          if (err && err.errMsg && !err.errMsg.includes("cancel")) {
+            console.warn("chooseImage fallback failed:", err);
+          }
+        },
+      });
+    }
+  },
+
+  /**
+   * 处理头像更新：立即乐观更新 UI、本地持久化存储并异步同步至云端
+   * 对标 BeeCount mine_profile.dart 实现
+   */
+  async handleAvatarUpdate(avatarUrl) {
+    if (!avatarUrl) return;
+
+    // 1. 本地持久化缓存，确保存储 user_avatar
+    try {
+      wx.setStorageSync("user_avatar", avatarUrl);
+    } catch (e) {
+      console.warn("setStorageSync user_avatar failed:", e);
+    }
+
+    // 2. 立即更新界面与全局用户数据，零延迟响应用户交互
+    const currentUser = this.data.user || {};
+    const updatedUser = {
+      ...currentUser,
+      avatarUrl,
+    };
+    this.setData({
+      user: updatedUser,
+    });
+    if (app && app.globalData) {
+      app.globalData.user = updatedUser;
+    }
+    wx.showToast({ title: "头像已更新", icon: "success" });
+
+    // 3. 异步尝试同步至云端 (对齐 BeeCount _syncAvatarToCloud, 失败不阻塞本地头像使用)
+    if (wx.cloud && typeof wx.cloud.uploadFile === "function") {
+      try {
+        const ext = avatarUrl.split(".").pop() || "jpg";
+        const userIdentifier = updatedUser._id || updatedUser.userNo || "user";
+        const cloudPath = `avatars/${userIdentifier}_${Date.now()}.${ext}`;
+
+        const uploadRes = await wx.cloud.uploadFile({
+          cloudPath,
+          filePath: avatarUrl,
+        });
+
+        if (uploadRes && uploadRes.fileID) {
+          const cloudAvatarUrl = uploadRes.fileID;
+          wx.setStorageSync("user_avatar", cloudAvatarUrl);
+
+          const res = await callCloud(
+            "auth/profile/update",
+            {
+              avatarUrl: cloudAvatarUrl,
+              nickName: updatedUser.nickName || "小家成员",
+            },
+            { showError: false }
+          );
+
+          if (res && res.user) {
+            const syncedUser = { ...updatedUser, ...res.user };
+            this.setData({ user: syncedUser });
+            if (app && app.globalData) {
+              app.globalData.user = syncedUser;
+            }
+          }
+        }
+      } catch (cloudErr) {
+        // 对齐 BeeCount: 失败仅记日志，不阻塞用户使用本地已选头像
+        console.warn("[Mine] Sync avatar to cloud failed (non-blocking):", cloudErr);
+      }
+    }
   },
 
   /**
@@ -148,6 +345,7 @@ Page({
     } catch (err) {
       wx.hideLoading();
       this.setData({ submitting: false });
+      wx.showToast({ title: err.message || "更新失败", icon: "none" });
     }
   },
 
@@ -166,6 +364,7 @@ Page({
    */
   async onPullDownRefresh() {
     this.setData({ refreshing: true });
+    this.updateGreeting();
     await this.loadUserData(false);
     wx.stopPullDownRefresh();
   },

@@ -1,167 +1,142 @@
 <!-- miniprogram/pages/report/share_card.wxml -->
-<view class="share-card-page safe-bottom">
-  <!-- 顶部控制条：月份选择与风格切换 -->
+<view class="share-card-page">
+  <!-- 顶部控制条：月份选择与隐私保护 -->
   <view class="top-controls-bar">
     <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
       <view class="month-pill" hover-class="pill-hover">
-        <text class="month-pill-icon">📅</text>
         <text class="month-pill-text">{{displayYearMonth}}</text>
         <text class="month-pill-arrow">▼</text>
       </view>
     </picker>
 
-    <view class="style-toggle">
-      <view
-        class="style-item {{cardStyle === 'gold' ? 'style-active' : ''}}"
-        bindtap="switchStyle"
-        data-style="gold"
-      >
-        暖金经典
-      </view>
-      <view
-        class="style-item {{cardStyle === 'clean' ? 'style-active' : ''}}"
-        bindtap="switchStyle"
-        data-style="clean"
-      >
-        象牙极简
-      </view>
+    <view class="privacy-toggle-btn {{hideAmount ? 'privacy-active' : ''}}" bindtap="togglePrivacy" hover-class="pill-hover">
+      <text class="privacy-icon">{{hideAmount ? '🙈' : '👁️'}}</text>
+      <text class="privacy-text">{{hideAmount ? '显示金额' : '隐藏隐私'}}</text>
     </view>
   </view>
 
-  <!-- 预览海报卡片 (可滚动的海报展示容器) -->
+  <!-- 海报卡片滚动预览区域 -->
   <scroll-view scroll-y class="poster-scroll-wrapper" enable-passive>
-    <view class="poster-container style-{{cardStyle}}">
-      <!-- 海报头部 -->
+    <view class="poster-card">
+      <!-- 海报头部：品牌与账本属性 -->
       <view class="poster-header">
-        <view class="brand-row">
-          <view class="brand-badge">
-            <image class="brand-logo" src="/images/logo2.png" mode="aspectFit"></image>
-            <text class="brand-title">悦记 · 财务月报</text>
+        <view class="brand-left">
+          <image class="brand-logo" src="/images/logo2.png" mode="aspectFit"></image>
+          <view class="brand-text-col">
+            <text class="brand-title">悦记</text>
+            <text class="brand-subtitle">MONTH IN REVIEW</text>
           </view>
-          <text class="poster-period-tag">{{displayYearMonth}}</text>
         </view>
-
-        <view class="user-row">
-          <image class="user-avatar" src="{{userAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill"></image>
-          <view class="user-info">
-            <text class="user-name">{{userNickname || '悦记达人'}}</text>
-            <text class="user-ledger">{{ledgerName || '日常账本'}}</text>
-          </view>
+        <view class="header-meta">
+          <text class="ledger-tag">{{ledgerName || '日常账本'}}</text>
         </view>
       </view>
 
-      <!-- 核心数字总览 -->
-      <view class="poster-summary-section">
-        <view class="summary-hero-amount">
-          <text class="hero-label">当月总支出</text>
-          <view class="hero-val font-tabular">
-            <text class="hero-sign">-¥</text>
-            <text class="hero-digits">{{monthExpenseFormatted}}</text>
-          </view>
-        </view>
+      <view class="poster-rule"></view>
 
-        <view class="summary-sub-grid">
-          <view class="sub-col">
-            <text class="sub-label">总收入</text>
-            <text class="sub-val income-color font-tabular">+¥{{monthIncomeFormatted}}</text>
-          </view>
-          <view class="sub-divider"></view>
-          <view class="sub-col">
-            <text class="sub-label">本月结余</text>
-            <text class="sub-val {{balanceNum >= 0 ? 'color-balance' : 'expense-color'}} font-tabular">
-              {{balanceNum >= 0 ? '+' : ''}}¥{{balanceFormatted}}
-            </text>
-          </view>
-          <view class="sub-divider"></view>
-          <view class="sub-col">
-            <text class="sub-label">储蓄率</text>
-            <text class="sub-val font-tabular">{{savingsRate}}</text>
-          </view>
+      <!-- 月度标题与副标 -->
+      <view class="poster-title-section">
+        <text class="period-title">{{displayYearMonth}}</text>
+        <text class="period-subtitle">月度财务报告 · 精打细算 理性消费</text>
+      </view>
+
+      <!-- 核心重点：当月总支出 -->
+      <view class="poster-hero-section">
+        <text class="hero-label">当月总支出 · CNY</text>
+        <view class="hero-amount-row font-tabular">
+          <text class="hero-currency">¥</text>
+          <text class="hero-val">{{hideAmount ? '****' : monthExpenseFormatted}}</text>
         </view>
       </view>
 
-      <!-- 记账高光数据胶囊行 -->
-      <view class="metrics-pill-row">
-        <view class="metric-pill">
-          <text class="pill-metric-icon">🗓️</text>
-          <view class="pill-metric-content">
-            <text class="metric-num font-tabular">{{activeDays}}</text>
-            <text class="metric-desc">记账天数</text>
-          </view>
+      <!-- 核心收支成对卡片 (BeePosterMetricPair 风格) -->
+      <view class="poster-metric-pair">
+        <view class="metric-col">
+          <text class="metric-label">总收入</text>
+          <text class="metric-amount font-tabular">{{hideAmount ? '****' : '¥ ' + monthIncomeFormatted}}</text>
         </view>
-        <view class="metric-pill">
-          <text class="pill-metric-icon">📝</text>
-          <view class="pill-metric-content">
-            <text class="metric-num font-tabular">{{totalRecordsCount}}</text>
-            <text class="metric-desc">累计笔数</text>
+        <view class="metric-divider"></view>
+        <view class="metric-col">
+          <text class="metric-label">月度结余</text>
+          <view class="metric-balance-row font-tabular">
+            <text class="metric-amount">{{hideAmount ? '****' : (balanceNum >= 0 ? '+' : '') + '¥ ' + balanceFormatted}}</text>
           </view>
-        </view>
-        <view class="metric-pill">
-          <text class="pill-metric-icon">☕</text>
-          <view class="pill-metric-content">
-            <text class="metric-num font-tabular">¥{{dailyAverageFormatted}}</text>
-            <text class="metric-desc">日均支出</text>
-          </view>
+          <text class="metric-rate font-tabular" wx:if="{{!hideAmount}}">储蓄率 {{savingsRate}}</text>
         </view>
       </view>
 
-      <!-- 消费分类排行 TOP 榜 -->
+      <!-- 记账事实胶囊条 (Facts Strip) -->
+      <view class="poster-facts-strip">
+        <view class="fact-item">
+          <text class="fact-label">记账天数</text>
+          <text class="fact-value font-tabular">{{activeDays}} 天</text>
+        </view>
+        <view class="fact-dot">·</view>
+        <view class="fact-item">
+          <text class="fact-label">记账笔数</text>
+          <text class="fact-value font-tabular">{{totalRecordsCount}} 笔</text>
+        </view>
+        <view class="fact-dot">·</view>
+        <view class="fact-item">
+          <text class="fact-label">日均支出</text>
+          <text class="fact-value font-tabular">¥{{dailyAverageFormatted}}</text>
+        </view>
+      </view>
+
+      <!-- 支出分类排行 TOP 5 (BeePosterRanking 风格：克制精简、统一色阶) -->
       <view class="poster-ranking-section">
-        <view class="section-title-row">
-          <text class="section-title">支出分类排行 Top</text>
-          <text class="section-subtitle">共支出 {{topCategories.length}} 个分类</text>
+        <view class="ranking-header">
+          <text class="ranking-title">支出分类排行 Top 5</text>
+          <text class="ranking-subtitle">共 {{topCategories.length}} 个分类</text>
         </view>
 
         <view class="ranking-list" wx:if="{{topCategories.length > 0}}">
           <view class="ranking-item" wx:for="{{topCategories}}" wx:key="name">
-            <view class="rank-index-badge rank-{{index + 1}}">{{index + 1}}</view>
-            <view class="rank-cat-icon" style="background-color: {{item.color || '#F8C91C'}}">
-              <text class="rank-cat-emoji">{{item.emoji || '🔖'}}</text>
+            <view class="ranking-meta-row">
+              <view class="ranking-left">
+                <text class="ranking-index">{{index + 1}}</text>
+                <text class="ranking-name">{{item.name}}</text>
+              </view>
+              <view class="ranking-right font-tabular">
+                <text class="ranking-amount">¥{{item.amountFormatted}}</text>
+                <text class="ranking-percent">{{item.percent}}%</text>
+              </view>
             </view>
-            <view class="rank-info-col">
-              <view class="rank-header-line">
-                <text class="rank-cat-name">{{item.name}}</text>
-                <text class="rank-cat-val font-tabular">¥{{item.amountFormatted}} ({{item.percent}}%)</text>
-              </view>
-              <view class="rank-bar-bg">
-                <view class="rank-bar-fill" style="width: {{item.percent}}%; background-color: {{item.color || '#F8C91C'}};"></view>
-              </view>
+            <view class="ranking-bar-track">
+              <view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view>
             </view>
           </view>
         </view>
         <view class="ranking-empty" wx:else>当月暂无支出分类明细</view>
       </view>
 
-      <!-- 最大单笔支出卡片 (若有) -->
+      <!-- 单笔最大支出高光卡片 (Restrained Highlight) -->
       <view class="poster-max-expense" wx:if="{{largestExpense}}">
-        <view class="max-badge-label">
-          <text class="max-badge-icon">👑</text>
-          <text>本月最大单笔消费</text>
+        <view class="max-header">
+          <text class="max-badge-label">本月单笔最大支出</text>
+          <text class="max-date font-tabular">{{largestExpense.date}}</text>
         </view>
-        <view class="max-expense-content">
-          <view class="max-cat-info">
-            <text class="max-emoji">{{largestExpense.categoryEmoji || '🛍️'}}</text>
-            <view class="max-text-col">
-              <text class="max-cat-name">{{largestExpense.categoryName}}</text>
-              <text class="max-note" wx:if="{{largestExpense.note}}">{{largestExpense.note}}</text>
-              <text class="max-date">{{largestExpense.date}}</text>
-            </view>
+        <view class="max-body">
+          <view class="max-info">
+            <text class="max-name">{{largestExpense.categoryName}}</text>
+            <text class="max-note" wx:if="{{largestExpense.note}}">· {{largestExpense.note}}</text>
           </view>
           <text class="max-amount font-tabular">-¥{{largestExpense.amountFormatted}}</text>
         </view>
       </view>
 
-      <!-- 海报底部寄语与品牌背书 -->
+      <!-- 纸质底栏与品牌标语 (BeePosterFooter) -->
       <view class="poster-footer">
-        <view class="footer-divider"></view>
-        <view class="footer-content">
-          <view class="footer-slogan">
-            <text class="slogan-main">悦记 · 每一笔都清晰</text>
-            <text class="slogan-sub">简单温暖的个人与共享记账</text>
+        <view class="poster-rule"></view>
+        <view class="footer-body">
+          <view class="footer-left">
+            <text class="slogan-title">悦记 · 每一笔都清晰</text>
+            <text class="slogan-desc">简单温暖的个人与共享记账</text>
+            <text class="repo-link">github.com/TNT-Likely/BeeCount</text>
           </view>
-          <view class="footer-qr-mock">
-            <view class="qr-box">
-              <text class="qr-bee">🐝</text>
+          <view class="footer-right">
+            <view class="footer-badge">
+              <image class="badge-logo" src="/images/logo2.png" mode="aspectFit"></image>
             </view>
           </view>
         </view>
@@ -172,23 +147,20 @@
     <view class="poster-bottom-spacer"></view>
   </scroll-view>
 
-  <!-- 隐藏的 2D Canvas 用于导出真实海报图片 -->
-  <canvas type="2d" id="posterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1200px;"></canvas>
+  <!-- 隐藏的 2D Canvas 用于导出标准海报图片 (750x1334) -->
+  <canvas type="2d" id="posterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1334px;"></canvas>
 
   <!-- 底部固定操作栏 -->
   <view class="bottom-action-bar">
     <view class="action-btn-copy" bindtap="copyTextSummary" hover-class="btn-hover">
-      <text class="btn-icon">📋</text>
-      <text class="btn-text">复制文本账单</text>
+      <text class="btn-text">复制文本</text>
     </view>
 
     <view class="action-btn-save" bindtap="generateAndSavePoster" hover-class="btn-hover">
-      <text class="btn-icon">🖼️</text>
-      <text class="btn-text">保存海报图片</text>
+      <text class="btn-text">保存海报</text>
     </view>
 
     <button class="action-btn-share" open-type="share" hover-class="btn-hover">
-      <text class="btn-icon">💬</text>
       <text class="btn-text">分享好友</text>
     </button>
   </view>

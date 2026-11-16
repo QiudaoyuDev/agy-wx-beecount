@@ -9,18 +9,18 @@ const {
 } = require('../../utils/icons');
 const { formatDate, formatRelativeDate } = require('../../utils/format');
 
-// 账户选项定义及 Emoji 图标
+// 账户选项定义及矢量 SVG 图标
 const ACCOUNT_OPTIONS = [
-  { name: '微信', emoji: '🟢' },
-  { name: '支付宝', emoji: '🔵' },
-  { name: '银行卡', emoji: '💳' },
-  { name: '信用卡', emoji: '💳' },
-  { name: '现金', emoji: '💵' },
+  { name: '微信', iconPath: '/icons/account/wechat.svg' },
+  { name: '支付宝', iconPath: '/icons/account/alipay.svg' },
+  { name: '银行卡', iconPath: '/icons/account/bank_card.svg' },
+  { name: '信用卡', iconPath: '/icons/account/credit_card.svg' },
+  { name: '现金', iconPath: '/icons/account/cash.svg' },
 ];
 
-function getAccountEmoji(name) {
+function getAccountIcon(name) {
   const match = ACCOUNT_OPTIONS.find((a) => a.name === name);
-  return match ? match.emoji : '💰';
+  return match ? match.iconPath : '/icons/account/other_account.svg';
 }
 
 Page({
@@ -48,10 +48,11 @@ Page({
     // 辅助参数
     accounts: ['微信', '支付宝', '银行卡', '信用卡', '现金'],
     selectedAccount: '微信',
+    selectedAccountIcon: '/icons/account/wechat.svg',
     fromAccount: '微信',
     toAccount: '银行卡',
-    fromAccountIcon: '🟢',
-    toAccountIcon: '💳',
+    fromAccountIcon: '/icons/account/wechat.svg',
+    toAccountIcon: '/icons/account/bank_card.svg',
 
     // 日期
     date: '', // YYYY-MM-DD
@@ -88,8 +89,9 @@ Page({
       displayDate: formatRelativeDate(todayStr),
       dateKeyLabel: '今天',
       recordType: initialType,
-      fromAccountIcon: getAccountEmoji(this.data.fromAccount),
-      toAccountIcon: getAccountEmoji(this.data.toAccount),
+      selectedAccountIcon: getAccountIcon(this.data.selectedAccount),
+      fromAccountIcon: getAccountIcon(this.data.fromAccount),
+      toAccountIcon: getAccountIcon(this.data.toAccount),
     });
 
     // 2. 准备分类数据
@@ -100,11 +102,41 @@ Page({
   },
 
   onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 2 });
+    }
     // 作为一级 Tab 切换到记账页时，若非编辑模式，确保日期和账本是最新状态
     if (!this.data.isEdit) {
       const now = new Date();
       const todayStr = formatDate(now, 'YYYY-MM-DD');
       const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+      // 消费日历页面传入的预设日期（通过 globalData 传递）
+      const pendingDate = app.globalData.pendingRecordDate;
+      const pendingLedgerId = app.globalData.pendingRecordLedgerId;
+      if (pendingDate) {
+        app.globalData.pendingRecordDate = null;
+        app.globalData.pendingRecordLedgerId = null;
+        this.setData({
+          date: pendingDate,
+          time: timeStr,
+          displayDate: formatRelativeDate(pendingDate),
+          dateKeyLabel: formatRelativeDate(pendingDate),
+          amountStr: '0',
+          acc: 0,
+          op: null,
+          formulaPreview: '',
+          formulaResult: '',
+          note: '',
+          isEdit: false,
+          recordId: '',
+        });
+        if (pendingLedgerId && pendingLedgerId !== this.data.ledgerId) {
+          this.setData({ ledgerId: pendingLedgerId });
+          this.fetchCustomCategories(pendingLedgerId, this.data.recordType);
+        }
+        return;
+      }
 
       // 若未输入有效金额，自动刷新为今日时间
       if (this.data.amountStr === '0') {
@@ -179,7 +211,7 @@ Page({
    */
   initCategories(type) {
     const list = type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
-    const defaultSelected = list[0] || { name: '餐饮', emoji: '🍚', color: '#FF7D00' };
+    const defaultSelected = list[0] || { name: '餐饮', iconPath: '/icons/category/category-food.svg', color: '#FF7D00' };
 
     this.setData({
       categories: list,
@@ -202,8 +234,8 @@ Page({
               id: c._id,
               name: c.name,
               icon: c.icon || meta.icon,
-              emoji: meta.emoji || '🔖',
-              color: meta.color || '#F8C91C',
+              iconPath: meta.iconPath || '/icons/category/category-other.svg',
+              color: meta.color || '#FACB16',
               type: c.type,
             };
           });
@@ -246,8 +278,8 @@ Page({
         id: record.categoryId || '',
         name: record.categoryName || catMeta.name,
         icon: record.categoryIcon || catMeta.icon,
-        emoji: catMeta.emoji,
-        color: catMeta.color,
+        iconPath: catMeta.iconPath || '/icons/category/category-other.svg',
+        color: catMeta.color || '#FACB16',
       };
 
       const dateStr = record.date || formatDate(new Date(), 'YYYY-MM-DD');
@@ -261,6 +293,7 @@ Page({
         selectedCategory,
         amountStr: String(record.amount || 0),
         selectedAccount: record.account || '微信',
+        selectedAccountIcon: getAccountIcon(record.account || '微信'),
         date: dateStr,
         time: record.time || '',
         displayDate: formatRelativeDate(dateStr),
@@ -590,18 +623,19 @@ Page({
     if (target === 'from') {
       this.setData({
         fromAccount: name,
-        fromAccountIcon: getAccountEmoji(name),
+        fromAccountIcon: getAccountIcon(name),
         showAccountModal: false,
       });
     } else if (target === 'to') {
       this.setData({
         toAccount: name,
-        toAccountIcon: getAccountEmoji(name),
+        toAccountIcon: getAccountIcon(name),
         showAccountModal: false,
       });
     } else {
       this.setData({
         selectedAccount: name,
+        selectedAccountIcon: getAccountIcon(name),
         showAccountModal: false,
       });
     }
@@ -616,8 +650,8 @@ Page({
     this.setData({
       fromAccount: toAccount,
       toAccount: fromAccount,
-      fromAccountIcon: getAccountEmoji(toAccount),
-      toAccountIcon: getAccountEmoji(fromAccount),
+      fromAccountIcon: getAccountIcon(toAccount),
+      toAccountIcon: getAccountIcon(fromAccount),
     });
   },
 

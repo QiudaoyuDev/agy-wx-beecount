@@ -1,7 +1,7 @@
 <!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
 <view class="page-container">
 
-  <!-- 1. 自定义沉浸式头部 (对齐 BeeCount Flutter PrimaryHeader) -->
+  <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->
   <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
     <!-- 顶部状态栏及标题栏 -->
     <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
@@ -11,49 +11,17 @@
         <text class="app-title">悦记</text>
         <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
           <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
-          <text class="capsule-arrow">▾</text>
+          <image class="capsule-arrow-icon" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
         </view>
       </view>
 
       <!-- 右侧：快捷工具 (账单搜索 + 更多操作菜单) -->
       <view class="header-right-tools">
         <view class="tool-btn" hover-class="touch-active" bindtap="goToSearch">
-          <text class="tool-icon">🔍</text>
+          <image class="tool-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
         </view>
         <view class="tool-btn" hover-class="touch-active" bindtap="openHomeMoreMenu">
-          <text class="tool-icon">⋯</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 月份选择与顶部收支微型看板 -->
-    <view class="month-bar">
-      <!-- 月份选择器 -->
-      <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
-        <view class="month-selector" hover-class="touch-active">
-          <text class="year-text">{{displayYear}}</text>
-          <view class="month-row">
-            <text class="month-text">{{displayMonth}}</text>
-            <text class="month-arrow">▾</text>
-          </view>
-        </view>
-      </picker>
-
-      <view class="v-divider"></view>
-
-      <!-- 快速总览三栏 -->
-      <view class="header-totals">
-        <view class="total-col">
-          <text class="total-label">当月收入</text>
-          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + monthIncome}}</text>
-        </view>
-        <view class="total-col">
-          <text class="total-label">当月支出</text>
-          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + monthExpense}}</text>
-        </view>
-        <view class="total-col">
-          <text class="total-label">当月结余</text>
-          <text class="total-val amount-font">{{hideAmounts ? '****' : '¥' + balance}}</text>
+          <image class="tool-svg" src="/icons/ui/Ellipsis.svg" mode="aspectFit"></image>
         </view>
       </view>
     </view>
@@ -62,46 +30,66 @@
   <!-- 页面主体滚动内容 -->
   <scroll-view class="main-content" scroll-y enable-passive bindtap="onPageTap">
     
-    <!-- 2. 蜂蜜金月度总览大卡片 (Honey Gold Summary Card) -->
+    <!-- 2. BeeSummaryCard (1:1 对齐 Flutter BeeCount BeeSummaryCard) -->
     <view class="summary-card-wrapper fade-in">
-      <view class="summary-card">
-        <view class="summary-card-header">
-          <view class="summary-title-row">
-            <text class="card-badge">当月支出看板</text>
-            <text class="card-date">{{selectedMonth}}</text>
-          </view>
-          <view class="main-expense-box">
-            <text class="currency-symbol">¥</text>
-            <text class="main-expense-num amount-font">{{hideAmounts ? '****' : monthExpense}}</text>
+      <view class="bee-summary-card">
+        <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, currency label ("人民币 · CNY") right -->
+        <view class="card-top-row">
+          <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
+            <view class="month-picker-trigger" hover-class="touch-active">
+              <text class="month-picker-text">{{displayYear}} {{displayMonth}}</text>
+              <image class="month-picker-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
+          <view class="currency-badge">
+            <text class="currency-label">{{currencyLabel}}</text>
           </view>
         </view>
 
-        <!-- 三列核心统计指标 -->
-        <view class="summary-metrics-row">
-          <view class="metric-item">
-            <text class="metric-label">当月收入</text>
-            <text class="metric-val amount-font">{{hideAmounts ? '****' : '¥' + monthIncome}}</text>
+        <!-- Middle row: "当月支出" with Eye/EyeOff toggle icon for privacy amount hiding -->
+        <view class="card-middle-row">
+          <text class="expense-caption">当月支出</text>
+          <view class="privacy-toggle-btn" hover-class="touch-active" bindtap="toggleHideAmounts">
+            <image class="privacy-icon" src="{{hideAmounts ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
           </view>
-          <view class="metric-item">
-            <text class="metric-label">本月结余</text>
-            <text class="metric-val amount-font {{balance >= 0 ? 'surplus' : 'deficit'}}">
-              {{hideAmounts ? '****' : (balance >= 0 ? '+' : '') + '¥' + balance}}
+        </view>
+
+        <!-- Amount: Big tabular figure ¥ 3,450.00 -->
+        <view class="card-amount-row tabular-nums">
+          <text class="currency-symbol">¥</text>
+          <text class="amount-number {{hideAmounts ? 'amount-hidden' : ''}}">{{hideAmounts ? '••••' : monthExpenseFormatted}}</text>
+        </view>
+
+        <!-- Bottom row: Side-by-side metrics "当月收入" and "当月结余" with subtle divider -->
+        <view class="card-bottom-row">
+          <view class="metric-block metric-income">
+            <text class="metric-label">当月收入</text>
+            <text class="metric-val tabular-nums {{hideAmounts ? 'metric-hidden' : 'income-color'}}">
+              {{hideAmounts ? '••••' : ('¥ ' + monthIncomeFormatted)}}
             </text>
           </view>
-          <view class="metric-item">
-            <text class="metric-label">日均支出</text>
-            <text class="metric-val amount-font">{{hideAmounts ? '****' : '¥' + dailyAverage}}</text>
+          <view class="card-metric-divider"></view>
+          <view class="metric-block metric-balance">
+            <text class="metric-label">当月结余</text>
+            <text class="metric-val tabular-nums {{hideAmounts ? 'metric-hidden' : (balance >= 0 ? 'surplus-color' : 'deficit-color')}}">
+              {{hideAmounts ? '••••' : ((balance >= 0 ? '' : '-') + '¥ ' + balanceFormattedAbs)}}
+            </text>
           </view>
         </view>
 
         <!-- 预算进度指示条 (如开启预算) -->
-        <view class="budget-progress-section" wx:if="{{budgetEnabled}}">
-          <view class="budget-info-row">
-            <text class="budget-label">预算已使用 {{budgetRate}}%</text>
-            <text class="budget-remain">剩余 ¥{{budgetLeft}}</text>
+        <view class="budget-section" wx:if="{{budgetEnabled}}">
+          <view class="budget-header-row">
+            <view class="budget-title-wrap">
+              <image class="budget-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
+              <text class="budget-caption">预算已使用 {{budgetRate}}%</text>
+            </view>
+            <text class="budget-remaining {{budgetRate >= 100 ? 'budget-overflow' : ''}}">
+              {{budgetRate >= 100 ? '超支 ¥' + budgetLeft : '剩余 ¥' + budgetLeft}}
+            </text>
           </view>
-          <view class="progress-bar-bg">
-            <view class="progress-bar-fill {{budgetRate >= 100 ? 'overflow' : ''}}" style="width: {{budgetRate}}%;"></view>
+          <view class="budget-bar-track">
+            <view class="budget-bar-fill {{budgetRate >= 100 ? 'overflow' : ''}}" style="width: {{budgetRate}}%;"></view>
           </view>
         </view>
       </view>
@@ -118,10 +106,14 @@
 
       <!-- 空数据状态 -->
       <view class="bee-empty fade-in" wx:elif="{{!hasRecords}}">
-        <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="bee-empty-text">本月还没有记账记录哦</text>
+        <view class="empty-icon-box">
+          <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
+        </view>
+        <text class="bee-empty-title">本月还没有记账记录</text>
+        <text class="bee-empty-desc">记录每一笔收支，让生活井然有序</text>
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
-          <text class="btn-text">立即记一笔 ✍️</text>
+          <image class="empty-btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit"></image>
+          <text class="btn-text">立即记一笔</text>
         </view>
       </view>
 
@@ -129,27 +121,37 @@
       <view class="day-group-list" wx:else>
         <block wx:for="{{groupedRecords}}" wx:key="date">
           <view class="day-group fade-in">
-            <!-- 日期分组头 -->
-            <view class="day-header">
+            <!-- DaySectionHeader with "11月16日 星期一" and subtotal "支 128.00  收 500.00" -->
+            <view class="day-section-header">
               <view class="day-header-left">
-                <text class="day-date">{{item.dateLabel}}</text>
-                <text class="day-weekday">{{item.weekday}}</text>
-                <text class="day-tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+                <text class="day-date-text">{{item.dateLabel}}</text>
+                <text class="day-weekday-text">{{item.weekday}}</text>
+                <text class="day-tag-badge" wx:if="{{item.tag}}">{{item.tag}}</text>
               </view>
-              <view class="day-header-right amount-font">
-                <text class="day-sub-exp" wx:if="{{item.dayExpense > 0}}">支 {{hideAmounts ? '***' : item.dayExpenseFormatted}}</text>
-                <text class="day-sub-inc" wx:if="{{item.dayIncome > 0}}">收 {{hideAmounts ? '***' : item.dayIncomeFormatted}}</text>
+              <view class="day-header-right tabular-nums">
+                <view class="day-summary-pill day-summary-exp" wx:if="{{item.dayExpense > 0}}">
+                  <text class="day-summary-label">支</text>
+                  <text class="day-summary-num">{{hideAmounts ? '•••' : item.dayExpenseFormatted}}</text>
+                </view>
+                <view class="day-summary-pill day-summary-inc" wx:if="{{item.dayIncome > 0}}">
+                  <text class="day-summary-label">收</text>
+                  <text class="day-summary-num">{{hideAmounts ? '•••' : item.dayIncomeFormatted}}</text>
+                </view>
+                <view class="day-summary-pill day-summary-exp" wx:if="{{item.dayExpense === 0 && item.dayIncome === 0}}">
+                  <text class="day-summary-label">支</text>
+                  <text class="day-summary-num">0.00</text>
+                </view>
               </view>
             </view>
 
-            <!-- 每一笔流水项 (仅支持从右往左手势滑动快捷删除与点击查看详情) -->
+            <!-- 每一笔流水项 (TransactionRow with SVG category icon, name, account pill, note, time, tabular amount, and indented dividers) -->
             <view class="records-card">
               <block wx:for="{{item.items}}" wx:for-item="record" wx:key="id">
                 <view class="swipe-cell-wrapper">
                   <!-- 从右往左滑动露出的右侧删除操作按钮 -->
                   <view class="swipe-actions-right" wx:if="{{record.id === openedRecordId}}">
                     <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active">
-                      <text class="delete-icon">🗑️</text>
+                      <image class="swipe-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
                       <text class="delete-text">删除</text>
                     </view>
                   </view>
@@ -164,24 +166,28 @@
                         data-item="{{record}}"
                         catchtap="onRecordTap"
                         hover-class="touch-active">
-                    <!-- 分类图标徽章 -->
-                    <view class="category-icon-box" style="background-color: {{record.color}}18; border-color: {{record.color}}40;">
-                      <text class="category-emoji">{{record.emoji}}</text>
+                    <!-- SVG 分类图标徽章 (Rounded 12px / 24rpx) -->
+                    <view class="category-icon-box" style="background-color: {{record.color}}18;">
+                      <image class="category-svg-icon" src="{{record.iconPath}}" mode="aspectFit"></image>
                     </view>
 
                     <!-- 记录中间信息 -->
                     <view class="record-center">
                       <view class="record-title-row">
                         <text class="category-name">{{record.categoryName}}</text>
-                        <text class="account-pill">{{record.displayAccount}}</text>
+                        <text class="account-pill" wx:if="{{record.displayAccount}}">{{record.displayAccount}}</text>
                       </view>
-                      <text class="record-note" wx:if="{{record.note}}">{{record.note}}</text>
+                      <view class="record-meta-row" wx:if="{{record.displayTime || record.note}}">
+                        <text class="record-time" wx:if="{{record.displayTime}}">{{record.displayTime}}</text>
+                        <text class="record-meta-dot" wx:if="{{record.displayTime && record.note}}">·</text>
+                        <text class="record-note" wx:if="{{record.note}}">{{record.note}}</text>
+                      </view>
                     </view>
 
                     <!-- 右侧金额显示 -->
                     <view class="record-right">
-                      <text class="record-amount amount-font {{record.isExpense ? 'amount-expense' : 'amount-income'}}">
-                        {{hideAmounts ? '****' : record.formattedAmount}}
+                      <text class="record-amount tabular-nums {{hideAmounts ? 'is-hidden' : ''}} {{record.isTransfer ? 'amount-transfer' : (record.isExpense ? 'amount-expense' : 'amount-income')}}">
+                        {{hideAmounts ? '••••' : record.displayFormattedAmount}}
                       </text>
                     </view>
                   </view>
@@ -197,18 +203,11 @@
       </view>
     </view>
 
-    <!-- 底部安全留白，避免被 FAB 和 TabBar 遮挡 -->
-    <view class="bottom-padding safe-bottom"></view>
+    <!-- 底部安全留白，避免被悬浮 TabBar 遮挡 -->
+    <view class="safe-bottom-tabbar"></view>
   </scroll-view>
 
-  <!-- 4. 浮动记账按钮 (FAB Floating Action Button) -->
-  <view class="fab-wrapper safe-bottom">
-    <view class="fab-btn" hover-class="touch-active" bindtap="goToAddRecord">
-      <text class="fab-icon">+</text>
-    </view>
-  </view>
-
-  <!-- 5. 悦记专属自定义删除二次确认弹窗 (Custom Delete Confirmation Modal) -->
+  <!-- 4. 悦记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
   <view class="bee-modal-overlay {{showDeleteModal ? 'modal-show' : ''}}"
         wx:if="{{showDeleteModal}}"
         catchtouchmove="preventTouchMove"
@@ -218,7 +217,7 @@
       <view class="modal-badge-wrapper">
         <view class="modal-badge-outer">
           <view class="modal-badge-inner">
-            <text class="modal-badge-icon">🗑️</text>
+            <image class="modal-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
           </view>
         </view>
       </view>
@@ -232,19 +231,19 @@
       <!-- 待删除账单预览信息卡片 -->
       <view class="modal-record-card" wx:if="{{deletingRecord}}">
         <view class="modal-record-left">
-          <view class="modal-cat-icon" style="background-color: {{deletingRecord.color || '#F8C91C'}}20; border-color: {{deletingRecord.color || '#F8C91C'}}40;">
-            <text class="modal-cat-emoji">{{deletingRecord.emoji || '🔖'}}</text>
+          <view class="modal-cat-icon" style="background-color: {{deletingRecord.color || '#FACB16'}}18;">
+            <image class="modal-cat-svg" src="{{deletingRecord.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
           </view>
           <view class="modal-record-info">
             <view class="modal-record-title">
               <text class="modal-cat-name">{{deletingRecord.categoryName || '日常记账'}}</text>
               <text class="modal-acc-tag">{{deletingRecord.displayAccount || '微信支付'}}</text>
             </view>
-            <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
+            <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.displayTime ? ' ' + deletingRecord.displayTime : ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
           </view>
         </view>
-        <view class="modal-record-amount {{deletingRecord.isExpense ? 'color-expense' : 'color-income'}} font-tabular">
-          {{deletingRecord.formattedAmount}}
+        <view class="modal-record-amount tabular-nums {{deletingRecord.isExpense ? 'color-expense' : 'color-income'}}">
+          {{deletingRecord.displayFormattedAmount || deletingRecord.formattedAmount}}
         </view>
       </view>
 

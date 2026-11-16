@@ -46,7 +46,10 @@
   margin-bottom: 20rpx;
 }
 
-.hero-emoji {
+.hero-emoji,
+.hero-svg-icon {
+  width: 60rpx;
+  height: 60rpx;
   font-size: 60rpx;
 }
 
@@ -128,7 +131,10 @@
   border: 1rpx solid #E8E8E8;
 }
 
-.capsule-icon {
+.capsule-icon,
+.capsule-svg-icon {
+  width: 28rpx;
+  height: 28rpx;
   font-size: 26rpx;
 }
 
@@ -165,8 +171,12 @@
   flex-shrink: 0;
 }
 
-.row-icon {
+.row-icon,
+.row-svg-icon {
+  width: 32rpx;
+  height: 32rpx;
   font-size: 30rpx;
+  display: block;
 }
 
 .label-text {
@@ -384,7 +394,10 @@
   font-weight: 700;
 }
 
-.action-btn-icon {
+.action-btn-icon,
+.action-btn-svg {
+  width: 32rpx;
+  height: 32rpx;
   font-size: 32rpx;
 }
 
@@ -428,7 +441,10 @@
   padding: 0 40rpx;
 }
 
-.empty-icon {
+.empty-icon,
+.empty-svg {
+  width: 96rpx;
+  height: 96rpx;
   font-size: 110rpx;
   margin-bottom: 24rpx;
   opacity: 0.8;
@@ -521,7 +537,10 @@
   box-shadow: 0 4rpx 12rpx rgba(245, 34, 45, 0.15);
 }
 
-.modal-badge-icon {
+.modal-badge-icon,
+.modal-badge-svg {
+  width: 40rpx;
+  height: 40rpx;
   font-size: 40rpx;
 }
 
@@ -578,7 +597,10 @@
   flex-shrink: 0;
 }
 
-.modal-cat-emoji {
+.modal-cat-emoji,
+.modal-cat-svg {
+  width: 36rpx;
+  height: 36rpx;
   font-size: 34rpx;
 }
 

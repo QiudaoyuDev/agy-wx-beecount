@@ -5,6 +5,7 @@
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount, formatDate, formatRelativeDate } = require("../../utils/format");
+const { getCategoryMeta } = require("../../utils/icons");
 
 Page({
   data: {
@@ -98,8 +99,8 @@ Page({
         id: accountId || "acc_default",
         name: accountName || "账户",
         typeName: "资产账户",
-        emoji: "💳",
-        color: "#F8C91C",
+        icon: "/icons/account/bank_card.svg",
+        color: "#FACB16",
         balance: 0,
         isLiability: false,
       };
@@ -175,10 +176,13 @@ Page({
         if (r.type === "expense") groupMap[d].dayExpense += amt;
         else if (r.type === "income") groupMap[d].dayIncome += amt;
 
+        const catMeta = getCategoryMeta(r.categoryName || r.categoryIcon);
         groupMap[d].items.push({
           ...r,
+          iconPath: catMeta.iconPath || "/icons/category/category-other.svg",
+          categoryColor: catMeta.color || "#FACB16",
           amountFormatted: formatAmount(amt, { showSymbol: false }),
-          typeColor: r.type === "expense" ? "#F5222D" : r.type === "income" ? "#52C41A" : "#1890FF",
+          typeColor: r.type === "expense" ? "#EF4444" : r.type === "income" ? "#22C55E" : "#3B82F6",
         });
       });
 

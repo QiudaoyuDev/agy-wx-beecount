@@ -40,10 +40,13 @@
   box-shadow: 0 0 0 4rpx rgba(248, 201, 28, 0.2);
 }
 
-.search-icon {
+.search-icon,
+.search-svg {
+  width: 32rpx;
+  height: 32rpx;
   font-size: 32rpx;
   margin-right: 14rpx;
-  color: #8C8C8C;
+  flex-shrink: 0;
 }
 
 .search-input {
@@ -57,9 +60,16 @@
 }
 
 .search-clear-btn {
-  font-size: 28rpx;
-  color: #BFBFBF;
   padding: 8rpx 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-clear-svg {
+  width: 24rpx;
+  height: 24rpx;
+  display: block;
 }
 
 /* 筛选工具栏 */
@@ -225,8 +235,12 @@
   margin-right: 20rpx;
 }
 
-.record-emoji {
+.record-emoji,
+.record-svg-icon {
+  width: 44rpx;
+  height: 44rpx;
   font-size: 40rpx;
+  display: block;
 }
 
 /* 中间信息 */
@@ -338,7 +352,10 @@
   padding: 160rpx 40rpx;
 }
 
-.empty-icon {
+.empty-icon,
+.empty-svg {
+  width: 96rpx;
+  height: 96rpx;
   font-size: 100rpx;
   margin-bottom: 24rpx;
   opacity: 0.8;
@@ -466,7 +483,10 @@
   background: #ECEEF2;
 }
 
-.action-btn-icon {
+.action-btn-icon,
+.action-btn-svg {
+  width: 36rpx;
+  height: 36rpx;
   font-size: 36rpx;
 }
 

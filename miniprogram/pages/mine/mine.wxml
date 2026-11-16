@@ -1,22 +1,38 @@
 <!-- 悦记 - 我的/个人中心 (pages/mine/mine.wxml) -->
-<view class="mine-page">
+<view class="mine-page safe-bottom">
 
   <scroll-view class="mine-scroll" scroll-y enable-passive>
 
-    <!-- 1. 用户个人信息卡片 (Profile Card) -->
+    <!-- 1. 用户个人信息卡片 (BeeProfileCard) -->
     <view class="profile-card-wrapper fade-in">
-      <view class="profile-card">
+      <view class="profile-card bee-card">
         
+        <!-- 动态时段问候语 -->
+        <view class="greeting-banner">
+          <text class="greeting-text">{{greeting.text}} {{greeting.icon}}</text>
+        </view>
+
         <!-- 头像与基本信息 -->
         <view class="user-row">
-          <image class="user-avatar" src="{{user.avatarUrl || '/images/logo_216.png'}}" mode="aspectFill"></image>
+          <button
+            class="avatar-btn"
+            open-type="chooseAvatar"
+            bindchooseavatar="onChooseAvatar"
+            bindtap="onAvatarTap"
+            hover-class="avatar-btn-hover"
+          >
+            <image class="user-avatar" src="{{user.avatarUrl || '/images/logo_216.png'}}" mode="aspectFill"></image>
+            <view class="avatar-edit-badge">
+              <image class="avatar-edit-icon" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+            </view>
+          </button>
           
           <view class="user-info-col">
             <!-- 昵称与编辑按钮 -->
             <view class="nickname-row" hover-class="touch-active" bindtap="openEditNickModal">
               <text class="user-nickname">{{user.nickName || '小家成员'}}</text>
               <view class="edit-badge">
-                <text class="edit-icon">✎</text>
+                <image class="edit-svg-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
               </view>
             </view>
 
@@ -26,26 +42,27 @@
                 <text class="tag-text">ID: #{{user.userNo || '1001'}}</text>
               </view>
               <view class="current-ledger-tag">
-                <text class="tag-text">📒 {{currentLedger.name || '默认账本'}}</text>
+                <image class="tag-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
+                <text class="tag-text">{{currentLedger.name || '默认账本'}}</text>
               </view>
             </view>
           </view>
         </view>
 
-        <!-- 2. 核心统计三格栏 (Stats Cell Group) -->
+        <!-- 2. 核心统计三格栏 (3 Stats: 记账天数, 累计记账, 参与账本) -->
         <view class="stats-card-row">
           <view class="stat-cell">
-            <text class="stat-number amount-font">{{stats.recordDays}}</text>
+            <text class="stat-number amount-font tabular-nums">{{stats.recordDays}}</text>
             <text class="stat-desc">记账天数</text>
           </view>
           <view class="stat-v-divider"></view>
           <view class="stat-cell">
-            <text class="stat-number amount-font">{{stats.recordCount}}</text>
+            <text class="stat-number amount-font tabular-nums">{{stats.recordCount}}</text>
             <text class="stat-desc">累计记账</text>
           </view>
           <view class="stat-v-divider"></view>
           <view class="stat-cell">
-            <text class="stat-number amount-font">{{stats.ledgerCount}}</text>
+            <text class="stat-number amount-font tabular-nums">{{stats.ledgerCount}}</text>
             <text class="stat-desc">参与账本</text>
           </view>
         </view>
@@ -53,59 +70,67 @@
       </view>
     </view>
 
-    <!-- 3. 功能导航菜单组 1: 资产与记账配置 -->
+    <!-- 3. 功能导航菜单组 1: 资产与记账配置 (BeeSurface Group) -->
     <view class="menu-section fade-in">
       <view class="menu-group-title">
         <text>资产与记账配置</text>
       </view>
-      <view class="menu-card">
+      <view class="menu-card bee-card">
+        
         <!-- 账本管理 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/ledgers/ledgers">
           <view class="menu-icon-box icon-ledger">
-            <text class="menu-emoji">📒</text>
+            <image class="menu-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">账本管理</text>
             <text class="menu-subtitle">管理与切换个人或小家协同账本</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 资产账户 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/account/account">
           <view class="menu-icon-box icon-account">
-            <text class="menu-emoji">💳</text>
+            <image class="menu-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">资产账户</text>
             <text class="menu-subtitle">管理微信、支付宝、银行卡与现金余额</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 预算设置 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/budget/budget">
           <view class="menu-icon-box icon-budget">
-            <text class="menu-emoji">🎯</text>
+            <image class="menu-svg-icon" src="/icons/ui/PiggyBank.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">预算设置</text>
             <text class="menu-subtitle">合理规划月度与各分类支出预算</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 分类管理 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/category/category">
           <view class="menu-icon-box icon-category">
-            <text class="menu-emoji">🏷️</text>
+            <image class="menu-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">分类管理</text>
             <text class="menu-subtitle">自定义支出与收入图标与分类结构</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
       </view>
     </view>
 
@@ -114,101 +139,62 @@
       <view class="menu-group-title">
         <text>视图与实用工具</text>
       </view>
-      <view class="menu-card">
+      <view class="menu-card bee-card">
+        
         <!-- 账单搜索 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/record/search">
           <view class="menu-icon-box icon-search">
-            <text class="menu-emoji">🔍</text>
+            <image class="menu-svg-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">账单搜索</text>
             <text class="menu-subtitle">多维度快速检索历史收支流水记录</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 日历打卡视图 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/calendar/calendar">
           <view class="menu-icon-box icon-calendar">
-            <text class="menu-emoji">📅</text>
+            <image class="menu-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">日历视图</text>
             <text class="menu-subtitle">按日期查看账单与每日记账打卡</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 月度海报分享 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/report/share_card">
           <view class="menu-icon-box icon-poster">
-            <text class="menu-emoji">🖼️</text>
+            <image class="menu-svg-icon" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">月度海报分享</text>
             <text class="menu-subtitle">生成精美月度收支长图与分享卡片</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
+
+        <view class="menu-divider"></view>
 
         <!-- 年度账单回顾 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/report/annual_report">
           <view class="menu-icon-box icon-report">
-            <text class="menu-emoji">📊</text>
+            <image class="menu-svg-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">年度账单回顾</text>
             <text class="menu-subtitle">年度消费总览、最高消费与洞察报告</text>
           </view>
-          <text class="bee-cell-arrow">›</text>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
 
-        <!-- 数据导出 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/data/export">
-          <view class="menu-icon-box icon-export">
-            <text class="menu-emoji">📤</text>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">数据导出</text>
-            <text class="menu-subtitle">导出 CSV 账单流水与数据备份</text>
-          </view>
-          <text class="bee-cell-arrow">›</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 5. 功能导航菜单组 3: 帮助与关于 -->
-    <view class="menu-section fade-in">
-      <view class="menu-group-title">
-        <text>帮助与关于</text>
-      </view>
-      <view class="menu-card">
-        <!-- 帮助中心 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/help_center">
-          <view class="menu-icon-box icon-help">
-            <text class="menu-emoji">❓</text>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">帮助中心</text>
-            <text class="menu-subtitle">常见问题解答与快速使用指南</text>
-          </view>
-          <text class="bee-cell-arrow">›</text>
-        </view>
-
-        <!-- 关于悦记 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/about">
-          <view class="menu-icon-box icon-about">
-            <text class="menu-emoji">🐝</text>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">关于悦记</text>
-            <view class="about-desc-row">
-              <text class="menu-subtitle">简单温暖的个人与共享记账</text>
-              <text class="about-version-tag">版本 {{appVersion}}</text>
-            </view>
-          </view>
-          <text class="bee-cell-arrow">›</text>
-        </view>
       </view>
     </view>
 

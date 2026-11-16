@@ -1,6 +1,6 @@
 <!-- miniprogram/pages/record/editor.wxml -->
 <view class="editor-page safe-bottom">
-  <!-- 顶部主色卡片：分类切换与金额大字展示 -->
+  <!-- 顶部主色卡片：分类切换与金额大字展示 (BeeCount 规范) -->
   <view class="header-card">
     <!-- 类型切换分段器：支出 / 收入 / 转账 -->
     <view class="segment-wrap">
@@ -33,23 +33,23 @@
     <view class="amount-display-box">
       <view class="amount-meta-row">
         <view class="selected-category-pill" wx:if="{{recordType !== 'transfer'}}">
-          <text class="pill-emoji">{{selectedCategory.emoji || '🔖'}}</text>
+          <image class="pill-cat-svg" src="{{selectedCategory.iconPath}}" mode="aspectFit"></image>
           <text class="pill-name">{{selectedCategory.name || '其他'}}</text>
         </view>
         <view class="selected-category-pill transfer-pill" wx:else>
-          <text class="pill-emoji">⇄</text>
+          <image class="pill-cat-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
           <text class="pill-name">账户间转账</text>
         </view>
 
         <!-- 表达式预览 (若处于 +/- 运算状态) -->
-        <view class="formula-preview" wx:if="{{op}}">
+        <view class="formula-preview tabular-nums" wx:if="{{op}}">
           <text class="formula-text">{{formulaPreview}}</text>
           <text class="formula-result" wx:if="{{formulaResult}}">{{formulaResult}}</text>
         </view>
       </view>
 
-      <!-- 大字金额实时输入 -->
-      <view class="amount-main-row">
+      <!-- 大字金额实时输入 (tabular-nums) -->
+      <view class="amount-main-row tabular-nums">
         <text class="currency-symbol">¥</text>
         <text class="amount-number {{amountStr === '0' ? 'amount-placeholder' : ''}}">{{amountStr}}</text>
         <view class="cursor-blink"></view>
@@ -59,7 +59,7 @@
 
   <!-- 主体内容区域 (分类列表或转账表单) -->
   <scroll-view scroll-y class="editor-content-scroll" enable-passive>
-    <!-- 分类网格 (支出 / 收入) -->
+    <!-- 分类网格 (支出 / 收入，矢量 SVG 图标) -->
     <view class="category-grid-section" wx:if="{{recordType !== 'transfer'}}">
       <view class="category-grid">
         <view
@@ -71,8 +71,8 @@
           hover-class="category-hover"
           hover-stay-time="100"
         >
-          <view class="category-icon-wrapper" style="background-color: {{selectedCategory.name === item.name ? (item.color || '#F8C91C') : '#F5F6F8'}}">
-            <text class="category-emoji">{{item.emoji || '🔖'}}</text>
+          <view class="category-icon-wrapper" style="background-color: {{selectedCategory.name === item.name ? (item.color || '#FACB16') : 'var(--bee-soft)'}};">
+            <image class="category-svg-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
           </view>
           <text class="category-label">{{item.name}}</text>
         </view>
@@ -85,48 +85,48 @@
         <view class="transfer-account-item" bindtap="openAccountPicker" data-target="from">
           <text class="transfer-label">转出账户</text>
           <view class="transfer-account-value">
-            <text class="account-icon-tag">{{fromAccountIcon}}</text>
+            <image class="account-svg-tag" src="{{fromAccountIcon}}" mode="aspectFit"></image>
             <text class="account-name-text">{{fromAccount}}</text>
-            <text class="arrow-down">▼</text>
+            <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </view>
 
         <view class="transfer-swap-btn" bindtap="swapTransferAccounts" hover-class="swap-hover">
-          <text class="swap-icon">⇄</text>
+          <image class="swap-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
         </view>
 
         <view class="transfer-account-item" bindtap="openAccountPicker" data-target="to">
           <text class="transfer-label">转入账户</text>
           <view class="transfer-account-value">
-            <text class="account-icon-tag">{{toAccountIcon}}</text>
+            <image class="account-svg-tag" src="{{toAccountIcon}}" mode="aspectFit"></image>
             <text class="account-name-text">{{toAccount}}</text>
-            <text class="arrow-down">▼</text>
+            <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </view>
       </view>
       <view class="transfer-tip">提示：转账记录将在账户间做资金划拨，不计入净收支</view>
     </view>
 
-    <!-- 辅助工具栏：账户、日期、备注、凭证 -->
+    <!-- 辅助工具栏：账户、日期、凭证、备注 -->
     <view class="auxiliary-section">
       <!-- 快捷标签行 (普通收支模式下显示账户选择) -->
       <view class="aux-row" wx:if="{{recordType !== 'transfer'}}">
         <view class="aux-chip" bindtap="openAccountPicker" data-target="normal">
-          <text class="aux-icon">💳</text>
+          <image class="aux-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
           <text class="aux-text">{{selectedAccount}}</text>
-          <text class="aux-arrow">▼</text>
+          <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
         </view>
 
         <picker mode="date" value="{{date}}" bindchange="onDateChange">
           <view class="aux-chip">
-            <text class="aux-icon">📅</text>
+            <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
             <text class="aux-text">{{displayDate}}</text>
-            <text class="aux-arrow">▼</text>
+            <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </picker>
 
         <view class="aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage">
-          <text class="aux-icon">📷</text>
+          <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
           <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
         </view>
       </view>
@@ -135,14 +135,14 @@
       <view class="aux-row" wx:else>
         <picker mode="date" value="{{date}}" bindchange="onDateChange">
           <view class="aux-chip">
-            <text class="aux-icon">📅</text>
+            <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
             <text class="aux-text">{{displayDate}}</text>
-            <text class="aux-arrow">▼</text>
+            <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </picker>
 
         <view class="aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage">
-          <text class="aux-icon">📷</text>
+          <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
           <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
         </view>
       </view>
@@ -150,13 +150,15 @@
       <!-- 凭证缩略图展示 -->
       <view class="receipt-preview-wrap" wx:if="{{receiptImage}}">
         <image class="receipt-thumb" src="{{receiptImage}}" mode="aspectFill" bindtap="previewReceipt"></image>
-        <view class="receipt-del-badge" catchtap="removeReceipt">✕</view>
+        <view class="receipt-del-badge" catchtap="removeReceipt">
+          <image class="badge-del-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
         <text class="receipt-hint">点击可全屏预览</text>
       </view>
 
       <!-- 备注输入框 -->
       <view class="note-input-wrap">
-        <text class="note-prefix-icon">✍️</text>
+        <image class="note-prefix-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
         <input
           class="note-input"
           placeholder="点击写备注..."
@@ -165,7 +167,9 @@
           bindinput="onNoteInput"
           maxlength="80"
         />
-        <text class="note-clear-btn" wx:if="{{note}}" bindtap="clearNote">✕</text>
+        <view class="note-clear-box" wx:if="{{note}}" bindtap="clearNote">
+          <image class="note-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
 
       <!-- 常用快捷备注标签 -->
@@ -183,12 +187,12 @@
     </view>
   </scroll-view>
 
-  <!-- 底部定制数字键盘 (4x4 紧凑网格) -->
+  <!-- 底部定制数字键盘 (4x4 坚固网格，触觉振动反馈) -->
   <view class="keypad-container">
     <!-- 键盘上方的快捷操作条 -->
     <view class="keypad-action-bar">
       <view class="action-btn-secondary" bindtap="saveAndContinue" hover-class="btn-hover">
-        <text class="action-icon">➕</text>
+        <image class="action-svg" src="/icons/ui/Plus.svg" mode="aspectFit"></image>
         <text>再记一笔</text>
       </view>
       <view class="action-btn-primary" bindtap="submitRecord" hover-class="btn-hover">
@@ -197,36 +201,36 @@
       </view>
     </view>
 
-    <!-- 数字键盘按键矩阵 -->
+    <!-- 4x4 数字键盘按键矩阵 -->
     <view class="keypad-grid">
       <!-- 第一行: 7, 8, 9, 日期快捷 -->
-      <view class="key-btn" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
       <picker mode="date" value="{{date}}" bindchange="onDateChange">
         <view class="key-btn key-btn-secondary key-btn-date" hover-class="key-hover">
-          <text class="key-sub-icon">📅</text>
+          <image class="key-date-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
           <text class="key-sub-label">{{dateKeyLabel}}</text>
         </view>
       </picker>
 
       <!-- 第二行: 4, 5, 6, + -->
-      <view class="key-btn" bindtap="onKeyTap" data-key="4" hover-class="key-hover">4</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="5" hover-class="key-hover">5</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="4" hover-class="key-hover">4</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="5" hover-class="key-hover">5</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
       <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
 
       <!-- 第三行: 1, 2, 3, - -->
-      <view class="key-btn" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
-      <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">-</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
+      <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
 
-      <!-- 第四行: ., 0, 删除, 完成/等号 -->
-      <view class="key-btn" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
-      <view class="key-btn" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
+      <!-- 第四行: ., 0, 删除(SVG), 完成/等号 -->
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
       <view class="key-btn key-btn-delete" bindtap="onBackspace" bindlongpress="onClearAmount" hover-class="key-hover">
-        <text class="delete-icon">⌫</text>
+        <image class="key-del-svg" src="/icons/ui/Delete.svg" mode="aspectFit"></image>
       </view>
       <view class="key-btn key-btn-submit" bindtap="onDoneOrEquals" hover-class="key-submit-hover">
         <text>{{op ? '=' : '完成'}}</text>
@@ -241,7 +245,9 @@
         <text class="modal-title">
           {{pickingAccountTarget === 'from' ? '选择转出账户' : (pickingAccountTarget === 'to' ? '选择转入账户' : '选择支付账户')}}
         </text>
-        <text class="modal-close" bindtap="closeAccountModal">✕</text>
+        <view class="modal-close" bindtap="closeAccountModal">
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
       <view class="modal-account-list">
         <view
@@ -253,10 +259,10 @@
           hover-class="account-item-hover"
         >
           <view class="modal-acc-left">
-            <text class="modal-acc-emoji">{{item.emoji}}</text>
+            <image class="modal-acc-svg" src="{{item.iconPath}}" mode="aspectFit"></image>
             <text class="modal-acc-name">{{item.name}}</text>
           </view>
-          <text class="modal-acc-check" wx:if="{{currentPickedAccountName === item.name}}">✓</text>
+          <image class="modal-acc-check-svg" src="/icons/ui/Check.svg" wx:if="{{currentPickedAccountName === item.name}}" mode="aspectFit"></image>
         </view>
       </view>
     </view>

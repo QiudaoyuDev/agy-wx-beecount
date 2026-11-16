@@ -11,8 +11,8 @@
       <!-- 顶部大额金额 Hero 卡片 -->
       <view class="hero-amount-card">
         <!-- 分类圆形图标 -->
-        <view class="hero-icon-box" style="background-color: {{record.categoryColor || '#F8C91C'}}">
-          <text class="hero-emoji">{{record.categoryEmoji || '🔖'}}</text>
+        <view class="hero-icon-box" style="background-color: {{record.categoryColor || '#FACB16'}}18;">
+          <image class="hero-svg-icon" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
         </view>
 
         <!-- 分类名称与类型标签 -->
@@ -31,7 +31,7 @@
 
         <!-- 账户简要胶囊 -->
         <view class="hero-account-capsule">
-          <text class="capsule-icon">{{record.accountEmoji || '💳'}}</text>
+          <image class="capsule-svg-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
           <text class="capsule-name">{{record.account || '默认账户'}}</text>
         </view>
       </view>
@@ -41,7 +41,7 @@
         <!-- 账本归属 -->
         <view class="info-row">
           <view class="row-label">
-            <text class="row-icon">📒</text>
+            <image class="row-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
             <text class="label-text">账本归属</text>
           </view>
           <view class="row-val">
@@ -54,7 +54,7 @@
         <!-- 支付/收款账户 -->
         <view class="info-row">
           <view class="row-label">
-            <text class="row-icon">💳</text>
+            <image class="row-svg-icon" src="{{record.accountIcon || '/icons/ui/Wallet.svg'}}" mode="aspectFit"></image>
             <text class="label-text">资产账户</text>
           </view>
           <view class="row-val">
@@ -67,7 +67,7 @@
         <!-- 记录日期与时间 -->
         <view class="info-row">
           <view class="row-label">
-            <text class="row-icon">📅</text>
+            <image class="row-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
             <text class="label-text">记账时间</text>
           </view>
           <view class="row-val">
@@ -80,7 +80,7 @@
         <!-- 记账成员 -->
         <view class="info-row">
           <view class="row-label">
-            <text class="row-icon">👤</text>
+            <image class="row-svg-icon" src="/icons/ui/Users.svg" mode="aspectFit"></image>
             <text class="label-text">记账成员</text>
           </view>
           <view class="row-val member-val">
@@ -94,7 +94,7 @@
         <!-- 备注文字 -->
         <view class="info-row note-row">
           <view class="row-label">
-            <text class="row-icon">✍️</text>
+            <image class="row-svg-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
             <text class="label-text">备注说明</text>
           </view>
           <view class="row-val note-val">
@@ -107,7 +107,7 @@
           <view class="row-divider"></view>
           <view class="info-row tags-row">
             <view class="row-label">
-              <text class="row-icon">🏷️</text>
+              <image class="row-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
               <text class="label-text">标签分类</text>
             </view>
             <view class="row-val tags-val">
@@ -121,7 +121,7 @@
         <view class="receipt-section">
           <view class="receipt-header">
             <view class="row-label">
-              <text class="row-icon">📷</text>
+              <image class="row-svg-icon" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
               <text class="label-text">票据凭证</text>
             </view>
             <text class="receipt-count-tip" wx:if="{{record.attachmentUrl}}">1 张凭证图片</text>
@@ -135,7 +135,7 @@
               bindtap="previewReceipt"
             ></image>
             <view class="receipt-zoom-hint" bindtap="previewReceipt">
-              <text class="zoom-icon">🔍</text>
+              <image class="zoom-svg-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
               <text class="zoom-text">点击全屏查看凭证</text>
             </view>
           </view>
@@ -158,7 +158,7 @@
         hover-class="btn-danger-hover"
         wx:if="{{record.canDelete !== false}}"
       >
-        <text class="action-btn-icon">🗑️</text>
+        <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
         <text class="action-btn-text">删除账单</text>
       </view>
 
@@ -169,7 +169,7 @@
         hover-class="btn-primary-hover"
         wx:if="{{record.canEdit !== false}}"
       >
-        <text class="action-btn-icon">✏️</text>
+        <image class="action-btn-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
         <text class="action-btn-text">编辑修改</text>
       </view>
     </view>
@@ -177,7 +177,7 @@
 
   <!-- 错误或记录不存在状态 -->
   <view class="empty-state" wx:else>
-    <text class="empty-icon">📂</text>
+    <image class="empty-svg" src="/icons/ui/Info.svg" mode="aspectFit"></image>
     <text class="empty-title">账单不存在或已被删除</text>
     <button class="empty-back-btn" bindtap="goBack">返回上一页</button>
   </view>
@@ -192,7 +192,7 @@
       <view class="modal-badge-wrapper">
         <view class="modal-badge-outer">
           <view class="modal-badge-inner">
-            <text class="modal-badge-icon">🗑️</text>
+            <image class="modal-badge-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
           </view>
         </view>
       </view>
@@ -206,8 +206,8 @@
       <!-- 待删除账单预览信息卡片 -->
       <view class="modal-record-card" wx:if="{{record}}">
         <view class="modal-record-left">
-          <view class="modal-cat-icon" style="background-color: {{record.categoryColor || '#F8C91C'}}20; border-color: {{record.categoryColor || '#F8C91C'}}40;">
-            <text class="modal-cat-emoji">{{record.categoryEmoji || '🔖'}}</text>
+          <view class="modal-cat-icon" style="background-color: {{record.categoryColor || '#FACB16'}}18;">
+            <image class="modal-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
           </view>
           <view class="modal-record-info">
             <view class="modal-record-title">

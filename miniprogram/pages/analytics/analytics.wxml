@@ -1,5 +1,5 @@
 <!-- 悦记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
-<view class="analytics-page">
+<view class="analytics-page safe-bottom">
 
   <!-- 顶部控制面板 -->
   <view class="control-header">
@@ -31,7 +31,7 @@
       <text class="current-period-text">全部记账流水历史</text>
     </view>
 
-    <!-- 3. 收支类型分段器 (支出 / 收入) -->
+    <!-- 3. BeeCount 经典三项切换分段器 (支出 / 收入 / 结余) -->
     <view class="type-toggle-wrapper">
       <view class="type-pill {{type === 'expense' ? 'active-expense' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="expense">
         <text class="type-text">支出</text>
@@ -39,49 +39,93 @@
       <view class="type-pill {{type === 'income' ? 'active-income' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="income">
         <text class="type-text">收入</text>
       </view>
+      <view class="type-pill {{type === 'balance' ? 'active-balance' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="balance">
+        <text class="type-text">结余</text>
+      </view>
     </view>
 
   </view>
 
   <scroll-view class="content-scroll" scroll-y enable-passive>
 
-    <!-- 4. 统计总览大卡片 (Summary Card) -->
+    <!-- 4. 统计总览大卡片 (BeeSummaryCard) -->
     <view class="analytics-card-wrapper fade-in">
       <view class="analytics-summary-card">
         <view class="card-top-row">
-          <text class="summary-card-title">{{type === 'expense' ? '总支出金额' : '总收入金额'}}</text>
+          <text class="summary-card-title">{{type === 'expense' ? '总支出金额' : (type === 'income' ? '总收入金额' : '当期净结余')}}</text>
           <text class="summary-period-tag">{{displayPeriod}}</text>
         </view>
 
         <view class="summary-big-amount">
           <text class="amount-symbol">¥</text>
-          <text class="amount-number amount-font">{{totalAmount}}</text>
+          <text class="amount-number amount-font tabular-nums {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}">{{balanceSign}}{{totalAmount}}</text>
         </view>
 
         <view class="card-sub-stats">
           <view class="sub-stat-item">
             <text class="sub-stat-label">记账笔数</text>
-            <text class="sub-stat-val amount-font">{{totalCount}} <text class="unit">笔</text></text>
+            <text class="sub-stat-val amount-font tabular-nums">{{totalCount}} <text class="unit">笔</text></text>
           </view>
+          <view class="sub-stat-divider"></view>
           <view class="sub-stat-item">
             <text class="sub-stat-label">{{averageLabel}}</text>
-            <text class="sub-stat-val amount-font">¥{{averageAmount}}</text>
+            <text class="sub-stat-val amount-font tabular-nums">¥{{averageAmount}}</text>
           </view>
+          <block wx:if="{{type === 'balance'}}">
+            <view class="sub-stat-divider"></view>
+            <view class="sub-stat-item">
+              <text class="sub-stat-label">结余储蓄率</text>
+              <text class="sub-stat-val amount-font tabular-nums text-savings">{{savingsRate}}</text>
+            </view>
+          </block>
         </view>
       </view>
     </view>
 
-    <!-- 5. 趋势迷你对比柱状图 (Trend Bar Chart) -->
+    <!-- 5. 结余构成与平衡方程式卡片 (Balance Composition Card) -->
+    <view class="composition-section fade-in" wx:if="{{type === 'balance'}}">
+      <view class="section-title-row">
+        <text class="section-title">收支结余构成</text>
+      </view>
+      <view class="composition-card bee-card">
+        <view class="composition-cells-row">
+          <!-- 收入卡片 -->
+          <view class="comp-cell income-cell" hover-class="touch-active" bindtap="onSelectIncome">
+            <view class="comp-cell-header">
+              <text class="comp-cell-label">当期总收入</text>
+              <text class="comp-cell-arrow">›</text>
+            </view>
+            <text class="comp-cell-amount amount-font tabular-nums text-income">¥{{incomeTotal}}</text>
+          </view>
+
+          <!-- 支出卡片 -->
+          <view class="comp-cell expense-cell" hover-class="touch-active" bindtap="onSelectExpense">
+            <view class="comp-cell-header">
+              <text class="comp-cell-label">当期总支出</text>
+              <text class="comp-cell-arrow">›</text>
+            </view>
+            <text class="comp-cell-amount amount-font tabular-nums text-expense">¥{{expenseTotal}}</text>
+          </view>
+        </view>
+
+        <!-- 方程拆解展示 -->
+        <view class="equation-box">
+          <text class="equation-text amount-font tabular-nums">收入 ¥{{incomeTotal}} - 支出 ¥{{expenseTotal}} = 结余 ¥{{balanceTotal}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 6. 趋势对比柱状图 (Trend Bar Chart) -->
     <view class="trend-section fade-in" wx:if="{{trendBars.length > 0}}">
       <view class="section-title-row">
-        <text class="section-title">近期趋势走势</text>
+        <text class="section-title">{{type === 'expense' ? '近期支出趋势' : (type === 'income' ? '近期收入趋势' : '近期收支结余走势')}}</text>
       </view>
-      <view class="trend-chart-box">
+      <view class="trend-chart-box bee-card">
         <block wx:for="{{trendBars}}" wx:key="label">
           <view class="trend-bar-col">
             <view class="bar-track">
-              <view class="bar-fill {{item.isActive ? 'active-bar' : ''}}" style="height: {{item.height}}%;">
-                <text class="bar-val-tip amount-font" wx:if="{{item.isActive}}">¥{{item.amount}}</text>
+              <view class="bar-fill {{item.isActive ? 'active-bar' : ''}} {{item.isNegative ? 'negative-bar' : ''}}" style="height: {{item.height}}%;">
+                <text class="bar-val-tip amount-font tabular-nums" wx:if="{{item.isActive}}">¥{{item.amount}}</text>
               </view>
             </view>
             <text class="bar-label {{item.isActive ? 'active-label' : ''}}">{{item.label}}</text>
@@ -90,34 +134,76 @@
       </view>
     </view>
 
-    <!-- 6. 分类排行榜 (Category Ranking Breakdown) -->
+    <!-- 7. 分类占比环形图 (Category Proportion Donut Chart - 对标 BeeCount BeeAnalyticsProportion / AnalyticsPie) -->
+    <view class="pie-section fade-in" wx:if="{{hasPieData}}">
+      <view class="section-title-row">
+        <text class="section-title">{{type === 'expense' ? '支出分类占比' : (type === 'income' ? '收入分类占比' : '分类支出占比')}}</text>
+        <text class="section-subtitle">轻触分类查看占比</text>
+      </view>
+
+      <view class="pie-card bee-card">
+        <view class="pie-card-body">
+          
+          <!-- 左侧环形图 (Donut Ring Chart) -->
+          <view class="pie-donut-wrapper">
+            <view class="pie-donut-ring" style="{{pieGradientStyle}}">
+              <!-- 中间圆孔 (Donut Center Hole) -->
+              <view class="pie-donut-hole">
+                <text class="donut-center-name">{{selectedPieItem.name}}</text>
+                <text class="donut-center-percent amount-font tabular-nums" style="color: {{selectedPieItem.color}};">{{selectedPieItem.percent}}</text>
+                <text class="donut-center-amount amount-font tabular-nums">¥{{selectedPieItem.amount}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 右侧分类列表 (Proportion Items List) -->
+          <view class="pie-legend-col">
+            <block wx:for="{{pieCategories}}" wx:key="name">
+              <view class="pie-legend-item {{pieSelectedIndex === index ? 'active' : ''}}" hover-class="touch-active" bindtap="onSelectPieSlice" data-index="{{index}}">
+                <view class="pie-legend-left">
+                  <view class="pie-legend-dot" style="background-color: {{item.color}};"></view>
+                  <text class="pie-legend-name">{{item.name}}</text>
+                </view>
+                <view class="pie-legend-values">
+                  <text class="pie-legend-percent amount-font tabular-nums">{{item.percent}}</text>
+                  <text class="pie-legend-amount amount-font tabular-nums">¥{{item.amount}}</text>
+                </view>
+              </view>
+            </block>
+          </view>
+
+        </view>
+      </view>
+    </view>
+
+    <!-- 8. 分类排行榜 (Category Ranking Breakdown) -->
     <view class="ranking-section fade-in">
       <view class="section-title-row">
-        <text class="section-title">{{type === 'expense' ? '支出分类占比排行榜' : '收入分类占比排行榜'}}</text>
+        <text class="section-title">{{type === 'expense' ? '支出分类占比排行榜' : (type === 'income' ? '收入分类占比排行榜' : '分类支出明细与排行榜')}}</text>
         <text class="section-subtitle" wx:if="{{categoriesList.length > 0}}">共 {{categoriesList.length}} 个分类</text>
       </view>
 
       <!-- 空数据状态 -->
-      <view class="bee-empty" wx:if="{{!hasData && !loading}}">
+      <view class="bee-empty bee-card" wx:if="{{!hasData && !loading}}">
         <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="bee-empty-text">该周期暂无{{type === 'expense' ? '支出' : '收入'}}记录</text>
+        <text class="bee-empty-text">该周期暂无相关记账数据</text>
       </view>
 
       <!-- 排行榜列表 -->
-      <view class="ranking-list-card" wx:elif="{{hasData}}">
+      <view class="ranking-list-card bee-card" wx:elif="{{hasData}}">
         <block wx:for="{{categoriesList}}" wx:key="name">
           <view class="ranking-item" hover-class="touch-active">
             
-            <!-- 名次徽标 (前三名金色/银色/铜色高亮) -->
+            <!-- 名次徽标 (前三名金/银/铜色高亮) -->
             <view class="rank-badge-box">
               <view class="rank-badge {{item.rank === 1 ? 'rank-1' : (item.rank === 2 ? 'rank-2' : (item.rank === 3 ? 'rank-3' : 'rank-other'))}}">
-                <text class="rank-num">{{item.rank}}</text>
+                <text class="rank-num amount-font tabular-nums">{{item.rank}}</text>
               </view>
             </view>
 
-            <!-- 分类图标与表情 -->
-            <view class="category-icon-circle" style="background-color: {{item.color}}18; border-color: {{item.color}}35;">
-              <text class="category-emoji">{{item.emoji}}</text>
+            <!-- 分类图标 (SVG 矢量图标) -->
+            <view class="category-icon-circle" style="background-color: {{item.color}}18;">
+              <image class="category-svg-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
             </view>
 
             <!-- 分类名、笔数及进度条 -->
@@ -128,8 +214,8 @@
                   <text class="ranking-cat-count">{{item.count}}笔</text>
                 </view>
                 <view class="amount-box">
-                  <text class="ranking-amount amount-font">¥{{item.amount}}</text>
-                  <text class="ranking-percent amount-font">{{item.percent}}</text>
+                  <text class="ranking-amount amount-font tabular-nums">¥{{item.amount}}</text>
+                  <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
                 </view>
               </view>
 
@@ -144,7 +230,7 @@
       </view>
     </view>
 
-    <!-- 底部留白 -->
+    <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
     <view class="bottom-padding safe-bottom"></view>
 
   </scroll-view>

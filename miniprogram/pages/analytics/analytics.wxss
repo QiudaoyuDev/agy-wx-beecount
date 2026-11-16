@@ -1,13 +1,18 @@
 /**
  * 悦记 - 收支图表分析样式 (pages/analytics/analytics.wxss)
- * iOS 质感设计、丝滑排行榜与趋势图表
+ * 严格遵从 BeeUiTokens 规范:
+ * - 卡片圆角: 44rpx (22px)
+ * - 控件圆角: 26rpx (13px)
+ * - 页面内边距: 34rpx (17px)
+ * - 纯色优雅卡片，0 外边框，微质感阴影
+ * - 表格等宽数字 tabular-nums
  */
 
 .analytics-page {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
 }
 
 /* =======================================================
@@ -15,9 +20,9 @@
    ======================================================= */
 
 .control-header {
-  background-color: #FFFFFF;
-  padding: 20rpx 28rpx 24rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
+  background-color: var(--bee-surface, #FFFFFF);
+  padding: 16rpx var(--bee-page-inset, 34rpx) 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -26,8 +31,8 @@
 /* 粒度分段器 */
 .segmented-control {
   display: flex;
-  background-color: var(--surface-alt);
-  border-radius: var(--radius-full);
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: var(--bee-radius-control, 26rpx);
   padding: 6rpx;
 }
 
@@ -36,115 +41,127 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 56rpx;
-  border-radius: var(--radius-full);
-  transition: all var(--transition-fast);
+  height: 64rpx;
+  min-height: 64rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   line-height: 1;
   box-sizing: border-box;
 }
 
 .segment-item.active {
-  background-color: #FFFFFF;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+  background-color: var(--bee-surface, #FFFFFF);
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.06);
 }
 
 .segment-text {
   font-size: 26rpx;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   line-height: 1;
 }
 
 .segment-item.active .segment-text {
   font-weight: 700;
-  color: #1F1F1F;
+  color: var(--bee-text-primary, #111827);
 }
 
-/* 周期导航器 */
+/* 周期导航器 (< 2026年11月 >) */
 .period-navigator {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 20rpx;
+  margin-top: 18rpx;
   line-height: 1;
 }
 
 .nav-arrow {
-  width: 52rpx;
-  height: 52rpx;
+  width: 72rpx;
+  height: 72rpx;
+  min-width: 72rpx;
+  min-height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background-color: var(--surface-alt);
-  line-height: 1;
+  background-color: var(--bee-soft, #F3F4F5);
   box-sizing: border-box;
+  transition: opacity 0.15s ease;
 }
 
 .arrow-text {
-  font-size: 36rpx;
-  color: var(--text-primary);
+  font-size: 38rpx;
+  font-weight: 400;
+  color: var(--bee-text-primary, #111827);
   line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
 }
 
 .current-period-text {
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 28rpx;
+  color: var(--bee-text-primary, #111827);
+  margin: 0 24rpx;
   line-height: 1;
 }
 
-/* 收支切换 Pill */
+/* BeeCount 经典三项切换分段器 (支出 / 收入 / 结余) */
 .type-toggle-wrapper {
   display: flex;
   justify-content: center;
-  gap: 24rpx;
+  gap: 16rpx;
   margin-top: 20rpx;
 }
 
 .type-pill {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 56rpx;
-  padding: 0 44rpx;
-  border-radius: var(--radius-full);
-  background-color: var(--surface-alt);
-  transition: all var(--transition-fast);
-  line-height: 1;
+  height: 64rpx;
+  min-height: 64rpx;
+  padding: 0 24rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background-color: var(--bee-soft, #F3F4F5);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
 }
 
 .type-text {
   font-size: 26rpx;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   line-height: 1;
 }
 
 .type-pill.active-expense {
-  background-color: var(--expense-light);
+  background-color: rgba(239, 68, 68, 0.12);
 }
 
 .type-pill.active-expense .type-text {
-  color: var(--expense-red);
+  color: var(--bee-expense, #EF4444);
+  font-weight: 700;
 }
 
 .type-pill.active-income {
-  background-color: var(--income-light);
+  background-color: rgba(34, 197, 94, 0.12);
 }
 
 .type-pill.active-income .type-text {
-  color: var(--income-green);
+  color: var(--bee-income, #22C55E);
+  font-weight: 700;
+}
+
+.type-pill.active-balance {
+  background-color: rgba(250, 203, 22, 0.2);
+}
+
+.type-pill.active-balance .type-text {
+  color: #92400E;
+  font-weight: 700;
 }
 
 /* =======================================================
-   2. 统计大卡片 (Summary Card)
+   2. 统计大卡片 (BeeSummaryCard)
    ======================================================= */
 
 .content-scroll {
@@ -152,15 +169,14 @@
 }
 
 .analytics-card-wrapper {
-  padding: 24rpx 24rpx 16rpx;
+  padding: 24rpx var(--bee-page-inset, 34rpx) 14rpx;
 }
 
 .analytics-summary-card {
-  background-color: #FFFFFF;
-  border-radius: var(--radius-lg);
-  padding: 32rpx;
-  border: 1.5rpx solid rgba(248, 201, 28, 0.35);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 34rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
 }
 
 .card-top-row {
@@ -171,45 +187,50 @@
 
 .summary-card-title {
   font-size: 26rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
 }
 
 .summary-period-tag {
   font-size: 22rpx;
-  color: var(--energy-orange);
-  background-color: var(--paper-ivory);
+  color: #B45309;
+  background-color: rgba(250, 203, 22, 0.2);
   padding: 4rpx 14rpx;
-  border-radius: var(--radius-xs);
+  border-radius: 12rpx;
   font-weight: 600;
 }
 
 .summary-big-amount {
   display: flex;
   align-items: baseline;
-  margin-top: 16rpx;
+  margin-top: 18rpx;
 }
 
 .amount-symbol {
-  font-size: 36rpx;
+  font-size: 38rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-right: 8rpx;
 }
 
 .amount-number {
-  font-size: 60rpx;
+  font-size: 64rpx;
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   letter-spacing: -1rpx;
+}
+
+.amount-number.text-negative {
+  color: var(--bee-expense, #EF4444);
 }
 
 .card-sub-stats {
   display: flex;
+  align-items: center;
   margin-top: 28rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid #F0F0F0;
-  gap: 40rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  justify-content: space-between;
 }
 
 .sub-stat-item {
@@ -217,30 +238,114 @@
   flex-direction: column;
 }
 
+.sub-stat-divider {
+  width: 1rpx;
+  height: 40rpx;
+  background-color: var(--bee-divider, #ECEEEF);
+}
+
 .sub-stat-label {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .sub-stat-val {
   font-size: 28rpx;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-top: 4rpx;
+}
+
+.sub-stat-val.text-savings {
+  color: #D97706;
 }
 
 .unit {
   font-size: 22rpx;
   font-weight: normal;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 /* =======================================================
-   3. 趋势迷你柱状图 (Trend Bar Chart)
+   3. 结余构成与平衡方程式卡片 (Balance Composition Card)
+   ======================================================= */
+
+.composition-section {
+  padding: 12rpx var(--bee-page-inset, 34rpx);
+}
+
+.composition-card {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 24rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.composition-cells-row {
+  display: flex;
+  gap: 18rpx;
+}
+
+.comp-cell {
+  flex: 1;
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: 24rpx;
+  padding: 22rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.15s ease;
+}
+
+.comp-cell-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10rpx;
+}
+
+.comp-cell-label {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
+}
+
+.comp-cell-arrow {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.comp-cell-amount {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.text-income {
+  color: var(--bee-income, #22C55E);
+}
+
+.text-expense {
+  color: var(--bee-expense, #EF4444);
+}
+
+.equation-box {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  text-align: center;
+}
+
+.equation-text {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
+}
+
+/* =======================================================
+   4. 趋势柱状图 (Trend Bar Chart)
    ======================================================= */
 
 .trend-section {
-  padding: 12rpx 24rpx;
+  padding: 12rpx var(--bee-page-inset, 34rpx);
 }
 
 .section-title-row {
@@ -253,23 +358,23 @@
 .section-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .section-subtitle {
   font-size: 24rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .trend-chart-box {
-  background-color: #FFFFFF;
-  border-radius: var(--radius-md);
-  padding: 36rpx 20rpx 20rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 40rpx 24rpx 24rpx;
   display: flex;
   justify-content: space-around;
   align-items: flex-end;
-  height: 240rpx;
-  box-shadow: var(--shadow-sm);
+  height: 250rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
 }
 
 .trend-bar-col {
@@ -282,7 +387,7 @@
 
 .bar-track {
   flex: 1;
-  width: 32rpx;
+  width: 34rpx;
   display: flex;
   align-items: flex-end;
   position: relative;
@@ -290,15 +395,24 @@
 
 .bar-fill {
   width: 100%;
-  border-radius: 8rpx 8rpx 0 0;
-  background-color: #E8EBF0;
+  border-radius: 10rpx 10rpx 0 0;
+  background-color: var(--bee-soft, #F3F4F5);
   transition: height 0.35s ease-out;
   position: relative;
 }
 
 .bar-fill.active-bar {
-  background-color: var(--honey-gold);
-  box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.3);
+  background-color: var(--bee-primary, #FACB16);
+  box-shadow: 0 4rpx 12rpx rgba(250, 203, 22, 0.35);
+}
+
+.bar-fill.negative-bar {
+  background-color: rgba(239, 68, 68, 0.35);
+}
+
+.bar-fill.active-bar.negative-bar {
+  background-color: var(--bee-expense, #EF4444);
+  box-shadow: 0 4rpx 12rpx rgba(239, 68, 68, 0.35);
 }
 
 .bar-val-tip {
@@ -306,43 +420,208 @@
   top: -36rpx;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 18rpx;
+  font-size: 20rpx;
   font-weight: 700;
-  color: var(--energy-orange);
+  color: #B45309;
   white-space: nowrap;
 }
 
 .bar-label {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 14rpx;
 }
 
 .bar-label.active-label {
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 /* =======================================================
-   4. 分类排行榜 (Category Ranking Breakdown)
+   5. 分类占比环形图 (Category Proportion Donut Chart)
+   ======================================================= */
+
+.pie-section {
+  padding: 12rpx var(--bee-page-inset, 34rpx);
+}
+
+.pie-card {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  padding: 34rpx 28rpx;
+}
+
+.pie-card-body {
+  display: flex;
+  align-items: center;
+  gap: 28rpx;
+}
+
+/* 左侧环形图容器 */
+.pie-donut-wrapper {
+  width: 240rpx;
+  height: 240rpx;
+  min-width: 240rpx;
+  min-height: 240rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pie-donut-ring {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.06);
+}
+
+/* 环形中心圆孔 (Donut Hole) */
+.pie-donut-hole {
+  width: 154rpx;
+  height: 154rpx;
+  border-radius: 50%;
+  background-color: var(--bee-surface, #FFFFFF);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx;
+  box-sizing: border-box;
+  box-shadow: inset 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.donut-center-name {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.2;
+  max-width: 130rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 2rpx;
+}
+
+.donut-center-percent {
+  font-size: 32rpx;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.donut-center-amount {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.2;
+  margin-top: 2rpx;
+  max-width: 130rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧分类列表 */
+.pie-legend-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  justify-content: center;
+}
+
+.pie-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 16rpx;
+  border-radius: 16rpx;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+.pie-legend-item.active {
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+.pie-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.pie-legend-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pie-legend-name {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pie-legend-item.active .pie-legend-name {
+  font-weight: 700;
+}
+
+.pie-legend-values {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.pie-legend-percent {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+  min-width: 72rpx;
+  text-align: right;
+}
+
+.pie-legend-amount {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  min-width: 90rpx;
+  text-align: right;
+}
+
+/* =======================================================
+   6. 分类排行榜 (Category Ranking Breakdown)
    ======================================================= */
 
 .ranking-section {
-  padding: 16rpx 24rpx 60rpx;
+  padding: 12rpx var(--bee-page-inset, 34rpx) 40rpx;
 }
 
 .ranking-list-card {
-  background-color: #FFFFFF;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
   overflow: hidden;
 }
 
 .ranking-item {
   display: flex;
   align-items: center;
-  padding: 24rpx;
-  border-bottom: 1rpx solid #F5F5F5;
+  padding: 24rpx 28rpx;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  min-height: 88rpx;
 }
 
 .ranking-item:last-child {
@@ -355,8 +634,8 @@
 }
 
 .rank-badge {
-  width: 40rpx;
-  height: 40rpx;
+  width: 44rpx;
+  height: 44rpx;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -369,45 +648,42 @@
   font-size: 22rpx;
   font-weight: 700;
   line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .rank-1 {
-  background-color: var(--honey-gold);
-  color: #1F1F1F;
+  background-color: var(--bee-primary, #FACB16);
+  color: #111827;
 }
 
 .rank-2 {
-  background-color: #B0BEC5;
+  background-color: #94A3B8;
   color: #FFFFFF;
 }
 
 .rank-3 {
-  background-color: #D7CCC8;
-  color: #FFFFFF;
+  background-color: #CBD5E1;
+  color: #475569;
 }
 
 .rank-other {
-  background-color: var(--surface-alt);
-  color: var(--text-secondary);
+  background-color: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .category-icon-circle {
   width: 72rpx;
   height: 72rpx;
-  border-radius: var(--radius-md);
+  border-radius: 20rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1rpx solid transparent;
   margin-right: 20rpx;
   flex-shrink: 0;
 }
 
-.category-emoji {
-  font-size: 36rpx;
+.category-svg-icon {
+  width: 40rpx;
+  height: 40rpx;
 }
 
 .ranking-info-col {
@@ -431,12 +707,12 @@
 .ranking-cat-name {
   font-size: 28rpx;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .ranking-cat-count {
   font-size: 22rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .amount-box {
@@ -448,27 +724,65 @@
 .ranking-amount {
   font-size: 28rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .ranking-percent {
   font-size: 24rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
-  min-width: 68rpx;
+  min-width: 76rpx;
   text-align: right;
 }
 
 .cat-progress-track {
   width: 100%;
   height: 10rpx;
-  border-radius: var(--radius-full);
-  background-color: var(--surface-alt);
+  border-radius: 9999rpx;
+  background-color: var(--bee-soft, #F3F4F5);
   overflow: hidden;
 }
 
 .cat-progress-fill {
   height: 100%;
-  border-radius: var(--radius-full);
+  border-radius: 9999rpx;
   transition: width 0.35s ease-out;
+}
+
+/* 空状态卡片 */
+.bee-empty {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  padding: 60rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.bee-empty-icon {
+  width: 120rpx;
+  height: 120rpx;
+  margin-bottom: 20rpx;
+  opacity: 0.6;
+}
+
+.bee-empty-text {
+  font-size: 26rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+/* 底部防遮挡留白 */
+.bottom-padding {
+  height: calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.touch-active {
+  opacity: 0.75;
 }

@@ -25,8 +25,12 @@ Page({
 
     // 月度统计
     monthExpense: "0.00",
+    monthExpenseFormatted: "0.00",
     monthIncome: "0.00",
+    monthIncomeFormatted: "0.00",
     balance: "0.00",
+    balanceFormattedAbs: "0.00",
+    currencyLabel: "人民币 · CNY",
     dailyAverage: "0.00",
     budget: "0.00",
     budgetEnabled: false,
@@ -66,6 +70,9 @@ Page({
   },
 
   onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 0 });
+    }
     // 每次前台展示，同步刷新最新流水与账本状态
     if (app.globalData.isLoggedIn) {
       if (app.globalData.currentLedger) {
@@ -230,12 +237,20 @@ Page({
       const budgetRate = budgetEnabled ? Math.min(100, Math.round((totalExpense / budget) * 100)) : 0;
       const budgetLeft = budgetEnabled ? Math.max(0, budget - totalExpense).toFixed(2) : "0.00";
 
+      const balanceNum = totalIncome - totalExpense;
+      const currCode = (currentLedger && currentLedger.currency) || "CNY";
+      const currLabel = currCode === "USD" ? "美元 · USD" : "人民币 · CNY";
+
       this.setData({
         loading: false,
         refreshing: false,
         monthExpense: totalExpense.toFixed(2),
+        monthExpenseFormatted: formatAmount(totalExpense, { showSymbol: false }),
         monthIncome: totalIncome.toFixed(2),
-        balance: (totalIncome - totalExpense).toFixed(2),
+        monthIncomeFormatted: formatAmount(totalIncome, { showSymbol: false }),
+        balance: balanceNum.toFixed(2),
+        balanceFormattedAbs: formatAmount(Math.abs(balanceNum), { showSymbol: false }),
+        currencyLabel: currLabel,
         dailyAverage: dailyAvg,
         budget: budget.toFixed(2),
         budgetEnabled,
@@ -262,7 +277,7 @@ Page({
     const yesterdayDate = new Date(now.getTime() - 86400000);
     const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getDate()).padStart(2, "0")}`;
 
-    const weekDays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const weekDays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
     const groupsMap = {};
 
     records.forEach((record) => {
@@ -277,10 +292,12 @@ Page({
           tag = "昨天";
         }
         const weekday = weekDays[d.getDay()] || "";
+        const dateSectionTitle = `${d.getMonth() + 1}月${d.getDate()}日 ${weekday}`;
 
         groupsMap[dateStr] = {
           date: dateStr,
           dateLabel,
+          dateSectionTitle,
           tag,
           weekday,
           dayExpense: 0,
@@ -293,20 +310,49 @@ Page({
       const amt = Number(record.amount) || 0;
       const isExpense = record.type === "expense";
       const isIncome = record.type === "income";
+      const isTransfer = record.type === "transfer" || record.categoryName === "转账";
 
       if (isExpense) groupsMap[dateStr].dayExpense += amt;
       if (isIncome) groupsMap[dateStr].dayIncome += amt;
 
+      // 提取时间显示 (如 "14:20")
+      let displayTime = "";
+      if (record.time) {
+        displayTime = String(record.time).slice(0, 5);
+      } else if (record.createdAt) {
+        const cd = new Date(record.createdAt);
+        if (!isNaN(cd.getTime())) {
+          displayTime = `${String(cd.getHours()).padStart(2, "0")}:${String(cd.getMinutes()).padStart(2, "0")}`;
+        }
+      } else if (record.date && (record.date.includes("T") || record.date.includes(" "))) {
+        const parts = record.date.split(/[T ]/);
+        if (parts[1]) {
+          displayTime = parts[1].slice(0, 5);
+        }
+      }
+
+      let formattedAmount = "";
+      if (isExpense) {
+        formattedAmount = `-${amt.toFixed(2)}`;
+      } else if (isIncome) {
+        formattedAmount = `+${amt.toFixed(2)}`;
+      } else {
+        formattedAmount = `${amt.toFixed(2)}`;
+      }
+
       groupsMap[dateStr].items.push({
         ...record,
         id: record._id || record.id,
-        emoji: meta.emoji,
-        color: meta.color,
+        iconPath: meta.iconPath || "/icons/category/category-other.svg",
+        color: meta.color || "#FACB16",
         categoryName: record.categoryName || record.parentCategory || meta.name || "其他",
         isExpense,
         isIncome,
-        formattedAmount: isExpense ? `-${amt.toFixed(2)}` : `+${amt.toFixed(2)}`,
+        isTransfer,
+        formattedAmount,
+        displayFormattedAmount: formattedAmount,
         displayAccount: record.account || "微信支付",
+        displayTime,
       });
     });
 
@@ -340,11 +386,11 @@ Page({
   openHomeMoreMenu() {
     const isHidden = this.data.hideAmounts;
     const itemList = [
-      "日历视图 📅",
-      "月度账单海报 🖼️",
-      "年度账单报告 📊",
-      "账本管理 📒",
-      isHidden ? "显示金额 👁️" : "隐藏金额 🙈",
+      "日历视图",
+      "月度账单海报",
+      "年度账单报告",
+      "账本管理",
+      isHidden ? "显示金额" : "隐藏金额",
     ];
 
     wx.showActionSheet({

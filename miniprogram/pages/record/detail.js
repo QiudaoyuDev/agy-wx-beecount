@@ -4,15 +4,15 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatRelativeDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 
-const ACCOUNT_EMOJIS = {
-  微信: '🟢',
-  微信支付: '🟢',
-  微信钱包: '🟢',
-  支付宝: '🔵',
-  银行卡: '💳',
-  储蓄卡: '💳',
-  信用卡: '💳',
-  现金: '💵',
+const ACCOUNT_ICONS = {
+  微信: '/icons/account/wechat.svg',
+  微信支付: '/icons/account/wechat.svg',
+  微信钱包: '/icons/account/wechat.svg',
+  支付宝: '/icons/account/alipay.svg',
+  银行卡: '/icons/account/bank_card.svg',
+  储蓄卡: '/icons/account/bank_card.svg',
+  信用卡: '/icons/account/credit_card.svg',
+  现金: '/icons/account/cash.svg',
 };
 
 Page({
@@ -76,7 +76,7 @@ Page({
         record.categoryName === '转账' ||
         (record.note && record.note.includes('转账:'));
 
-      const accountEmoji = ACCOUNT_EMOJIS[record.account] || '💳';
+      const accountIcon = ACCOUNT_ICONS[record.account] || '/icons/account/other_account.svg';
       const amountNum = Number(record.amount) || 0;
       const relDate = formatRelativeDate(record.date);
       const fullDateTimeStr = `${record.date} ${record.time || ''} (${relDate})`.trim();
@@ -92,9 +92,9 @@ Page({
         record: {
           ...record,
           id: record._id || record.id || recordId,
-          categoryEmoji: meta.emoji || '🔖',
-          categoryColor: meta.color || '#F8C91C',
-          accountEmoji,
+          categoryIconPath: meta.iconPath || '/icons/category/category-other.svg',
+          categoryColor: meta.color || '#FACB16',
+          accountIcon,
           amountFormatted: formatAmount(amountNum, { showSymbol: false }),
           fullDateTimeStr,
           isTransfer,

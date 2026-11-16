@@ -69,8 +69,9 @@
   margin-right: 20rpx;
 }
 
-.account-emoji {
-  font-size: 40rpx;
+.account-detail-svg {
+  width: 44rpx;
+  height: 44rpx;
 }
 
 .account-names {
@@ -103,9 +104,10 @@
   border: 1rpx solid #E8ECEF;
 }
 
-.edit-icon {
-  font-size: 24rpx;
-  margin-right: 6rpx;
+.edit-btn-svg {
+  width: 26rpx;
+  height: 26rpx;
+  margin-right: 8rpx;
 }
 
 .edit-text {
@@ -328,8 +330,9 @@
   flex-shrink: 0;
 }
 
-.item-emoji {
-  font-size: 32rpx;
+.item-category-svg {
+  width: 36rpx;
+  height: 36rpx;
 }
 
 .item-info {
@@ -376,10 +379,12 @@
   box-shadow: var(--shadow-sm);
 }
 
-.empty-icon {
-  font-size: 64rpx;
+.empty-svg-icon {
+  width: 72rpx;
+  height: 72rpx;
   display: block;
-  margin-bottom: 16rpx;
+  margin: 0 auto 16rpx;
+  opacity: 0.5;
 }
 
 .empty-title {
@@ -473,9 +478,18 @@
 }
 
 .modal-close {
-  font-size: 32rpx;
-  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
   padding: 8rpx;
+}
+
+.modal-close-svg {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
 }
 
 .modal-body {

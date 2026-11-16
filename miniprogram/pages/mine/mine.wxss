@@ -1,13 +1,18 @@
 /**
  * 悦记 - 我的/个人中心样式 (pages/mine/mine.wxss)
- * iOS 规范设计、精细微质感、对齐 Flutter BeeCount MinePage
+ * 严格对齐 BeeCount 4.0 BeeUiTokens:
+ * - 卡片圆角: 44rpx (22px)
+ * - 页面内边距: 34rpx (17px)
+ * - 纯色优雅 BeeSurface，0 外边框，微质感微投影
+ * - 菜单 12px (24rpx) 缩进微细分割线
+ * - 统计数字 tabular-nums
  */
 
 .mine-page {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
 }
 
 .mine-scroll {
@@ -15,19 +20,33 @@
 }
 
 /* =======================================================
-   1. 用户信息卡片 (Profile Card)
+   1. 用户信息卡片 (BeeProfileCard)
    ======================================================= */
 
 .profile-card-wrapper {
-  padding: 24rpx 28rpx 16rpx;
+  padding: 24rpx var(--bee-page-inset, 34rpx) 16rpx;
 }
 
 .profile-card {
-  background-color: #FFFFFF;
-  border-radius: var(--radius-lg);
-  padding: 32rpx;
-  box-shadow: var(--shadow-sm);
-  border: 1.5rpx solid rgba(248, 201, 28, 0.35);
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 34rpx 32rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.greeting-banner {
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba(250, 203, 22, 0.16);
+  padding: 6rpx 18rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  margin-bottom: 20rpx;
+}
+
+.greeting-text {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #92400E;
 }
 
 .user-row {
@@ -35,14 +54,59 @@
   align-items: center;
 }
 
+.avatar-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0 24rpx 0 0;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+  line-height: normal;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.avatar-btn::after {
+  display: none;
+  border: none;
+}
+
+.avatar-btn-hover {
+  opacity: 0.85;
+}
+
 .user-avatar {
   width: 120rpx;
   height: 120rpx;
+  min-width: 120rpx;
+  min-height: 120rpx;
   border-radius: 50%;
-  border: 4rpx solid #F8C91C;
-  margin-right: 24rpx;
-  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.25);
-  flex-shrink: 0;
+  border: 4rpx solid var(--bee-primary, #FACB16);
+  box-shadow: 0 4rpx 14rpx rgba(250, 203, 22, 0.25);
+  display: block;
+}
+
+.avatar-edit-badge {
+  position: absolute;
+  right: -2rpx;
+  bottom: -2rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background-color: var(--bee-primary, #FACB16);
+  border: 3rpx solid #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.15);
+}
+
+.avatar-edit-icon {
+  width: 24rpx;
+  height: 24rpx;
 }
 
 .user-info-col {
@@ -56,9 +120,9 @@
 }
 
 .user-nickname {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -66,24 +130,20 @@
 }
 
 .edit-badge {
-  width: 40rpx;
-  height: 40rpx;
+  width: 44rpx;
+  height: 44rpx;
+  min-width: 44rpx;
+  min-height: 44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background-color: var(--surface-alt);
-  line-height: 1;
-  box-sizing: border-box;
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
-.edit-icon {
-  font-size: 22rpx;
-  color: var(--text-secondary);
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.edit-svg-icon {
+  width: 26rpx;
+  height: 26rpx;
 }
 
 .tags-row {
@@ -95,9 +155,9 @@
 }
 
 .user-no-tag {
-  background-color: var(--surface-alt);
-  padding: 4rpx 14rpx;
-  border-radius: var(--radius-xs);
+  background-color: var(--bee-soft, #F3F4F5);
+  padding: 6rpx 14rpx;
+  border-radius: 12rpx;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,30 +165,35 @@
 }
 
 .current-ledger-tag {
-  background-color: var(--paper-ivory);
-  padding: 4rpx 14rpx;
-  border-radius: var(--radius-xs);
-  border: 1rpx solid rgba(248, 201, 28, 0.4);
+  background-color: rgba(250, 203, 22, 0.16);
+  padding: 6rpx 14rpx;
+  border-radius: 12rpx;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+  gap: 8rpx;
+}
+
+.tag-svg-icon {
+  width: 24rpx;
+  height: 24rpx;
 }
 
 .tag-text {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
 }
 
-/* 核心统计三格 */
+/* 核心统计三格栏 */
 .stats-card-row {
   display: flex;
   align-items: center;
   justify-content: space-around;
   margin-top: 32rpx;
   padding-top: 24rpx;
-  border-top: 1rpx solid #F0F0F0;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
 .stat-cell {
@@ -139,61 +204,66 @@
 }
 
 .stat-number {
-  font-size: 38rpx;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-size: 40rpx;
+  font-weight: 800;
+  color: var(--bee-text-primary, #111827);
+  letter-spacing: -0.5rpx;
 }
 
 .stat-desc {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 6rpx;
 }
 
 .stat-v-divider {
   width: 1rpx;
   height: 48rpx;
-  background-color: #F0F0F0;
+  background-color: var(--bee-divider, #ECEEEF);
 }
 
 /* =======================================================
-   2. 菜单卡片列表 (Menu Cards)
+   2. BeeSurface 菜单卡片列表 (Menu Cards with 12px Indented Dividers)
    ======================================================= */
 
 .menu-section {
-  padding: 12rpx 28rpx;
+  padding: 12rpx var(--bee-page-inset, 34rpx);
 }
 
 .menu-group-title {
-  padding: 8rpx 12rpx 14rpx;
+  padding: 10rpx 8rpx 14rpx;
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .menu-card {
-  background-color: #FFFFFF;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
   overflow: hidden;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 26rpx 24rpx;
-  border-bottom: 1rpx solid #F5F5F5;
-  transition: background-color var(--transition-fast);
+  padding: 24rpx 28rpx;
+  min-height: 88rpx;
+  box-sizing: border-box;
 }
 
-.menu-item:last-child {
-  border-bottom: none;
+.menu-divider {
+  margin-left: 24rpx;
+  margin-right: 24rpx;
+  height: 1rpx;
+  background-color: var(--bee-divider, #ECEEEF);
 }
 
 .menu-icon-box {
   width: 76rpx;
   height: 76rpx;
-  border-radius: var(--radius-md);
+  min-width: 76rpx;
+  border-radius: 20rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -201,20 +271,18 @@
   flex-shrink: 0;
 }
 
-.icon-ledger { background-color: #FFFDF0; border: 1rpx solid rgba(248, 201, 28, 0.3); }
-.icon-budget { background-color: #FFF7E6; }
-.icon-category { background-color: #F6FFED; }
-.icon-account { background-color: #E6F7FF; }
-.icon-search { background-color: #F9F0FF; }
-.icon-calendar { background-color: #E6FFFB; }
-.icon-poster { background-color: #FFF0F6; }
-.icon-report { background-color: #FFF7E6; }
-.icon-export { background-color: #F0F5FF; }
-.icon-help { background-color: #FCFFE6; }
-.icon-about { background-color: #FFF8E1; }
+.icon-ledger { background-color: rgba(250, 203, 22, 0.16); }
+.icon-budget { background-color: rgba(245, 158, 11, 0.12); }
+.icon-category { background-color: rgba(34, 197, 94, 0.12); }
+.icon-account { background-color: rgba(59, 130, 246, 0.12); }
+.icon-search { background-color: rgba(139, 92, 246, 0.12); }
+.icon-calendar { background-color: rgba(6, 182, 212, 0.12); }
+.icon-poster { background-color: rgba(236, 72, 153, 0.12); }
+.icon-report { background-color: rgba(245, 158, 11, 0.12); }
 
-.menu-emoji {
-  font-size: 38rpx;
+.menu-svg-icon {
+  width: 40rpx;
+  height: 40rpx;
 }
 
 .menu-content {
@@ -227,50 +295,20 @@
 .menu-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: var(--text-primary);
-}
-
-.about-desc-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 4rpx;
-  line-height: 1;
-}
-
-.about-desc-row .menu-subtitle {
-  margin-top: 0;
-  line-height: 1.2;
-}
-
-.about-version-tag {
-  font-size: 20rpx;
-  font-weight: 600;
-  color: var(--energy-orange);
-  background-color: #FFF7E6;
-  padding: 4rpx 14rpx;
-  border-radius: var(--radius-full);
-  line-height: 1;
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.menu-item-static {
-  cursor: default;
+  color: var(--bee-text-primary, #111827);
 }
 
 .menu-subtitle {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 4rpx;
 }
 
-.bee-cell-arrow {
-  font-size: 32rpx;
-  color: var(--text-muted);
+.bee-cell-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  min-width: 28rpx;
+  opacity: 0.45;
   margin-left: 12rpx;
 }
 
@@ -295,20 +333,32 @@
 
 .footer-slogan {
   font-size: 22rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 /* =======================================================
    4. 修改昵称弹窗 (Dialog)
    ======================================================= */
 
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
 .modal-dialog {
-  width: 84%;
-  margin: auto;
-  background-color: #FFFFFF;
-  border-radius: var(--radius-lg);
-  padding: 40rpx 36rpx 28rpx;
-  box-shadow: var(--shadow-lg);
+  width: 82%;
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 40rpx 36rpx 32rpx;
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.12);
   animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
@@ -331,23 +381,24 @@
 .dialog-title {
   font-size: 34rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .dialog-input {
   width: 100%;
-  height: 84rpx;
-  background-color: var(--surface-alt);
-  border-radius: var(--radius-md);
+  height: 88rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: var(--bee-radius-control, 26rpx);
   padding: 0 24rpx;
   font-size: 28rpx;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
+  box-sizing: border-box;
 }
 
 .dialog-tip {
   display: block;
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 14rpx;
   text-align: center;
 }
@@ -360,31 +411,44 @@
 
 .dialog-btn-cancel {
   flex: 1;
-  height: 80rpx;
-  background-color: var(--surface-alt);
-  color: var(--text-secondary);
+  height: 88rpx;
+  min-height: 88rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-secondary, #6B7280);
   font-size: 28rpx;
   font-weight: 600;
-  border-radius: var(--radius-full);
+  border-radius: var(--bee-radius-button, 30rpx);
   display: flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
-  box-sizing: border-box;
+  border: none;
 }
 
 .dialog-btn-confirm {
   flex: 1;
-  height: 80rpx;
-  background-color: var(--honey-gold);
-  color: #1F1F1F;
+  height: 88rpx;
+  min-height: 88rpx;
+  background-color: var(--bee-primary, #FACB16);
+  color: #111827;
   font-size: 28rpx;
   font-weight: 700;
-  border-radius: var(--radius-full);
-  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.3);
+  border-radius: var(--bee-radius-button, 30rpx);
+  box-shadow: 0 4rpx 16rpx rgba(250, 203, 22, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
-  box-sizing: border-box;
+  border: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.bottom-padding {
+  height: calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.touch-active {
+  opacity: 0.75;
 }

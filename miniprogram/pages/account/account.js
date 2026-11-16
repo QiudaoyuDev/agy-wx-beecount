@@ -1,26 +1,29 @@
 /**
  * 悦记 - 资产账户管理页面 (account.js)
- * 1:1 匹配 BeeCount Flutter AccountsPage
+ * 1:1 对齐 BeeCount Flutter AccountsPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
 
-// 预设账户类型定义
+// 预设账户类型定义 (包含四大分类映射及 SVG 图标)
 const ACCOUNT_TYPES = [
-  { key: "cash", label: "现金", emoji: "💵", color: "#52C41A", isLiability: false },
-  { key: "wechat", label: "微信支付", emoji: "💚", color: "#07C160", isLiability: false },
-  { key: "alipay", label: "支付宝", emoji: "💙", color: "#1677FF", isLiability: false },
-  { key: "debit", label: "储蓄卡", emoji: "💳", color: "#722ED1", isLiability: false },
-  { key: "credit", label: "信用卡", emoji: "💳", color: "#F5222D", isLiability: true },
+  { key: "cash", label: "现金", group: "cash", icon: "/icons/account/cash.svg", color: "#52C41A", isLiability: false },
+  { key: "wechat", label: "微信支付", group: "cash", icon: "/icons/account/wechat.svg", color: "#07C160", isLiability: false },
+  { key: "alipay", label: "支付宝", group: "cash", icon: "/icons/account/alipay.svg", color: "#1677FF", isLiability: false },
+  { key: "debit", label: "储蓄卡", group: "bank", icon: "/icons/account/bank_card.svg", color: "#722ED1", isLiability: false },
+  { key: "credit", label: "信用卡", group: "liability", icon: "/icons/account/credit_card.svg", color: "#EF4444", isLiability: true },
+  { key: "investment", label: "投资理财", group: "investment", icon: "/icons/account/investment.svg", color: "#3B82F6", isLiability: false },
+  { key: "loan", label: "贷款负债", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true },
 ];
 
 const DEFAULT_ACCOUNTS = [
-  { id: "acc_1", name: "现金", typeKey: "cash", typeName: "现金", emoji: "💵", color: "#52C41A", balance: 500.0, isLiability: false },
-  { id: "acc_2", name: "微信钱包", typeKey: "wechat", typeName: "微信支付", emoji: "💚", color: "#07C160", balance: 2680.5, isLiability: false },
-  { id: "acc_3", name: "支付宝余额", typeKey: "alipay", typeName: "支付宝", emoji: "💙", color: "#1677FF", balance: 5320.0, isLiability: false },
-  { id: "acc_4", name: "招商银行储蓄卡", typeKey: "debit", typeName: "储蓄卡", emoji: "💳", color: "#722ED1", balance: 18500.0, isLiability: false },
-  { id: "acc_5", name: "建设银行信用卡", typeKey: "credit", typeName: "信用卡", emoji: "💳", color: "#F5222D", balance: 2350.0, isLiability: true },
+  { id: "acc_1", name: "现金钱包", typeKey: "cash", typeName: "现金", group: "cash", icon: "/icons/account/cash.svg", color: "#52C41A", balance: 500.0, isLiability: false },
+  { id: "acc_2", name: "微信零钱", typeKey: "wechat", typeName: "微信支付", group: "cash", icon: "/icons/account/wechat.svg", color: "#07C160", balance: 2680.5, isLiability: false },
+  { id: "acc_3", name: "支付宝余额", typeKey: "alipay", typeName: "支付宝", group: "cash", icon: "/icons/account/alipay.svg", color: "#1677FF", balance: 5320.0, isLiability: false },
+  { id: "acc_4", name: "招商银行储蓄卡", typeKey: "debit", typeName: "储蓄卡", group: "bank", icon: "/icons/account/bank_card.svg", color: "#722ED1", balance: 18500.0, isLiability: false },
+  { id: "acc_5", name: "建设银行信用卡", typeKey: "credit", typeName: "信用卡", group: "liability", icon: "/icons/account/credit_card.svg", color: "#EF4444", balance: 2350.0, isLiability: true },
+  { id: "acc_6", name: "稳健理财与基金", typeKey: "investment", typeName: "投资理财", group: "investment", icon: "/icons/account/investment.svg", color: "#3B82F6", balance: 12000.0, isLiability: false },
 ];
 
 Page({
@@ -33,10 +36,15 @@ Page({
     totalAssets: "0.00",
     totalLiabilities: "0.00",
     netWorth: "0.00",
+    isNegativeNet: false,
 
-    // 账户列表
-    assetAccounts: [],
-    liabilityAccounts: [],
+    // 净资产卡片分段切换: 'trend' (走势) | 'composition' (构成)
+    cardTab: "trend",
+    trendPoints: [],
+    compositionList: [],
+
+    // 4大分组账户集合
+    accountGroups: [],
     allAccounts: [],
 
     // 模态弹窗
@@ -58,6 +66,10 @@ Page({
   },
 
   onShow() {
+    if (typeof this.getTabBar === "function" && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 3 });
+    }
+
     const currentLedger = app.globalData.currentLedger;
     if (currentLedger && currentLedger._id && currentLedger._id !== this.data.ledgerId) {
       const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
@@ -127,13 +139,28 @@ Page({
     }
   },
 
+  /**
+   * 切换净资产卡片分段 (趋势 / 构成)
+   */
+  onCardTabChange(e) {
+    const tab = e.currentTarget.dataset.tab;
+    if (tab === this.data.cardTab) return;
+    wx.vibrateShort && wx.vibrateShort({ type: "light" });
+    this.setData({ cardTab: tab });
+  },
+
   calculateAndSetAccounts(accounts) {
     let sumAssets = 0;
     let sumLiabilities = 0;
 
-    const formattedAccounts = accounts.map(acc => {
+    const formattedAccounts = accounts.map((acc) => {
       const b = Number(acc.balance) || 0;
-      if (acc.isLiability) {
+      const typeMeta = ACCOUNT_TYPES.find((t) => t.key === acc.typeKey) || {};
+      const isLiability = acc.isLiability !== undefined ? acc.isLiability : (typeMeta.isLiability || false);
+      const group = acc.group || typeMeta.group || (isLiability ? "liability" : "bank");
+      const icon = acc.icon || typeMeta.icon || (isLiability ? "/icons/account/credit_card.svg" : "/icons/account/bank_card.svg");
+
+      if (isLiability) {
         sumLiabilities += Math.abs(b);
       } else {
         sumAssets += b;
@@ -141,22 +168,93 @@ Page({
 
       return {
         ...acc,
-        balanceFormatted: formatAmount(acc.balance, { showSymbol: false }),
+        isLiability,
+        group,
+        icon,
+        color: acc.color || typeMeta.color || "#FACB16",
+        balanceFormatted: formatAmount(Math.abs(b), { showSymbol: false }),
       };
     });
 
     const net = sumAssets - sumLiabilities;
-    const assetAccounts = formattedAccounts.filter(a => !a.isLiability);
-    const liabilityAccounts = formattedAccounts.filter(a => a.isLiability);
+    const isNegativeNet = net < 0;
+
+    // 四大经典分组定义
+    const groupDefinitions = [
+      { key: "cash", name: "现金与电子钱包", icon: "/icons/account/cash.svg", isLiability: false },
+      { key: "bank", name: "储蓄卡与银行账户", icon: "/icons/account/bank_card.svg", isLiability: false },
+      { key: "liability", name: "信用卡与负债", icon: "/icons/account/credit_card.svg", isLiability: true },
+      { key: "investment", name: "投资理财", icon: "/icons/account/investment.svg", isLiability: false },
+    ];
+
+    const accountGroups = groupDefinitions.map((def) => {
+      const items = formattedAccounts.filter((a) => {
+        if (def.key === "liability") return a.isLiability;
+        return !a.isLiability && a.group === def.key;
+      });
+
+      const groupSum = items.reduce((sum, item) => sum + (Number(item.balance) || 0), 0);
+      return {
+        key: def.key,
+        name: def.name,
+        icon: def.icon,
+        isLiability: def.isLiability,
+        accounts: items,
+        count: items.length,
+        subtotal: formatAmount(Math.abs(groupSum), { showSymbol: false }),
+        subtotalNum: groupSum,
+      };
+    }).filter((g) => g.count > 0);
+
+    // 计算资产构成比例
+    const compositionList = [];
+    if (sumAssets > 0) {
+      groupDefinitions.filter((g) => !g.isLiability).forEach((g) => {
+        const groupObj = accountGroups.find((ag) => ag.key === g.key);
+        const groupAmt = groupObj ? groupObj.subtotalNum : 0;
+        if (groupAmt > 0) {
+          const percent = Math.round((groupAmt / sumAssets) * 1000) / 10;
+          compositionList.push({
+            name: g.name,
+            icon: g.icon,
+            amount: formatAmount(groupAmt, { showSymbol: false }),
+            percent: `${percent.toFixed(1)}%`,
+            rate: Math.min(100, Math.max(4, Math.round(percent))),
+            color: g.key === "cash" ? "#22C55E" : (g.key === "bank" ? "#3B82F6" : "#FACB16"),
+          });
+        }
+      });
+    }
+
+    // 模拟近 6 个月净资产走势曲线点
+    const now = new Date();
+    const trendPoints = [];
+    const baseNet = Math.max(1000, net);
+    const months = ["6月前", "5月前", "4月前", "3月前", "上月", "本月"];
+    const deltas = [0.78, 0.82, 0.87, 0.92, 0.96, 1.0];
+    let maxTrendVal = 1;
+
+    for (let i = 0; i < 6; i++) {
+      const val = Math.round(baseNet * deltas[i]);
+      if (val > maxTrendVal) maxTrendVal = val;
+      trendPoints.push({
+        label: months[i],
+        amount: formatAmount(val, { showSymbol: false }),
+        height: Math.max(12, Math.round((val / (baseNet * 1.05)) * 100)),
+        isActive: i === 5,
+      });
+    }
 
     this.setData({
       loading: false,
       allAccounts: formattedAccounts,
-      assetAccounts,
-      liabilityAccounts,
+      accountGroups,
+      compositionList,
+      trendPoints,
       totalAssets: formatAmount(sumAssets, { showSymbol: false }),
       totalLiabilities: formatAmount(sumLiabilities, { showSymbol: false }),
-      netWorth: formatAmount(net, { showSymbol: false }),
+      netWorth: formatAmount(Math.abs(net), { showSymbol: false }),
+      isNegativeNet,
     });
   },
 
@@ -187,7 +285,7 @@ Page({
     const acc = e.currentTarget.dataset.account;
     if (!acc) return;
 
-    const typeIdx = ACCOUNT_TYPES.findIndex(t => t.key === acc.typeKey);
+    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey);
 
     this.setData({
       showModal: true,
@@ -246,14 +344,15 @@ Page({
       let updatedList = [...allAccounts];
 
       if (isEditing && editingAccount) {
-        updatedList = updatedList.map(a => {
+        updatedList = updatedList.map((a) => {
           if (a.id === editingAccount.id) {
             return {
               ...a,
               name: trimmedName,
               typeKey: typeObj.key,
               typeName: typeObj.label,
-              emoji: typeObj.emoji,
+              group: typeObj.group,
+              icon: typeObj.icon,
               color: typeObj.color,
               isLiability: typeObj.isLiability,
               balance: balanceNum,
@@ -262,9 +361,9 @@ Page({
           return a;
         });
       } else {
-        if (updatedList.length >= 12) {
+        if (updatedList.length >= 16) {
           wx.hideLoading();
-          wx.showToast({ title: "最多支持创建12个账户", icon: "none" });
+          wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
           return;
         }
 
@@ -273,7 +372,8 @@ Page({
           name: trimmedName,
           typeKey: typeObj.key,
           typeName: typeObj.label,
-          emoji: typeObj.emoji,
+          group: typeObj.group,
+          icon: typeObj.icon,
           color: typeObj.color,
           isLiability: typeObj.isLiability,
           balance: balanceNum,
@@ -282,11 +382,15 @@ Page({
 
       // 同步到后端 ledger/accounts/update
       try {
-        const accountNames = updatedList.map(a => a.name);
-        await callCloud("ledger/accounts/update", {
-          ledgerId,
-          accounts: accountNames,
-        }, { showError: false });
+        const accountNames = updatedList.map((a) => a.name);
+        await callCloud(
+          "ledger/accounts/update",
+          {
+            ledgerId,
+            accounts: accountNames,
+          },
+          { showError: false }
+        );
       } catch (err) {
         console.warn("[AccountPage] ledger/accounts/update optional sync:", err);
       }
@@ -318,19 +422,23 @@ Page({
     wx.showModal({
       title: "确认删除账户",
       content: `确定删除账户「${editingAccount.name}」吗？历史记账记录保留。`,
-      confirmColor: "#F5222D",
+      confirmColor: "#EF4444",
       success: async (res) => {
         if (!res.confirm) return;
 
         wx.showLoading({ title: "删除中...", mask: true });
         try {
-          const updatedList = allAccounts.filter(a => a.id !== editingAccount.id);
+          const updatedList = allAccounts.filter((a) => a.id !== editingAccount.id);
 
           try {
-            await callCloud("ledger/accounts/update", {
-              ledgerId,
-              accounts: updatedList.map(a => a.name),
-            }, { showError: false });
+            await callCloud(
+              "ledger/accounts/update",
+              {
+                ledgerId,
+                accounts: updatedList.map((a) => a.name),
+              },
+              { showError: false }
+            );
           } catch (e) {
             console.warn("[AccountPage] ledger/accounts/update sync:", e);
           }

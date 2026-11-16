@@ -7,68 +7,71 @@
   background-color: #F7F8FA;
   box-sizing: border-box;
   overflow: hidden;
+  color: #292D31;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-feature-settings: "tnum";
+  font-feature-settings: "tnum";
 }
 
 /* =======================================================
-   1. 顶部年份选择器
+   1. 顶部年份选择器 (克制精致胶囊)
    ======================================================= */
 
 .year-selector-bar {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 24rpx;
+  gap: 20rpx;
   padding: 16rpx 32rpx;
   background: #FFFFFF;
-  border-bottom: 1rpx solid #F0F0F0;
+  border-bottom: 1rpx solid #ECECEC;
   flex-shrink: 0;
   z-index: 10;
 }
 
 .year-nav-btn {
-  width: 60rpx;
-  height: 60rpx;
+  width: 56rpx;
+  height: 56rpx;
   border-radius: 50%;
-  background: #F7F8FA;
+  background: #F7F7F2;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1rpx solid #EAEAEA;
+  border: 1rpx solid #E8E7DD;
 }
 
 .nav-arrow {
-  font-size: 38rpx;
-  color: #1F1F1F;
+  font-size: 34rpx;
+  color: #292D31;
   line-height: 1;
 }
 
 .year-display-pill {
   display: flex;
   align-items: center;
-  background: #FFF8E1;
+  background: #F7F7F2;
   padding: 10rpx 32rpx;
   border-radius: 999rpx;
-  border: 1rpx solid #F8C91C;
-  gap: 10rpx;
+  border: 1rpx solid #E8E7DD;
+  gap: 12rpx;
 }
 
 .pill-hover {
-  background-color: #FFECA8;
-}
-
-.year-icon {
-  font-size: 28rpx;
+  background-color: #EFEFE8;
 }
 
 .year-title {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 700;
-  color: #1F1F1F;
+  color: #292D31;
 }
 
 .year-arrow {
-  font-size: 18rpx;
-  color: #8C8C8C;
+  font-size: 20rpx;
+  color: #8C8D88;
 }
 
 /* =======================================================
@@ -84,145 +87,176 @@
   box-sizing: border-box;
 }
 
+/* 00. 年度总览高规格卡片 (对标 BeeAnnualOverview) */
 .annual-hero-card {
-  background: #FFF8E1;
-  border-radius: 36rpx;
-  padding: 36rpx 32rpx 32rpx;
+  background: #FFFEFA;
+  border-radius: 32rpx;
+  padding: 36rpx 32rpx 30rpx;
   margin-bottom: 24rpx;
-  border: 2rpx solid #F8C91C;
-  box-shadow: 0 8rpx 28rpx rgba(248, 201, 28, 0.15);
+  border: 1rpx solid #E8E7DD;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.03);
 }
 
-.hero-top-badge {
-  display: inline-flex;
+.hero-top-row {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 8rpx;
-  background: rgba(248, 201, 28, 0.2);
-  padding: 4rpx 16rpx;
+  margin-bottom: 14rpx;
+}
+
+.hero-year {
+  font-size: 56rpx;
+  font-weight: 800;
+  color: #292D31;
+  letter-spacing: -1.5rpx;
+  line-height: 1.1;
+}
+
+.hero-ledger-pill {
+  background: #F7F7F2;
+  border: 1rpx solid #E8E7DD;
+  padding: 6rpx 18rpx;
   border-radius: 999rpx;
-  margin-bottom: 16rpx;
 }
 
-.badge-dot {
-  font-size: 16rpx;
-  color: #EF6C00;
-}
-
-.badge-text {
+.ledger-pill-text {
   font-size: 22rpx;
   font-weight: 600;
-  color: #EF6C00;
+  color: #8C8D88;
 }
 
-.hero-main-title {
-  font-size: 40rpx;
-  font-weight: 800;
-  color: #1F1F1F;
-  letter-spacing: -0.5rpx;
-  margin-bottom: 6rpx;
-}
-
-.hero-subtitle {
-  font-size: 24rpx;
-  color: #8C8C8C;
+.hero-title-group {
   margin-bottom: 28rpx;
 }
 
-.hero-numbers-grid {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 24rpx 16rpx;
-  margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
-}
-
-.number-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 1;
-}
-
-.item-label {
-  font-size: 22rpx;
-  color: #8C8C8C;
-  margin-bottom: 6rpx;
-}
-
-.item-val {
-  font-size: 28rpx;
+.hero-main-title {
+  font-size: 32rpx;
   font-weight: 700;
-}
-
-.exp-val {
-  color: #F5222D;
-}
-
-.inc-val {
-  color: #52C41A;
-}
-
-.balance-val {
-  color: #1890FF;
-}
-
-.font-tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.number-divider {
-  width: 1rpx;
-  height: 48rpx;
-  background: #EAEAEA;
-}
-
-.hero-achieve-row {
-  display: flex;
-  gap: 16rpx;
-}
-
-.achieve-pill {
-  flex: 1;
-  background: #FFFFFF;
-  border-radius: 18rpx;
-  padding: 16rpx 12rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
-}
-
-.achieve-icon {
-  font-size: 28rpx;
+  color: #292D31;
+  display: block;
   margin-bottom: 4rpx;
 }
 
-.achieve-val {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #1F1F1F;
-  line-height: 1.2;
+.hero-subtitle {
+  font-size: 22rpx;
+  color: #8C8D88;
+  display: block;
 }
 
-.achieve-label {
-  font-size: 20rpx;
-  color: #8C8C8C;
+.hero-primary-expense {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24rpx;
+}
+
+.expense-caption {
+  font-size: 22rpx;
+  color: #8C8D88;
+  margin-bottom: 6rpx;
+}
+
+.expense-value {
+  font-size: 56rpx;
+  font-weight: 800;
+  color: #292D31;
+  letter-spacing: -1rpx;
+  line-height: 1.15;
+}
+
+.hero-figures-row {
+  display: flex;
+  align-items: center;
+  background: #F7F7F2;
+  border-radius: 20rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 24rpx;
+}
+
+.figure-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.figure-label {
+  font-size: 22rpx;
+  color: #8C8D88;
+  margin-bottom: 6rpx;
+}
+
+.figure-val {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.inc-val {
+  color: #23896D;
+}
+
+.exp-val {
+  color: #D45C5C;
+}
+
+.balance-val {
+  color: #23896D;
+}
+
+.neutral-val {
+  color: #292D31;
+}
+
+.figure-divider {
+  width: 1rpx;
+  height: 48rpx;
+  background: #E8E7DD;
+  margin: 0 20rpx;
+}
+
+.hero-divider {
+  width: 100%;
+  height: 1rpx;
+  background: #E8E7DD;
+  margin-bottom: 20rpx;
+}
+
+.hero-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12rpx;
+}
+
+.fact-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #F7F7F2;
+  border-radius: 16rpx;
+  padding: 14rpx 8rpx;
+}
+
+.fact-caption {
+  font-size: 19rpx;
+  color: #8C8D88;
+  margin-bottom: 4rpx;
+}
+
+.fact-num {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #292D31;
 }
 
 /* =======================================================
-   3. 趋势图与年度之最卡片
+   3. 通用章节卡片规范 (BeeCard)
    ======================================================= */
 
-.chart-section-card, .highlights-section-card, .ranking-section-card {
+.bee-card {
   background: #FFFFFF;
-  border-radius: 32rpx;
-  padding: 32rpx 28rpx;
+  border-radius: 28rpx;
+  padding: 30rpx 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
-  border: 1rpx solid #F0F0F0;
+  border: 1rpx solid #EBECEF;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.02);
 }
 
 .card-header {
@@ -238,33 +272,44 @@
   gap: 12rpx;
 }
 
-.card-icon {
-  font-size: 32rpx;
+.chapter-num {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FACB16;
+  background: #292D31;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  line-height: 1.3;
 }
 
 .card-title {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 700;
-  color: #1F1F1F;
+  color: #292D31;
 }
 
 .card-tag {
   font-size: 22rpx;
-  color: #EF6C00;
-  font-weight: 600;
-  background: #FFF8E1;
-  padding: 4rpx 14rpx;
+  color: #8C8D88;
+  background: #F7F7F2;
+  padding: 4rpx 16rpx;
   border-radius: 999rpx;
+  font-weight: 600;
 }
 
-/* 12 个月柱状图 */
+.header-sub {
+  font-size: 22rpx;
+  color: #8C8D88;
+}
+
+/* 01. 12 个月支出走势 */
 .trend-bar-chart {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  height: 240rpx;
-  padding: 24rpx 8rpx 0;
-  border-bottom: 1rpx solid #F0F0F0;
+  height: 220rpx;
+  padding: 24rpx 8rpx 10rpx;
+  border-bottom: 1rpx solid #F0F2F5;
 }
 
 .bar-column {
@@ -277,153 +322,139 @@
   position: relative;
 }
 
-.peak-crown-tag {
-  font-size: 20rpx;
+.peak-tag {
+  font-size: 16rpx;
+  font-weight: 700;
+  color: #F59E0B;
   margin-bottom: 4rpx;
   line-height: 1;
 }
 
 .bar-track {
   width: 22rpx;
-  height: 160rpx;
+  height: 140rpx;
   display: flex;
   align-items: flex-end;
   border-radius: 12rpx;
-  background: #F7F8FA;
+  background: #F5F6F8;
   overflow: hidden;
 }
 
 .bar-fill {
   width: 100%;
   border-radius: 12rpx;
-  transition: height 0.4s ease;
+  transition: height 0.3s ease;
   min-height: 6rpx;
 }
 
 .bar-month-label {
-  font-size: 20rpx;
-  color: #8C8C8C;
+  font-size: 19rpx;
+  color: #8C8D88;
   margin-top: 10rpx;
 }
 
 .bar-peak .bar-month-label {
-  color: #EF6C00;
+  color: #F59E0B;
   font-weight: 700;
 }
 
-.chart-footer-hint {
-  font-size: 20rpx;
-  color: #BFBFBF;
-  text-align: center;
-  margin-top: 16rpx;
+.trend-summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 16rpx;
 }
 
-/* 年度之最网格 (2x2) */
-.highlight-grid {
+.trend-metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-caption {
+  font-size: 20rpx;
+  color: #8C8D88;
+  margin-bottom: 4rpx;
+}
+
+.metric-val {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #292D31;
+}
+
+/* 02. 核心财务洞察 (2x2 Grid) */
+.insights-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 16rpx;
 }
 
-.highlight-item {
-  background: #F7F8FA;
+.insight-tile {
+  background: #F7F7F2;
   border-radius: 20rpx;
   padding: 20rpx;
   display: flex;
   flex-direction: column;
 }
 
-.highlight-header {
+.tile-header {
   display: flex;
   align-items: center;
   gap: 8rpx;
   margin-bottom: 8rpx;
 }
 
-.hl-icon {
-  font-size: 28rpx;
+.tile-icon {
+  font-size: 24rpx;
 }
 
-.hl-title {
+.tile-label {
   font-size: 22rpx;
+  color: #8C8D88;
   font-weight: 600;
-  color: #8C8C8C;
 }
 
-.hl-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.hl-main {
-  font-size: 30rpx;
-  font-weight: 700;
-  color: #1F1F1F;
-  line-height: 1.2;
+.tile-val {
+  font-size: 32rpx;
+  font-weight: 800;
+  color: #292D31;
   margin-bottom: 4rpx;
 }
 
-.hl-sub {
-  font-size: 22rpx;
-  color: #595959;
+.tile-hint {
+  font-size: 19rpx;
+  color: #A0A09A;
 }
 
-.hl-note {
-  font-size: 20rpx;
-  color: #8C8C8C;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.inc-color {
-  color: #52C41A;
-}
-
-/* =======================================================
-   4. 年度分类金银铜牌榜
-   ======================================================= */
-
+/* 03. 年度支出分类榜 */
 .annual-cat-list {
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
+  gap: 20rpx;
 }
 
 .cat-rank-row {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
-.medal-badge {
-  width: 44rpx;
-  height: 44rpx;
+.rank-index-badge {
+  width: 40rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32rpx;
   flex-shrink: 0;
 }
 
-.rank-num {
+.rank-idx-num {
   font-size: 24rpx;
   font-weight: 700;
-  color: #8C8C8C;
+  color: #A0A09A;
 }
 
-.cat-icon-circle {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.cat-emoji {
-  font-size: 30rpx;
+.top-three-idx {
+  color: #292D31;
+  font-size: 26rpx;
 }
 
 .cat-content-col {
@@ -436,22 +467,45 @@
 .cat-name-line {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.cat-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.cat-emoji-tag {
   font-size: 26rpx;
 }
 
 .cat-name {
+  font-size: 26rpx;
   font-weight: 600;
-  color: #1F1F1F;
+  color: #292D31;
+}
+
+.cat-figures-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
 }
 
 .cat-amount {
-  font-weight: 600;
-  color: #595959;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #292D31;
+}
+
+.cat-percent {
+  font-size: 22rpx;
+  color: #8C8D88;
 }
 
 .cat-progress-track {
   width: 100%;
-  height: 12rpx;
+  height: 10rpx;
   background: #F0F2F5;
   border-radius: 999rpx;
   overflow: hidden;
@@ -460,14 +514,171 @@
 .cat-progress-bar {
   height: 100%;
   border-radius: 999rpx;
-  transition: width 0.4s ease;
+  background: #FACB16;
+  transition: width 0.3s ease;
 }
 
 .empty-hint {
   font-size: 24rpx;
-  color: #BFBFBF;
+  color: #A0A09A;
   text-align: center;
-  padding: 24rpx 0;
+  padding: 30rpx 0;
+}
+
+/* 04. 消费与收入瞬间 */
+.moments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.moment-card {
+  background: #F7F7F2;
+  border-radius: 20rpx;
+  padding: 20rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.moment-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.moment-tag {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.tag-dot {
+  font-size: 16rpx;
+}
+
+.tag-title {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.exp-tag {
+  color: #D45C5C;
+}
+
+.inc-tag {
+  color: #23896D;
+}
+
+.neutral-tag {
+  color: #8C8D88;
+}
+
+.moment-date {
+  font-size: 20rpx;
+  color: #8C8D88;
+}
+
+.moment-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.moment-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+}
+
+.moment-cat {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #292D31;
+}
+
+.moment-note {
+  font-size: 22rpx;
+  color: #8C8D88;
+  max-width: 320rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moment-amount {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+/* 05. 年度记账成就 */
+.achievements-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.achievement-item {
+  background: #F7F7F2;
+  border-radius: 20rpx;
+  padding: 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.ach-icon-box {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  flex-shrink: 0;
+  border: 1rpx solid #E8E7DD;
+}
+
+.ach-text-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.ach-title-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ach-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #292D31;
+}
+
+.ach-badge {
+  font-size: 20rpx;
+  font-weight: 600;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+
+.badge-yes {
+  background: #E8F5E9;
+  color: #23896D;
+}
+
+.badge-no {
+  background: #F0F2F5;
+  color: #8C8D88;
+}
+
+.ach-desc {
+  font-size: 22rpx;
+  color: #8C8D88;
 }
 
 /* 温暖结语卡片 */
@@ -481,14 +692,14 @@
 
 .footer-warm-text {
   font-size: 24rpx;
-  color: #8C8C8C;
+  color: #8C8D88;
   font-style: italic;
 }
 
 .footer-brand-line {
   font-size: 22rpx;
   font-weight: 700;
-  color: #BFBFBF;
+  color: #C2C2BB;
 }
 
 .scroll-spacer {
@@ -496,7 +707,7 @@
 }
 
 /* =======================================================
-   5. 底部固定分享栏
+   4. 底部固定生成海报栏 (克制单主按钮)
    ======================================================= */
 
 .annual-bottom-bar {
@@ -505,53 +716,37 @@
   left: 0;
   right: 0;
   background: #FFFFFF;
-  padding: 20rpx 32rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  padding: 18rpx 32rpx calc(env(safe-area-inset-bottom) + 18rpx);
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  border-top: 1rpx solid #F0F0F0;
-  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.04);
+  border-top: 1rpx solid #ECECEC;
+  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.03);
   z-index: 100;
 }
 
-.annual-copy-btn {
-  flex: 1;
-  height: 88rpx;
-  background: #F7F8FA;
-  border-radius: 24rpx;
-  border: 1rpx solid #E4E7ED;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-}
-
-.annual-copy-btn .btn-text {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #333333;
-  line-height: 1;
-}
-
-.annual-share-btn {
-  flex: 1.5;
-  height: 88rpx;
-  background: #F8C91C;
+.annual-generate-btn {
+  width: 100%;
+  height: 92rpx;
+  background: #FACB16;
   border-radius: 24rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  box-shadow: 0 6rpx 18rpx rgba(248, 201, 28, 0.3);
+  gap: 12rpx;
+  box-shadow: 0 6rpx 18rpx rgba(250, 203, 22, 0.35);
   margin: 0;
   padding: 0;
-  line-height: 1;
+  border: none;
 }
 
-.annual-share-btn .btn-text {
-  font-size: 28rpx;
+.annual-generate-btn::after {
+  border: none;
+}
+
+.annual-generate-btn .btn-text {
+  font-size: 30rpx;
   font-weight: 700;
-  color: #1F1F1F;
+  color: #292D31;
   line-height: 1;
 }
 
@@ -577,8 +772,8 @@
 .loading-spinner {
   width: 56rpx;
   height: 56rpx;
-  border: 4rpx solid #F0F0F0;
-  border-top-color: #F8C91C;
+  border: 4rpx solid #EBECEF;
+  border-top-color: #FACB16;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -588,6 +783,161 @@
 }
 
 .loading-text {
+  font-size: 26rpx;
+  color: #8C8D88;
+}
+
+/* =======================================================
+   5. 隐藏的离屏 Canvas
+   ======================================================= */
+
+.hidden-poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 750px;
+  height: 1720px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -100;
+}
+
+/* =======================================================
+   6. 年度海报预览弹窗 (对标 BeeAnnualPosterPreview)
+   ======================================================= */
+
+.poster-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+
+.poster-modal-dialog {
+  width: 100%;
+  max-width: 660rpx;
+  max-height: 88vh;
+  background: #FFFFFF;
+  border-radius: 36rpx;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 28rpx 16rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.modal-title {
   font-size: 28rpx;
-  color: #8C8C8C;
+  font-weight: 700;
+  color: #292D31;
+}
+
+.modal-close-btn {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: #F7F7F2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-icon {
+  font-size: 26rpx;
+  color: #8C8D88;
+  line-height: 1;
+}
+
+.modal-preview-body {
+  flex: 1;
+  max-height: 58vh;
+  background: #F7F8FA;
+  padding: 20rpx;
+  box-sizing: border-box;
+}
+
+.poster-img-container {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 20rpx;
+}
+
+.poster-preview-image {
+  width: 100%;
+  border-radius: 16rpx;
+  box-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.08);
+}
+
+.modal-footer {
+  padding: 20rpx 28rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  background: #FFFFFF;
+  border-top: 1rpx solid #F0F2F5;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.privacy-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 8rpx 0;
+}
+
+.privacy-icon {
+  font-size: 26rpx;
+}
+
+.privacy-text {
+  font-size: 24rpx;
+  color: #8C8D88;
+}
+
+.modal-btn-row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.modal-btn::after {
+  border: none;
+}
+
+.save-btn {
+  background: #F7F7F2;
+  color: #292D31;
+  border: 1rpx solid #E8E7DD;
+}
+
+.share-btn {
+  background: #FACB16;
+  color: #292D31;
+  box-shadow: 0 4rpx 14rpx rgba(250, 203, 22, 0.3);
 }
