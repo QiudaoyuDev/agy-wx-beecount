@@ -2,14 +2,14 @@
   "pages": [
     "pages/index/index",
     "pages/analytics/analytics",
-    "pages/ledgers/ledgers",
-    "pages/mine/mine",
     "pages/record/editor",
+    "pages/account/account",
+    "pages/mine/mine",
+    "pages/ledgers/ledgers",
     "pages/record/search",
     "pages/record/detail",
     "pages/budget/budget",
     "pages/category/category",
-    "pages/account/account",
     "pages/account/detail",
     "pages/share/invite",
     "pages/settings/about",
@@ -40,15 +40,21 @@
       },
       {
         "pagePath": "pages/analytics/analytics",
-        "text": "图表",
+        "text": "洞察",
         "iconPath": "images/tabbar/chart.png",
         "selectedIconPath": "images/tabbar/chart_active.png"
       },
       {
-        "pagePath": "pages/ledgers/ledgers",
-        "text": "账本",
-        "iconPath": "images/tabbar/ledger.png",
-        "selectedIconPath": "images/tabbar/ledger_active.png"
+        "pagePath": "pages/record/editor",
+        "text": "记账",
+        "iconPath": "images/tabbar/add.png",
+        "selectedIconPath": "images/tabbar/add_active.png"
+      },
+      {
+        "pagePath": "pages/account/account",
+        "text": "资产",
+        "iconPath": "images/tabbar/account.png",
+        "selectedIconPath": "images/tabbar/account_active.png"
       },
       {
         "pagePath": "pages/mine/mine",

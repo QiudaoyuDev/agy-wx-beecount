@@ -99,6 +99,59 @@ Page({
     this.ensureLedgerAndLoad(options);
   },
 
+  onShow() {
+    // 作为一级 Tab 切换到记账页时，若非编辑模式，确保日期和账本是最新状态
+    if (!this.data.isEdit) {
+      const now = new Date();
+      const todayStr = formatDate(now, 'YYYY-MM-DD');
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+      // 若未输入有效金额，自动刷新为今日时间
+      if (this.data.amountStr === '0') {
+        this.setData({
+          date: todayStr,
+          time: timeStr,
+          displayDate: formatRelativeDate(todayStr),
+          dateKeyLabel: '今天',
+        });
+      }
+
+      // 实时同步当前活跃账本
+      if (app.globalData.currentLedger && app.globalData.currentLedger._id !== this.data.ledgerId) {
+        const newLedgerId = app.globalData.currentLedger._id;
+        this.setData({ ledgerId: newLedgerId });
+        this.fetchCustomCategories(newLedgerId, this.data.recordType);
+      }
+    }
+  },
+
+  /**
+   * 重置记账表单为干净初始状态
+   */
+  resetForm() {
+    const now = new Date();
+    const todayStr = formatDate(now, 'YYYY-MM-DD');
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    this.setData({
+      isEdit: false,
+      recordId: '',
+      syncVersion: 1,
+      amountStr: '0',
+      acc: 0,
+      op: null,
+      formulaPreview: '',
+      formulaResult: '',
+      note: '',
+      receiptImage: '',
+      date: todayStr,
+      time: timeStr,
+      displayDate: formatRelativeDate(todayStr),
+      dateKeyLabel: '今天',
+      isSaving: false,
+    });
+  },
+
   /**
    * 确保用户登录与当前账本就绪
    */
@@ -725,8 +778,14 @@ Page({
         });
       } else {
         wx.showToast({ title: '保存成功', icon: 'success' });
+        this.resetForm();
         setTimeout(() => {
-          wx.navigateBack();
+          const pages = getCurrentPages();
+          if (pages.length > 1) {
+            wx.navigateBack();
+          } else {
+            wx.switchTab({ url: '/pages/index/index' });
+          }
         }, 400);
       }
     } catch (err) {

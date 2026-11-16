@@ -1,6 +1,6 @@
 /**
- * 悦记 - 收支图表分析 (pages/analytics/analytics.js)
- * 1:1 对齐 Flutter BeeCount AnalyticsPage
+ * 悦记 - 洞察分析 (pages/analytics/analytics.js)
+ * 1:1 对齐 Flutter BeeCount AnalyticsPage (tabInsights)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

@@ -58,7 +58,15 @@ Page({
   },
 
   onShow() {
-    if (this.data.ledgerId) {
+    const currentLedger = app.globalData.currentLedger;
+    if (currentLedger && currentLedger._id && currentLedger._id !== this.data.ledgerId) {
+      const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
+      this.setData({
+        ledgerId: currentLedger._id,
+        isOwner,
+      });
+      this.loadAccounts(false);
+    } else if (this.data.ledgerId) {
       this.loadAccounts(false);
     }
   },

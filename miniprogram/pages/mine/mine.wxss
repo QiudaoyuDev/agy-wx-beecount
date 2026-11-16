@@ -187,6 +187,7 @@
   flex-shrink: 0;
 }
 
+.icon-ledger { background-color: #FFFDF0; border: 1rpx solid rgba(248, 201, 28, 0.3); }
 .icon-budget { background-color: #FFF7E6; }
 .icon-category { background-color: #F6FFED; }
 .icon-account { background-color: #E6F7FF; }

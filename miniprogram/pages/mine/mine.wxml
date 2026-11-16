@@ -59,6 +59,18 @@
         <text>资产与记账配置</text>
       </view>
       <view class="menu-card">
+        <!-- 账本管理 -->
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/ledgers/ledgers">
+          <view class="menu-icon-box icon-ledger">
+            <text class="menu-emoji">📒</text>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">账本管理</text>
+            <text class="menu-subtitle">管理与切换个人或小家协同账本</text>
+          </view>
+          <text class="bee-cell-arrow">›</text>
+        </view>
+
         <!-- 资产账户 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/account/account">
           <view class="menu-icon-box icon-account">
