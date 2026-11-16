@@ -1,5 +1,8 @@
 <!-- miniprogram/pages/report/annual_report.wxml -->
-<view class="annual-report-page safe-bottom">
+<view class="annual-report-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
   <!-- 顶部年份选择器 (克制精致胶囊) -->
   <view class="year-selector-bar">
     <view class="year-nav-btn" bindtap="prevYear" hover-class="btn-hover">
@@ -25,8 +28,12 @@
       <text class="loading-text">正在盘点 {{selectedYear}} 年度账单...</text>
     </view>
 
+    <view class="loading-state" wx:elif="{{annualLoadError}}">
+      <text class="loading-text">{{annualLoadError}}</text>
+      <button bindtap="loadAnnualData">重试</button>
+    </view>
     <block wx:else>
-      <!-- 00. 年度总览高规格卡片 (对标 BeeAnnualOverview) -->
+      <!-- 00. 年度总览高规格卡片 -->
       <view class="annual-hero-card">
         <view class="hero-top-row">
           <text class="hero-year font-tabular">{{selectedYear}}</text>
@@ -56,7 +63,7 @@
           <view class="figure-col">
             <text class="figure-label">年度净储蓄</text>
             <text class="figure-val {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}} font-tabular">
-              {{annualBalanceNum >= 0 ? '+' : ''}}¥{{annualBalanceFormatted}}
+              {{annualBalanceNum >= 0 ? '+' : '-'}}¥{{annualBalanceFormatted}}
             </text>
           </view>
         </view>
@@ -84,7 +91,7 @@
         </view>
       </view>
 
-      <!-- 01. 12 个月支出走势 (对标 BeeAnnualTrend) -->
+      <!-- 01. 12 个月支出走势 -->
       <view class="chart-section-card bee-card">
         <view class="card-header">
           <view class="header-left">
@@ -107,7 +114,7 @@
             <view class="bar-track">
               <view
                 class="bar-fill"
-                style="height: {{item.heightPercent}}%; background-color: {{item.isPeak ? '#F59E0B' : '#FACB16'}};"
+                style="height: {{item.heightPercent}}%; background-color: {{appearance.primaryColor}};"
               ></view>
             </view>
 
@@ -129,7 +136,7 @@
         </view>
       </view>
 
-      <!-- 02. 核心财务洞察 (对标 BeeAnnualMetric) -->
+      <!-- 02. 核心财务洞察 -->
       <view class="insights-section-card bee-card">
         <view class="card-header">
           <view class="header-left">
@@ -178,7 +185,7 @@
         </view>
       </view>
 
-      <!-- 03. 年度支出分类榜 (对标 BeeAnnualRank) -->
+      <!-- 03. 年度支出分类榜 -->
       <view class="ranking-section-card bee-card">
         <view class="card-header">
           <view class="header-left">
@@ -221,7 +228,7 @@
         <view class="empty-hint" wx:else>今年暂无支出记录</view>
       </view>
 
-      <!-- 04. 消费与收入瞬间 (对标 BeeAnnualMoment) -->
+      <!-- 04. 消费与收入瞬间 -->
       <view class="moments-section-card bee-card">
         <view class="card-header">
           <view class="header-left">
@@ -288,7 +295,7 @@
         </view>
       </view>
 
-      <!-- 05. 年度记账成就 (对标 BeeAnnualAchievement) -->
+      <!-- 05. 年度记账成就 -->
       <view class="achievements-section-card bee-card">
         <view class="card-header">
           <view class="header-left">
@@ -334,7 +341,7 @@
 
   <!-- 底部固定分享栏：单一高质感操作主按钮“生成分享海报” -->
   <view class="annual-bottom-bar">
-    <button class="annual-generate-btn" bindtap="generatePoster" hover-class="btn-hover">
+    <button class="annual-generate-btn" disabled="{{loading || annualLoadError}}" bindtap="generatePoster" hover-class="btn-hover">
       <text class="btn-icon">✨</text>
       <text class="btn-text">生成分享海报</text>
     </button>
@@ -343,7 +350,7 @@
   <!-- 隐藏的 2D Canvas 用于导出标准年度海报图片 (750x1720) -->
   <canvas type="2d" id="annualPosterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1720px;"></canvas>
 
-  <!-- 年度海报生成与预览弹窗 (对标 BeeAnnualPosterPreview) -->
+  <!-- 年度海报生成与预览弹窗 -->
   <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <!-- 弹窗顶栏 -->
@@ -374,12 +381,12 @@
         </view>
 
         <view class="modal-btn-row">
-          <button class="modal-btn save-btn" bindtap="savePosterImage" hover-class="btn-hover">
+          <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover">
             <text class="btn-icon">📥</text>
             <text class="btn-text">保存到相册</text>
           </button>
 
-          <button class="modal-btn share-btn" open-type="share" hover-class="btn-hover">
+          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" open-type="share" hover-class="btn-hover">
             <text class="btn-icon">✨</text>
             <text class="btn-text">分享给好友</text>
           </button>

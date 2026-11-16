@@ -3,6 +3,7 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const { formatAmount, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
+const appearance = require('../../utils/appearance');
 
 /**
  * 辅助绘制圆角矩形
@@ -64,6 +65,10 @@ Page({
     largestExpense: null,
 
     loading: true,
+    reportError: false,
+    showPosterModal: false,
+    posterPreviewUrl: '',
+    generatingPoster: false,
   },
 
   onLoad(options) {
@@ -106,12 +111,13 @@ Page({
    * 切换隐藏/显示金额隐私模式
    */
   togglePrivacy() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
+    if (this.data.generatingPoster) return;
+    const wasPreviewing = this.data.showPosterModal;
     this.setData({
       hideAmount: !this.data.hideAmount,
-    });
+      posterPreviewUrl: '',
+      showPosterModal: false,
+    }, () => { if (wasPreviewing) this.generatePoster(); });
   },
 
   /**
@@ -121,9 +127,15 @@ Page({
     const val = e.detail.value; // "YYYY-MM"
     if (!val || val === this.data.selectedMonth) return;
     const [y, m] = val.split('-');
+    // 立即失效正在导出的海报和旧报表，避免新标题展示旧数据。
+    this._reportRequest = (this._reportRequest || 0) + 1;
     this.setData({
       selectedMonth: val,
       displayYearMonth: `${y}年${m}月`,
+      loading: true,
+      reportError: false,
+      posterPreviewUrl: '',
+      showPosterModal: false,
     });
     this.loadMonthReportData();
   },
@@ -133,13 +145,19 @@ Page({
    */
   async loadMonthReportData({ silent = false } = {}) {
     const ledgerId = this.data.ledgerId;
-    if (!ledgerId) return;
-
-    if (!silent) {
-      this.setData({ loading: true });
+    if (!ledgerId) {
+      this.setData({ loading: false, reportError: true });
+      return;
     }
+    const requestId = this._reportRequest = (this._reportRequest || 0) + 1;
+    const selectedMonth = this.data.selectedMonth;
+    const isCurrent = () => this._reportRequest === requestId &&
+      this.data.selectedMonth === selectedMonth && this.data.ledgerId === ledgerId;
 
-    const [yStr, mStr] = this.data.selectedMonth.split('-');
+    // 静默刷新同样使旧报表失效，直到本代请求完成才能导出或复制。
+    this.setData({ loading: true, reportError: false, posterPreviewUrl: '', showPosterModal: false });
+
+    const [yStr, mStr] = selectedMonth.split('-');
     const year = Number(yStr);
     const month = Number(mStr);
 
@@ -153,10 +171,12 @@ Page({
       let cursor = null;
       let hasMore = true;
       let pageCount = 0;
+      let snapshotRevision;
+      const seenCursors = new Set();
 
-      // 遍历拉取该月完整记录（最多拉取 6 页 300 笔）
-      while (hasMore && pageCount < 6) {
-        pageCount++;
+      // 只展示完整统计；异常游标或超过安全上限时直接报错。
+      while (hasMore) {
+        if (++pageCount > 1000) throw new Error('月度记录分页超过安全上限');
         const params = {
           ledgerId,
           start,
@@ -165,14 +185,29 @@ Page({
         };
         if (cursor) {
           params.cursor = cursor;
+          params.expectedRevision = snapshotRevision;
         }
 
         const res = await callCloud('record/list', params, { showError: false });
-        const list = res.records || [];
+        if (!isCurrent()) return;
+        if (!Number.isInteger(res.snapshotRevision)) throw new Error('月度记录缺少快照版本');
+        if (snapshotRevision === undefined) snapshotRevision = res.snapshotRevision;
+        else if (snapshotRevision !== res.snapshotRevision) throw new Error('月度记录快照已变化');
+        if (!Array.isArray(res.records) || typeof res.hasMore !== 'boolean') throw new Error('月度记录分页格式错误');
+        const list = res.records;
         records.push(...list);
 
-        hasMore = Boolean(res.hasMore && res.nextCursor);
-        cursor = res.nextCursor;
+        hasMore = res.hasMore;
+        if (hasMore) {
+          if (!list.length || !res.nextCursor || typeof res.nextCursor.date !== 'string' || !res.nextCursor.date.trim() || typeof res.nextCursor.id !== 'string' || !res.nextCursor.id.trim()) throw new Error('月度记录分页缺少游标');
+          if (cursor && res.nextCursor.date > cursor.date) throw new Error('月度记录分页日期倒退');
+          const cursorKey = JSON.stringify([res.nextCursor.date, res.nextCursor.id]);
+          if (seenCursors.has(cursorKey)) throw new Error('月度记录分页游标重复');
+          seenCursors.add(cursorKey);
+          cursor = res.nextCursor;
+        } else if (res.nextCursor != null) {
+          throw new Error('月度记录分页状态不一致');
+        }
       }
 
       let expSum = 0;
@@ -220,7 +255,7 @@ Page({
         return {
           name: c.name,
           emoji: meta.emoji || '🔖',
-          color: meta.color || '#FACB16',
+          color: meta.color || appearance.getResolvedAppearance().primaryColor,
           amount: c.amount,
           amountFormatted: formatAmount(c.amount, { showSymbol: false }),
           percent: Number(percent),
@@ -239,8 +274,13 @@ Page({
         };
       }
 
+      if (!isCurrent()) return;
+      this._reportVersion = (this._reportVersion || 0) + 1;
       this.setData({
         loading: false,
+        reportError: false,
+        posterPreviewUrl: '',
+        showPosterModal: false,
         monthExpense: expSum,
         monthIncome: incSum,
         balanceNum: balance,
@@ -255,8 +295,10 @@ Page({
         largestExpense: largestExpenseData,
       });
     } catch (err) {
+      if (!isCurrent()) return;
       console.warn('[ShareCard] loadMonthReportData failed:', err);
-      this.setData({ loading: false });
+      this.setData({ loading: false, reportError: true, posterPreviewUrl: '', showPosterModal: false });
+      wx.showToast({ title: '月度报告加载失败，请重试', icon: 'none' });
     }
   },
 
@@ -264,6 +306,7 @@ Page({
    * 复制格式化文本账单（支持隐私保护状态）
    */
   copyTextSummary() {
+    if (this.data.loading || this.data.reportError) return;
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (_) {}
@@ -287,13 +330,13 @@ Page({
     text += `📒 账本：${ledgerName || '日常账本'}\n`;
     text += `💸 当月总支出：${hideAmount ? '****' : '¥' + monthExpenseFormatted}\n`;
     text += `💰 总收入：${hideAmount ? '****' : '¥' + monthIncomeFormatted}\n`;
-    text += `🌟 月度结余：${hideAmount ? '****' : (balanceNum >= 0 ? '+' : '') + '¥' + balanceFormatted + '（储蓄率 ' + savingsRate + '）'}\n`;
-    text += `🗓️ 记账 ${activeDays} 天 · 累计 ${totalRecordsCount} 笔 · 日均支出 ¥${dailyAverageFormatted}\n`;
+    text += `🌟 月度结余：${hideAmount ? '****' : (balanceNum >= 0 ? '+' : '-') + '¥' + balanceFormatted + '（储蓄率 ' + savingsRate + '）'}\n`;
+    text += `🗓️ 记账 ${activeDays} 天 · 累计 ${totalRecordsCount} 笔 · 日均支出 ${hideAmount ? '****' : '¥' + dailyAverageFormatted}\n`;
 
     if (topCategories.length > 0) {
       text += `\n🏆 支出分类排行 Top 5：\n`;
       topCategories.forEach((c, idx) => {
-        text += `  ${idx + 1}. ${c.name}：¥${c.amountFormatted} (${c.percent}%)\n`;
+        text += `  ${idx + 1}. ${c.name}：${hideAmount ? '****' : '¥' + c.amountFormatted} (${c.percent}%)\n`;
       });
     }
 
@@ -311,9 +354,14 @@ Page({
   },
 
   /**
-   * 生成并保存海报图片到系统相册
+   * 生成海报并打开预览
    */
-  generateAndSavePoster() {
+  generatePoster() {
+    if (this.data.generatingPoster || this.data.loading || this.data.reportError) return;
+    const palette = appearance.getResolvedAppearance();
+    const posterKey = `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}:${this.data.hideAmount}:${this.data.selectedMonth}:${this._reportVersion}`;
+    const reportRequest = this._reportRequest;
+    this.setData({ generatingPoster: true, posterPreviewUrl: '' });
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (_) {}
@@ -327,7 +375,8 @@ Page({
       .exec((res) => {
         if (!res || !res[0] || !res[0].node) {
           wx.hideLoading();
-          this.copyTextSummary();
+          this.setData({ generatingPoster: false });
+          wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
           return;
         }
 
@@ -353,27 +402,56 @@ Page({
               destHeight: height * 2,
               success: (fileRes) => {
                 wx.hideLoading();
-                this.saveImageToAlbum(fileRes.tempFilePath);
+                const current = appearance.getResolvedAppearance();
+                const currentKey = `${current.primaryColor}:${current.incomeColor}:${current.expenseColor}:${this.data.hideAmount}:${this.data.selectedMonth}:${this._reportVersion}`;
+                if (currentKey !== posterKey || reportRequest !== this._reportRequest || this.data.loading || this.data.reportError) {
+                  this.setData({ generatingPoster: false, posterPreviewUrl: '' });
+                  wx.showToast({ title: '设置已变化，请重新生成海报', icon: 'none' });
+                  return;
+                }
+                this._posterKey = posterKey;
+                this.setData({ generatingPoster: false, posterPreviewUrl: fileRes.tempFilePath, showPosterModal: true });
               },
               fail: (err) => {
                 wx.hideLoading();
                 console.error('canvasToTempFilePath fail:', err);
-                this.copyTextSummary();
+                this.setData({ generatingPoster: false });
+                wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
               },
             });
           });
         } catch (e) {
           wx.hideLoading();
           console.error('drawPosterOnCanvas error:', e);
-          this.copyTextSummary();
+          this.setData({ generatingPoster: false });
+          wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
         }
       });
   },
 
+  closePosterModal() {
+    this.setData({ showPosterModal: false });
+  },
+
+  preventDpt() {},
+
+  savePosterImage() {
+    if (!this.data.posterPreviewUrl || this.data.generatingPoster || this.data.loading || this.data.reportError) return;
+    const current = appearance.getResolvedAppearance();
+    const currentKey = `${current.primaryColor}:${current.incomeColor}:${current.expenseColor}:${this.data.hideAmount}:${this.data.selectedMonth}:${this._reportVersion}`;
+    if (currentKey !== this._posterKey) {
+      this.setData({ posterPreviewUrl: '', showPosterModal: false });
+      wx.showToast({ title: '设置已变化，请重新生成海报', icon: 'none' });
+      return;
+    }
+    this.saveImageToAlbum(this.data.posterPreviewUrl);
+  },
+
   /**
-   * 在 2D Canvas 上绘制对标 BeeCount BeePaper 的纸质出版物级海报
+   * 在 2D Canvas 上绘制纸质出版物级海报
    */
   drawPosterOnCanvas(ctx, canvas, w, h, callback) {
+    const palette = appearance.getResolvedAppearance();
     const {
       displayYearMonth,
       ledgerName,
@@ -404,7 +482,7 @@ Page({
       if (logoImg) {
         ctx.drawImage(logoImg, 48, 48, 44, 44);
       } else {
-        drawRoundRect(ctx, 48, 48, 44, 44, 10, '#FACB16', null);
+        drawRoundRect(ctx, 48, 48, 44, 44, 10, palette.primaryColor, null);
       }
 
       ctx.textAlign = 'left';
@@ -446,7 +524,7 @@ Page({
       ctx.fillText('当月总支出 · CNY', 48, 276);
 
       ctx.font = 'bold 66px -apple-system, sans-serif';
-      ctx.fillStyle = '#292D31';
+      ctx.fillStyle = palette.expenseColor;
       const expenseDisplay = hideAmount ? '¥ ****' : `¥ ${monthExpenseFormatted}`;
       ctx.fillText(expenseDisplay, 48, 350);
 
@@ -459,7 +537,7 @@ Page({
       ctx.fillText('总收入', 76, 426);
 
       ctx.font = 'bold 30px -apple-system, sans-serif';
-      ctx.fillStyle = '#292D31';
+      ctx.fillStyle = palette.incomeColor;
       const incomeDisplay = hideAmount ? '****' : `¥ ${monthIncomeFormatted}`;
       ctx.fillText(incomeDisplay, 76, 470);
 
@@ -478,7 +556,7 @@ Page({
 
       ctx.font = 'bold 30px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      const balanceSign = balanceNum >= 0 ? '+' : '';
+      const balanceSign = balanceNum >= 0 ? '+' : '-';
       const balanceDisplay = hideAmount ? '****' : `${balanceSign}¥ ${balanceFormatted}`;
       ctx.fillText(balanceDisplay, 405, 470);
 
@@ -518,7 +596,7 @@ Page({
       ctx.fillText('日均支出', 525, 560);
       ctx.fillStyle = '#292D31';
       ctx.font = 'bold 20px -apple-system, sans-serif';
-      ctx.fillText(`¥${dailyAverageFormatted}`, 609, 560);
+      ctx.fillText(hideAmount ? '****' : `¥${dailyAverageFormatted}`, 609, 560);
 
       // 7. 分类排行 TOP 5 (精简克制条目)
       ctx.font = 'bold 26px -apple-system, sans-serif';
@@ -551,7 +629,7 @@ Page({
           ctx.textAlign = 'right';
           ctx.font = 'bold 22px -apple-system, sans-serif';
           ctx.fillStyle = '#292D31';
-          ctx.fillText(`¥${c.amountFormatted}`, 630, currentY);
+          ctx.fillText(hideAmount ? '****' : `¥${c.amountFormatted}`, 630, currentY);
 
           ctx.font = '18px -apple-system, sans-serif';
           ctx.fillStyle = '#8C8D88';
@@ -562,7 +640,7 @@ Page({
           const barY = currentY + 10;
           drawRoundRect(ctx, 48, barY, 654, 6, 3, '#E8E7DD', null);
           const fillW = Math.max(8, Math.min(654, (654 * c.percent) / 100));
-          drawRoundRect(ctx, 48, barY, fillW, 6, 3, '#FACB16', null);
+          drawRoundRect(ctx, 48, barY, fillW, 6, 3, palette.primaryColor, null);
 
           currentY += 60;
         });
@@ -588,7 +666,8 @@ Page({
 
         ctx.textAlign = 'right';
         ctx.font = 'bold 24px -apple-system, sans-serif';
-        ctx.fillText(`-¥${largestExpense.amountFormatted}`, 682, maxBoxY + 58);
+        ctx.fillStyle = palette.expenseColor;
+        ctx.fillText(hideAmount ? '****' : `-¥${largestExpense.amountFormatted}`, 682, maxBoxY + 58);
         ctx.textAlign = 'left';
       }
 
@@ -607,10 +686,6 @@ Page({
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
       ctx.fillText('简单温暖的个人与共享记账', 48, 1255);
-
-      ctx.font = '15px -apple-system, sans-serif';
-      ctx.fillStyle = '#B5B5AC';
-      ctx.fillText('github.com/TNT-Likely/BeeCount', 48, 1285);
 
       // 右下角小徽章
       drawRoundRect(ctx, 646, 1205, 56, 56, 14, '#F7F7F2', '#E8E7DD');
@@ -653,7 +728,7 @@ Page({
         console.warn('saveImageToPhotosAlbum fail:', err);
         wx.showModal({
           title: '提示',
-          content: '请开启相册权限以保存海报图片，或选择复制账单文本。',
+          content: '请开启相册权限以保存海报图片。',
           confirmText: '去设置',
           success: (res) => {
             if (res.confirm) {

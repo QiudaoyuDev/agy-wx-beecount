@@ -1,6 +1,5 @@
 /**
  * 悦记 - 数据导出页面 (export.js)
- * 1:1 对标 BeeCount ExportPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

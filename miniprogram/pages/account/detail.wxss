@@ -4,7 +4,7 @@
 
 .account-detail-container {
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
   padding: 24rpx 28rpx;
 }
 
@@ -20,7 +20,7 @@
 .loading-spinner {
   width: 56rpx;
   height: 56rpx;
-  border: 4rpx solid rgba(248, 201, 28, 0.2);
+  border: 4rpx solid var(--bee-primary-soft-20);
   border-top-color: var(--honey-gold);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -211,11 +211,11 @@
 }
 
 .text-expense {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .text-income {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 /* 流水区域 */
@@ -292,13 +292,13 @@
 
 .day-exp {
   font-size: 22rpx;
-  color: #F5222D;
+  color: var(--bee-expense);
   font-weight: 600;
 }
 
 .day-inc {
   font-size: 22rpx;
-  color: #52C41A;
+  color: var(--bee-income);
   font-weight: 600;
 }
 
@@ -407,14 +407,14 @@
   align-items: center;
   justify-content: center;
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 26rpx;
   font-weight: 700;
   padding: 0 40rpx;
   height: 72rpx;
   line-height: 72rpx;
   border-radius: 36rpx;
-  box-shadow: 0 6rpx 16rpx rgba(248, 201, 28, 0.3);
+  box-shadow: 0 6rpx 16rpx var(--bee-primary-soft-30);
 }
 
 .btn-icon {
@@ -558,11 +558,21 @@
 .modal-confirm {
   flex: 1.5;
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 700;
   height: 84rpx;
   line-height: 84rpx;
   border-radius: 42rpx;
-  box-shadow: 0 6rpx 16rpx rgba(248, 201, 28, 0.35);
+  box-shadow: 0 6rpx 16rpx var(--bee-primary-soft-35);
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .account-hero-card,
+.appearance-skinned .stats-card,
+.appearance-skinned .group-card,
+.appearance-skinned .empty-state {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

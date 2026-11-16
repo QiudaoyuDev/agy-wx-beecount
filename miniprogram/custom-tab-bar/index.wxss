@@ -1,5 +1,5 @@
 /* miniprogram/custom-tab-bar/index.wxss */
-/* BeeCount Telegram-style Floating Capsule TabBar */
+/* 浮动胶囊底部导航栏 */
 
 .bee-tab-bar-container {
   position: fixed;
@@ -32,6 +32,7 @@
 }
 
 .bee-tab-item {
+  z-index: 2;
   flex: 1;
   height: 56px;
   min-height: 44px; /* Ensure touch target >= 44px */
@@ -47,6 +48,28 @@
   opacity: 0.82;
 }
 
+.tab-skin { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.tab-stars { background:linear-gradient(120deg,transparent,rgba(248,201,28,.09),transparent); color:#F8C91C; }
+.tab-moon { position:absolute; left:3%; top:18%; width:12px; height:12px; border-radius:50%; box-shadow:-3px 2px 0 #f8c91c; opacity:.5; }
+.tab-star-one { position:absolute; left:45%; top:12%; font-size:12px; animation:tab-twinkle 3s ease-in-out infinite alternate; }
+.tab-constellation { position:absolute; left:79%; top:15%; font-size:22px; font-weight:bold; opacity:.45; }
+.tab-ribbon { position:absolute; z-index:1; left:22%; top:4px; width:56%; height:8px; border-top:2px solid rgba(226,69,60,.52); border-radius:50%; transform-origin:50% 0; animation:tab-cake-sway 4.75s ease-in-out infinite alternate; }
+.tab-cream { position:absolute; z-index:1; left:0; right:0; bottom:0; height:7px; background:#fff0d2; }
+.tab-cream-lobe { position:absolute; z-index:1; bottom:3px; width:9px; height:9px; margin-left:-4.5px; border-radius:50%; background:#fff0d2; }
+.lobe-0 { left:3.33%; }.lobe-1 { left:10%; }.lobe-2 { left:16.67%; }.lobe-3 { left:23.33%; }.lobe-4 { left:30%; }.lobe-5 { left:36.67%; }.lobe-6 { left:43.33%; }.lobe-7 { left:50%; }.lobe-8 { left:56.67%; }.lobe-9 { left:63.33%; }.lobe-10 { left:70%; }.lobe-11 { left:76.67%; }.lobe-12 { left:83.33%; }.lobe-13 { left:90%; }.lobe-14 { left:96.67%; }
+.tab-candle { position:absolute; z-index:1; bottom:6px; width:5px; height:12px; border-radius:1px; background:#f2bf75; }
+.candle-left { left:4%; }.candle-right { right:4%; background:#7cc6e8; }
+.tab-flame { position:absolute; left:1px; top:-7px; width:3px; height:6px; border-radius:70% 20% 70% 20%; transform:rotate(45deg); background:#ffb13b; transform-origin:50% 100%; animation:tab-cake-flicker .2s ease-in-out infinite alternate; }
+.tab-sprinkle { position:absolute; z-index:2; bottom:8px; left:28%; width:3px; height:4px; border-radius:2px; background:#e2453c; animation:tab-cake-rise 2.3s linear infinite; }
+.sprinkle-1 { left:40%; animation-delay:-.46s; background:#f2bf75; }.sprinkle-2 { left:52%; animation-delay:-.92s; background:#fff0d2; }.sprinkle-3 { left:64%; animation-delay:-1.38s; background:#7cc6e8; }.sprinkle-4 { left:76%; animation-delay:-1.84s; }
+.tab-still .tab-star-one { animation:none; }
+.tab-still .tab-cake-sway, .tab-still .tab-ribbon, .tab-still .tab-flame { animation:none; }
+.tab-still .tab-sprinkle { display:none; }
+@keyframes tab-cake-sway { from { transform:rotate(-2deg); } to { transform:rotate(2deg); } }
+@keyframes tab-cake-flicker { from { opacity:.72; transform:rotate(40deg) scale(.88); } to { opacity:1; transform:rotate(50deg) scale(1.08); } }
+@keyframes tab-cake-rise { 0% { opacity:0; transform:translateY(0) rotate(35deg); } 15% { opacity:.8; } 85% { opacity:.8; } 100% { opacity:0; transform:translateY(-30px) rotate(35deg); } }
+@keyframes tab-twinkle { from { opacity:.2; } to { opacity:.9; } }
+
 /* Capsule indicator for active tab */
 .bee-tab-capsule {
   display: flex;
@@ -61,7 +84,7 @@
 }
 
 .bee-tab-capsule-active {
-  background: rgba(250, 203, 22, 0.12);
+  background: var(--bee-primary-light, rgba(250, 203, 22, 0.12));
 }
 
 /* Center Tab: 记账 */
@@ -78,14 +101,14 @@
 }
 
 .bee-center-active {
-  background: rgba(250, 203, 22, 0.12);
+  background: var(--bee-primary-light, rgba(250, 203, 22, 0.12));
 }
 
 .bee-center-circle {
   width: 26px;
   height: 26px;
   border-radius: 13px;
-  background: rgba(250, 203, 22, 0.2);
+  background: var(--bee-primary-light, rgba(250, 203, 22, 0.2));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -94,8 +117,8 @@
 }
 
 .bee-center-circle-active {
-  background: #FACB16;
-  box-shadow: 0 2px 8px rgba(250, 203, 22, 0.4);
+  background: var(--bee-primary, #F8C91C);
+  box-shadow: 0 2px 8px var(--bee-primary-soft-40, rgba(248, 201, 28, 0.4));
 }
 
 .bee-center-icon {
@@ -121,7 +144,7 @@
 }
 
 .bee-tab-avatar-active {
-  border: 1.5px solid #FACB16;
+  border: 1.5px solid var(--bee-primary, #F8C91C);
 }
 
 /* Tab Label */
@@ -138,6 +161,6 @@
 }
 
 .bee-tab-label-active {
-  color: #FACB16;
+  color: var(--bee-primary, #F8C91C);
   font-weight: 600;
 }

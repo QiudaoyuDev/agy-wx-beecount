@@ -1,0 +1,307 @@
+:host { display:block; width:100%; height:100%; pointer-events:none; }
+.scene { position:relative; width:100%; height:100%; overflow:hidden; pointer-events:none; }
+.aurora.page { background:linear-gradient(to bottom,var(--page-aurora-1) 0%,var(--page-aurora-2) 29%,var(--page-aurora-3) 68%,var(--bee-canvas, #F5F6F7) 100%); }
+.aurora.page.dark { background:linear-gradient(to bottom,var(--page-aurora-1) 0%,var(--page-aurora-2) 34%,var(--page-aurora-3) 76%,var(--bee-canvas, #1D1D1D) 100%); }
+.aurora.preview { background:linear-gradient(to bottom right,var(--aurora-1),var(--aurora-2),var(--aurora-3)); }
+.aurora-art { position:absolute; left:0; right:0; top:0; height:470px; overflow:hidden; background:linear-gradient(to bottom right,var(--aurora-1),var(--aurora-2),var(--aurora-3)); mask-image:linear-gradient(#000 46%,transparent); }
+.preview .aurora-art { height:100%; mask-image:none; }.aurora.dark .aurora-art { background:transparent; }
+.aurora-glow { position:absolute; border-radius:50%; aspect-ratio:1; background:rgba(255,255,255,.22); filter:blur(26px); }
+.glow-one { width:48%; left:-9%; top:25%; transform:translateY(-50%); }.glow-two { width:36%; left:70%; top:12%; transform:translateY(-50%); }.glow-three { width:56%; left:44%; top:85%; transform:translateY(-50%); }
+.aurora.page .aurora-glow { opacity:.7; mask-image:linear-gradient(#000 46%,transparent); }
+.aurora.dark .aurora-glow { background:var(--night-mint); opacity:.2; }.aurora.dark .glow-two { background:var(--night-blue); opacity:.16; }
+.mountains.page { background:linear-gradient(to bottom,var(--page-1) 0%,var(--page-2) 29%,var(--page-3) 68%,var(--bee-canvas, #F5F6F7) 100%); }
+.mountains.page.dark { background:linear-gradient(to bottom,var(--page-1) 0%,var(--page-2) 34%,var(--page-3) 76%,var(--bee-canvas, #1D1D1D) 100%); }
+.mountains.preview { background:linear-gradient(to bottom,var(--mountain-1),var(--mountain-2)); }.mountains.preview.dark { background:#000; }
+.mountains-art { position:absolute; left:0; right:0; top:26px; height:444px; mask-image:linear-gradient(transparent,#000 14%,#000 52%,transparent); }
+.preview .mountains-art { top:0; height:100%; mask-image:none; }
+.orb { position:absolute; height:32%; aspect-ratio:1; border-radius:50%; left:78%; top:30%; transform:translate(-50%,-50%); background:rgba(255,255,255,.5); }
+.dark .orb { background:var(--primary); opacity:.22; }
+.mountain { position:absolute; inset:0; }
+.mountain-back { background:var(--mountain-back); opacity:.45; clip-path:polygon(0 72%,26% 50%,52% 74%,78% 48%,100% 70%,100% 100%,0 100%); }
+.mountain-front { background:var(--mountain-front); opacity:.62; clip-path:polygon(0 88%,18% 68%,40% 90%,62% 66%,85% 88%,100% 74%,100% 100%,0 100%); }
+.dark .mountain-back { opacity:.15; }.dark .mountain-front { opacity:.26; }
+.anniversary.light { background:linear-gradient(160deg,#ffe5a0,#fff3cf 58%,#faf8f0); color:#fff; }
+.anniversary.dark { background:linear-gradient(160deg,#382c1b,#27231c 58%,#1b1d1d); color:#f8c91c; }
+/* Flutter's page backdrop: the canopy is independent of the faded artwork. */
+.anniversary.page.light { background:radial-gradient(circle 340px at 83% 225px,rgba(248,201,28,.91) 0%,rgba(248,201,28,.49) 39%,rgba(248,201,28,0) 90%),linear-gradient(to bottom,#ffe5a0 0%,#fff3cf 29%,#faf8f0 68%,var(--bee-canvas, #F5F6F7) 100%); }
+.anniversary.page.dark { background:linear-gradient(to bottom,#382c1b 0%,#27231c 34%,#1b1d1d 76%,var(--bee-canvas, #1D1D1D) 100%); }
+.milky-way { position:absolute; width:150%; height:35%; left:-20%; top:31%; transform:rotate(-22deg); background:linear-gradient(transparent,currentColor,transparent); opacity:.16; }
+.moon { position:absolute; left:12%; top:12%; width:28rpx; height:28rpx; border-radius:50%; box-shadow:-6rpx 3rpx 0 0 currentColor; opacity:.65; }
+.star { position:absolute; font-size:24rpx; animation:twinkle 3s ease-in-out infinite alternate; }.star-a { left:16%; top:50%; }.star-b { left:48%; top:16%; animation-delay:-1s; }.star-c { left:88%; top:68%; animation-delay:-2s; }
+.constellation { position:absolute; left:74%; top:18%; width:70rpx; height:50%; opacity:.9; animation:breathe 5s ease-in-out infinite alternate; }
+.one-stem,.one-hat,.one-foot { position:absolute; background:currentColor; border-radius:8rpx; box-shadow:0 0 12rpx currentColor; }.one-stem { height:84%; width:5rpx; left:50%; top:4%; }.one-hat { height:5rpx; width:30rpx; left:15%; top:15%; transform:rotate(-42deg); }.one-foot { height:5rpx; width:55rpx; left:12%; bottom:10%; }
+.one-dot { position:absolute; width:11rpx; height:11rpx; border-radius:50%; background:currentColor; left:calc(50% - 3rpx); box-shadow:0 0 12rpx currentColor; }.d1 { top:4%; }.d2 { top:25%; }.d3 { top:46%; }.d4 { top:67%; }.d5 { top:85%; }
+.hat-a { left:18%; top:35%; }.hat-b { left:34%; top:19%; }.foot-a { left:24%; top:85%; }.foot-b { left:50%; top:85%; }.foot-c { left:76%; top:85%; }
+.bee-orbit { position:absolute; left:65%; top:10%; width:25%; height:70%; animation:orbit 10s linear infinite; }.bee-light { position:absolute; top:0; left:50%; width:10rpx; height:10rpx; background:currentColor; border-radius:50%; box-shadow:0 0 16rpx 4rpx currentColor; }
+.meteor { position:absolute; top:20%; left:15%; width:70rpx; height:3rpx; background:linear-gradient(90deg,transparent,currentColor); transform:rotate(30deg); animation:shoot 5s ease-out infinite; }
+.inscription { position:absolute; left:8%; bottom:12%; font:700 15rpx Georgia,serif; letter-spacing:2rpx; color:#8a5a12; opacity:.8; }.inscription text { display:block; font-size:11rpx; font-weight:400; }.dark .inscription { color:#f8c91c; }
+/* Compact cards use header-style scene geometry instead of full-page offsets. */
+.preview.anniversary .anniv-atmosphere, .preview.anniv_cake .cake-atmosphere { height:100%; mask-image:none; }
+.preview.anniversary .anniv-one { top:50%; height:70%; }
+.preview.anniversary .anniv-bee-flight { height:100%; animation-name:anniv-flight-preview; }
+.preview.anniversary .anniv-bee-flight.companion { animation-name:anniv-companion-preview; }
+.preview.anniv_cake .cake { top:54%; transform:translate(-50%,-50%) scale(.5); }
+.preview.anniv_cake .cake-atmosphere .confetti { animation:none; bottom:30%; opacity:.5; }
+.preview.anniversary .anniv-mark, .preview.anniv_cake .inscription { transform:scale(.65); transform-origin:top left; }
+/* Page-only geometry uses viewport dimensions and the no-card safe-area fallback. */
+.page .aurora-art { height:var(--page-static-end); }
+.page .mountains-art { top:var(--page-mountain-top); height:var(--page-mountain-height); }
+.page.anniversary .anniv-atmosphere, .page.anniv_cake .cake-atmosphere { height:var(--page-art-end); }
+.page.anniversary .anniv-one { top:var(--page-anchor); height:var(--page-one-height); }
+.page.anniversary .anniv-bee-flight { height:var(--page-art-end); }
+.page.anniversary .anniv-moon { top:var(--page-moon-top); }
+.page.anniversary .anniv-mark, .page.anniv_cake .inscription { top:var(--page-mark-top); }
+.page.anniv_cake .cake { top:var(--page-cake-anchor); }
+/* Page constellation: 398pt reference composition; isolated from the cake skin. */
+.anniv-atmosphere { position:absolute; left:0; right:0; top:0; height:680rpx; overflow:hidden; mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 52%,transparent); }
+.anniv-glow { position:absolute; inset:0; background:radial-gradient(ellipse at 80% 44%,rgba(255,255,255,.28),transparent 70%); }
+.anniv-band { position:absolute; left:-40%; top:27%; width:180%; height:46%; transform:rotate(-24deg); background:linear-gradient(transparent,rgba(255,255,255,.48),transparent); }
+.anniv-nebula { position:absolute; border-radius:50%; background:radial-gradient(ellipse,rgba(255,255,255,.18),transparent 70%); animation:anniv-nebula 10s ease-in-out infinite; }
+.nebula-a { left:9%; top:53%; width:40%; height:38%; }.nebula-b { left:48%; top:-1%; width:34%; height:30%; animation-direction:reverse; }
+.anniv-dust { position:absolute; width:3rpx; height:3rpx; border-radius:50%; background:currentColor; opacity:.45; animation:anniv-spark 3.33s ease-in-out infinite; }
+.dust-a { left:8%; top:26%; box-shadow:65rpx 74rpx currentColor,140rpx 150rpx currentColor,230rpx 65rpx currentColor,310rpx 240rpx currentColor,410rpx 110rpx currentColor,530rpx 205rpx currentColor,630rpx 45rpx currentColor; }
+.dust-b { left:14%; top:51%; animation-delay:-1.1s; box-shadow:48rpx 130rpx currentColor,130rpx 35rpx currentColor,215rpx 170rpx currentColor,300rpx 75rpx currentColor,400rpx 155rpx currentColor,500rpx 40rpx currentColor,590rpx 120rpx currentColor; }
+.dust-c { left:5%; top:72%; animation-delay:-2s; box-shadow:80rpx 55rpx currentColor,175rpx -40rpx currentColor,260rpx 70rpx currentColor,350rpx -50rpx currentColor,445rpx 50rpx currentColor,550rpx -60rpx currentColor,665rpx 30rpx currentColor; }
+.anniv-moon { position:absolute; left:84%; top:21%; width:20rpx; height:20rpx; border-radius:50%; box-shadow:-5rpx 2rpx 0 0 currentColor; opacity:.55; transform:rotate(-18deg); animation:anniv-moon 5s ease-in-out infinite; }
+.anniv-cross,.anniv-mark-cross { position:absolute; width:20rpx; height:20rpx; background:currentColor; clip-path:polygon(50% 0,59% 41%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 41%); }
+.anniv-cross { animation:anniv-spark 5s ease-in-out infinite; }.cross-a { left:16%; top:60%; }.cross-b { left:48%; top:20%; width:17rpx; height:17rpx; animation-duration:3.33s; animation-delay:-1.1s; }.cross-c { left:88%; top:74%; width:22rpx; height:22rpx; animation-duration:2.5s; animation-delay:-.8s; }
+.anniv-one { position:absolute; left:80%; top:min(400rpx,47%); height:min(312rpx,66%); aspect-ratio:1; transform:translate(-50%,-50%); color:inherit; }
+.anniv-line { position:absolute; height:7rpx; background:rgba(255,255,255,.65); border-radius:9rpx; box-shadow:0 0 0 5rpx rgba(255,255,255,.16); transform-origin:left center; animation:anniv-line 10s ease-in-out infinite; overflow:hidden; }
+/* Straight segments approximate the reference's path-metric highlight. */
+.anniv-line:after { content:''; position:absolute; left:0; top:0; width:22%; height:100%; border-radius:9rpx; background:rgba(255,255,255,.95); opacity:0; }
+.line-hat:after { animation:anniv-pulse-hat 10s linear infinite; }.line-stem:after { animation:anniv-pulse-stem 10s linear infinite; }.line-foot:after { animation:anniv-pulse-foot 10s linear infinite; }
+@keyframes anniv-pulse-hat { 0% { transform:translateX(-100%); opacity:1; } 24% { transform:translateX(455%); opacity:1; } 25%,100% { opacity:0; } }
+@keyframes anniv-pulse-stem { 0%,24% { opacity:0; transform:translateX(-100%); } 25% { opacity:1; } 79% { transform:translateX(455%); opacity:1; } 80%,100% { opacity:0; } }
+@keyframes anniv-pulse-foot { 0%,79% { opacity:0; transform:translateX(-100%); } 80% { opacity:1; } 99% { transform:translateX(455%); opacity:1; } 100% { opacity:0; } }
+.line-hat { left:18%; top:32%; width:45.3%; transform:rotate(-45deg); }.line-stem { left:50%; top:0; width:100%; transform:rotate(90deg); }.line-foot { left:23%; top:100%; width:54%; }
+.anniv-point { position:absolute; width:8.4rpx; height:8.4rpx; border-radius:50%; background:currentColor; transform:translate(-50%,-50%); box-shadow:0 0 0 8rpx rgba(255,255,255,.17); animation:anniv-spark 5s ease-in-out infinite; }
+.anniv-point.main { width:11.6rpx; height:11.6rpx; box-shadow:0 0 0 10rpx rgba(255,255,255,.17); }.point-0 { left:18%; top:32%; }.point-1 { left:34%; top:16%; animation-delay:-1s; }.point-2 { left:50%; top:0; }.point-3 { left:50%; top:23%; animation-delay:-.7s; }.point-4 { left:50%; top:46%; animation-delay:-1.4s; }.point-5 { left:50%; top:69%; animation-delay:-2.1s; }.point-6 { left:50%; top:92%; animation-delay:-2.8s; }.point-7 { left:23%; top:100%; }.point-8 { left:50%; top:100%; }.point-9 { left:77%; top:100%; }
+/* Alternate axial stars carry a four-point glint, like the reference painter. */
+.anniv-point.point-2:after,.anniv-point.point-4:after,.anniv-point.point-6:after,.anniv-point.point-8:after { content:''; position:absolute; left:50%; top:50%; width:39rpx; height:39rpx; transform:translate(-50%,-50%); background:currentColor; opacity:.55; clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%); }
+.anniversary.dark .anniv-line { background:rgba(248,201,28,.75); }.anniversary.dark .anniv-line:after { background:#fff4b0; }
+.still .anniv-line:after { animation:none; opacity:0; }
+.anniv-bee-flight { position:absolute; left:0; top:0; width:100%; height:470px; transform-origin:0 0; animation:anniv-flight-page 10s linear infinite; }
+.anniv-bee { position:absolute; left:-7rpx; top:-7rpx; width:14rpx; height:14rpx; border-radius:50%; background:currentColor; box-shadow:0 0 18rpx 5rpx currentColor,-15rpx 4rpx 0 -3rpx currentColor,-27rpx 8rpx 0 -4rpx currentColor,-37rpx 12rpx 0 -5rpx currentColor; }
+.anniv-wing { position:absolute; left:1rpx; width:11rpx; height:6rpx; border-radius:50%; background:currentColor; opacity:.7; animation:anniv-flap .14s ease-in-out infinite alternate; }.wing-a { top:-7rpx; }.wing-b { bottom:-7rpx; animation-direction:alternate-reverse; }
+.companion { animation-name:anniv-companion-page; opacity:.72; }.companion .anniv-bee { transform:scale(.62); }
+.anniv-meteor { position:absolute; width:80rpx; height:3rpx; border-radius:3rpx; background:linear-gradient(to right,transparent,currentColor); transform:rotate(32deg); opacity:0; animation:anniv-shoot 3s linear infinite; }.anniv-meteor:after { content:''; position:absolute; right:-2rpx; top:-3rpx; width:8rpx; height:8rpx; border-radius:50%; background:currentColor; }.meteor-a { left:8%; top:4%; }.meteor-b { left:34%; top:16%; animation-duration:3.4s; animation-delay:-1.4s; }.meteor-c { left:60%; top:2%; animation-duration:3.8s; animation-delay:-2.8s; }
+.anniv-mark { position:absolute; left:46%; top:6rpx; color:#805d00; font:700 13rpx Georgia,serif; letter-spacing:1.8rpx; white-space:nowrap; }.anniv-mark text { display:block; font-size:10rpx; font-weight:400; letter-spacing:2.6rpx; margin-top:3rpx; }.anniv-mark-cross { width:11rpx; height:11rpx; left:-16rpx; top:4rpx; opacity:.7; }
+.anniversary.dark .anniv-glow { background:radial-gradient(ellipse at 80% 44%,rgba(248,201,28,.15),transparent 70%); }.anniversary.dark .anniv-band { background:linear-gradient(transparent,rgba(248,201,28,.11),transparent); }.anniversary.dark .anniv-nebula { background:radial-gradient(ellipse,rgba(248,201,28,.09),transparent 70%); }.anniversary.dark .anniv-mark { color:#f8c91c; }.anniversary.dark .anniv-line { box-shadow:0 0 0 5rpx rgba(248,201,28,.15); }.anniversary.dark .anniv-point { box-shadow:0 0 0 8rpx rgba(248,201,28,.17); }.anniversary.dark .anniv-point.main { box-shadow:0 0 0 10rpx rgba(248,201,28,.17); }
+/* Pause both sampled tracks at 15%: both bees are inside the clipped scene. */
+.still .anniv-nebula,.still .anniv-dust,.still .anniv-moon,.still .anniv-cross,.still .anniv-line,.still .anniv-point,.still .anniv-wing { animation:none; }.still .anniv-meteor { animation:none; opacity:0; }.still .anniv-bee-flight { animation:none; transform:translate(33.43%,52.44%) rotate(-117.8deg); }.still .anniv-bee-flight.companion { animation:none; transform:translate(20.08%,55.96%) rotate(-40.22deg); }
+.still.preview.anniversary .anniv-bee-flight { animation:none; transform:translate(27.51%,48.97%) rotate(-88.7deg); }.still.preview.anniversary .anniv-bee-flight.companion { animation:none; transform:translate(31.40%,75.35%) rotate(46.7deg); }
+@keyframes anniv-nebula { 50% { opacity:.65; } } @keyframes anniv-spark { 0%,100% { opacity:.55; } 50% { opacity:1; } } @keyframes anniv-line { 0%,100% { opacity:.82; } 50% { opacity:1; } } @keyframes anniv-moon { 50% { transform:rotate(-18deg) scale(1.05); } } @keyframes anniv-flap { to { transform:scaleY(.4); } } @keyframes anniv-shoot { 0%,38%,100% { opacity:0; } 10% { opacity:.9; } 38% { transform:translate(288rpx,180rpx) rotate(32deg); } }
+/* Equal-distance samples of the Flutter cubic, 480-degree ellipse and exit cubic.
+   Reference sizes: page 375x470, preview 160x100; dimensions elsewhere are approximations. */
+@keyframes anniv-flight-page {
+  0% { transform:translate(-8.00%,82.00%) rotate(-20.8deg); }
+  2.5% { transform:translate(1.25%,76.65%) rotate(-47.7deg); }
+  5% { transform:translate(8.06%,69.27%) rotate(-57.5deg); }
+  7.5% { transform:translate(14.17%,61.48%) rotate(-56.7deg); }
+  10% { transform:translate(21.56%,54.58%) rotate(-36.1deg); }
+  12.5% { transform:translate(32.31%,54.02%) rotate(27.3deg); }
+  15% { transform:translate(33.43%,52.44%) rotate(-117.8deg); }
+  17.5% { transform:translate(30.18%,43.75%) rotate(-94.9deg); }
+  20% { transform:translate(31.60%,34.77%) rotate(-71.0deg); }
+  22.5% { transform:translate(37.30%,26.79%) rotate(-50.5deg); }
+  25% { transform:translate(45.67%,20.71%) rotate(-34.8deg); }
+  27.5% { transform:translate(55.76%,16.38%) rotate(-22.2deg); }
+  30% { transform:translate(66.77%,13.75%) rotate(-11.4deg); }
+  32.5% { transform:translate(78.32%,12.72%) rotate(-1.4deg); }
+  35% { transform:translate(89.75%,13.27%) rotate(8.3deg); }
+  37.5% { transform:translate(100.86%,15.38%) rotate(18.6deg); }
+  40% { transform:translate(111.32%,19.17%) rotate(30.6deg); }
+  42.5% { transform:translate(120.38%,24.74%) rotate(45.2deg); }
+  45% { transform:translate(127.00%,32.07%) rotate(64.0deg); }
+  47.5% { transform:translate(129.89%,40.92%) rotate(87.3deg); }
+  50% { transform:translate(128.03%,49.87%) rotate(111.1deg); }
+  52.5% { transform:translate(122.05%,57.66%) rotate(131.1deg); }
+  55% { transform:translate(113.42%,63.61%) rotate(146.5deg); }
+  57.5% { transform:translate(103.15%,67.79%) rotate(159.0deg); }
+  60% { transform:translate(92.24%,70.23%) rotate(169.5deg); }
+  62.5% { transform:translate(80.66%,71.12%) rotate(179.4deg); }
+  65% { transform:translate(69.24%,70.44%) rotate(189.2deg); }
+  67.5% { transform:translate(58.21%,68.19%) rotate(199.6deg); }
+  70% { transform:translate(47.89%,64.28%) rotate(211.6deg); }
+  72.5% { transform:translate(38.91%,58.50%) rotate(226.7deg); }
+  75% { transform:translate(32.54%,50.96%) rotate(246.0deg); }
+  77.5% { transform:translate(30.08%,42.06%) rotate(269.6deg); }
+  80% { transform:translate(32.38%,33.15%) rotate(293.2deg); }
+  82.5% { transform:translate(38.63%,25.57%) rotate(312.6deg); }
+  85% { transform:translate(47.51%,19.74%) rotate(327.8deg); }
+  87.5% { transform:translate(57.76%,15.76%) rotate(340.0deg); }
+  90% { transform:translate(68.96%,13.43%) rotate(350.6deg); }
+  92.5% { transform:translate(80.27%,12.64%) rotate(342.0deg); }
+  95% { transform:translate(91.14%,9.83%) rotate(342.3deg); }
+  97.5% { transform:translate(102.10%,7.12%) rotate(343.6deg); }
+  100% { transform:translate(112.00%,5.00%) rotate(340.8deg); }
+}
+@keyframes anniv-companion-page {
+  0% { transform:translate(-8.00%,82.00%) rotate(-20.8deg); opacity:0; }
+  5.49% { transform:translate(-8.00%,82.00%) rotate(-20.8deg); opacity:0; }
+  5.5% { transform:translate(-8.00%,82.00%) rotate(-20.8deg); opacity:.72; }
+  5.5% { transform:translate(-8.00%,82.00%) rotate(-20.8deg); opacity:.72; }
+  8% { transform:translate(1.25%,76.65%) rotate(-47.7deg); opacity:.72; }
+  10.5% { transform:translate(8.06%,69.27%) rotate(-57.5deg); opacity:.72; }
+  13% { transform:translate(14.17%,61.48%) rotate(-56.7deg); opacity:.72; }
+  15.5% { transform:translate(21.56%,54.58%) rotate(-36.1deg); opacity:.72; }
+  18% { transform:translate(32.31%,54.02%) rotate(27.3deg); opacity:.72; }
+  20.5% { transform:translate(33.43%,52.44%) rotate(-117.8deg); opacity:.72; }
+  23% { transform:translate(30.18%,43.75%) rotate(-94.9deg); opacity:.72; }
+  25.5% { transform:translate(31.60%,34.77%) rotate(-71.0deg); opacity:.72; }
+  28% { transform:translate(37.30%,26.79%) rotate(-50.5deg); opacity:.72; }
+  30.5% { transform:translate(45.67%,20.71%) rotate(-34.8deg); opacity:.72; }
+  33% { transform:translate(55.76%,16.38%) rotate(-22.2deg); opacity:.72; }
+  35.5% { transform:translate(66.77%,13.75%) rotate(-11.4deg); opacity:.72; }
+  38% { transform:translate(78.32%,12.72%) rotate(-1.4deg); opacity:.72; }
+  40.5% { transform:translate(89.75%,13.27%) rotate(8.3deg); opacity:.72; }
+  43% { transform:translate(100.86%,15.38%) rotate(18.6deg); opacity:.72; }
+  45.5% { transform:translate(111.32%,19.17%) rotate(30.6deg); opacity:.72; }
+  48% { transform:translate(120.38%,24.74%) rotate(45.2deg); opacity:.72; }
+  50.5% { transform:translate(127.00%,32.07%) rotate(64.0deg); opacity:.72; }
+  53% { transform:translate(129.89%,40.92%) rotate(87.3deg); opacity:.72; }
+  55.5% { transform:translate(128.03%,49.87%) rotate(111.1deg); opacity:.72; }
+  58% { transform:translate(122.05%,57.66%) rotate(131.1deg); opacity:.72; }
+  60.5% { transform:translate(113.42%,63.61%) rotate(146.5deg); opacity:.72; }
+  63% { transform:translate(103.15%,67.79%) rotate(159.0deg); opacity:.72; }
+  65.5% { transform:translate(92.24%,70.23%) rotate(169.5deg); opacity:.72; }
+  68% { transform:translate(80.66%,71.12%) rotate(179.4deg); opacity:.72; }
+  70.5% { transform:translate(69.24%,70.44%) rotate(189.2deg); opacity:.72; }
+  73% { transform:translate(58.21%,68.19%) rotate(199.6deg); opacity:.72; }
+  75.5% { transform:translate(47.89%,64.28%) rotate(211.6deg); opacity:.72; }
+  78% { transform:translate(38.91%,58.50%) rotate(226.7deg); opacity:.72; }
+  80.5% { transform:translate(32.54%,50.96%) rotate(246.0deg); opacity:.72; }
+  83% { transform:translate(30.08%,42.06%) rotate(269.6deg); opacity:.72; }
+  85.5% { transform:translate(32.38%,33.15%) rotate(293.2deg); opacity:.72; }
+  88% { transform:translate(38.63%,25.57%) rotate(312.6deg); opacity:.72; }
+  90.5% { transform:translate(47.51%,19.74%) rotate(327.8deg); opacity:.72; }
+  93% { transform:translate(57.76%,15.76%) rotate(340.0deg); opacity:.72; }
+  95.5% { transform:translate(68.96%,13.43%) rotate(350.6deg); opacity:.72; }
+  98% { transform:translate(80.27%,12.64%) rotate(342.0deg); opacity:.72; }
+  100% { transform:translate(88.98%,10.39%) rotate(342.2deg); opacity:.72; }
+}
+@keyframes anniv-flight-preview {
+  0% { transform:translate(-8.00%,82.00%) rotate(-10.7deg); }
+  2.5% { transform:translate(3.12%,75.13%) rotate(-30.1deg); }
+  5% { transform:translate(13.19%,65.10%) rotate(-27.1deg); }
+  7.5% { transform:translate(24.50%,65.05%) rotate(29.9deg); }
+  10% { transform:translate(33.12%,77.92%) rotate(50.9deg); }
+  12.5% { transform:translate(29.68%,67.56%) rotate(-112.1deg); }
+  15% { transform:translate(27.51%,48.97%) rotate(-88.7deg); }
+  17.5% { transform:translate(30.21%,30.48%) rotate(-65.5deg); }
+  20% { transform:translate(36.89%,14.85%) rotate(-46.5deg); }
+  22.5% { transform:translate(46.19%,2.87%) rotate(-31.7deg); }
+  25% { transform:translate(56.84%,-5.28%) rotate(-19.8deg); }
+  27.5% { transform:translate(68.43%,-10.09%) rotate(-9.4deg); }
+  30% { transform:translate(80.21%,-11.60%) rotate(0.2deg); }
+  32.5% { transform:translate(91.97%,-9.98%) rotate(9.7deg); }
+  35% { transform:translate(103.53%,-5.07%) rotate(20.2deg); }
+  37.5% { transform:translate(114.12%,3.19%) rotate(32.1deg); }
+  40% { transform:translate(123.35%,15.25%) rotate(47.0deg); }
+  42.5% { transform:translate(129.92%,30.94%) rotate(66.1deg); }
+  45% { transform:translate(132.50%,49.46%) rotate(89.3deg); }
+  47.5% { transform:translate(130.20%,68.02%) rotate(112.6deg); }
+  50% { transform:translate(123.86%,83.85%) rotate(131.9deg); }
+  52.5% { transform:translate(114.82%,96.10%) rotate(147.0deg); }
+  55% { transform:translate(104.15%,104.69%) rotate(159.2deg); }
+  57.5% { transform:translate(92.66%,109.78%) rotate(169.7deg); }
+  60% { transform:translate(80.91%,111.59%) rotate(179.3deg); }
+  62.5% { transform:translate(69.12%,110.26%) rotate(188.8deg); }
+  65% { transform:translate(57.48%,105.64%) rotate(199.2deg); }
+  67.5% { transform:translate(46.73%,97.66%) rotate(211.0deg); }
+  70% { transform:translate(37.42%,86.04%) rotate(225.5deg); }
+  72.5% { transform:translate(30.51%,70.55%) rotate(244.2deg); }
+  75% { transform:translate(27.54%,52.37%) rotate(267.0deg); }
+  77.5% { transform:translate(29.36%,33.73%) rotate(290.5deg); }
+  80% { transform:translate(35.41%,17.48%) rotate(310.3deg); }
+  82.5% { transform:translate(44.35%,4.78%) rotate(325.8deg); }
+  85% { transform:translate(54.86%,-4.08%) rotate(338.2deg); }
+  87.5% { transform:translate(66.26%,-9.45%) rotate(348.8deg); }
+  90% { transform:translate(77.97%,-11.55%) rotate(358.4deg); }
+  92.5% { transform:translate(89.44%,-16.04%) rotate(345.7deg); }
+  95% { transform:translate(101.22%,-18.85%) rotate(362.4deg); }
+  97.5% { transform:translate(106.58%,-5.88%) rotate(460.5deg); }
+  100% { transform:translate(112.00%,5.00%) rotate(350.3deg); }
+}
+@keyframes anniv-companion-preview {
+  0% { transform:translate(-8.00%,82.00%) rotate(-10.7deg); opacity:0; }
+  5.49% { transform:translate(-8.00%,82.00%) rotate(-10.7deg); opacity:0; }
+  5.5% { transform:translate(-8.00%,82.00%) rotate(-10.7deg); opacity:.72; }
+  5.5% { transform:translate(-8.00%,82.00%) rotate(-10.7deg); opacity:.72; }
+  8% { transform:translate(3.12%,75.13%) rotate(-30.1deg); opacity:.72; }
+  10.5% { transform:translate(13.19%,65.10%) rotate(-27.1deg); opacity:.72; }
+  13% { transform:translate(24.50%,65.05%) rotate(29.9deg); opacity:.72; }
+  15.5% { transform:translate(33.12%,77.92%) rotate(50.9deg); opacity:.72; }
+  18% { transform:translate(29.68%,67.56%) rotate(-112.1deg); opacity:.72; }
+  20.5% { transform:translate(27.51%,48.97%) rotate(-88.7deg); opacity:.72; }
+  23% { transform:translate(30.21%,30.48%) rotate(-65.5deg); opacity:.72; }
+  25.5% { transform:translate(36.89%,14.85%) rotate(-46.5deg); opacity:.72; }
+  28% { transform:translate(46.19%,2.87%) rotate(-31.7deg); opacity:.72; }
+  30.5% { transform:translate(56.84%,-5.28%) rotate(-19.8deg); opacity:.72; }
+  33% { transform:translate(68.43%,-10.09%) rotate(-9.4deg); opacity:.72; }
+  35.5% { transform:translate(80.21%,-11.60%) rotate(0.2deg); opacity:.72; }
+  38% { transform:translate(91.97%,-9.98%) rotate(9.7deg); opacity:.72; }
+  40.5% { transform:translate(103.53%,-5.07%) rotate(20.2deg); opacity:.72; }
+  43% { transform:translate(114.12%,3.19%) rotate(32.1deg); opacity:.72; }
+  45.5% { transform:translate(123.35%,15.25%) rotate(47.0deg); opacity:.72; }
+  48% { transform:translate(129.92%,30.94%) rotate(66.1deg); opacity:.72; }
+  50.5% { transform:translate(132.50%,49.46%) rotate(89.3deg); opacity:.72; }
+  53% { transform:translate(130.20%,68.02%) rotate(112.6deg); opacity:.72; }
+  55.5% { transform:translate(123.86%,83.85%) rotate(131.9deg); opacity:.72; }
+  58% { transform:translate(114.82%,96.10%) rotate(147.0deg); opacity:.72; }
+  60.5% { transform:translate(104.15%,104.69%) rotate(159.2deg); opacity:.72; }
+  63% { transform:translate(92.66%,109.78%) rotate(169.7deg); opacity:.72; }
+  65.5% { transform:translate(80.91%,111.59%) rotate(179.3deg); opacity:.72; }
+  68% { transform:translate(69.12%,110.26%) rotate(188.8deg); opacity:.72; }
+  70.5% { transform:translate(57.48%,105.64%) rotate(199.2deg); opacity:.72; }
+  73% { transform:translate(46.73%,97.66%) rotate(211.0deg); opacity:.72; }
+  75.5% { transform:translate(37.42%,86.04%) rotate(225.5deg); opacity:.72; }
+  78% { transform:translate(30.51%,70.55%) rotate(244.2deg); opacity:.72; }
+  80.5% { transform:translate(27.54%,52.37%) rotate(267.0deg); opacity:.72; }
+  83% { transform:translate(29.36%,33.73%) rotate(290.5deg); opacity:.72; }
+  85.5% { transform:translate(35.41%,17.48%) rotate(310.3deg); opacity:.72; }
+  88% { transform:translate(44.35%,4.78%) rotate(325.8deg); opacity:.72; }
+  90.5% { transform:translate(54.86%,-4.08%) rotate(338.2deg); opacity:.72; }
+  93% { transform:translate(66.26%,-9.45%) rotate(348.8deg); opacity:.72; }
+  95.5% { transform:translate(77.97%,-11.55%) rotate(358.4deg); opacity:.72; }
+  98% { transform:translate(89.44%,-16.04%) rotate(345.7deg); opacity:.72; }
+  100% { transform:translate(98.86%,-18.78%) rotate(355.9deg); opacity:.72; }
+}
+.anniv_cake.light { background:radial-gradient(circle at 80% 35%,#ffb13b40,transparent 48%),linear-gradient(#ffe2ce,#fff0e4,#faf7f2); }
+.anniv_cake.dark { background:radial-gradient(circle at 80% 35%,#ffb13b80,transparent 48%),linear-gradient(#3c2921,#2a221e,#1d1d1d); }
+.anniv_cake.page.light { background:linear-gradient(to bottom,#ffe2ce 0%,#fff0e4 29%,#faf7f2 68%,var(--bee-canvas, #F5F6F7) 100%); }
+.anniv_cake.page.dark { background:linear-gradient(to bottom,#3c2921 0%,#2a221e 34%,#1d1d1d 76%,var(--bee-canvas, #1D1D1D) 100%); }
+/* Cake dimensions preserve the Flutter painter's 120:84 tier proportions. */
+.anniv_cake .cake { position:absolute; left:80%; top:min(400rpx,47%); width:146rpx; height:190rpx; transform:translate(-50%,-50%); }
+.anniv_cake .cake-shadow { position:absolute; left:0; top:91%; width:100%; height:8%; border-radius:50%; background:rgba(0,0,0,.08); }
+.anniv_cake .plate { position:absolute; left:0; top:86%; width:100%; height:10%; border-radius:0 0 50% 50%; background:#ede3d2; }
+.anniv_cake .cake-bottom,.anniv_cake .cake-top { position:absolute; box-sizing:border-box; border-radius:8rpx; background:linear-gradient(to bottom,#fff6e4 0 35%,#f3c078 35%); }
+.anniv_cake .cake-bottom { left:8%; top:62%; width:84%; height:25%; }
+.anniv_cake .cake-top { left:20.6%; top:42%; width:58.8%; height:21%; background:linear-gradient(to bottom,#fff6e4 0 35%,#e8a758 35%); }
+.anniv_cake .cream-lobes { position:absolute; top:-7rpx; height:14rpx; background:radial-gradient(circle at center,#fff6e4 68%,transparent 72%) repeat-x; background-size:18rpx 14rpx; }
+.anniv_cake .bottom-lobes { left:0; right:0; }.anniv_cake .top-lobes { left:2%; right:2%; height:12rpx; top:-6rpx; background-size:18rpx 12rpx; }
+.anniv_cake .berry { position:absolute; width:12rpx; height:20rpx; top:-8rpx; background:#e2453c; border-radius:55% 55% 50% 50% / 35% 35% 70% 70%; }
+.anniv_cake .berry-a { left:7%; }.anniv_cake .berry-b { left:calc(50% - 6rpx); }.anniv_cake .berry-c { right:7%; }
+.anniv_cake .candle { position:absolute; left:calc(50% - 16rpx); top:7%; width:32rpx; height:57rpx; background:#c2410c; clip-path:polygon(12% 86%,38% 86%,38% 25%,12% 34%,0 20%,53% 0,72% 0,72% 86%,100% 86%,100% 100%,12% 100%); }
+.anniv_cake .candle-fill { position:absolute; inset:2rpx; background:#ff7a45; clip-path:polygon(12% 86%,38% 86%,38% 25%,12% 34%,0 20%,53% 0,72% 0,72% 86%,100% 86%,100% 100%,12% 100%); }
+.anniv_cake .wick { position:absolute; left:50%; top:3%; width:2rpx; height:8rpx; background:#5a4632; }
+.anniv_cake .flame-halo { position:absolute; left:calc(50% - 18rpx); top:-13%; width:38rpx; height:38rpx; border-radius:50%; background:rgba(255,177,59,.18); animation:cake-halo .91s ease-in-out infinite; }
+.anniv_cake .flame { position:absolute; left:calc(50% - 6rpx); top:-11%; width:12rpx; height:23rpx; border-radius:50% 50% 50% 50% / 75% 75% 30% 30%; background:#ffb13b; transform-origin:50% 100%; animation:cake-flicker .91s ease-in-out infinite; }
+.anniv_cake .flame-inner { position:absolute; left:25%; bottom:2rpx; width:50%; height:70%; border-radius:50% 50% 50% 50% / 75% 75% 30% 30%; background:#fff3c4; }
+.anniv_cake.dark .cake-top { background:linear-gradient(to bottom,#ffe9be 0 35%,#a9752c 35%); }.anniv_cake.dark .cake-bottom { background:linear-gradient(to bottom,#ffe9be 0 35%,#c98f3e 35%); }.anniv_cake.dark .cream-lobes { background-image:radial-gradient(circle at center,#ffe9be 68%,transparent 72%); }.anniv_cake.dark .plate { background:#4a3a22; }.anniv_cake.dark .cake-shadow { background:rgba(0,0,0,.3); }.anniv_cake.dark .candle { background:#b8860b; }.anniv_cake.dark .candle-fill { background:#f8c91c; }.anniv_cake.dark .wick { background:#8a6605; }.anniv_cake.dark .flame-halo { background:rgba(255,177,59,.28); }
+.anniv_cake .cake-atmosphere { position:absolute; left:0; right:0; top:0; height:680rpx; overflow:hidden; mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 52%,transparent); }
+/* Page glow shares the artwork fade and the cake's viewport anchor. */
+.page.anniv_cake .cake-page-glow { position:absolute; inset:0; background:radial-gradient(circle 392rpx at 80% var(--page-cake-anchor),rgba(255,177,59,.25),rgba(255,177,59,0)); }
+.page.anniv_cake.dark .cake-page-glow { background:radial-gradient(circle 392rpx at 80% var(--page-cake-anchor),rgba(255,177,59,.5),rgba(255,177,59,0)); }
+.anniv_cake .ribbon { position:absolute; top:13%; left:-2%; width:36%; height:6%; border-top:3rpx solid rgba(226,69,60,.55); border-radius:50%; animation:cake-ribbon 5s ease-in-out infinite; }.anniv_cake .ribbon-b { left:44%; top:10%; border-color:rgba(243,192,120,.7); animation-delay:-2.5s; }.anniv_cake.dark .ribbon-b { border-color:rgba(201,143,62,.7); }
+.anniv_cake .confetti { position:absolute; bottom:-12rpx; width:6rpx; height:9rpx; border-radius:3rpx; background:#e2453c; animation:cake-rise 10s linear infinite; }
+.page.anniv_cake .ribbon, .page.anniv_cake .confetti { z-index:1; }
+.page.anniv_cake .confetti { animation-name:cake-rise-page; }
+@keyframes cake-rise-page { 0% { opacity:0; transform:translateY(0) rotate(0); } 12%,88% { opacity:.7; } 100% { opacity:0; transform:translateY(calc(0px - var(--page-art-end))) rotate(720deg); } }
+.anniv_cake .confetti:nth-child(4n) { background:#f3c078; }.anniv_cake .confetti:nth-child(4n + 1) { background:#fff6e4; }.anniv_cake .confetti:nth-child(4n + 2) { background:#7cc6e8; }.anniv_cake.dark .confetti { opacity:.5; }
+.anniv_cake .confetti-0 { left:3%; animation-delay:-1s; }.anniv_cake .confetti-1 { left:12%; animation-delay:-6s; animation-duration:5s; }.anniv_cake .confetti-2 { left:20%; animation-delay:-3s; }.anniv_cake .confetti-3 { left:28%; animation-delay:-2s; animation-duration:5s; }.anniv_cake .confetti-4 { left:35%; animation-delay:-8s; }.anniv_cake .confetti-5 { left:43%; animation-delay:-4s; animation-duration:5s; }.anniv_cake .confetti-6 { left:50%; animation-delay:-5s; }.anniv_cake .confetti-7 { left:57%; animation-delay:-1s; animation-duration:5s; }.anniv_cake .confetti-8 { left:64%; animation-delay:-9s; }.anniv_cake .confetti-9 { left:71%; animation-delay:-3s; animation-duration:5s; }.anniv_cake .confetti-10 { left:78%; animation-delay:-2s; }.anniv_cake .confetti-11 { left:84%; animation-delay:-4s; animation-duration:5s; }.anniv_cake .confetti-12 { left:91%; animation-delay:-7s; }.anniv_cake .confetti-13 { left:96%; animation-delay:-2.5s; animation-duration:5s; }.anniv_cake .confetti-14 { left:16%; animation-delay:-4.5s; }.anniv_cake .confetti-15 { left:68%; animation-delay:-.5s; animation-duration:5s; }
+.anniv_cake .inscription { left:46%; top:6rpx; bottom:auto; font-size:13rpx; white-space:nowrap; }
+.still.anniv_cake .flame,.still.anniv_cake .flame-halo,.still.anniv_cake .ribbon,.still.anniv_cake .confetti { animation:none; }.still.anniv_cake .confetti { opacity:0; }
+@keyframes cake-flicker { 0%,100% { transform:rotate(0) scale(1); } 25% { transform:rotate(6deg) scale(1.08,.95); } 75% { transform:rotate(-6deg) scale(.92,1.05); } } @keyframes cake-halo { 50% { opacity:.65; } } @keyframes cake-ribbon { 50% { transform:translateY(8rpx); } } @keyframes cake-rise { 0% { opacity:0; transform:translateY(0) rotate(0); } 12%,88% { opacity:.7; } 100% { opacity:0; transform:translateY(-700rpx) rotate(720deg); } }
+.still .star,.still .constellation,.still .bee-orbit,.still .meteor,.still .flame,.still .ribbon,.still .confetti { animation:none; }
+@keyframes twinkle { from { opacity:.25; } to { opacity:.95; } } @keyframes breathe { from { opacity:.65; } to { opacity:1; } } @keyframes orbit { to { transform:rotate(360deg); } } @keyframes flicker { from { transform:rotate(-12deg) scale(.9); } to { transform:rotate(12deg) scale(1.1); } } @keyframes shoot { 0%,70% { opacity:0; transform:translate(0,0) rotate(30deg); } 75% { opacity:.8; } 95%,100% { opacity:0; transform:translate(130rpx,75rpx) rotate(30deg); } } @keyframes rise { from { opacity:0; transform:translateY(0) rotate(0); } 20%,80% { opacity:.7; } to { opacity:0; transform:translateY(-150rpx) rotate(180deg); } }

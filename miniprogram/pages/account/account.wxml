@@ -1,5 +1,8 @@
 <!-- pages/account/account.wxml -->
-<view class="account-container safe-bottom">
+<view class="account-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 加载状态 -->
   <view wx:if="{{loading}}" class="loading-state">
@@ -8,37 +11,37 @@
   </view>
 
   <block wx:else>
-    <!-- 1. 净资产汇总与趋势/构成切换卡片 (BeeCount 经典黄金卡片) -->
+    <!-- 1. 净资产汇总与趋势/构成切换卡片 -->
     <view class="net-worth-card bee-card">
       <view class="net-worth-header">
-        <text class="net-worth-label">净资产 (Net Worth)</text>
-        <view class="net-worth-badge">
-          <text class="badge-dot"></text>
-          <text class="badge-text">实时汇总</text>
-        </view>
+        <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}">{{privacyHidden ? '显示' : '隐藏'}}</view></view>
       </view>
 
       <view class="net-worth-main">
-        <text class="currency-symbol">¥</text>
-        <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{isNegativeNet ? '-' : ''}}{{netWorth}}</text>
+        <text class="currency-symbol" wx:if="{{!privacyHidden}}">¥</text>
+        <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : (isNegativeNet ? '-' : '') + netWorth}}</text>
       </view>
 
       <view class="net-worth-stats-row">
         <view class="stat-col">
           <text class="stat-label">总资产</text>
-          <text class="stat-val text-income amount-font tabular-nums">+¥{{totalAssets}}</text>
+          <text class="stat-val text-income amount-font tabular-nums">{{privacyHidden ? '••••' : ('+¥' + totalAssets)}}</text>
         </view>
         <view class="stat-sep"></view>
         <view class="stat-col text-right">
           <text class="stat-label">总负债</text>
-          <text class="stat-val text-expense amount-font tabular-nums">-¥{{totalLiabilities}}</text>
+          <text class="stat-val text-expense amount-font tabular-nums">{{privacyHidden ? '••••' : ('-¥' + totalLiabilities)}}</text>
         </view>
       </view>
 
+    </view>
+
+    <view class="asset-chart-card bee-card">
+      <view class="chart-header"><text class="chart-title">{{cardTab === 'trend' ? '净资产趋势' : '资产构成'}}</text></view>
       <!-- 趋势 vs 构成 分段切换 -->
       <view class="net-worth-tab-row">
         <view class="card-segment-pill {{cardTab === 'trend' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="trend">
-          <text class="tab-pill-text">走势趋势</text>
+          <text class="tab-pill-text">走势</text>
         </view>
         <view class="card-segment-pill {{cardTab === 'composition' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="composition">
           <text class="tab-pill-text">资产构成</text>
@@ -47,12 +50,12 @@
 
       <!-- 走势视图 (Trend Chart) -->
       <view class="card-view-trend" wx:if="{{cardTab === 'trend'}}">
-        <view class="trend-chart-mini">
+        <view class="trend-chart-mini" wx:if="{{trendPoints.length}}">
           <block wx:for="{{trendPoints}}" wx:key="label">
             <view class="trend-col-mini">
               <view class="trend-bar-track">
-                <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;">
-                  <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">¥{{item.amount}}</text>
+                <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;" bindtap="onTrendPointTap" data-index="{{index}}">
+                  <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
                 </view>
               </view>
               <text class="trend-month-label {{item.isActive ? 'active-month' : ''}}">{{item.label}}</text>
@@ -60,7 +63,7 @@
           </block>
         </view>
         <view class="trend-footer-hint">
-          <text>近 6 个月净资产稳定积累走势</text>
+          <text>暂无净资产历史数据</text>
         </view>
       </view>
 
@@ -74,8 +77,8 @@
                 <text class="comp-group-name">{{item.name}}</text>
               </view>
               <view class="comp-values">
-                <text class="comp-amt amount-font tabular-nums">¥{{item.amount}}</text>
-                <text class="comp-percent amount-font tabular-nums">{{item.percent}}</text>
+                <text class="comp-amt amount-font tabular-nums">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+                <text class="comp-percent amount-font tabular-nums">{{privacyHidden ? '••••' : item.percent}}</text>
               </view>
             </view>
             <view class="comp-progress-track">
@@ -89,18 +92,28 @@
 
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
-      <text class="accounts-main-title">我的账户列表</text>
+      <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text><view class="more-action" bindtap="onOpenMore" hover-class="touch-active" aria-label="更多账户操作">···</view></view>
       <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountModal">
         <text class="add-icon">＋</text>
         <text class="add-label">新增账户</text>
       </view>
     </view>
 
-    <!-- 2. 四大分组账户列表 (现金与电子钱包, 储蓄卡与银行账户, 信用卡与负债, 投资理财) -->
-    <block wx:for="{{accountGroups}}" wx:for-item="group" wx:key="key">
+    <!-- 账户筛选、搜索与排序入口 -->
+    <view class="account-toolbar">
+      <view class="filter-segments">
+        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">全部</view>
+        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">资产</view>
+        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">负债</view>
+      </view>
+      <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
+    </view>
+
+    <!-- 分组账户 -->
+    <block wx:for="{{filteredAccountGroups}}" wx:for-item="group" wx:key="key">
       <view class="account-section bee-card">
         
-        <view class="section-header">
+        <view class="section-header" bindtap="onToggleGroup" data-key="{{group.key}}">
           <view class="section-title-wrap">
             <image class="section-header-svg" src="{{group.icon}}" mode="aspectFit"></image>
             <text class="section-title">{{group.name}}</text>
@@ -108,11 +121,12 @@
           </view>
           <view class="section-subtotal-wrap">
             <text class="subtotal-label">小计</text>
-            <text class="subtotal-amount amount-font tabular-nums {{group.isLiability ? 'text-expense' : 'text-primary'}}">{{group.isLiability ? '-¥' : '¥'}}{{group.subtotal}}</text>
+            <text class="subtotal-amount amount-font tabular-nums {{group.isLiability ? 'text-expense' : 'text-primary'}}">{{privacyHidden ? '••••' : (group.isLiability ? '-¥' : '¥') + group.subtotal}}</text>
+            <text class="group-chevron">{{group.collapsed ? '›' : '⌄'}}</text>
           </view>
         </view>
 
-        <view class="account-list">
+        <view class="account-list" wx:if="{{!group.collapsed}}">
           <block wx:for="{{group.accounts}}" wx:key="id">
             <view class="account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
               
@@ -130,7 +144,7 @@
               <!-- 账户余额 (Tabular Figures) -->
               <view class="account-balance-wrap">
                 <text class="balance-symbol {{item.isLiability ? 'text-expense' : ''}}">{{item.isLiability ? '-¥' : '¥'}}</text>
-                <text class="balance-num amount-font tabular-nums {{item.isLiability ? 'text-expense' : ''}}">{{item.balanceFormatted}}</text>
+                <text class="balance-num amount-font tabular-nums {{item.isLiability ? 'text-expense' : ''}}">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
               </view>
 
               <!-- 编辑按钮 (齿轮) -->
@@ -146,6 +160,8 @@
       </view>
     </block>
 
+    <view wx:if="{{filteredAccountGroups.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
+
     <!-- 提示卡片 -->
     <view class="account-hint-card bee-card">
       <view class="hint-content">
@@ -157,6 +173,15 @@
       </view>
     </view>
   </block>
+
+  <view wx:if="{{showMoreSheet}}" class="modal-mask" bindtap="onCloseMore">
+    <view class="more-sheet" catchtap="stopPropagation">
+      <view class="more-sheet-title">账户管理</view>
+      <view class="more-option" bindtap="onMoreAdd">＋ 新增账户</view>
+      <view class="more-option" bindtap="onMoreSort">⇅ 账户排序</view>
+      <view class="more-option" bindtap="onCloseMore">完成</view>
+    </view>
+  </view>
 
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>

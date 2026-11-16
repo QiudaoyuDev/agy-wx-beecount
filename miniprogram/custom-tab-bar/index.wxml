@@ -1,7 +1,16 @@
 <!-- miniprogram/custom-tab-bar/index.wxml -->
-<!-- BeeCount Telegram-style Floating Capsule TabBar (_BeeBottomBar) -->
-<view class="bee-tab-bar-container">
+<!-- 浮动胶囊底部导航栏 -->
+<view class="bee-tab-bar-container" style="{{appearanceStyle}}">
   <view class="bee-tab-bar">
+    <view wx:if="{{skinId === 'anniversary'}}" class="tab-skin tab-stars {{animationEnabled && pageVisible ? '' : 'tab-still'}}"><view class="tab-moon"></view><view class="tab-star-one">✧</view><view class="tab-constellation">1</view></view>
+    <view wx:elif="{{skinId === 'anniv_cake'}}" class="tab-skin tab-cake {{animationEnabled && pageVisible ? '' : 'tab-still'}}">
+       <view class="tab-ribbon"></view>
+       <view class="tab-cream"></view>
+       <view wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]}}" wx:key="*this" class="tab-cream-lobe lobe-{{item}}"></view>
+       <view class="tab-candle candle-left"><view class="tab-flame"></view></view>
+       <view class="tab-candle candle-right"><view class="tab-flame"></view></view>
+       <view wx:for="{{[0,1,2,3,4]}}" wx:key="*this" class="tab-sprinkle sprinkle-{{item}}"></view>
+     </view>
     <block wx:for="{{list}}" wx:key="pagePath">
       <!-- Center Tab Item: 记账 -->
       <view
@@ -15,11 +24,7 @@
       >
         <view class="bee-center-wrapper {{selected === index ? 'bee-center-active' : ''}}">
           <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}}">
-            <image
-              class="bee-center-icon"
-              src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
-              mode="aspectFit"
-            />
+            <image class="bee-center-icon" src="{{selected === index ? item.selectedIconPath : item.iconPath}}" mode="aspectFit" />
           </view>
           <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
         </view>
@@ -45,11 +50,7 @@
             />
           </block>
           <block wx:else>
-            <image
-              class="bee-tab-icon"
-              src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
-              mode="aspectFit"
-            />
+            <image class="bee-tab-icon" src="{{selected === index ? item.selectedIconPath : item.iconPath}}" mode="aspectFit" />
           </block>
           <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
         </view>

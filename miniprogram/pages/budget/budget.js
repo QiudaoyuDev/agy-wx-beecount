@@ -1,6 +1,5 @@
 /**
  * 悦记 - 预算管理页面 (budget.js)
- * 1:1 匹配 BeeCount Flutter BudgetPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

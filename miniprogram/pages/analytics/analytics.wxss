@@ -28,6 +28,11 @@
   z-index: 50;
 }
 
+.appearance-skinned .control-header {
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
 /* 粒度分段器 */
 .segmented-control {
   display: flex;
@@ -104,7 +109,7 @@
   line-height: 1;
 }
 
-/* BeeCount 经典三项切换分段器 (支出 / 收入 / 结余) */
+/* 三项切换分段器 (支出 / 收入 / 结余) */
 .type-toggle-wrapper {
   display: flex;
   justify-content: center;
@@ -134,7 +139,7 @@
 }
 
 .type-pill.active-expense {
-  background-color: rgba(239, 68, 68, 0.12);
+  background-color: var(--bee-expense-light, rgba(239, 68, 68, 0.12));
 }
 
 .type-pill.active-expense .type-text {
@@ -143,7 +148,7 @@
 }
 
 .type-pill.active-income {
-  background-color: rgba(34, 197, 94, 0.12);
+  background-color: var(--bee-income-light, rgba(34, 197, 94, 0.12));
 }
 
 .type-pill.active-income .type-text {
@@ -194,7 +199,7 @@
 .summary-period-tag {
   font-size: 22rpx;
   color: #B45309;
-  background-color: rgba(250, 203, 22, 0.2);
+  background-color: var(--bee-primary-soft-20);
   padding: 4rpx 14rpx;
   border-radius: 12rpx;
   font-weight: 600;
@@ -403,7 +408,7 @@
 
 .bar-fill.active-bar {
   background-color: var(--bee-primary, #FACB16);
-  box-shadow: 0 4rpx 12rpx rgba(250, 203, 22, 0.35);
+  box-shadow: 0 4rpx 12rpx var(--bee-primary-soft-35);
 }
 
 .bar-fill.negative-bar {
@@ -411,7 +416,7 @@
 }
 
 .bar-fill.active-bar.negative-bar {
-  background-color: var(--bee-expense, #EF4444);
+  background-color: #EF4444;
   box-shadow: 0 4rpx 12rpx rgba(239, 68, 68, 0.35);
 }
 
@@ -651,8 +656,8 @@
 }
 
 .rank-1 {
-  background-color: var(--bee-primary, #FACB16);
-  color: #111827;
+  background-color: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
 }
 
 .rank-2 {
@@ -785,4 +790,16 @@
 
 .touch-active {
   opacity: 0.75;
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .analytics-summary-card,
+.appearance-skinned .composition-card,
+.appearance-skinned .trend-chart-box,
+.appearance-skinned .pie-card,
+.appearance-skinned .ranking-list-card,
+.appearance-skinned .bee-empty {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: #F7F8FA;
+  background-color: var(--bee-canvas, #F5F6F7);
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -22,6 +22,12 @@
   z-index: 10;
 }
 
+.appearance-skinned .search-header-sticky {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
 /* 搜索输入框 */
 .search-input-box {
   display: flex;
@@ -36,8 +42,8 @@
 
 .search-input-box:focus-within {
   background: #FFFFFF;
-  border-color: #F8C91C;
-  box-shadow: 0 0 0 4rpx rgba(248, 201, 28, 0.2);
+  border-color: var(--bee-primary);
+  box-shadow: 0 0 0 4rpx var(--bee-primary-soft-20);
 }
 
 .search-icon,
@@ -104,10 +110,10 @@
 }
 
 .type-chip-active {
-  background: #F8C91C;
-  color: #1F1F1F;
+  background: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
   font-weight: 700;
-  box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.4);
+  box-shadow: 0 2rpx 8rpx var(--bee-primary-soft-40);
 }
 
 /* 下拉筛选芯片 */
@@ -122,8 +128,8 @@
 }
 
 .chip-active {
-  background: #FFF8E1;
-  border-color: #F8C91C;
+  background: var(--bee-primary-light, #FFF8E1);
+  border-color: var(--bee-primary);
 }
 
 .chip-text {
@@ -149,11 +155,11 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: #FFF8E1;
+  background: var(--bee-primary-light, #FFF8E1);
   border-radius: 20rpx;
   padding: 16rpx 24rpx;
   margin-top: 16rpx;
-  border: 1rpx solid rgba(248, 201, 28, 0.4);
+  border: 1rpx solid var(--bee-primary-soft-40);
 }
 
 .summary-item {
@@ -176,11 +182,11 @@
 }
 
 .expense-val {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .income-val {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 .summary-divider {
@@ -320,11 +326,11 @@
 }
 
 .expense-color {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .income-color {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 .record-more-hint {
@@ -376,8 +382,8 @@
 }
 
 .empty-reset-btn {
-  background: #F8C91C;
-  color: #1F1F1F;
+  background: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 600;
   border-radius: 999rpx;
@@ -401,7 +407,7 @@
   width: 48rpx;
   height: 48rpx;
   border: 4rpx solid #F0F0F0;
-  border-top-color: #F8C91C;
+  border-top-color: var(--bee-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -511,4 +517,11 @@
   font-weight: 600;
   color: #595959;
   line-height: 1;
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .record-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

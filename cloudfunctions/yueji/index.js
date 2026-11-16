@@ -10,6 +10,7 @@ const dashboardHandler = require("./handlers/dashboard.handler");
 const analysisHandler = require("./handlers/analysis.handler");
 const budgetHandler = require("./handlers/budget.handler");
 const settingsHandler = require("./handlers/settings.handler");
+const appearanceHandler = require("./handlers/appearance.handler");
 const feedback = require("./actions/feedback");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -35,6 +36,8 @@ function wrap(handler) {
 const routes = {
   "auth/login": wrap(authHandler.login),
   "auth/profile/update": wrap(authHandler.updateProfile),
+  "appearance/get": wrap(appearanceHandler.get),
+  "appearance/update": wrap(appearanceHandler.update),
   "ledger/create": wrap(ledgerHandler.createLedger),
   "ledger/update": wrap(ledgerHandler.updateLedger),
   "ledger/list": wrap(ledgerHandler.listLedgers),

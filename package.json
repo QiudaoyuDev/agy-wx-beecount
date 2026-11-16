@@ -1,0 +1,9 @@
+{
+  "name": "agy-wx-beecount",
+  "version": "1.0.0",
+  "private": true,
+  "description": "悦记 (BeeCount) 微信小程序",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

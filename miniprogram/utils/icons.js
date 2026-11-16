@@ -1,6 +1,5 @@
 /**
  * 悦记 - 分类与图标配置中心 (icons.js)
- * 对齐 BeeCount 4.0 与 Lucide SVG 矢量图标规范
  */
 
 // UI 操作与全局通用矢量图标定义
@@ -50,7 +49,7 @@ const UI_ICONS = {
   upload: "/icons/ui/Upload.svg",
 };
 
-// 预设支出分类 (对齐 BeeCount 4.0 矢量图标与色彩)
+// 预设支出分类
 const DEFAULT_EXPENSE_CATEGORIES = [
   { name: "餐饮", icon: "category-food", iconPath: "/icons/category/category-food.svg", emoji: "🍚", color: "#FF7D00" },
   { name: "购物", icon: "category-shopping", iconPath: "/icons/category/category-shopping.svg", emoji: "🛍️", color: "#EF4444" },

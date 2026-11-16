@@ -1,5 +1,8 @@
 <!-- pages/budget/budget.wxml -->
-<view class="budget-container safe-bottom">
+<view class="budget-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 加载状态 -->
   <view wx:if="{{loading}}" class="loading-state">
@@ -66,7 +69,7 @@
         </view>
       </view>
 
-      <!-- 日均可用提示条 (BeeCount 标志性 Feature) -->
+      <!-- 日均可用提示条 -->
       <view class="daily-available-bar">
         <view class="daily-col">
           <text class="daily-icon">⏳</text>
@@ -139,7 +142,7 @@
             <text class="cell-desc">在首页总览卡片中直接查看本月预算消耗进度</text>
           </view>
         </view>
-        <switch checked="{{showOnHome}}" color="#F8C91C" bindchange="onToggleShowHome" />
+        <switch checked="{{showOnHome}}" color="{{appearance.primaryColor}}" bindchange="onToggleShowHome" />
       </view>
     </view>
   </block>

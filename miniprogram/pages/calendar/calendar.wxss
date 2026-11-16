@@ -2,7 +2,7 @@
 
 .calendar-page {
   min-height: 100vh;
-  background-color: #F7F8FA;
+  background-color: var(--bee-canvas, #F5F6F7);
   padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 60rpx);
   box-sizing: border-box;
   display: flex;
@@ -78,8 +78,8 @@
 }
 
 .today-btn-active {
-  background: #FFF8E1;
-  border-color: #F8C91C;
+  background: var(--bee-primary-light, #FFF8E1);
+  border-color: var(--bee-primary);
 }
 
 .today-btn-text {
@@ -132,11 +132,11 @@
 }
 
 .expense-color {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .income-color {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 .font-tabular {
@@ -225,19 +225,19 @@
   width: 8rpx;
   height: 8rpx;
   border-radius: 50%;
-  background-color: #EF6C00;
+  background-color: var(--bee-primary);
 }
 
 .day-today .day-number {
-  color: #EF6C00;
+  color: var(--bee-primary);
   font-weight: 700;
 }
 
 /* 选中日高亮 */
 .day-selected {
-  background: #FFF8E1;
-  border: 2rpx solid #F8C91C;
-  box-shadow: 0 4rpx 12rpx rgba(248, 201, 28, 0.35);
+  background: var(--bee-primary-light, #FFF8E1);
+  border: 2rpx solid var(--bee-primary);
+  box-shadow: 0 4rpx 12rpx var(--bee-primary-soft-35);
 }
 
 .day-selected .day-number {
@@ -269,11 +269,11 @@
 }
 
 .expense-micro {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .income-micro {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 /* 有记录的日期格底部微线指示 */
@@ -323,11 +323,11 @@
 }
 
 .day-exp {
-  color: #F5222D;
+  color: var(--bee-expense);
 }
 
 .day-inc {
-  color: #52C41A;
+  color: var(--bee-income);
 }
 
 .day-records-list {
@@ -469,12 +469,12 @@
   width: 104rpx;
   height: 104rpx;
   border-radius: 50%;
-  background: #F8C91C;
+  background: var(--bee-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
-  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.4);
+  box-shadow: 0 8rpx 24rpx var(--bee-primary-soft-40);
   z-index: 100;
   transition: transform 0.15s ease;
 }
@@ -486,9 +486,18 @@
 .fab-icon {
   font-size: 56rpx;
   font-weight: 300;
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .month-stat-card,
+.appearance-skinned .calendar-grid-card,
+.appearance-skinned .record-item {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

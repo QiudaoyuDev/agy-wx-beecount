@@ -1,5 +1,8 @@
 <!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
-<view class="page-container">
+<view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{statusBarHeight}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->
   <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
@@ -11,7 +14,7 @@
         <text class="app-title">悦记</text>
         <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
           <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
-          <image class="capsule-arrow-icon" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+          <view class="capsule-arrow-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/ChevronDown.svg');mask-image:url('/icons/ui/ChevronDown.svg');"></view>
         </view>
       </view>
 
@@ -28,9 +31,9 @@
   </view>
 
   <!-- 页面主体滚动内容 -->
-  <scroll-view class="main-content" scroll-y enable-passive bindtap="onPageTap">
+  <scroll-view class="main-content" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}" bindtap="onPageTap">
     
-    <!-- 2. BeeSummaryCard (1:1 对齐 Flutter BeeCount BeeSummaryCard) -->
+    <!-- 2. BeeSummaryCard -->
     <view class="summary-card-wrapper fade-in">
       <view class="bee-summary-card">
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, currency label ("人民币 · CNY") right -->
@@ -112,7 +115,7 @@
         <text class="bee-empty-title">本月还没有记账记录</text>
         <text class="bee-empty-desc">记录每一笔收支，让生活井然有序</text>
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
-          <image class="empty-btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit"></image>
+          <view class="empty-btn-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/Plus.svg');mask-image:url('/icons/ui/Plus.svg');"></view>
           <text class="btn-text">立即记一笔</text>
         </view>
       </view>

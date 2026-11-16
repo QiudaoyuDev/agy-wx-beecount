@@ -1,192 +1,55 @@
-<!-- pages/share/invite.wxml -->
-<view class="invite-container safe-bottom">
-
-  <!-- 1. 分段切换栏 (邀请成员 vs 加入账本) -->
-  <view class="segmented-bar-wrap">
-    <view class="segmented-bar">
-      <view
-        class="segment-item {{activeTab === 'invite' ? 'active' : ''}}"
-        bindtap="onSwitchTab"
-        data-tab="invite"
-      >
-        <text class="segment-text">邀请小家成员</text>
-      </view>
-      <view
-        class="segment-item {{activeTab === 'join' ? 'active' : ''}}"
-        bindtap="onSwitchTab"
-        data-tab="join"
-      >
-        <text class="segment-text">加入他人账本</text>
-      </view>
-    </view>
+<view class="invite-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+  <view class="segmented-bar">
+    <view class="segment-item {{activeTab === 'invite' ? 'active' : ''}}" bindtap="onSwitchTab" data-tab="invite">邀请成员</view>
+    <view class="segment-item {{activeTab === 'join' ? 'active' : ''}}" bindtap="onSwitchTab" data-tab="join">加入账本</view>
   </view>
 
-  <!-- 2. 邀请成员板块 (Tab 1) -->
   <block wx:if="{{activeTab === 'invite'}}">
-    <!-- 当前账本信息卡 -->
-    <view class="ledger-info-card bee-card">
-      <view class="ledger-icon-wrap">
-        <text class="ledger-emoji">🐝</text>
-      </view>
-      <view class="ledger-meta">
-        <text class="ledger-name">{{ledgerName}}</text>
-        <view class="ledger-badge-wrap">
-          <text class="ledger-badge">{{isShared ? '多人共享账本' : '个人小家账本'}}</text>
-          <text wx:if="{{isOwner}}" class="owner-tag">我是所有者</text>
+    <view wx:if="{{loading}}" class="bee-card state-card">正在加载账本...</view>
+    <view wx:elif="{{ledgerUnavailable}}" class="bee-card state-card">账本不可用，请返回后重试</view>
+    <block wx:else>
+      <view class="bee-card ledger-card">
+        <view class="ledger-mark">账</view>
+        <view class="ledger-meta">
+          <view class="eyebrow">邀请至账本</view>
+          <view class="ledger-name">{{ledgerName}}</view>
+          <view class="ledger-detail">{{isShared ? '多人共享账本' : '个人账本'}} · {{isOwner ? '所有者' : '非所有者'}}</view>
         </view>
       </view>
-    </view>
-
-    <!-- 尚未生成邀请码：配置并生成 -->
-    <view wx:if="{{!generatedToken}}" class="form-card bee-card">
-      <view class="form-title">邀请设置</view>
-
-      <view class="form-group">
-        <text class="group-label">成员权限</text>
-        <view class="chip-row">
-          <view class="choice-chip active">
-            <text class="chip-text">协作记账成员 (Editor)</text>
-          </view>
-        </view>
-        <text class="group-tip">成员加入后可共同记录收支、查看明细与分析</text>
+      <view wx:if="{{!generatedToken}}" class="bee-card content-card">
+        <view class="section-title">邀请设置</view>
+        <view class="setting-row"><text>加入权限</text><text class="setting-value">{{isShared ? '协作成员' : '只读访客'}}</text></view>
+        <view class="setting-row"><text>有效期限</text><text class="setting-value">24 小时</text></view>
+        <view class="explain">{{isShared ? '协作成员可共同记录和查看账本。' : '个人账本的邀请对象仅可查看，不能协作记账。'}}</view>
+        <button class="primary-button" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{!isOwner || isGenerating}}">生成邀请码</button>
+        <view class="note">{{isOwner ? '邀请码供一位新成员使用，请谨慎分享。' : '仅账本所有者可发起邀请。'}}</view>
       </view>
-
-      <view class="form-group">
-        <text class="group-label">有效期限</text>
-        <view class="chip-row">
-          <view
-            class="choice-chip {{expiresOption === 24 ? 'active' : ''}}"
-            bindtap="onSelectExpiry"
-            data-hours="24"
-          >
-            <text class="chip-text">24 小时</text>
-          </view>
-          <view
-            class="choice-chip {{expiresOption === 72 ? 'active' : ''}}"
-            bindtap="onSelectExpiry"
-            data-hours="72"
-          >
-            <text class="chip-text">3 天</text>
-          </view>
-          <view
-            class="choice-chip {{expiresOption === 168 ? 'active' : ''}}"
-            bindtap="onSelectExpiry"
-            data-hours="168"
-          >
-            <text class="chip-text">7 天</text>
-          </view>
-        </view>
+      <view wx:else class="bee-card content-card result-card">
+        <view class="eyebrow">邀请码已生成</view>
+        <view class="code-box" bindtap="onCopyCode"><view class="code">{{formattedCode}}</view><view class="code-hint">点击复制邀请码</view></view>
+        <view class="expiry">{{expiresAtText}} · {{generatedMode === 'member' ? '协作成员' : '只读访客'}}</view>
+        <view class="actions"><button class="secondary-button" bindtap="onCopyCode">复制邀请码</button><button class="primary-button" open-type="share">分享给好友</button></view>
+        <view class="instructions">好友打开分享卡片或输入邀请码，核对账本后确认加入。生成新邀请码不会撤销之前的邀请码。</view>
+        <view class="reset-link" bindtap="onResetInvite">生成新的邀请码</view>
       </view>
-
-      <button class="btn-primary generate-btn" bindtap="onGenerateInvite" loading="{{isGenerating}}">
-        <text class="btn-icon">🎟️</text>
-        <text>生成协作邀请码</text>
-      </button>
-
-      <view class="security-tip">
-        <text>⚠️ 邀请码仅在有效期内单次有效，被兑换后自动销毁。</text>
-      </view>
-    </view>
-
-    <!-- 已生成邀请码展示卡片 -->
-    <view wx:else class="invite-result-card bee-card">
-      <view class="result-badge">🎟️ 邀请码已就绪</view>
-
-      <view class="code-display-wrap" bindtap="onCopyCode">
-        <text class="code-mono">{{formattedCode}}</text>
-        <text class="copy-hint">点击复制</text>
-      </view>
-
-      <view class="expiry-text">{{expiresAtText}}</view>
-
-      <view class="share-actions-row">
-        <button class="btn-secondary copy-btn" bindtap="onCopyCode">
-          <text class="btn-icon">📋</text>
-          <text>复制邀请码</text>
-        </button>
-        <button class="btn-primary wechat-share-btn" open-type="share">
-          <text class="btn-icon">💬</text>
-          <text>微信分享给好友</text>
-        </button>
-      </view>
-
-      <view class="invite-instruction">
-        <text class="instr-title">如何加入：</text>
-        <text class="instr-step">1. 好友打开微信点击分享卡片直接加入</text>
-        <text class="instr-step">2. 或在小程序中进入本页面输入邀请码即可</text>
-      </view>
-
-      <view class="reset-link-wrap" bindtap="onResetInvite">
-        <text class="reset-link">生成新的邀请码 ›</text>
-      </view>
-    </view>
+    </block>
   </block>
-
-  <!-- 3. 加入他人账本板块 (Tab 2) -->
-  <block wx:else>
-    <view class="join-card bee-card">
-      <view class="join-card-header">
-        <text class="join-title">输入 8 位邀请码</text>
-        <text class="join-subtitle">请向账本所有者索取协作邀请码</text>
-      </view>
-
-      <view class="code-input-wrap">
-        <input
-          type="text"
-          class="code-input"
-          placeholder="输入 8 位邀请码"
-          maxlength="9"
-          value="{{inputCode}}"
-          bindinput="onCodeInput"
-          auto-focus
-        />
-      </view>
-
-      <button
-        wx:if="{{!previewData}}"
-        class="btn-primary query-btn"
-        bindtap="onPreviewInvite"
-        loading="{{isPreviewing}}"
-      >
-        查询账本
-      </button>
-
-      <!-- 预览确认卡片 -->
-      <view wx:if="{{previewData}}" class="preview-result-box">
-        <view class="preview-header">
-          <text class="preview-badge">🔍 找到小家账本</text>
-        </view>
-
-        <view class="preview-item">
-          <text class="preview-label">账本名称</text>
-          <text class="preview-val bold">{{previewData.ledgerName}}</text>
-        </view>
-        <view class="preview-item">
-          <text class="preview-label">创建者</text>
-          <text class="preview-val">{{previewData.ownerName}}</text>
-        </view>
-        <view class="preview-item">
-          <text class="preview-label">获授角色</text>
-          <text class="preview-val text-gold">协作成员 (可记录与查看)</text>
-        </view>
-
-        <view wx:if="{{previewData.already}}" class="already-joined-tip">
-          <text>你已经是该账本的成员，无需重复加入</text>
-        </view>
-
-        <button
-          wx:else
-          class="btn-primary join-confirm-btn"
-          bindtap="onConfirmJoin"
-          loading="{{isJoining}}"
-        >
-          确认加入此账本
-        </button>
-      </view>
+  <view wx:else class="bee-card content-card join-card">
+    <view class="section-title">加入他人账本</view>
+    <view class="subtitle">输入账本所有者提供的 8 位邀请码</view>
+    <view class="input-box"><input class="code-input" type="text" placeholder="输入邀请码" maxlength="32" value="{{inputCode}}" bindinput="onCodeInput" disabled="{{isJoining}}" /></view>
+    <button wx:if="{{!previewData}}" class="primary-button" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing}}">查询账本</button>
+    <view wx:else class="preview-box">
+      <view class="preview-title">请确认账本信息</view>
+      <view class="preview-row"><text>账本名称</text><text class="preview-value">{{previewData.ledgerName}}</text></view>
+      <view class="preview-row"><text>创建者</text><text class="preview-value">{{previewData.ownerName}}</text></view>
+      <view class="preview-row"><text>{{previewData.already ? '当前权限' : '加入权限'}}</text><text class="preview-value">{{previewData.currentRole === 'owner' ? '所有者' : (previewData.mode === 'member' ? '协作成员' : '只读访客')}}</text></view>
+      <view wx:if="{{previewData.already}}" class="note">你已加入该账本，无需重复加入</view>
+      <button wx:else class="primary-button" bindtap="onConfirmJoin" loading="{{isJoining}}" disabled="{{isJoining}}">确认加入</button>
     </view>
-  </block>
-
-  <!-- 底部安全留白 -->
+  </view>
   <view class="safe-bottom-holder"></view>
-
 </view>

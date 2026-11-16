@@ -1,0 +1,37 @@
+<view class="scene {{dark ? 'dark' : 'light'}} {{reducedMotion ? 'still' : ''}} {{preview ? 'preview' : 'page'}} {{skin}}" style="--primary: {{primary}};{{staticStyle}}" aria-hidden="true">
+  <block wx:if="{{skin === 'aurora'}}">
+    <view class="aurora-art"><view class="aurora-glow glow-one"/><view class="aurora-glow glow-two"/><view class="aurora-glow glow-three"/></view>
+  </block>
+  <block wx:elif="{{skin === 'mountains'}}">
+    <view class="mountains-art"><view class="orb"/><view class="mountain mountain-back"/><view class="mountain mountain-front"/></view>
+  </block>
+  <block wx:elif="{{skin === 'anniversary'}}">
+    <view class="anniv-atmosphere">
+      <view class="anniv-glow"/><view class="anniv-band"/><view class="anniv-nebula nebula-a"/><view class="anniv-nebula nebula-b"/>
+      <view class="anniv-dust dust-a"/><view class="anniv-dust dust-b"/><view class="anniv-dust dust-c"/>
+      <view class="anniv-moon"/>
+      <view class="anniv-cross cross-a"/><view class="anniv-cross cross-b"/><view class="anniv-cross cross-c"/>
+      <view class="anniv-meteor meteor-a"/><view class="anniv-meteor meteor-b"/><view class="anniv-meteor meteor-c"/>
+    </view>
+    <view class="anniv-one">
+      <view class="anniv-line line-hat"/><view class="anniv-line line-stem"/><view class="anniv-line line-foot"/>
+      <view class="anniv-point point-0"/><view class="anniv-point point-1"/><view class="anniv-point point-2 main"/><view class="anniv-point point-3 main"/><view class="anniv-point point-4 main"/><view class="anniv-point point-5 main"/><view class="anniv-point point-6 main"/><view class="anniv-point point-7"/><view class="anniv-point point-8 main"/><view class="anniv-point point-9"/>
+    </view>
+    <view class="anniv-bee-flight"><view class="anniv-bee"><view class="anniv-wing wing-a"/><view class="anniv-wing wing-b"/></view></view>
+    <view class="anniv-bee-flight companion"><view class="anniv-bee"><view class="anniv-wing wing-a"/><view class="anniv-wing wing-b"/></view></view>
+    <view class="anniv-mark"><view class="anniv-mark-cross"/>1st ANNIVERSARY<text>SINCE 2025.9.10</text></view>
+  </block>
+  <block wx:elif="{{skin === 'anniv_cake'}}">
+    <view class="cake-atmosphere">
+      <view class="ribbon ribbon-a"/><view class="ribbon ribbon-b"/>
+      <view wx:for="{{[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}}" wx:key="*this" class="confetti confetti-{{item}}"/>
+      <view class="cake-page-glow"/>
+    </view>
+    <view class="cake">
+      <view class="cake-shadow"/><view class="plate"/><view class="cake-bottom"><view class="cream-lobes bottom-lobes"/></view>
+      <view class="cake-top"><view class="cream-lobes top-lobes"/><view class="berry berry-a"/><view class="berry berry-b"/><view class="berry berry-c"/></view>
+      <view class="candle"><view class="candle-fill"/></view><view class="wick"/><view class="flame-halo"/><view class="flame"><view class="flame-inner"/></view>
+    </view>
+    <view class="inscription">1st ANNIVERSARY<text>SINCE 2025.9.10</text></view>
+  </block>
+</view>

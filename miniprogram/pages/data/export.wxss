@@ -4,7 +4,7 @@
 
 .export-container {
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
   padding: 24rpx 28rpx;
 }
 
@@ -186,7 +186,7 @@
 
 .export-btn {
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 30rpx;
   font-weight: 700;
   height: 84rpx;
@@ -284,7 +284,7 @@
 .copy-btn {
   flex: 1.2;
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 700;
   height: 84rpx;
@@ -364,4 +364,13 @@
   font-size: 22rpx;
   color: var(--text-muted);
   line-height: 1.5;
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .header-card,
+.appearance-skinned .config-card,
+.appearance-skinned .result-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

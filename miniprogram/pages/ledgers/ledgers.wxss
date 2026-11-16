@@ -447,3 +447,28 @@
   justify-content: center;
   line-height: 1;
 }
+
+/* Compact semantic ledger treatment */
+.appearance-skinned .ledger-card { background: var(--bee-surface, #FFFFFF); -webkit-backdrop-filter: var(--bee-card-blur, blur(0px)); backdrop-filter: var(--bee-card-blur, blur(0px)); }
+.page-top-bar { background: transparent; }
+.ledgers-list { padding: 16rpx 28rpx 40rpx; }
+.ledger-card { padding: 24rpx; margin-bottom: 16rpx; box-shadow: none; border: 1rpx solid var(--bee-border, #E8EAED); }
+.ledger-icon-box { width: 72rpx; height: 72rpx; margin-right: 16rpx; }
+.card-header-row { gap: 0; }
+.card-divider { background: var(--bee-border, #E8EAED); }
+.card-action-btn, .btn-switch-active, .current-indicator { min-height: 88rpx; }
+.modal-sheet { background: var(--bee-surface, #FFFFFF); }
+.type-option { background: var(--bee-surface-muted, #FAFAFA); }
+.type-option.selected { background: var(--bee-primary-light, #FFFDF5); border-color: var(--bee-primary, #F8C91C); }
+.ledger-card.active-card { border-color: var(--bee-primary, #F8C91C); }
+
+/* Theme-aware ledger module refinement */
+.theme-dark.ledgers-page { color: #eef0f2; background-color: var(--bee-canvas, #171a1d); --text-primary: #f1f2f3; --text-secondary: #a9afb5; --border-color: #3b4147; --bee-surface: #24292e; --bee-soft: #30363c; --bee-divider: #3b4147; }
+.theme-dark .page-top-bar { background: transparent; }
+.theme-dark .ledger-card, .theme-dark .modal-sheet { background: var(--bee-surface, #24292e); border-color: var(--border-color); }
+.theme-dark .ledger-card.active-card { border-color: var(--bee-primary, #f8c91c); background: linear-gradient(110deg, rgba(248,201,28,.14), var(--bee-surface, #24292e) 58%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }
+.theme-dark .personal-icon-box, .theme-dark .shared-icon-box, .theme-dark .type-option { background: var(--bee-soft, #30363c); }
+.theme-dark .type-option.selected { background: rgba(248,201,28,.16); }
+.theme-dark .card-divider { background: var(--bee-divider, #3b4147); }
+.appearance-skinned.theme-dark .ledger-card { background: rgba(30,34,38,.78); }
+.ledger-card.active-card { border-color: rgba(248,201,28,.65); background: linear-gradient(110deg, rgba(248,201,28,.10), var(--bee-surface, #fff) 62%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }

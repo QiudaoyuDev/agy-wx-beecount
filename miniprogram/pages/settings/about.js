@@ -1,6 +1,5 @@
 /**
  * 悦记 - 关于我们与反馈建议 (about.js)
- * 1:1 匹配 BeeCount Flutter AboutPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -45,45 +44,6 @@ Page({
       showCancel: false,
       confirmText: "温暖前行",
       confirmColor: "#F8C91C",
-    });
-  },
-
-  // 复制社交/官网链接
-  onCopySocialLink(e) {
-    const type = e.currentTarget.dataset.type;
-    let url = "";
-    let name = "";
-
-    switch (type) {
-      case "website":
-        url = "https://beecount.app";
-        name = "官方网站";
-        break;
-      case "github":
-        url = "https://github.com/TNT-Likely/BeeCount";
-        name = "GitHub 开源仓库";
-        break;
-      case "xiaohongshu":
-        url = "https://xhslink.com/m/8K1ekg7EFOq";
-        name = "小红书官方号";
-        break;
-      case "douyin":
-        url = "https://v.douyin.com/YG7tUweYYyQ/";
-        name = "抖音官方号";
-        break;
-      default:
-        url = "https://github.com/TNT-Likely/BeeCount";
-        name = "项目主页";
-    }
-
-    wx.setClipboardData({
-      data: url,
-      success: () => {
-        wx.showToast({
-          title: `${name}链接已复制`,
-          icon: "success",
-        });
-      },
     });
   },
 

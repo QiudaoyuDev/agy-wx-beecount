@@ -1,10 +1,10 @@
 /**
  * 悦记 - 资产账户管理页面 (account.js)
- * 1:1 对齐 BeeCount Flutter AccountsPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
+const { readMigratedStorage } = require("../../utils/storage-migration");
 
 // 预设账户类型定义 (包含四大分类映射及 SVG 图标)
 const ACCOUNT_TYPES = [
@@ -43,9 +43,15 @@ Page({
     trendPoints: [],
     compositionList: [],
 
-    // 4大分组账户集合
+    // 分组、筛选与账户管理状态
     accountGroups: [],
     allAccounts: [],
+    assetFilter: "all",
+    accountSearch: "",
+    selectedTrendIndex: 5,
+    privacyHidden: false,
+    collapsedGroups: {},
+    showMoreSheet: false,
 
     // 模态弹窗
     showModal: false,
@@ -66,6 +72,7 @@ Page({
   },
 
   onShow() {
+    this.setData({ privacyHidden: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
     }
@@ -127,11 +134,16 @@ Page({
     try {
       // 1. 读取本地持久化账户资产信息
       let localAccounts = wx.getStorageSync(`bee_account_list_${ledgerId}`);
-      if (!localAccounts || !Array.isArray(localAccounts) || localAccounts.length === 0) {
+      if (!Array.isArray(localAccounts)) {
         localAccounts = DEFAULT_ACCOUNTS;
         wx.setStorageSync(`bee_account_list_${ledgerId}`, localAccounts);
       }
 
+      const savedOrder = wx.getStorageSync(`bee_account_order_${ledgerId}`);
+      if (Array.isArray(savedOrder) && savedOrder.length) {
+        const rank = new Map(savedOrder.map((id, index) => [id, index]));
+        localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+      }
       this.calculateAndSetAccounts(localAccounts);
     } catch (err) {
       console.error("[AccountPage] loadAccounts error:", err);
@@ -183,8 +195,8 @@ Page({
     const groupDefinitions = [
       { key: "cash", name: "现金与电子钱包", icon: "/icons/account/cash.svg", isLiability: false },
       { key: "bank", name: "储蓄卡与银行账户", icon: "/icons/account/bank_card.svg", isLiability: false },
-      { key: "liability", name: "信用卡与负债", icon: "/icons/account/credit_card.svg", isLiability: true },
       { key: "investment", name: "投资理财", icon: "/icons/account/investment.svg", isLiability: false },
+      { key: "liability", name: "信用卡与负债", icon: "/icons/account/credit_card.svg", isLiability: true },
     ];
 
     const accountGroups = groupDefinitions.map((def) => {
@@ -193,7 +205,7 @@ Page({
         return !a.isLiability && a.group === def.key;
       });
 
-      const groupSum = items.reduce((sum, item) => sum + (Number(item.balance) || 0), 0);
+      const groupSum = items.reduce((sum, item) => sum + (def.isLiability ? Math.abs(Number(item.balance) || 0) : (Number(item.balance) || 0)), 0);
       return {
         key: def.key,
         name: def.name,
@@ -226,24 +238,9 @@ Page({
       });
     }
 
-    // 模拟近 6 个月净资产走势曲线点
-    const now = new Date();
+    // 当前账户数据没有历史净值快照，不能推算或伪造历史走势。
     const trendPoints = [];
-    const baseNet = Math.max(1000, net);
-    const months = ["6月前", "5月前", "4月前", "3月前", "上月", "本月"];
-    const deltas = [0.78, 0.82, 0.87, 0.92, 0.96, 1.0];
-    let maxTrendVal = 1;
-
-    for (let i = 0; i < 6; i++) {
-      const val = Math.round(baseNet * deltas[i]);
-      if (val > maxTrendVal) maxTrendVal = val;
-      trendPoints.push({
-        label: months[i],
-        amount: formatAmount(val, { showSymbol: false }),
-        height: Math.max(12, Math.round((val / (baseNet * 1.05)) * 100)),
-        isActive: i === 5,
-      });
-    }
+    const selectedTrendIndex = 0;
 
     this.setData({
       loading: false,
@@ -255,6 +252,78 @@ Page({
       totalLiabilities: formatAmount(sumLiabilities, { showSymbol: false }),
       netWorth: formatAmount(Math.abs(net), { showSymbol: false }),
       isNegativeNet,
+      selectedTrendIndex,
+      filteredAccountGroups: this.buildVisibleGroups(accountGroups),
+    });
+  },
+
+  buildVisibleGroups(groups) {
+    const query = String(this.data.accountSearch || "").trim().toLowerCase();
+    const normalized = (value) => String(value || "").toLowerCase();
+    return (groups || []).map((group) => {
+      const accounts = group.accounts.filter((account) => {
+        const matchesType = this.data.assetFilter === "all" || (this.data.assetFilter === "liabilities" ? account.isLiability : !account.isLiability);
+        return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.typeName).includes(query));
+      });
+      const subtotalNum = accounts.reduce((sum, account) => sum + (account.isLiability ? Math.abs(Number(account.balance) || 0) : (Number(account.balance) || 0)), 0);
+      return {
+        ...group,
+        accounts,
+        collapsed: !!this.data.collapsedGroups[group.key],
+        isLiability: accounts.every((account) => account.isLiability),
+        count: accounts.length,
+        subtotalNum,
+        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
+      };
+    }).filter((group) => group.accounts.length > 0);
+  },
+
+  refreshVisibleGroups() {
+    this.setData({ filteredAccountGroups: this.buildVisibleGroups(this.data.accountGroups) });
+  },
+
+  onAssetFilterChange(e) {
+    const assetFilter = e.currentTarget.dataset.filter;
+    this.setData({ assetFilter }, () => this.refreshVisibleGroups());
+  },
+
+  onAccountSearch(e) {
+    this.setData({ accountSearch: e.detail.value }, () => this.refreshVisibleGroups());
+  },
+
+  onTrendPointTap(e) {
+    const selectedTrendIndex = Number(e.currentTarget.dataset.index);
+    const trendPoints = this.data.trendPoints.map((point, index) => ({ ...point, isActive: index === selectedTrendIndex }));
+    this.setData({ selectedTrendIndex, trendPoints });
+  },
+
+  onTogglePrivacy() {
+    const privacyHidden = !this.data.privacyHidden;
+    this.setData({ privacyHidden });
+    wx.setStorageSync("yueji_hide_amounts", privacyHidden);
+  },
+
+  onToggleGroup(e) {
+    const key = e.currentTarget.dataset.key;
+    const collapsedGroups = { ...this.data.collapsedGroups, [key]: !this.data.collapsedGroups[key] };
+    this.setData({ collapsedGroups }, () => this.refreshVisibleGroups());
+  },
+
+  onOpenMore() { this.setData({ showMoreSheet: true }); },
+  onCloseMore() { this.setData({ showMoreSheet: false }); },
+  stopPropagation() {},
+  onMoreAdd() { this.onCloseMore(); this.onOpenAddAccountModal(); },
+  onMoreSort() {
+    this.onCloseMore();
+    wx.showActionSheet({
+      itemList: ["组内按名称排列", "组内按余额从高到低", "组内按余额从低到高"],
+      success: (result) => {
+        const accounts = [...this.data.allAccounts];
+        const order = result.tapIndex;
+        accounts.sort((a, b) => order === 0 ? a.name.localeCompare(b.name, "zh-CN") : (order === 1 ? b.balance - a.balance : a.balance - b.balance));
+        wx.setStorageSync(`bee_account_order_${this.data.ledgerId}`, accounts.map((account) => account.id));
+        this.calculateAndSetAccounts(accounts);
+      },
     });
   },
 

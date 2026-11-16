@@ -1,6 +1,5 @@
 /**
  * 悦记 - 分类管理页面 (category.js)
- * 1:1 匹配 BeeCount Flutter CategoryManagePage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

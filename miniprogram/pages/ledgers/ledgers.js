@@ -1,9 +1,9 @@
 /**
  * 悦记 - 账本管理 (pages/ledgers/ledgers.js)
- * 1:1 对齐 Flutter BeeCount LedgersPageNew & ledger_actions
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
+const appearance = require("../../utils/appearance");
 
 Page({
   data: {
@@ -25,19 +25,48 @@ Page({
     editLedgerName: "",
     editLedgerRemark: "",
     updating: false,
+    appearance: {},
+    appearanceVisible: false,
+    darkMode: false,
   },
 
   onLoad() {
+    this._themeChangeListener = () => this.applyTheme();
+    this.applyTheme();
+    if (wx.onThemeChange) wx.onThemeChange(this._themeChangeListener);
+    this._unsubscribeAppearance = appearance.subscribe((resolved) => this.applyTheme(resolved));
     app.whenLoginReady(() => {
       this.loadLedgers();
     });
   },
 
   onShow() {
+    this.setData({ appearanceVisible: true });
+    this.applyTheme();
     if (app.globalData.isLoggedIn) {
       this.loadLedgers(false);
     }
   },
+
+  onHide() {
+    this.setData({ appearanceVisible: false });
+  },
+
+  onUnload() {
+    if (wx.offThemeChange && this._themeChangeListener) wx.offThemeChange(this._themeChangeListener);
+    if (this._unsubscribeAppearance) this._unsubscribeAppearance();
+  },
+
+  applyTheme(resolved) {
+    const current = resolved || appearance.getResolvedAppearance();
+    let darkMode = false;
+    try { darkMode = (wx.getSystemInfoSync && wx.getSystemInfoSync().theme === "dark"); } catch (_) {}
+    this.setData({ appearance: current, darkMode });
+    appearance.applyThemeBackgrounds(current, undefined, true);
+    const color = darkMode ? '#24292E' : (current.primaryColor || '#F8C91C');
+    if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: darkMode ? '#FFFFFF' : '#000000', backgroundColor: color, animation: { duration: 180, timingFunc: 'easeIn' } });
+  },
+
 
   /**
    * 加载账本列表
@@ -57,18 +86,24 @@ Page({
       const ledgers = rawList.map((item) => {
         const isActive = item._id === currentLedgerId;
         const isShared = item.type === "shared";
-        const memberCount = Array.isArray(item.memberOpenids)
-          ? item.memberOpenids.length + 1
-          : 1;
+        const openid = app.globalData.openid;
+        const role = openid && item.ownerOpenid === openid ? "owner"
+          : openid && (item.memberOpenids || []).includes(openid) ? "member"
+          : openid && (item.viewerOpenids || []).includes(openid) ? "readonly" : "unknown";
+        const memberCount = new Set([
+          item.ownerOpenid,
+          ...(item.memberOpenids || []),
+          ...(item.members || []).map((member) => member.openid),
+        ].filter(Boolean)).size;
 
         return {
           ...item,
           isActive,
           isShared,
+          role,
           memberCount,
           typeLabel: isShared ? "多人协同账本" : "个人专属账本",
-          roleTag: item.role === "owner" ? "所有者" : "成员",
-          recordCount: item.recordCount || 0,
+          roleTag: role === "owner" ? "所有者" : role === "member" ? "成员" : role === "readonly" ? "访客" : "角色未知",
         };
       });
 
@@ -112,7 +147,7 @@ Page({
   },
 
   /**
-   * 账本卡片更多操作菜单 (扩充对标 BeeCount ledger_actions.dart)
+   * 账本卡片更多操作菜单
    */
   onLedgerActionMenu(e) {
     const item = e.currentTarget.dataset.ledger;
@@ -123,30 +158,27 @@ Page({
 
     // 1. 编辑账本信息
     if (isOwner) {
-      actionList.push("编辑账本信息 ✏️");
+      actionList.push("编辑账本信息");
     }
 
-    // 2. 协同成员管理
-    if (item.isShared) {
-      actionList.push("协作成员管理 👥");
+    // 邀请页按账本 ID 加载目标账本，不改变当前账本。
+    if (isOwner) {
+      actionList.push("邀请访问账本");
     }
 
     // 3. 设为当前使用
     if (!item.isActive) {
-      actionList.push("设为当前账本 ✨");
+      actionList.push("设为当前账本");
     }
 
-    // 4. 清空账本流水数据
-    actionList.push("清空账本流水 🧹");
-
     // 5. 退出共享账本
-    if (item.isShared && !isOwner) {
-      actionList.push("退出共享账本 🚪");
+    if (item.role === "member" || item.role === "readonly") {
+      actionList.push("退出账本");
     }
 
     // 6. 删除账本
     if (isOwner && this.data.ledgers.length > 1) {
-      actionList.push("删除账本 🗑️");
+      actionList.push("删除账本");
     }
 
     if (actionList.length === 0) return;
@@ -158,15 +190,13 @@ Page({
         const picked = actionList[res.tapIndex];
         if (picked.includes("编辑账本")) {
           this.openEditDialog(item);
-        } else if (picked.includes("协作成员")) {
+        } else if (picked.includes("邀请访问账本")) {
           wx.navigateTo({
             url: `/pages/share/invite?ledgerId=${item._id}&ledgerName=${encodeURIComponent(item.name)}`,
           });
         } else if (picked.includes("设为当前账本")) {
           this.onSelectLedger(e);
-        } else if (picked.includes("清空账本流水")) {
-          this.confirmClearLedger(item);
-        } else if (picked.includes("退出共享账本")) {
+        } else if (picked.includes("退出账本")) {
           this.confirmLeaveLedger(item);
         } else if (picked.includes("删除账本")) {
           this.confirmDeleteLedger(item);
@@ -215,6 +245,11 @@ Page({
       return;
     }
 
+    if (Array.from(trimmed).length > 8) {
+      wx.showToast({ title: "账本名称最多8个字符", icon: "none" });
+      return;
+    }
+
     this.setData({ updating: true });
     try {
       wx.showLoading({ title: "正在保存...", mask: true });
@@ -236,43 +271,12 @@ Page({
   },
 
   /**
-   * 清空账本流水二次确认 (对标 BeeCount ledger_actions.dart)
-   */
-  confirmClearLedger(item) {
-    wx.showModal({
-      title: "清空流水确认",
-      content: `确定要清空「${item.name}」的所有记账流水吗？清空后数据不可找回，账本配置与成员关系将保留。`,
-      confirmColor: "#F5222D",
-      confirmText: "确认清空",
-      success: async (mRes) => {
-        if (mRes.confirm) {
-          try {
-            wx.showLoading({ title: "正在清空...", mask: true });
-            // 拉取第一批记录并逐条或批量删除
-            const listRes = await callCloud("record/list", { ledgerId: item._id, pageSize: 50 });
-            const records = (listRes && listRes.records) || [];
-            for (const r of records) {
-              await callCloud("record/delete", { recordId: r.id || r._id }, { showError: false });
-            }
-
-            wx.hideLoading();
-            wx.showToast({ title: "流水已清空", icon: "success" });
-            this.loadLedgers(false);
-          } catch (err) {
-            wx.hideLoading();
-          }
-        }
-      },
-    });
-  },
-
-  /**
    * 退出共享账本二次确认
    */
   confirmLeaveLedger(item) {
     wx.showModal({
       title: "退出账本确认",
-      content: `确定要退出共享账本「${item.name}」吗？退出后您将无法查看此账本数据。`,
+      content: `确定要退出账本「${item.name}」吗？退出后您将无法查看此账本数据。`,
       confirmColor: "#F5222D",
       confirmText: "确认退出",
       success: async (mRes) => {
@@ -319,9 +323,9 @@ Page({
 
             // 若删除的是当前账本，重新拉取并自动激活第一本
             const res = await callCloud("ledger/list", {}, { showError: false });
-            if (res && res.ledgers && res.ledgers.length > 0) {
-              app.setCurrentLedger(res.ledgers[0]);
+            if (item.isActive && res && res.ledgers && res.ledgers.length > 0) {
               await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
+              app.setCurrentLedger(res.ledgers[0]);
             }
             this.loadLedgers(false);
           } catch (err) {
@@ -385,8 +389,8 @@ Page({
       wx.showToast({ title: "请输入账本名称", icon: "none" });
       return;
     }
-    if (trimmed.length > 20) {
-      wx.showToast({ title: "账本名称最多20个字符", icon: "none" });
+    if (Array.from(trimmed).length > 8) {
+      wx.showToast({ title: "账本名称最多8个字符", icon: "none" });
       return;
     }
 
@@ -400,9 +404,8 @@ Page({
       });
 
       // 切换至新建账本
-      if (created && created._id) {
-        await callCloud("ledger/current/set", { ledgerId: created._id });
-        app.setCurrentLedger(created);
+      if (created && created.ledger && created.ledger._id) {
+        app.setCurrentLedger(created.ledger);
       }
 
       wx.hideLoading();

@@ -1,5 +1,8 @@
 <!-- miniprogram/pages/calendar/calendar.wxml -->
-<view class="calendar-page safe-bottom">
+<view class="calendar-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
   <!-- 顶部月份导航与控制栏 -->
   <view class="calendar-top-bar">
     <view class="month-selector-wrap">

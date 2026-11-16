@@ -1,5 +1,8 @@
 <!-- 悦记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
-<view class="analytics-page safe-bottom">
+<view class="analytics-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 顶部控制面板 -->
   <view class="control-header">
@@ -31,7 +34,7 @@
       <text class="current-period-text">全部记账流水历史</text>
     </view>
 
-    <!-- 3. BeeCount 经典三项切换分段器 (支出 / 收入 / 结余) -->
+    <!-- 3. 三项切换分段器 (支出 / 收入 / 结余) -->
     <view class="type-toggle-wrapper">
       <view class="type-pill {{type === 'expense' ? 'active-expense' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="expense">
         <text class="type-text">支出</text>
@@ -71,46 +74,6 @@
             <text class="sub-stat-label">{{averageLabel}}</text>
             <text class="sub-stat-val amount-font tabular-nums">¥{{averageAmount}}</text>
           </view>
-          <block wx:if="{{type === 'balance'}}">
-            <view class="sub-stat-divider"></view>
-            <view class="sub-stat-item">
-              <text class="sub-stat-label">结余储蓄率</text>
-              <text class="sub-stat-val amount-font tabular-nums text-savings">{{savingsRate}}</text>
-            </view>
-          </block>
-        </view>
-      </view>
-    </view>
-
-    <!-- 5. 结余构成与平衡方程式卡片 (Balance Composition Card) -->
-    <view class="composition-section fade-in" wx:if="{{type === 'balance'}}">
-      <view class="section-title-row">
-        <text class="section-title">收支结余构成</text>
-      </view>
-      <view class="composition-card bee-card">
-        <view class="composition-cells-row">
-          <!-- 收入卡片 -->
-          <view class="comp-cell income-cell" hover-class="touch-active" bindtap="onSelectIncome">
-            <view class="comp-cell-header">
-              <text class="comp-cell-label">当期总收入</text>
-              <text class="comp-cell-arrow">›</text>
-            </view>
-            <text class="comp-cell-amount amount-font tabular-nums text-income">¥{{incomeTotal}}</text>
-          </view>
-
-          <!-- 支出卡片 -->
-          <view class="comp-cell expense-cell" hover-class="touch-active" bindtap="onSelectExpense">
-            <view class="comp-cell-header">
-              <text class="comp-cell-label">当期总支出</text>
-              <text class="comp-cell-arrow">›</text>
-            </view>
-            <text class="comp-cell-amount amount-font tabular-nums text-expense">¥{{expenseTotal}}</text>
-          </view>
-        </view>
-
-        <!-- 方程拆解展示 -->
-        <view class="equation-box">
-          <text class="equation-text amount-font tabular-nums">收入 ¥{{incomeTotal}} - 支出 ¥{{expenseTotal}} = 结余 ¥{{balanceTotal}}</text>
         </view>
       </view>
     </view>
@@ -134,8 +97,48 @@
       </view>
     </view>
 
-    <!-- 7. 分类占比环形图 (Category Proportion Donut Chart - 对标 BeeCount BeeAnalyticsProportion / AnalyticsPie) -->
-    <view class="pie-section fade-in" wx:if="{{hasPieData}}">
+    <view class="composition-section" wx:if="{{type === 'balance' && !hasData && !loading}}">
+      <view class="bee-empty bee-card">
+        <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
+        <text class="bee-empty-text">该周期暂无相关记账数据</text>
+      </view>
+    </view>
+
+    <!-- 5. 结余构成与平衡方程式卡片 (Balance Composition Card) -->
+    <view class="composition-section fade-in" wx:if="{{type === 'balance' && hasData}}">
+      <view class="section-title-row">
+        <text class="section-title">收支构成</text>
+      </view>
+      <view class="composition-card bee-card">
+        <view class="composition-cells-row">
+          <!-- 收入卡片 -->
+          <view class="comp-cell income-cell" hover-class="touch-active" bindtap="onSelectIncome">
+            <view class="comp-cell-header">
+              <text class="comp-cell-label">收入</text>
+              <text class="comp-cell-arrow">›</text>
+            </view>
+            <text class="comp-cell-amount amount-font tabular-nums text-income">¥{{incomeTotal}}</text>
+          </view>
+
+          <!-- 支出卡片 -->
+          <view class="comp-cell expense-cell" hover-class="touch-active" bindtap="onSelectExpense">
+            <view class="comp-cell-header">
+              <text class="comp-cell-label">支出</text>
+              <text class="comp-cell-arrow">›</text>
+            </view>
+            <text class="comp-cell-amount amount-font tabular-nums text-expense">¥{{expenseTotal}}</text>
+          </view>
+        </view>
+
+        <!-- 方程拆解展示 -->
+        <view class="equation-box">
+          <text class="equation-text amount-font tabular-nums">结余 = 收入 − 支出</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 7. 分类占比环形图 (Category Proportion Donut Chart / AnalyticsPie) -->
+    <view class="pie-section fade-in" wx:if="{{type !== 'balance' && hasPieData}}">
       <view class="section-title-row">
         <text class="section-title">{{type === 'expense' ? '支出分类占比' : (type === 'income' ? '收入分类占比' : '分类支出占比')}}</text>
         <text class="section-subtitle">轻触分类查看占比</text>
@@ -177,7 +180,7 @@
     </view>
 
     <!-- 8. 分类排行榜 (Category Ranking Breakdown) -->
-    <view class="ranking-section fade-in">
+    <view class="ranking-section fade-in" wx:if="{{type !== 'balance'}}">
       <view class="section-title-row">
         <text class="section-title">{{type === 'expense' ? '支出分类占比排行榜' : (type === 'income' ? '收入分类占比排行榜' : '分类支出明细与排行榜')}}</text>
         <text class="section-subtitle" wx:if="{{categoriesList.length > 0}}">共 {{categoriesList.length}} 个分类</text>

@@ -4,7 +4,7 @@
 
 .category-container {
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
   padding: 20rpx 24rpx;
 }
 
@@ -67,7 +67,7 @@
 .loading-spinner {
   width: 56rpx;
   height: 56rpx;
-  border: 4rpx solid rgba(248, 201, 28, 0.2);
+  border: 4rpx solid var(--bee-primary-soft-20);
   border-top-color: var(--honey-gold);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -412,11 +412,18 @@
 .btn-confirm {
   flex: 1;
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 600;
   height: 84rpx;
   line-height: 84rpx;
   border-radius: 42rpx;
-  box-shadow: 0 8rpx 20rpx rgba(248, 201, 28, 0.35);
+  box-shadow: 0 8rpx 20rpx var(--bee-primary-soft-35);
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .category-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

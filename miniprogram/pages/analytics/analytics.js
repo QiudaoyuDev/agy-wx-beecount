@@ -1,6 +1,5 @@
 /**
  * 悦记 - 洞察分析 (pages/analytics/analytics.js)
- * 1:1 对齐 Flutter BeeCount AnalyticsPage (tabInsights)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -178,7 +177,7 @@ Page({
   },
 
   /**
-   * 选中分类占比切片 (对标 BeeAnalyticsProportion onSelected)
+   * 选中分类占比切片
    */
   onSelectPieSlice(e) {
     const index = Number(e.currentTarget.dataset.index);
@@ -264,7 +263,7 @@ Page({
 
       const balanceNet = incomeSum - expenseSum;
       const isNegativeBalance = balanceNet < 0;
-      const balanceSign = isNegativeBalance ? "-" : "";
+      const balanceSign = type === "balance" && isNegativeBalance ? "-" : "";
 
       let totalNum = 0;
       let totalCount = 0;
@@ -307,7 +306,11 @@ Page({
         averageAmount = totalCount > 0 ? (totalNum / totalCount).toFixed(2) : "0.00";
       }
 
-      // 结余构成与储蓄率
+      if (type === "balance" && isNegativeBalance && Number(averageAmount) !== 0) {
+        averageAmount = `-${averageAmount}`;
+      }
+
+      // 结余构成
       const incomeTotal = incomeSum.toFixed(2);
       const expenseTotal = expenseSum.toFixed(2);
       const balanceTotal = (isNegativeBalance ? "-" : "") + Math.abs(balanceNet).toFixed(2);
@@ -336,12 +339,12 @@ Page({
             rate: Math.min(100, Math.max(3, Math.round(percentVal))),
             percent: `${percentVal.toFixed(1)}%`,
             iconPath: meta.iconPath || `/icons/category/${meta.icon || 'category-other'}.svg`,
-            color: meta.color || "#FACB16",
+            color: meta.color || this.data.appearance.primaryColor,
           };
         });
       }
 
-      // 分类占比环形图 (Category Proportion Donut Chart) 数据构建 - 对标 BeeCount BeeAnalyticsProportion
+      // 分类占比环形图 (Category Proportion Donut Chart) 数据构建
       let pieCategories = [];
       let pieGradientStyle = "";
       let selectedPieItem = null;
@@ -350,7 +353,7 @@ Page({
 
       if (categoriesList.length > 0 && targetTotal > 0) {
         hasPieData = true;
-        // 按金额降序排列，取前 4 项，其余汇总为 "其他" (对标 BeeCount)
+        // 按金额降序排列，取前 4 项，其余汇总为 "其他"
         const topCategories = categoriesList.slice(0, 4);
         let topSum = 0;
         topCategories.forEach((cat) => {
@@ -434,7 +437,7 @@ Page({
           const heightPercent = maxTrend > 0 ? Math.max(10, Math.round((val / maxTrend) * 100)) : 10;
           return {
             label: m.label,
-            amount: val.toFixed(0),
+            amount: (isNegative ? "-" : "") + val.toFixed(0),
             height: heightPercent,
             isNegative,
             isActive: m.key === activeKey,

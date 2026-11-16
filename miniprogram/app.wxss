@@ -1,22 +1,22 @@
 /**
  * 悦记 - 全局样式规范 (app.wxss)
- * 完全对齐 BeeCount 4.0 (BeeUiTokens & tokens.dart)
  */
 
 page {
   /* =======================================================
-     1. BeeCount 4.0 核心设计令牌 (Design Tokens)
+     1. 核心设计令牌 (Design Tokens)
      ======================================================= */
   /* 色彩体系 (Palette) */
-  --bee-primary: #FACB16;
+  --bee-primary: #F8C91C;
+  --bee-on-primary: #111827;
   --bee-canvas: #F5F6F7;
   --bee-surface: #FFFFFF;
   --bee-soft: #F3F4F5;
   --bee-divider: #ECEEEF;
   --bee-text-primary: #111827;
   --bee-text-secondary: #6B7280;
-  --bee-expense: #EF4444;
-  --bee-income: #22C55E;
+  --bee-expense: #22C55E;
+  --bee-income: #EF4444;
   --bee-transfer: #3B82F6;
 
   /* 尺寸与圆角规范 (Dimensions & Radii - 750rpx 设计稿标准) */
@@ -44,7 +44,7 @@ page {
   --surface-alt: var(--bee-soft);
 
   --honey-gold: var(--bee-primary);
-  --honey-gold-light: rgba(250, 203, 22, 0.12);
+  --honey-gold-light: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   --honey-gold-hover: #EAB308;
   --energy-orange: #EA580C;
   --paper-ivory: #FEFCE8;
@@ -55,9 +55,9 @@ page {
   --text-white: #FFFFFF;
 
   --expense-red: var(--bee-expense);
-  --expense-light: rgba(239, 68, 68, 0.1);
+  --expense-light: var(--bee-expense-light, rgba(67, 160, 71, 0.1));
   --income-green: var(--bee-income);
-  --income-light: rgba(34, 197, 94, 0.1);
+  --income-light: var(--bee-income-light, rgba(229, 57, 53, 0.1));
   --transfer-blue: var(--bee-transfer);
   --transfer-light: rgba(59, 130, 246, 0.1);
 
@@ -84,6 +84,18 @@ page {
   line-height: 1.5;
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 别名在外观根节点重新解析，跟随该节点覆盖的动态令牌。 */
+.appearance-root {
+  --surface: var(--bee-surface);
+  --background: var(--bee-canvas);
+  --honey-gold: var(--bee-primary);
+  --honey-gold-light: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  --expense-red: var(--bee-expense);
+  --expense-light: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
+  --income-green: var(--bee-income);
+  --income-light: var(--bee-income-light, rgba(239, 68, 68, 0.1));
 }
 
 view, text, image, input, textarea {
@@ -158,7 +170,7 @@ view, text, image, input, textarea {
 }
 
 /* =======================================================
-   6. 卡片体系 (BeeCount 4.0: 44rpx 圆角, 0 外边框, 柔和微阴影)
+   6. 卡片体系
    ======================================================= */
 .bee-card {
   background: var(--bee-surface);
@@ -170,6 +182,12 @@ view, text, image, input, textarea {
   overflow: hidden;
   transition: transform var(--bee-transition-fast), box-shadow var(--bee-transition-fast);
   will-change: transform, box-shadow;
+}
+
+.appearance-skinned .bee-card,
+.appearance-skinned .bee-card-flat {
+  -webkit-backdrop-filter: var(--bee-card-blur);
+  backdrop-filter: var(--bee-card-blur);
 }
 
 .bee-card-hover {
@@ -188,7 +206,7 @@ view, text, image, input, textarea {
 
 /* 品牌强调卡片 (黄金卡片) */
 .bee-card-gold {
-  background: rgba(250, 203, 22, 0.12);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   border: 2rpx solid var(--bee-primary);
   border-radius: var(--bee-radius-card);
   padding: 32rpx;
@@ -256,7 +274,7 @@ button::after {
 .btn-solid,
 .btn-primary {
   background-color: var(--bee-primary);
-  color: var(--bee-text-primary);
+  color: var(--bee-on-primary, #111827);
   font-weight: 600;
   border: none;
 }
@@ -264,7 +282,7 @@ button::after {
 .btn-primary:active,
 .btn-solid:active,
 .btn-primary.btn-active {
-  background-color: #EAB308;
+  background-color: var(--bee-primary);
   transform: scale(0.98);
   opacity: 0.94;
 }
@@ -401,12 +419,12 @@ button::after {
 }
 
 .bee-tag-expense {
-  background-color: rgba(239, 68, 68, 0.1);
+  background-color: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
   color: var(--bee-expense);
 }
 
 .bee-tag-income {
-  background-color: rgba(34, 197, 94, 0.1);
+  background-color: var(--bee-income-light, rgba(239, 68, 68, 0.1));
   color: var(--bee-income);
 }
 
@@ -416,8 +434,8 @@ button::after {
 }
 
 .bee-tag-gold {
-  background-color: rgba(250, 203, 22, 0.18);
-  color: #B45309;
+  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  color: var(--bee-text-primary);
 }
 
 /* =======================================================
@@ -540,4 +558,26 @@ button::after {
   font-size: 28rpx;
   color: var(--bee-text-secondary);
   line-height: 1.4;
+}
+
+/* =======================================================
+   15. 全局隐藏滚动条 (Hide scrollbar across all platforms)
+   ======================================================= */
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+
+scroll-view {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+scroll-view::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
 }

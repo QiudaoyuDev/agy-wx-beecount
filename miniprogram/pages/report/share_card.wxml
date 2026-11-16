@@ -1,6 +1,9 @@
 <!-- miniprogram/pages/report/share_card.wxml -->
-<view class="share-card-page">
-  <!-- 顶部控制条：月份选择与隐私保护 -->
+<view class="share-card-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+  <!-- 顶部控制条：月份选择 -->
   <view class="top-controls-bar">
     <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
       <view class="month-pill" hover-class="pill-hover">
@@ -9,14 +12,12 @@
       </view>
     </picker>
 
-    <view class="privacy-toggle-btn {{hideAmount ? 'privacy-active' : ''}}" bindtap="togglePrivacy" hover-class="pill-hover">
-      <text class="privacy-icon">{{hideAmount ? '🙈' : '👁️'}}</text>
-      <text class="privacy-text">{{hideAmount ? '显示金额' : '隐藏隐私'}}</text>
-    </view>
   </view>
 
   <!-- 海报卡片滚动预览区域 -->
-  <scroll-view scroll-y class="poster-scroll-wrapper" enable-passive>
+  <view wx:if="{{loading}}">正在加载月度报告...</view>
+  <view wx:elif="{{reportError}}" bindtap="loadMonthReportData">月度报告加载失败，点击重试</view>
+  <scroll-view wx:else scroll-y class="poster-scroll-wrapper" enable-passive>
     <view class="poster-card">
       <!-- 海报头部：品牌与账本属性 -->
       <view class="poster-header">
@@ -53,13 +54,13 @@
       <view class="poster-metric-pair">
         <view class="metric-col">
           <text class="metric-label">总收入</text>
-          <text class="metric-amount font-tabular">{{hideAmount ? '****' : '¥ ' + monthIncomeFormatted}}</text>
+          <text class="metric-amount poster-income font-tabular">{{hideAmount ? '****' : '¥ ' + monthIncomeFormatted}}</text>
         </view>
         <view class="metric-divider"></view>
         <view class="metric-col">
           <text class="metric-label">月度结余</text>
           <view class="metric-balance-row font-tabular">
-            <text class="metric-amount">{{hideAmount ? '****' : (balanceNum >= 0 ? '+' : '') + '¥ ' + balanceFormatted}}</text>
+            <text class="metric-amount">{{hideAmount ? '****' : (balanceNum >= 0 ? '+' : '-') + '¥ ' + balanceFormatted}}</text>
           </view>
           <text class="metric-rate font-tabular" wx:if="{{!hideAmount}}">储蓄率 {{savingsRate}}</text>
         </view>
@@ -79,7 +80,7 @@
         <view class="fact-dot">·</view>
         <view class="fact-item">
           <text class="fact-label">日均支出</text>
-          <text class="fact-value font-tabular">¥{{dailyAverageFormatted}}</text>
+          <text class="fact-value font-tabular">{{hideAmount ? '****' : '¥' + dailyAverageFormatted}}</text>
         </view>
       </view>
 
@@ -98,7 +99,7 @@
                 <text class="ranking-name">{{item.name}}</text>
               </view>
               <view class="ranking-right font-tabular">
-                <text class="ranking-amount">¥{{item.amountFormatted}}</text>
+                <text class="ranking-amount">{{hideAmount ? '****' : '¥' + item.amountFormatted}}</text>
                 <text class="ranking-percent">{{item.percent}}%</text>
               </view>
             </view>
@@ -121,7 +122,7 @@
             <text class="max-name">{{largestExpense.categoryName}}</text>
             <text class="max-note" wx:if="{{largestExpense.note}}">· {{largestExpense.note}}</text>
           </view>
-          <text class="max-amount font-tabular">-¥{{largestExpense.amountFormatted}}</text>
+          <text class="max-amount font-tabular">{{hideAmount ? '****' : '-¥' + largestExpense.amountFormatted}}</text>
         </view>
       </view>
 
@@ -132,7 +133,6 @@
           <view class="footer-left">
             <text class="slogan-title">悦记 · 每一笔都清晰</text>
             <text class="slogan-desc">简单温暖的个人与共享记账</text>
-            <text class="repo-link">github.com/TNT-Likely/BeeCount</text>
           </view>
           <view class="footer-right">
             <view class="footer-badge">
@@ -152,16 +152,33 @@
 
   <!-- 底部固定操作栏 -->
   <view class="bottom-action-bar">
-    <view class="action-btn-copy" bindtap="copyTextSummary" hover-class="btn-hover">
-      <text class="btn-text">复制文本</text>
-    </view>
-
-    <view class="action-btn-save" bindtap="generateAndSavePoster" hover-class="btn-hover">
-      <text class="btn-text">保存海报</text>
-    </view>
-
-    <button class="action-btn-share" open-type="share" hover-class="btn-hover">
-      <text class="btn-text">分享好友</text>
+    <button class="generate-btn" bindtap="generatePoster" disabled="{{loading || reportError || generatingPoster}}" hover-class="btn-hover">
+      <text class="btn-icon">✨</text>
+      <text class="btn-text">生成分享海报</text>
     </button>
+  </view>
+
+  <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
+    <view class="poster-modal-dialog" catchtap="preventDpt">
+      <view class="modal-header">
+        <text class="modal-title">{{displayYearMonth}}月度报告海报</text>
+        <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover"><text class="close-icon">✕</text></view>
+      </view>
+      <scroll-view scroll-y class="modal-preview-body">
+        <view class="poster-img-container">
+          <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="widthFix" show-menu-by-longpress></image>
+        </view>
+      </scroll-view>
+      <view class="modal-footer">
+        <view class="privacy-action-btn" bindtap="togglePrivacy" hover-class="btn-hover">
+          <text class="privacy-icon">{{hideAmount ? '🙈' : '👁️'}}</text>
+          <text class="privacy-text">{{hideAmount ? '显示金额明细' : '隐藏敏感金额'}}</text>
+        </view>
+        <view class="modal-btn-row">
+          <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover"><text class="btn-icon">📥</text><text>保存到相册</text></button>
+          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" open-type="share" hover-class="btn-hover"><text class="btn-icon">✨</text><text>分享给好友</text></button>
+        </view>
+      </view>
+    </view>
   </view>
 </view>

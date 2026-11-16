@@ -1,7 +1,7 @@
 /* miniprogram/pages/report/share_card.wxss */
 
 /* =======================================================
-   设计规范：对标 BeeCount BeePaper 纸质与克制出版物风格
+   设计规范：纸质与克制出版物风格
    主色调：墨黑 #292D31、暖灰 #8C8D88、柔纸 #FFFEFA、线条 #E8E7DD、点缀 #FACB16
    ======================================================= */
 
@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: #F4F5F7;
+  background-color: var(--bee-canvas, #F5F6F7);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -52,20 +52,12 @@
   color: #8C8D88;
 }
 
-.privacy-toggle-btn {
+.privacy-action-btn {
   display: flex;
   align-items: center;
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
-  padding: 10rpx 22rpx;
-  border-radius: 999rpx;
-  gap: 8rpx;
-  transition: all 0.2s ease;
-}
-
-.privacy-active {
-  background: #FFF9E6;
-  border-color: #FACB16;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 8rpx 0;
 }
 
 .privacy-icon {
@@ -75,8 +67,7 @@
 
 .privacy-text {
   font-size: 24rpx;
-  font-weight: 600;
-  color: #292D31;
+  color: #8C8D88;
 }
 
 /* 2. 海报卡片滚动预览容器 */
@@ -202,14 +193,14 @@
 .hero-currency {
   font-size: 40rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-expense);
   margin-right: 8rpx;
 }
 
 .hero-val {
   font-size: 68rpx;
   font-weight: 800;
-  color: #292D31;
+  color: var(--bee-expense);
   line-height: 1.1;
   letter-spacing: -1.5rpx;
 }
@@ -242,6 +233,8 @@
   color: #292D31;
   line-height: 1.2;
 }
+
+.poster-income { color: var(--bee-income); }
 
 .metric-balance-row {
   display: flex;
@@ -381,7 +374,7 @@
 
 .ranking-bar-fill {
   height: 100%;
-  background: #FACB16;
+  background: var(--bee-primary);
   border-radius: 999rpx;
   transition: width 0.3s ease;
 }
@@ -451,7 +444,7 @@
 .max-amount {
   font-size: 26rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-expense);
 }
 
 /* 海报底栏 */
@@ -482,12 +475,6 @@
   color: #8C8D88;
   margin-top: 4rpx;
   line-height: 1.4;
-}
-
-.repo-link {
-  font-size: 16rpx;
-  color: #B5B5AC;
-  margin-top: 4rpx;
 }
 
 .footer-right {
@@ -573,14 +560,14 @@
 
 .action-btn-save {
   flex: 1.4;
-  background: #FACB16;
-  box-shadow: 0 4rpx 16rpx rgba(250, 203, 22, 0.35);
+  background: var(--bee-primary);
+  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35);
 }
 
 .action-btn-save .btn-text {
   font-size: 28rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-on-primary, #111827);
 }
 
 .action-btn-share {
@@ -599,3 +586,128 @@
   font-variant-numeric: tabular-nums;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+.poster-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+
+.poster-modal-dialog {
+  width: 100%;
+  max-width: 660rpx;
+  max-height: 88vh;
+  background: #FFFFFF;
+  border-radius: 36rpx;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx 28rpx 16rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.modal-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #292D31;
+}
+
+.modal-close-btn {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: #F7F7F2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-icon {
+  font-size: 26rpx;
+  color: #8C8D88;
+  line-height: 1;
+}
+
+.modal-preview-body {
+  flex: 1;
+  max-height: 58vh;
+  background: #F7F8FA;
+  padding: 20rpx;
+  box-sizing: border-box;
+}
+
+.poster-img-container {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 20rpx;
+}
+
+.poster-preview-image {
+  width: 100%;
+  border-radius: 16rpx;
+  box-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.08);
+}
+
+.modal-footer {
+  padding: 20rpx 28rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  background: #FFFFFF;
+  border-top: 1rpx solid #F0F2F5;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.modal-btn-row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.modal-btn::after {
+  border: none;
+}
+
+.save-btn {
+  background: #F7F7F2;
+  color: #292D31;
+  border: 1rpx solid #E8E7DD;
+}
+
+.share-btn {
+  background: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
+  box-shadow: 0 4rpx 14rpx var(--bee-primary-soft-30);
+}
+
+
+.generate-btn { width: 100%; height: 92rpx; background: var(--bee-primary); border-radius: 24rpx; display: flex; align-items: center; justify-content: center; gap: 12rpx; box-shadow: 0 6rpx 18rpx var(--bee-primary-soft-35); margin: 0; padding: 0; border: none; }
+.generate-btn::after { border: none; }
+.generate-btn .btn-text { font-size: 30rpx; font-weight: 700; color: var(--bee-on-primary, #111827); line-height: 1; }
+.btn-icon { font-size: 32rpx; line-height: 1; }

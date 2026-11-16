@@ -1,0 +1,9 @@
+{
+  "backgroundColor": "#F7F8FA",
+  "usingComponents": {
+    "appearance": "/components/appearance/appearance"
+  },
+  "navigationBarBackgroundColor": "#F7F8FA",
+  "navigationBarTitleText": "皮肤",
+  "navigationBarTextStyle": "black"
+}

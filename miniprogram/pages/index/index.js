@@ -1,12 +1,13 @@
 /**
  * 悦记 - 明细首页 (pages/index/index.js)
- * 1:1 对齐 Flutter BeeCount 首页交互、色彩与视觉规范
  * 支持单条流水直接跳转详情页 + 右滑/左滑快捷删除
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
 const { getCategoryMeta } = require("../../utils/icons");
+const { readMigratedStorage } = require("../../utils/storage-migration");
+const appearance = require("../../utils/appearance");
 
 Page({
   data: {
@@ -54,9 +55,11 @@ Page({
   onLoad() {
     this.initLayoutMetrics();
     this.initCurrentDate();
+    this.applyTheme();
+    this.initThemeListener();
 
     // 读取本地金额隐私设置
-    const savedHideAmounts = wx.getStorageSync("beecount_hide_amounts") || false;
+    const savedHideAmounts = readMigratedStorage("hideAmounts") || false;
     this.setData({ hideAmounts: !!savedHideAmounts });
 
     // 等待登录与小家账本初始化完毕
@@ -70,6 +73,8 @@ Page({
   },
 
   onShow() {
+    this.applyTheme();
+    this.setData({ hideAmounts: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }
@@ -79,6 +84,64 @@ Page({
         this.setData({ currentLedger: app.globalData.currentLedger });
       }
       this.loadDashboardData(false);
+    }
+  },
+
+  onUnload() {
+    if (typeof wx !== 'undefined' && wx.offThemeChange && this._themeChangeListener) {
+      wx.offThemeChange(this._themeChangeListener);
+      this._themeChangeListener = null;
+    }
+  },
+
+  /**
+   * 应用主题并动态同步窗口背景色与滚动回弹区域色彩
+   */
+  applyTheme(themeValue) {
+    const currentAppearance = themeValue || (this.data && this.data.appearance) || (appearance && appearance.getResolvedAppearance ? appearance.getResolvedAppearance() : null);
+    if (!currentAppearance) return;
+
+    if (appearance && appearance.applyThemeBackgrounds) {
+      appearance.applyThemeBackgrounds(currentAppearance, undefined, true);
+    } else {
+      const primaryColor = currentAppearance.primaryColor || '#F8C91C';
+      let isDark = false;
+      try {
+        const sys = wx.getSystemInfoSync ? wx.getSystemInfoSync() : (wx.getAppBaseInfo ? wx.getAppBaseInfo() : null);
+        if (sys && sys.theme === 'dark') isDark = true;
+      } catch (_) {}
+
+      const backgroundColor = isDark ? '#1D1D1D' : '#F7F8FA';
+      const backgroundColorTop = primaryColor;
+      const backgroundColorBottom = isDark ? '#1D1D1D' : '#F5F6F7';
+
+      if (wx.setBackgroundColor) {
+        wx.setBackgroundColor({
+          backgroundColor,
+          backgroundColorTop,
+          backgroundColorBottom,
+          fail() {}
+        });
+      }
+      const white = currentAppearance.onPrimary ? currentAppearance.onPrimary.toUpperCase() === '#FFFFFF' : false;
+      if (wx.setBackgroundTextStyle) {
+        wx.setBackgroundTextStyle({
+          textStyle: white ? 'light' : 'dark',
+          fail() {}
+        });
+      }
+    }
+  },
+
+  /**
+   * 监听系统深浅色主题切换
+   */
+  initThemeListener() {
+    if (typeof wx !== 'undefined' && wx.onThemeChange && !this._themeChangeListener) {
+      this._themeChangeListener = () => {
+        this.applyTheme();
+      };
+      wx.onThemeChange(this._themeChangeListener);
     }
   },
 
@@ -372,7 +435,7 @@ Page({
   toggleHideAmounts() {
     const nextVal = !this.data.hideAmounts;
     this.setData({ hideAmounts: nextVal });
-    wx.setStorageSync("beecount_hide_amounts", nextVal);
+    wx.setStorageSync("yueji_hide_amounts", nextVal);
     wx.vibrateShort && wx.vibrateShort({ type: "light" });
     wx.showToast({
       title: nextVal ? "已隐藏金额" : "已显示金额",
@@ -381,7 +444,7 @@ Page({
   },
 
   /**
-   * 顶部右上角更多操作菜单（对标 BeeCount home_header.dart）
+   * 顶部右上角更多操作菜单
    */
   openHomeMoreMenu() {
     const isHidden = this.data.hideAmounts;

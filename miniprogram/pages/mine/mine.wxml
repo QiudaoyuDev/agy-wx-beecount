@@ -1,5 +1,8 @@
 <!-- 悦记 - 我的/个人中心 (pages/mine/mine.wxml) -->
-<view class="mine-page safe-bottom">
+<view class="mine-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <scroll-view class="mine-scroll" scroll-y enable-passive>
 
@@ -7,11 +10,6 @@
     <view class="profile-card-wrapper fade-in">
       <view class="profile-card bee-card">
         
-        <!-- 动态时段问候语 -->
-        <view class="greeting-banner">
-          <text class="greeting-text">{{greeting.text}} {{greeting.icon}}</text>
-        </view>
-
         <!-- 头像与基本信息 -->
         <view class="user-row">
           <button
@@ -23,11 +21,14 @@
           >
             <image class="user-avatar" src="{{user.avatarUrl || '/images/logo_216.png'}}" mode="aspectFill"></image>
             <view class="avatar-edit-badge">
-              <image class="avatar-edit-icon" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+              <view class="avatar-edit-icon"></view>
             </view>
           </button>
           
           <view class="user-info-col">
+            <view class="greeting-banner">
+              <text class="greeting-text">{{greeting.text}} {{greeting.icon}}</text>
+            </view>
             <!-- 昵称与编辑按钮 -->
             <view class="nickname-row" hover-class="touch-active" bindtap="openEditNickModal">
               <text class="user-nickname">{{user.nickName || '小家成员'}}</text>
@@ -140,7 +141,18 @@
         <text>视图与实用工具</text>
       </view>
       <view class="menu-card bee-card">
-        
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/personalize">
+          <view class="menu-icon-box icon-search">
+            <image class="menu-svg-icon" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">个性化设置</text>
+            <text class="menu-subtitle">主题色、皮肤与收支颜色</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+        <view class="menu-divider"></view>
+
         <!-- 账单搜索 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/record/search">
           <view class="menu-icon-box icon-search">

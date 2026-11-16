@@ -1,6 +1,6 @@
 /**
  * 悦记 - 明细首页样式 (pages/index/index.wxss)
- * 完全对齐 BeeCount 4.0 (BeeUiTokens: 44rpx card radius, 34rpx page inset, 26rpx control radius)
+ * 样式尺寸 ( 44rpx card radius, 34rpx page inset, 26rpx control radius)
  * 零外边框纯色卡片、48px(96rpx)缩进分割线、等宽数字排版
  */
 
@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--bee-canvas);
+  background-color: var(--bee-canvas, #F5F6F7);
   position: relative;
 }
 
@@ -47,7 +47,7 @@
 .app-title {
   font-size: 34rpx;
   font-weight: 700;
-  color: var(--bee-text-primary);
+  color: var(--bee-on-primary, #111827);
   margin-right: 16rpx;
   flex-shrink: 0;
   letter-spacing: -0.5rpx;
@@ -69,11 +69,21 @@
 .ledger-name {
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--bee-text-primary);
+  color: var(--bee-on-primary, #111827);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1;
+}
+
+.primary-mask {
+  background-color: var(--bee-on-primary, #111827);
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
 }
 
 .capsule-arrow-icon {
@@ -109,11 +119,27 @@
 }
 
 /* =======================================================
-   2. BeeSummaryCard (1:1 对齐 BeeCount 4.0 首页总览卡片)
+   2. BeeSummaryCard
    ======================================================= */
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
 
 .main-content {
   flex: 1;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.main-content::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
 }
 
 .summary-card-wrapper {
@@ -282,7 +308,7 @@
 }
 
 .income-color {
-  color: #16A34A;
+  color: var(--bee-income);
 }
 
 .surplus-color {
@@ -345,7 +371,7 @@
 
 .budget-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #FDE047, #FACB16);
+  background: var(--bee-primary);
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
 }
@@ -373,7 +399,7 @@
 .loading-spinner {
   width: 50rpx;
   height: 50rpx;
-  border: 4rpx solid rgba(250, 203, 22, 0.2);
+  border: 4rpx solid var(--bee-primary-soft-20);
   border-top-color: var(--bee-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -402,7 +428,7 @@
   width: 140rpx;
   height: 140rpx;
   border-radius: 50%;
-  background: rgba(250, 203, 22, 0.12);
+  background: var(--bee-primary-soft-12);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -432,7 +458,7 @@
   height: 80rpx;
   padding: 0 44rpx;
   border-radius: var(--bee-radius-button);
-  box-shadow: 0 4rpx 16rpx rgba(250, 203, 22, 0.35);
+  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -449,7 +475,7 @@
 .empty-action-btn .btn-text {
   font-size: 28rpx;
   font-weight: 700;
-  color: var(--bee-text-primary);
+  color: var(--bee-on-primary, #111827);
   line-height: 1;
 }
 
@@ -491,7 +517,7 @@
   font-size: 20rpx;
   height: 32rpx;
   padding: 0 12rpx;
-  background-color: rgba(250, 203, 22, 0.22);
+  background-color: var(--bee-primary-soft-22);
   color: #8C6B00;
   border-radius: var(--radius-xs);
   font-weight: 600;
@@ -519,7 +545,7 @@
 }
 
 .day-summary-inc {
-  color: #16A34A;
+  color: var(--bee-income);
 }
 
 .day-summary-label {
@@ -719,11 +745,11 @@
 }
 
 .amount-expense {
-  color: #EF4444;
+  color: var(--bee-expense);
 }
 
 .amount-income {
-  color: #16A34A;
+  color: var(--bee-income);
 }
 
 .amount-transfer {
@@ -769,7 +795,7 @@
 .bee-modal-card {
   width: 100%;
   max-width: 620rpx;
-  background: var(--bee-surface);
+  background: #FFFFFF;
   border-radius: var(--bee-radius-sheet);
   padding: 48rpx 36rpx 36rpx;
   box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.16);
@@ -942,7 +968,7 @@
 }
 
 .modal-btn-danger {
-  background-color: var(--bee-expense);
+  background-color: #EF4444;
   color: #FFFFFF;
 }
 
@@ -952,4 +978,17 @@
 
 .btn-danger-hover {
   opacity: 0.85;
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .bee-summary-card,
+.appearance-skinned .records-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
+/* 明细行不重复叠加卡片材质，避免遮住场景。 */
+.appearance-skinned .record-row {
+  background-color: transparent;
 }

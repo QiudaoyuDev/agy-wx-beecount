@@ -1,6 +1,9 @@
 <!-- miniprogram/pages/record/editor.wxml -->
-<view class="editor-page safe-bottom">
-  <!-- 顶部主色卡片：分类切换与金额大字展示 (BeeCount 规范) -->
+<view class="editor-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+  <!-- 顶部主色卡片：分类切换与金额大字展示 -->
   <view class="header-card">
     <!-- 类型切换分段器：支出 / 收入 / 转账 -->
     <view class="segment-wrap">

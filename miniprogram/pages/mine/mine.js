@@ -1,6 +1,5 @@
 /**
  * 悦记 - 我的/个人中心 (pages/mine/mine.js)
- * 1:1 对齐 Flutter BeeCount MinePage 视觉与功能架构
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -195,7 +194,6 @@ Page({
 
   /**
    * 处理头像更新：立即乐观更新 UI、本地持久化存储并异步同步至云端
-   * 对标 BeeCount mine_profile.dart 实现
    */
   async handleAvatarUpdate(avatarUrl) {
     if (!avatarUrl) return;
@@ -221,7 +219,7 @@ Page({
     }
     wx.showToast({ title: "头像已更新", icon: "success" });
 
-    // 3. 异步尝试同步至云端 (对齐 BeeCount _syncAvatarToCloud, 失败不阻塞本地头像使用)
+    // 3. 异步尝试同步至云端
     if (wx.cloud && typeof wx.cloud.uploadFile === "function") {
       try {
         const ext = avatarUrl.split(".").pop() || "jpg";
@@ -255,7 +253,7 @@ Page({
           }
         }
       } catch (cloudErr) {
-        // 对齐 BeeCount: 失败仅记日志，不阻塞用户使用本地已选头像
+        // 失败仅记日志，不阻塞用户使用本地已选头像
         console.warn("[Mine] Sync avatar to cloud failed (non-blocking):", cloudErr);
       }
     }
@@ -356,7 +354,11 @@ Page({
     const url = e.currentTarget.dataset.url;
     if (!url) return;
     wx.vibrateShort && wx.vibrateShort({ type: "light" });
-    wx.navigateTo({ url });
+    if (url === "/pages/account/account") {
+      wx.switchTab({ url });
+    } else {
+      wx.navigateTo({ url });
+    }
   },
 
   /**

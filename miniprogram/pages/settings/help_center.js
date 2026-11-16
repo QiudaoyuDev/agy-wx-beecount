@@ -1,6 +1,5 @@
 /**
  * 悦记 - 帮助中心与指南 (help_center.js)
- * 1:1 对标 BeeCount HelpCenterPage
  */
 const app = getApp();
 

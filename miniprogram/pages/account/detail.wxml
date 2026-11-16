@@ -1,5 +1,8 @@
 <!-- pages/account/detail.wxml -->
-<view class="account-detail-container safe-bottom">
+<view class="account-detail-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 加载状态 -->
   <view wx:if="{{loading}}" class="loading-state">
@@ -93,7 +96,7 @@
                     <text class="item-category">{{item.categoryName || '日常支出'}}</text>
                     <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
                   </view>
-                  <view class="item-amount amount-font tabular-nums" style="color: {{item.typeColor}};">
+                  <view class="item-amount amount-font tabular-nums" style="color: {{item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6'}};">
                     <text>{{item.type === 'expense' ? '-' : item.type === 'income' ? '+' : ''}}¥{{item.amountFormatted}}</text>
                   </view>
                   <text class="item-arrow">›</text>

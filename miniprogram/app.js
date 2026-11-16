@@ -2,6 +2,44 @@
  * 悦记 - 主应用入口 (app.js)
  */
 const { callCloud } = require("./utils/cloud");
+const appearance = require("./utils/appearance");
+
+// 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
+function applyPageAppearance(page, value) {
+  page.setData({ appearance: value });
+  const color = value.primaryColor;
+  const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
+  const white = value.onPrimary ? value.onPrimary.toUpperCase() === '#FFFFFF' : (r * 299 + g * 587 + b * 114) / 1000 < 150;
+  if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: white ? '#ffffff' : '#000000', backgroundColor: color, fail() {} });
+  if (typeof page.applyTheme === 'function') {
+    page.applyTheme(value);
+  } else if (appearance.applyThemeBackgrounds) {
+    const isCustom = page.route === 'pages/index/index';
+    appearance.applyThemeBackgrounds(value, undefined, isCustom);
+  }
+}
+const registerPage = Page;
+Page = function (options) {
+  const originalShow = options.onShow;
+  const originalHide = options.onHide;
+  const originalUnload = options.onUnload;
+  options.data = { ...(options.data || {}), appearance: appearance.getResolvedAppearance(), appearanceVisible: false };
+  options.onShow = function (...args) {
+    if (this._appearanceUnsubscribe) this._appearanceUnsubscribe();
+    this.setData({ appearanceVisible: true });
+    applyPageAppearance(this, appearance.getResolvedAppearance());
+    this._appearanceUnsubscribe = appearance.subscribe(value => applyPageAppearance(this, value));
+    if (originalShow) return originalShow.apply(this, args);
+  };
+  function detach(page) {
+    if (page._appearanceUnsubscribe) page._appearanceUnsubscribe();
+    page._appearanceUnsubscribe = null;
+    page.setData({ appearanceVisible: false });
+  }
+  options.onHide = function (...args) { detach(this); if (originalHide) return originalHide.apply(this, args); };
+  options.onUnload = function (...args) { detach(this); if (originalUnload) return originalUnload.apply(this, args); };
+  return registerPage(options);
+};
 
 App({
   globalData: {
@@ -33,8 +71,23 @@ App({
     // 2. 初始化屏幕尺寸与安全区域适配
     this.initSystemInfo();
 
-    // 3. 自动触发登录与小家账本同步
+    // 3. 网络恢复后重新验证身份，或补传已验证账号的待同步偏好。
+    if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(({ isConnected }) => {
+      if (!isConnected) return;
+      if (this.globalData.isLoggedIn) appearance.refreshAppearance();
+      else if (this._loginPromise) this._retryLoginAfterPending = true;
+      else this.autoLogin();
+    });
+    if (wx.onThemeChange) wx.onThemeChange(() => {
+      appearance.refreshAppearance();
+    });
     this.autoLogin();
+  },
+
+  onShow() {
+    appearance.refreshAppearance();
+    // 每次进入前台最多启动一次重试；进行中的请求由 autoLogin 去重。
+    if (!this.globalData.isLoggedIn && this._loginFallback && !this._loginPromise) this.autoLogin();
   },
 
   /**
@@ -98,7 +151,19 @@ App({
   /**
    * 自动登录逻辑
    */
-  async autoLogin() {
+  autoLogin() {
+    if (this._loginPromise) return this._loginPromise;
+    this._loginPromise = this.performAutoLogin().finally(() => {
+      this._loginPromise = null;
+      if (this._retryLoginAfterPending) {
+        this._retryLoginAfterPending = false;
+        if (!this.globalData.isLoggedIn) this.autoLogin();
+      }
+    });
+    return this._loginPromise;
+  },
+
+  async performAutoLogin() {
     try {
       const data = await callCloud("auth/login", {}, { showError: false });
       console.log("[悦记] autoLogin success:", data);
@@ -108,6 +173,10 @@ App({
       this.globalData.currentLedger = data.currentLedger || null;
       this.globalData.stats = data.stats || null;
       this.globalData.isLoggedIn = true;
+      this._loginFallback = null;
+      appearance.bindUser(this.globalData.openid, data.user && data.user.appearance);
+      // 登录快照可能在响应返回前已过期；绑定后异步重新读取，不阻塞登录。
+      appearance.refreshAppearance();
 
       // 触发所有已注册的回调
       while (this.loginReadyCallbacks.length > 0) {
@@ -129,6 +198,7 @@ App({
         currentLedger: { name: "日常账本", _id: "" },
         stats: { recordCount: 0, ledgerCount: 1 },
       };
+      this._loginFallback = fallbackData;
       while (this.loginReadyCallbacks.length > 0) {
         const cb = this.loginReadyCallbacks.shift();
         try {
@@ -152,6 +222,8 @@ App({
         currentLedger: this.globalData.currentLedger,
         stats: this.globalData.stats,
       });
+    } else if (this._loginFallback) {
+      callback(this._loginFallback);
     } else {
       this.loginReadyCallbacks.push(callback);
     }

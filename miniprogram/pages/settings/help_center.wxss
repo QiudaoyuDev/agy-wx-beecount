@@ -4,7 +4,7 @@
 
 .help-container {
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
   padding: 24rpx 28rpx;
 }
 
@@ -219,7 +219,7 @@
 
 .feedback-link-btn {
   background: var(--honey-gold);
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-size: 24rpx;
   font-weight: 700;
   padding: 0 28rpx;
@@ -246,4 +246,12 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .faq-item,
+.appearance-skinned .support-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
 }

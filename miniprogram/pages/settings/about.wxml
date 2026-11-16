@@ -1,5 +1,8 @@
 <!-- pages/settings/about.wxml -->
-<view class="about-container safe-bottom">
+<view class="about-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
   <!-- 1. 品牌 Hero 展区 -->
   <view class="brand-hero">
@@ -10,29 +13,6 @@
     </view>
     <view class="version-badge">Version {{version}}</view>
     <text class="brand-slogan">极简纯粹 · 轻快高效的多人记账小助手</text>
-  </view>
-
-  <!-- 2. 社区与社交链接 -->
-  <view class="social-card bee-card">
-    <view class="social-header">开源社区与关注我们</view>
-    <view class="social-grid">
-      <view class="social-btn" bindtap="onCopySocialLink" data-type="website">
-        <text class="social-emoji">🌐</text>
-        <text class="social-label">官方网站</text>
-      </view>
-      <view class="social-btn" bindtap="onCopySocialLink" data-type="github">
-        <text class="social-emoji">🐙</text>
-        <text class="social-label">GitHub</text>
-      </view>
-      <view class="social-btn" bindtap="onCopySocialLink" data-type="xiaohongshu">
-        <text class="social-emoji">📕</text>
-        <text class="social-label">小红书</text>
-      </view>
-      <view class="social-btn" bindtap="onCopySocialLink" data-type="douyin">
-        <text class="social-emoji">🎵</text>
-        <text class="social-label">抖音号</text>
-      </view>
-    </view>
   </view>
 
   <!-- 3. 用户反馈表单卡片 -->

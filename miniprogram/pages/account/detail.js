@@ -1,6 +1,5 @@
 /**
  * 悦记 - 账户流水详情页面 (account/detail.js)
- * 1:1 对标 BeeCount AccountDetailPage
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -182,7 +181,6 @@ Page({
           iconPath: catMeta.iconPath || "/icons/category/category-other.svg",
           categoryColor: catMeta.color || "#FACB16",
           amountFormatted: formatAmount(amt, { showSymbol: false }),
-          typeColor: r.type === "expense" ? "#EF4444" : r.type === "income" ? "#22C55E" : "#3B82F6",
         });
       });
 
