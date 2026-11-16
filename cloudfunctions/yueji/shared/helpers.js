@@ -33,11 +33,36 @@ Object.defineProperty(module.exports, "$", {
 });
 
 // --- 常量 ---
-const defaultAvatarUrl = "/images/brand/our-nest-logo-256-transparent.png";
+const defaultAvatarUrl = "/images/logo_216.png";
 const SCHEMA_VERSION = 1;
 const OTHER_CATEGORY_SORT = 9999999999999;
 const defaultQuickAmounts = [9.9, 20, 100, 200, 500];
 const defaultPaymentAccounts = ["微信", "支付宝", "银行卡", "信用卡", "现金"];
+
+const REQUIRED_COLLECTIONS = [
+  "users",
+  "ledgers",
+  "records",
+  "categories",
+  "ledgerInvites",
+  "ledgerOperations",
+  "errorLogs",
+  "feedbacks",
+];
+
+let _collectionsEnsured = false;
+async function ensureCollections() {
+  if (_collectionsEnsured) return;
+  const { db } = getDb();
+  for (const name of REQUIRED_COLLECTIONS) {
+    try {
+      await db.createCollection(name);
+    } catch (_err) {
+      // 集合已存在或平台静默处理
+    }
+  }
+  _collectionsEnsured = true;
+}
 
 // --- 响应工具 ---
 function ok(data = {}) {
@@ -341,6 +366,7 @@ Object.assign(module.exports, {
   fail,
   now,
   // helpers
+  ensureCollections,
   bumpLedgerSyncRevision,
   makeCode,
   randomLength,

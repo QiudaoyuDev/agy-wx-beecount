@@ -41,14 +41,22 @@ function callCloud(route, payload = {}, options = {}) {
           return;
         }
 
-        if (result.success) {
+        const isSuccess = Boolean(
+          result && (result.success === true || result.ok === true)
+        );
+
+        if (isSuccess) {
           resolve(result.data !== undefined ? result.data : {});
         } else {
-          const code = result.code || "REQUEST_FAILED";
-          const message = result.message || "请求处理失败";
+          const code =
+            (result && (result.code || (result.error && result.error.code))) ||
+            "REQUEST_FAILED";
+          const message =
+            (result && (result.message || (result.error && result.error.message))) ||
+            "请求处理失败";
           const err = new Error(message);
           err.code = code;
-          console.warn(`[CloudError] ${route}:`, code, message);
+          console.warn(`[CloudError] ${route}:`, code, message, result);
 
           if (showError) {
             wx.showToast({ title: message, icon: "none", duration: 2500 });

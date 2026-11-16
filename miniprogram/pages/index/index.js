@@ -46,8 +46,18 @@ Page({
     const savedHideAmounts = wx.getStorageSync("beecount_hide_amounts") || false;
     this.setData({ hideAmounts: !!savedHideAmounts });
 
+    // 超时兜底防死锁：若 3 秒内未完成数据同步，强制关闭加载动画
+    this.loadingTimer = setTimeout(() => {
+      if (this.data.loading) {
+        this.setData({ loading: false });
+      }
+    }, 3000);
+
     // 等待登录与小家账本初始化完毕
     app.whenLoginReady((loginData) => {
+      if (this.loadingTimer) {
+        clearTimeout(this.loadingTimer);
+      }
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
@@ -154,6 +164,20 @@ Page({
     try {
       const { selectedMonth, currentLedger } = this.data;
       const ledgerId = currentLedger ? currentLedger._id : undefined;
+
+      if (!ledgerId) {
+        this.setData({
+          loading: false,
+          refreshing: false,
+          hasRecords: false,
+          groupedRecords: [],
+          monthExpense: "0.00",
+          monthIncome: "0.00",
+          balance: "0.00",
+          dailyAverage: "0.00",
+        });
+        return;
+      }
 
       // 计算所选月份的日期边界 [start, end)
       const [yearStr, monthStr] = selectedMonth.split("-");

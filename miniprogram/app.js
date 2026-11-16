@@ -120,6 +120,23 @@ App({
       }
     } catch (err) {
       console.warn("[悦记] autoLogin failed or offline:", err);
+      // 容错降级：触发已注册的回调，传入离线/默认兜底数据，防止页面永久卡在 loading
+      this.globalData.isLoggedIn = false;
+      const fallbackData = {
+        openid: "",
+        isOffline: true,
+        user: { nickName: "记账小蜜蜂", userNo: "0001" },
+        currentLedger: { name: "日常账本", _id: "" },
+        stats: { recordCount: 0, ledgerCount: 1 },
+      };
+      while (this.loginReadyCallbacks.length > 0) {
+        const cb = this.loginReadyCallbacks.shift();
+        try {
+          cb(fallbackData);
+        } catch (e) {
+          console.error("Login callback error:", e);
+        }
+      }
     }
   },
 

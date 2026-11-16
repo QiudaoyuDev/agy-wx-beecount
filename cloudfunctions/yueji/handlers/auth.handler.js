@@ -8,8 +8,10 @@ const {
   getLedgerRole,
   listLedgersForUser,
   defaultAvatarUrl,
+  ensureCollections,
 } = require("../shared/helpers");
 const { assertOpenid, assertProfileInput } = require("../validators/schemas");
+const { createLedger } = require("./ledger.handler");
 
 // --- 用户辅助函数 ---
 
@@ -87,6 +89,7 @@ async function getUserStats(openid) {
 
 async function login(openid) {
   assertOpenid(openid);
+  await ensureCollections();
 
   const existed = await getUser(openid);
   if (existed) {
@@ -95,7 +98,21 @@ async function login(openid) {
     let currentLedgerId = user.currentLedgerId || "";
 
     if (!currentLedger || getLedgerRole(openid, currentLedger) === "none") {
-      const ledgers = await listLedgersForUser(openid);
+      let ledgers = await listLedgersForUser(openid);
+      if (!ledgers.length) {
+        try {
+          const ledgerRes = await createLedger(openid, {
+            name: "日常账本",
+            remark: "我的默认记账本",
+            type: "personal",
+          });
+          if (ledgerRes && ledgerRes.data && ledgerRes.data.ledger) {
+            ledgers = [ledgerRes.data.ledger];
+          }
+        } catch (createErr) {
+          console.warn("createDefaultLedger fail", createErr);
+        }
+      }
       currentLedger = ledgers[0] || null;
       currentLedgerId = currentLedger ? currentLedger._id : "";
       if (currentLedgerId !== user.currentLedgerId) {
@@ -122,13 +139,29 @@ async function login(openid) {
     updatedAt: now(),
   };
   const userRes = await db.collection("users").add({ data: user });
+  user._id = userRes._id;
+
+  let currentLedger = null;
+  try {
+    const ledgerRes = await createLedger(openid, {
+      name: "日常账本",
+      remark: "我的默认记账本",
+      type: "personal",
+    });
+    if (ledgerRes && ledgerRes.data && ledgerRes.data.ledger) {
+      currentLedger = ledgerRes.data.ledger;
+      user.currentLedgerId = currentLedger._id;
+    }
+  } catch (createErr) {
+    console.warn("createDefaultLedger for new user fail", createErr);
+  }
 
   return ok({
     openid,
     isNewUser: true,
-    user: { ...user, _id: userRes._id },
-    currentLedger: null,
-    stats: { recordCount: 0, ledgerCount: 0 },
+    user,
+    currentLedger,
+    stats: { recordCount: 0, ledgerCount: currentLedger ? 1 : 0 },
   });
 }
 
