@@ -540,6 +540,13 @@ async function getAnalysis(openid, data = {}) {
     ...(stableRevision !== null ? { snapshotRevision: stableRevision } : {}),
     mode,
     range,
+    // 兼容顶层直接读取
+    expense: overview.expense,
+    income: overview.income,
+    balance: overview.balance,
+    count: overview.recordCount,
+    expenseCount: overview.expenseCount,
+    incomeCount: Math.max(0, (overview.recordCount || 0) - (overview.expenseCount || 0)),
     ...(dashboard ? { dashboard } : {}),
     recentMonths,
     previousTrend:

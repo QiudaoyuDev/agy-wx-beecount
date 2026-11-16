@@ -168,14 +168,80 @@ Page({
           mode,
           anchor,
           analysisView: true,
+          analysisType: type,
         },
         { showError: false }
       );
 
       const isExpense = type === "expense";
-      const totalNum = isExpense ? Number(res.expense || 0) : Number(res.income || 0);
+      const overview = (res && res.overview) || {};
+      const dashboard = (res && res.dashboard) || {};
+
+      // 获取对应分类列表 (兼容 res.categories / incomeCategories 及 dashboard)
+      const rawCategories = isExpense
+        ? (res && res.categories) || (dashboard.type === "expense" ? dashboard.categories : [])
+        : (res && res.incomeCategories) || (dashboard.type === "income" ? dashboard.categories : []);
+
+      // 提取分类金额与笔数兜底
+      let categoriesSum = 0;
+      let categoriesCount = 0;
+      if (Array.isArray(rawCategories)) {
+        rawCategories.forEach((item) => {
+          categoriesSum += Number(item.amount || 0);
+          categoriesCount += Number(item.count || item.recordCount || 1);
+        });
+      }
+
+      // 计算当前类型总金额（优先从 overview 取，次选 dashboard，再次降级到分类聚合求和）
+      let totalNum = 0;
+      if (isExpense) {
+        if (overview.expense !== undefined && overview.expense !== null) {
+          totalNum = Number(overview.expense);
+        } else if (dashboard.type === "expense" && dashboard.total !== undefined) {
+          totalNum = Number(dashboard.total);
+        } else if (res && res.expense !== undefined) {
+          totalNum = Number(res.expense);
+        } else {
+          totalNum = categoriesSum;
+        }
+      } else {
+        if (overview.income !== undefined && overview.income !== null) {
+          totalNum = Number(overview.income);
+        } else if (dashboard.type === "income" && dashboard.total !== undefined) {
+          totalNum = Number(dashboard.total);
+        } else if (res && res.income !== undefined) {
+          totalNum = Number(res.income);
+        } else {
+          totalNum = categoriesSum;
+        }
+      }
       const totalAmount = totalNum.toFixed(2);
-      const totalCount = Number(res.count || 0);
+
+      // 计算记账笔数
+      let totalCount = 0;
+      if (isExpense) {
+        if (overview.expenseCount !== undefined) {
+          totalCount = Number(overview.expenseCount);
+        } else if (dashboard.type === "expense" && dashboard.recordCount !== undefined) {
+          totalCount = Number(dashboard.recordCount);
+        } else if (res && res.expenseCount !== undefined) {
+          totalCount = Number(res.expenseCount);
+        } else if (res && res.count !== undefined) {
+          totalCount = Number(res.count);
+        } else {
+          totalCount = categoriesCount;
+        }
+      } else {
+        if (overview.recordCount !== undefined && overview.expenseCount !== undefined) {
+          totalCount = Math.max(0, Number(overview.recordCount) - Number(overview.expenseCount));
+        } else if (dashboard.type === "income" && dashboard.recordCount !== undefined) {
+          totalCount = Number(dashboard.recordCount);
+        } else if (res && res.incomeCount !== undefined) {
+          totalCount = Number(res.incomeCount);
+        } else {
+          totalCount = categoriesCount;
+        }
+      }
 
       // 计算平均值
       let averageAmount = "0.00";
@@ -197,23 +263,20 @@ Page({
         averageAmount = totalCount > 0 ? (totalNum / totalCount).toFixed(2) : "0.00";
       }
 
-      // 获取对应分类列表
-      const rawCategories = isExpense
-        ? (res.categories || [])
-        : (res.incomeCategories || []);
-
       let categoriesList = [];
       if (Array.isArray(rawCategories) && rawCategories.length > 0) {
         categoriesList = rawCategories.map((item, idx) => {
           const meta = getCategoryMeta(item.name || item.icon);
           const amt = Number(item.amount || 0);
-          const percentVal = totalNum > 0 ? Math.round((amt / totalNum) * 1000) / 10 : 0;
+          const percentVal = totalNum > 0
+            ? Math.round((amt / totalNum) * 1000) / 10
+            : (item.rate !== undefined ? Number(item.rate) : 0);
           return {
             rank: idx + 1,
             name: item.name || meta.name,
             amount: amt.toFixed(2),
-            count: item.count || 1,
-            rate: Math.min(100, Math.max(2, percentVal)),
+            count: item.count || item.recordCount || 1,
+            rate: Math.min(100, Math.max(2, Math.round(percentVal))),
             percent: `${percentVal.toFixed(1)}%`,
             emoji: meta.emoji,
             color: meta.color,
