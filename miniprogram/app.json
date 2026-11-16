@@ -10,8 +10,14 @@
     "pages/budget/budget",
     "pages/category/category",
     "pages/account/account",
+    "pages/account/detail",
     "pages/share/invite",
-    "pages/settings/about"
+    "pages/settings/about",
+    "pages/settings/help_center",
+    "pages/calendar/calendar",
+    "pages/report/share_card",
+    "pages/report/annual_report",
+    "pages/data/export"
   ],
   "window": {
     "backgroundTextStyle": "light",

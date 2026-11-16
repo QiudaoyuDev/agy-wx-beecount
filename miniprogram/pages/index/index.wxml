@@ -15,13 +15,13 @@
         </view>
       </view>
 
-      <!-- 右侧：快捷工具 (账单搜索 + 敏感金额显隐) -->
+      <!-- 右侧：快捷工具 (账单搜索 + 更多操作菜单) -->
       <view class="header-right-tools">
         <view class="tool-btn" hover-class="touch-active" bindtap="goToSearch">
           <text class="tool-icon">🔍</text>
         </view>
-        <view class="tool-btn" hover-class="touch-active" bindtap="toggleHideAmounts">
-          <text class="tool-icon">{{hideAmounts ? '🙈' : '👁️'}}</text>
+        <view class="tool-btn" hover-class="touch-active" bindtap="openHomeMoreMenu">
+          <text class="tool-icon">⋯</text>
         </view>
       </view>
     </view>

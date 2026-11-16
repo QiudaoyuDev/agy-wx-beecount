@@ -139,4 +139,38 @@
     </view>
   </view>
 
+  <!-- 编辑账本信息对话框 / 遮罩层 (Modal Bottom Sheet) -->
+  <view class="modal-overlay {{showEditDialog ? 'show' : ''}}" bindtap="closeEditDialog" wx:if="{{showEditDialog}}">
+    <view class="modal-sheet" catchtap="true">
+      <view class="sheet-header">
+        <text class="sheet-title">编辑账本信息</text>
+        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeEditDialog">
+          <text class="close-icon">✕</text>
+        </view>
+      </view>
+
+      <view class="sheet-body">
+        <!-- 账本名称输入 -->
+        <view class="form-item">
+          <text class="form-label">账本名称 <text class="req">*</text></text>
+          <input class="form-input" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="20" value="{{editLedgerName}}" bindinput="onEditNameInput" />
+        </view>
+
+        <!-- 账本备注输入 -->
+        <view class="form-item">
+          <text class="form-label">账本描述（选填）</text>
+          <input class="form-input" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="40" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" />
+        </view>
+
+        <!-- 确认按钮 -->
+        <view class="sheet-actions">
+          <button class="btn-cancel" hover-class="touch-active" bindtap="closeEditDialog">取消</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{updating}}" bindtap="submitEditLedger">保存修改</button>
+        </view>
+      </view>
+
+      <view class="sheet-safe safe-bottom"></view>
+    </view>
+  </view>
+
 </view>

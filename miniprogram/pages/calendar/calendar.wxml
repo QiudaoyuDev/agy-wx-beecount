@@ -1,0 +1,147 @@
+<!-- miniprogram/pages/calendar/calendar.wxml -->
+<view class="calendar-page safe-bottom">
+  <!-- 顶部月份导航与控制栏 -->
+  <view class="calendar-top-bar">
+    <view class="month-selector-wrap">
+      <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover">
+        <text class="arrow-icon">‹</text>
+      </view>
+
+      <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
+        <view class="current-month-display">
+          <text class="month-text">{{displayYearMonth}}</text>
+          <text class="month-arrow">▼</text>
+        </view>
+      </picker>
+
+      <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover">
+        <text class="arrow-icon">›</text>
+      </view>
+    </view>
+
+    <!-- 回到今天快捷按钮 -->
+    <view class="today-btn {{isCurrentMonthAndToday ? 'today-btn-active' : ''}}" bindtap="jumpToToday" hover-class="btn-hover">
+      <text class="today-btn-text">今天</text>
+    </view>
+  </view>
+
+  <!-- 月度统计概览卡片 -->
+  <view class="month-stat-card bee-card">
+    <view class="stat-col">
+      <text class="stat-label">当月支出</text>
+      <text class="stat-val expense-color font-tabular">{{monthExpenseFormatted}}</text>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-col">
+      <text class="stat-label">当月收入</text>
+      <text class="stat-val income-color font-tabular">{{monthIncomeFormatted}}</text>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat-col">
+      <text class="stat-label">记账天数</text>
+      <text class="stat-val font-tabular">{{activeDaysCount}} <text class="stat-unit">天</text></text>
+    </view>
+  </view>
+
+  <!-- 星期表头 -->
+  <view class="weekday-header">
+    <view class="weekday-cell" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
+  </view>
+
+  <!-- 日历网格区域 -->
+  <view class="calendar-grid-card bee-card">
+    <view class="calendar-grid">
+      <!-- 月前空白占位格子 -->
+      <view class="day-cell day-empty" wx:for="{{emptyLeadingDays}}" wx:key="*this"></view>
+
+      <!-- 当月有效日期单元格 -->
+      <view
+        wx:for="{{calendarDays}}"
+        wx:key="dateStr"
+        class="day-cell {{selectedDate === item.dateStr ? 'day-selected' : ''}} {{item.isToday ? 'day-today' : ''}}"
+        bindtap="onSelectDay"
+        data-date="{{item.dateStr}}"
+        hover-class="day-cell-hover"
+      >
+        <view class="day-num-wrap">
+          <text class="day-number font-tabular">{{item.dayNum}}</text>
+          <view class="today-dot" wx:if="{{item.isToday}}"></view>
+        </view>
+
+        <!-- 收支指示微标/点 -->
+        <view class="day-indicators">
+          <view class="indicator-dot dot-expense" wx:if="{{item.hasExpense}}"></view>
+          <view class="indicator-dot dot-income" wx:if="{{item.hasIncome}}"></view>
+        </view>
+
+        <!-- 金额简标 (若空间允许且有记账) -->
+        <view class="day-micro-amount" wx:if="{{item.hasExpense}}">
+          <text class="micro-text expense-color">-{{item.expenseShort}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 选中日期的流水明细区域 -->
+  <view class="day-records-section">
+    <!-- 选中日期的表头 -->
+    <view class="day-records-header">
+      <view class="header-date-box">
+        <text class="header-day-title">{{selectedDayTitle}}</text>
+        <text class="header-weekday-tag">{{selectedDayWeekday}}</text>
+      </view>
+      <view class="header-day-totals font-tabular">
+        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支出 -¥{{selectedDayExpenseFormatted}}</text>
+        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收入 +¥{{selectedDayIncomeFormatted}}</text>
+      </view>
+    </view>
+
+    <!-- 当天账单列表 -->
+    <view class="day-records-list" wx:if="{{selectedDayRecords.length > 0}}">
+      <view
+        wx:for="{{selectedDayRecords}}"
+        wx:key="id"
+        class="record-item bee-card"
+        bindtap="onRecordTap"
+        data-record="{{item}}"
+        hover-class="card-hover"
+      >
+        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#F8C91C'}}">
+          <text class="record-emoji">{{item.categoryEmoji || '🔖'}}</text>
+        </view>
+
+        <view class="record-content">
+          <view class="record-top-row">
+            <text class="record-name">{{item.categoryName || '其他'}}</text>
+            <text class="record-note" wx:if="{{item.note}}">{{item.note}}</text>
+          </view>
+          <view class="record-bottom-row">
+            <text class="record-time">{{item.time ? item.time : '今日记录'}}</text>
+            <view class="account-pill">{{item.account || '默认账户'}}</view>
+            <view class="receipt-tag" wx:if="{{item.attachmentUrl}}">📷 凭证</view>
+          </view>
+        </view>
+
+        <view class="record-amount-wrap">
+          <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}} font-tabular">
+            {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
+          </text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 当天无记录的空状态 -->
+    <view class="day-empty-state" wx:else>
+      <text class="empty-icon">🍃</text>
+      <text class="empty-text">这天还没有记账哦</text>
+      <button class="empty-record-btn" bindtap="addRecordForSelectedDate" hover-class="btn-hover">
+        + 记一笔
+      </button>
+    </view>
+  </view>
+
+  <!-- 右下角悬浮记账 FAB 按钮 -->
+  <view class="calendar-fab" bindtap="addRecordForSelectedDate" hover-class="fab-hover">
+    <text class="fab-icon">+</text>
+  </view>
+</view>

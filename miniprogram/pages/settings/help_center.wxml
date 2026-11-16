@@ -1,0 +1,105 @@
+<!-- pages/settings/help_center.wxml -->
+<view class="help-container safe-bottom">
+
+  <!-- 1. 顶部搜索栏 -->
+  <view class="search-bar-wrap">
+    <view class="search-bar">
+      <text class="search-icon">🔍</text>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="搜索使用疑问、记账指南..."
+        value="{{searchKeyword}}"
+        bindinput="onSearchInput"
+      />
+      <text wx:if="{{searchKeyword}}" class="clear-icon" bindtap="onClearSearch">✕</text>
+    </view>
+  </view>
+
+  <!-- 2. 分类标签胶囊栏 -->
+  <scroll-view class="category-scroll" scroll-x enable-flex>
+    <view class="category-bar">
+      <view
+        class="cat-chip {{activeCategory === 'all' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="all"
+      >
+        <text>全部问答</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'record' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="record"
+      >
+        <text>记账指引</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'account' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="account"
+      >
+        <text>资产管理</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'share' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="share"
+      >
+        <text>共享协作</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'budget' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="budget"
+      >
+        <text>预算与导出</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 3. 问题列表 (手风琴) -->
+  <view wx:if="{{filteredTopics.length > 0}}" class="faq-list">
+    <block wx:for="{{filteredTopics}}" wx:key="id">
+      <view class="faq-item bee-card">
+        <!-- 问题头部 (点击切换展开) -->
+        <view class="faq-header" bindtap="onToggleItem" data-id="{{item.id}}">
+          <view class="header-left">
+            <text class="faq-badge">{{item.categoryName}}</text>
+            <text class="faq-question">{{item.question}}</text>
+          </view>
+          <text class="arrow-icon {{expandedIds.indexOf(item.id) >= 0 ? 'rotated' : ''}}">›</text>
+        </view>
+
+        <!-- 答案内容 (展开后展示) -->
+        <view wx:if="{{expandedIds.indexOf(item.id) >= 0}}" class="faq-body animate-fade-in">
+          <text class="faq-answer">{{item.answer}}</text>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 搜索无结果空状态 -->
+  <view wx:else class="empty-state">
+    <text class="empty-icon">🔎</text>
+    <text class="empty-title">未找到相关帮助内容</text>
+    <text class="empty-desc">换个关键词试试，或直接在下方联系我们提交反馈</text>
+  </view>
+
+  <!-- 4. 底部反馈支持卡片 -->
+  <view class="support-card bee-card">
+    <view class="support-left">
+      <text class="support-emoji">💬</text>
+      <view class="support-texts">
+        <text class="support-title">仍有疑问或需要帮助？</text>
+        <text class="support-subtitle">欢迎向我们提出宝贵建议与使用反馈</text>
+      </view>
+    </view>
+    <button class="btn-primary feedback-link-btn" bindtap="onGoFeedback">
+      <text>提交反馈</text>
+    </button>
+  </view>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+</view>

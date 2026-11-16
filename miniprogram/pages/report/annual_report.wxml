@@ -1,0 +1,251 @@
+<!-- miniprogram/pages/report/annual_report.wxml -->
+<view class="annual-report-page safe-bottom">
+  <!-- 顶部年份选择器 -->
+  <view class="year-selector-bar">
+    <view class="year-nav-btn" bindtap="prevYear" hover-class="btn-hover">
+      <text class="nav-arrow">‹</text>
+    </view>
+
+    <picker mode="date" fields="year" value="{{selectedYear}}" bindchange="onYearChange">
+      <view class="year-display-pill" hover-class="pill-hover">
+        <text class="year-icon">✨</text>
+        <text class="year-title">{{selectedYear}} 年度报告</text>
+        <text class="year-arrow">▼</text>
+      </view>
+    </picker>
+
+    <view class="year-nav-btn" bindtap="nextYear" hover-class="btn-hover">
+      <text class="nav-arrow">›</text>
+    </view>
+  </view>
+
+  <scroll-view scroll-y class="report-scroll-container" enable-passive>
+    <!-- 正在加载状态 -->
+    <view class="loading-state" wx:if="{{loading}}">
+      <view class="loading-spinner"></view>
+      <text class="loading-text">正在盘点 {{selectedYear}} 年度账单...</text>
+    </view>
+
+    <block wx:else>
+      <!-- 1. 年度总览金色卡片 -->
+      <view class="annual-hero-card">
+        <view class="hero-top-badge">
+          <text class="badge-dot">●</text>
+          <text class="badge-text">{{ledgerName || '日常账本'}} · 年度决算</text>
+        </view>
+
+        <view class="hero-main-title">
+          <text>{{selectedYear}} 年度账单盘点</text>
+        </view>
+        <view class="hero-subtitle">
+          <text>记录这一年的每一笔踏实与美好生活</text>
+        </view>
+
+        <!-- 三大核心金额指标 -->
+        <view class="hero-numbers-grid">
+          <view class="number-item">
+            <text class="item-label">年度总支出</text>
+            <text class="item-val exp-val font-tabular">-¥{{annualExpenseFormatted}}</text>
+          </view>
+          <view class="number-divider"></view>
+          <view class="number-item">
+            <text class="item-label">年度总收入</text>
+            <text class="item-val inc-val font-tabular">+¥{{annualIncomeFormatted}}</text>
+          </view>
+          <view class="number-divider"></view>
+          <view class="number-item">
+            <text class="item-label">年度净储蓄</text>
+            <text class="item-val {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}} font-tabular">
+              {{annualBalanceNum >= 0 ? '+' : ''}}¥{{annualBalanceFormatted}}
+            </text>
+          </view>
+        </view>
+
+        <!-- 记账成就徽标胶囊 -->
+        <view class="hero-achieve-row">
+          <view class="achieve-pill">
+            <text class="achieve-icon">🗓️</text>
+            <text class="achieve-val font-tabular">{{recordedDaysCount}}</text>
+            <text class="achieve-label">记账天数</text>
+          </view>
+          <view class="achieve-pill">
+            <text class="achieve-icon">📝</text>
+            <text class="achieve-val font-tabular">{{totalRecordsCount}}</text>
+            <text class="achieve-label">累计记录</text>
+          </view>
+          <view class="achieve-pill">
+            <text class="achieve-icon">☕</text>
+            <text class="achieve-val font-tabular">¥{{monthlyAverageExpenseFormatted}}</text>
+            <text class="achieve-label">月均支出</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 2. 12 个月支出趋势柱状图 -->
+      <view class="chart-section-card bee-card">
+        <view class="card-header">
+          <view class="header-left">
+            <text class="card-icon">📊</text>
+            <text class="card-title">12 个月支出月度趋势</text>
+          </view>
+          <text class="card-tag" wx:if="{{peakMonthNum > 0}}">最高消费月：{{peakMonthNum}}月</text>
+        </view>
+
+        <view class="trend-bar-chart">
+          <view
+            wx:for="{{monthlyBars}}"
+            wx:key="month"
+            class="bar-column {{item.isPeak ? 'bar-peak' : ''}}"
+          >
+            <!-- 柱子上方高光指示 (最高消费月份) -->
+            <view class="peak-crown-tag" wx:if="{{item.isPeak}}">👑</view>
+
+            <!-- 柱子本体 -->
+            <view class="bar-track">
+              <view
+                class="bar-fill"
+                style="height: {{item.heightPercent}}%; background-color: {{item.isPeak ? '#EF6C00' : '#F8C91C'}};"
+              ></view>
+            </view>
+
+            <!-- 月份标签 -->
+            <text class="bar-month-label font-tabular">{{item.month}}月</text>
+          </view>
+        </view>
+
+        <view class="chart-footer-hint">
+          <text>柱高代表该月总支出金额占年度峰值的比例</text>
+        </view>
+      </view>
+
+      <!-- 3. 年度之最卡片组 -->
+      <view class="highlights-section-card bee-card">
+        <view class="card-header">
+          <view class="header-left">
+            <text class="card-icon">🏆</text>
+            <text class="card-title">年度消费与收入高光</text>
+          </view>
+        </view>
+
+        <view class="highlight-grid">
+          <!-- 消费之最月份 -->
+          <view class="highlight-item" wx:if="{{peakMonthNum > 0}}">
+            <view class="highlight-header">
+              <text class="hl-icon">👑</text>
+              <text class="hl-title">消费峰值月份</text>
+            </view>
+            <view class="hl-body">
+              <text class="hl-main font-tabular">{{peakMonthNum}} 月</text>
+              <text class="hl-sub font-tabular">支出 ¥{{peakMonthExpenseFormatted}}</text>
+            </view>
+          </view>
+
+          <!-- 年度最大单笔支出 -->
+          <view class="highlight-item" wx:if="{{largestExpenseRecord}}">
+            <view class="highlight-header">
+              <text class="hl-icon">💸</text>
+              <text class="hl-title">最大单笔支出</text>
+            </view>
+            <view class="hl-body">
+              <text class="hl-main font-tabular">-¥{{largestExpenseFormatted}}</text>
+              <text class="hl-sub">{{largestExpenseRecord.categoryName}} · {{largestExpenseRecord.date}}</text>
+              <text class="hl-note" wx:if="{{largestExpenseRecord.note}}">{{largestExpenseRecord.note}}</text>
+            </view>
+          </view>
+
+          <!-- 年度最大单笔收入 -->
+          <view class="highlight-item" wx:if="{{largestIncomeRecord}}">
+            <view class="highlight-header">
+              <text class="hl-icon">💰</text>
+              <text class="hl-title">最大单笔收入</text>
+            </view>
+            <view class="hl-body">
+              <text class="hl-main inc-color font-tabular">+¥{{largestIncomeFormatted}}</text>
+              <text class="hl-sub">{{largestIncomeRecord.categoryName}} · {{largestIncomeRecord.date}}</text>
+              <text class="hl-note" wx:if="{{largestIncomeRecord.note}}">{{largestIncomeRecord.note}}</text>
+            </view>
+          </view>
+
+          <!-- 年度第一笔记录 -->
+          <view class="highlight-item" wx:if="{{firstRecord}}">
+            <view class="highlight-header">
+              <text class="hl-icon">🚩</text>
+              <text class="hl-title">年度首笔记账</text>
+            </view>
+            <view class="hl-body">
+              <text class="hl-main">{{firstRecord.categoryName}}</text>
+              <text class="hl-sub font-tabular">{{firstRecord.date}} · ¥{{firstRecord.amountFormatted}}</text>
+              <text class="hl-note" wx:if="{{firstRecord.note}}">{{firstRecord.note}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 4. 年度支出分类金银铜排行榜 -->
+      <view class="ranking-section-card bee-card">
+        <view class="card-header">
+          <view class="header-left">
+            <text class="card-icon">🥇</text>
+            <text class="card-title">年度支出分类榜</text>
+          </view>
+          <text class="card-tag">共涉及 {{annualCategories.length}} 个品类</text>
+        </view>
+
+        <view class="annual-cat-list" wx:if="{{annualCategories.length > 0}}">
+          <view
+            wx:for="{{annualCategories}}"
+            wx:key="name"
+            class="cat-rank-row"
+          >
+            <view class="medal-badge medal-{{index + 1}}">
+              <text wx:if="{{index === 0}}">🥇</text>
+              <text wx:elif="{{index === 1}}">🥈</text>
+              <text wx:elif="{{index === 2}}">🥉</text>
+              <text wx:else class="rank-num">{{index + 1}}</text>
+            </view>
+
+            <view class="cat-icon-circle" style="background-color: {{item.color || '#F8C91C'}}">
+              <text class="cat-emoji">{{item.emoji || '🔖'}}</text>
+            </view>
+
+            <view class="cat-content-col">
+              <view class="cat-name-line">
+                <text class="cat-name">{{item.name}}</text>
+                <text class="cat-amount font-tabular">¥{{item.amountFormatted}} ({{item.percent}}%)</text>
+              </view>
+              <view class="cat-progress-track">
+                <view
+                  class="cat-progress-bar"
+                  style="width: {{item.percent}}%; background-color: {{item.color || '#F8C91C'}};"
+                ></view>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view class="empty-hint" wx:else>今年暂无支出记录</view>
+      </view>
+
+      <!-- 5. 温暖结语与底部背书 -->
+      <view class="annual-footer-card">
+        <text class="footer-warm-text">“这一年，每一笔收支都见证着认真生活的你。”</text>
+        <view class="footer-brand-line">
+          <text class="brand-text">悦记 · 每一笔都清晰</text>
+        </view>
+      </view>
+
+      <view class="scroll-spacer"></view>
+    </block>
+  </scroll-view>
+
+  <!-- 底部固定分享栏 -->
+  <view class="annual-bottom-bar">
+    <view class="annual-copy-btn" bindtap="copyAnnualSummary" hover-class="btn-hover">
+      <text class="btn-icon">📋</text>
+      <text class="btn-text">复制年度盘点</text>
+    </view>
+    <button class="annual-share-btn" open-type="share" hover-class="btn-hover">
+      <text class="btn-icon">✨</text>
+      <text class="btn-text">分享我的年度报告</text>
+    </button>
+  </view>
+</view>

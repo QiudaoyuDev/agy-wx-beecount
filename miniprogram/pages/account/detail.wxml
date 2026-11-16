@@ -1,0 +1,154 @@
+<!-- pages/account/detail.wxml -->
+<view class="account-detail-container safe-bottom">
+
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-state">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在查询账户明细...</text>
+  </view>
+
+  <block wx:else>
+    <!-- 1. 账户核心资产 Hero 卡片 -->
+    <view class="account-hero-card bee-card" style="border-top: 8rpx solid {{account.color || '#F8C91C'}};">
+      <view class="hero-top-row">
+        <view class="account-meta">
+          <view class="account-icon-wrap" style="background-color: {{account.color}}20;">
+            <text class="account-emoji">{{account.emoji}}</text>
+          </view>
+          <view class="account-names">
+            <text class="account-name">{{account.name}}</text>
+            <text class="account-type {{account.isLiability ? 'liability-tag' : ''}}">{{account.typeName}}</text>
+          </view>
+        </view>
+        <view class="edit-balance-btn" bindtap="onOpenEditModal">
+          <text class="edit-icon">✏️</text>
+          <text class="edit-text">校准余额</text>
+        </view>
+      </view>
+
+      <view class="hero-balance-wrap">
+        <text class="balance-label">当前账户余额</text>
+        <view class="balance-amount-row {{account.isLiability ? 'text-expense' : ''}}">
+          <text class="balance-currency">¥</text>
+          <text class="balance-number">{{account.balanceFormatted}}</text>
+        </view>
+      </view>
+
+      <!-- 快速记账操作条 -->
+      <view class="quick-record-bar" bindtap="onAddTransaction">
+        <text class="quick-plus">＋</text>
+        <text class="quick-text">使用此账户记一笔</text>
+      </view>
+    </view>
+
+    <!-- 2. 统计摘要卡片 -->
+    <view class="stats-card bee-card">
+      <view class="stat-col">
+        <text class="stat-label">关联明细</text>
+        <text class="stat-num">{{recordCount}} 笔</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-col">
+        <text class="stat-label">累计支出</text>
+        <text class="stat-num text-expense">-¥{{totalExpense}}</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-col">
+        <text class="stat-label">累计收入</text>
+        <text class="stat-num text-income">+¥{{totalIncome}}</text>
+      </view>
+    </view>
+
+    <!-- 3. 历史交易流水列表 -->
+    <view class="transactions-section">
+      <view class="section-title-wrap">
+        <text class="section-title">账户历史流水</text>
+        <text class="section-count">共 {{records.length}} 笔</text>
+      </view>
+
+      <!-- 有记录 -->
+      <view wx:if="{{groupedRecords.length > 0}}" class="group-list">
+        <block wx:for="{{groupedRecords}}" wx:key="date" wx:for-item="group">
+          <view class="group-card bee-card">
+            <!-- 日期分组头 -->
+            <view class="group-header">
+              <view class="date-left">
+                <text class="date-text">{{group.date}}</text>
+                <text wx:if="{{group.relativeDate}}" class="relative-tag">{{group.relativeDate}}</text>
+              </view>
+              <view class="day-summary">
+                <text wx:if="{{group.dayExpense > 0}}" class="day-exp">支 ¥{{group.dayExpenseFormatted}}</text>
+                <text wx:if="{{group.dayIncome > 0}}" class="day-inc">收 ¥{{group.dayIncomeFormatted}}</text>
+              </view>
+            </view>
+
+            <!-- 当天流水记录列表 -->
+            <view class="record-items-list">
+              <block wx:for="{{group.items}}" wx:key="_id">
+                <view class="record-item" bindtap="onRecordTap" data-item="{{item}}">
+                  <view class="item-icon-circle" style="background-color: {{item.categoryColor || '#F8C91C'}}20;">
+                    <text class="item-emoji">{{item.categoryEmoji || '🏷️'}}</text>
+                  </view>
+                  <view class="item-info">
+                    <text class="item-category">{{item.categoryName || '日常支出'}}</text>
+                    <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
+                  </view>
+                  <view class="item-amount" style="color: {{item.typeColor}};">
+                    <text>{{item.type === 'expense' ? '-' : item.type === 'income' ? '+' : ''}}¥{{item.amountFormatted}}</text>
+                  </view>
+                  <text class="item-arrow">›</text>
+                </view>
+              </block>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <!-- 空记录状态 -->
+      <view wx:else class="empty-state bee-card">
+        <text class="empty-icon">👛</text>
+        <text class="empty-title">该账户暂无交易明细</text>
+        <text class="empty-desc">在记账时选取「{{accountName}}」即可记录账户资金变动</text>
+        <button class="btn-primary add-first-btn" bindtap="onAddTransaction">
+          <text class="btn-icon">＋</text>
+          <text>记第一笔账</text>
+        </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+  <!-- 4. 校准余额模态弹窗 -->
+  <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseEditModal">
+    <view class="modal-sheet" catchtap="true">
+      <view class="modal-header">
+        <text class="modal-title">校准账户余额</text>
+        <view class="modal-close" bindtap="onCloseEditModal">✕</view>
+      </view>
+
+      <view class="modal-body">
+        <text class="edit-hint">请输入「{{account.name}}」的实际资金余额：</text>
+        <view class="amount-input-box">
+          <text class="input-currency">¥</text>
+          <input
+            type="digit"
+            class="amount-input"
+            placeholder="0.00"
+            value="{{inputBalance}}"
+            bindinput="onBalanceInput"
+            auto-focus
+          />
+        </view>
+        <text class="input-subtip">校准余额不会删除您的历史收支明细。</text>
+      </view>
+
+      <view class="modal-footer">
+        <button class="btn-secondary modal-cancel" bindtap="onCloseEditModal">取消</button>
+        <button class="btn-primary modal-confirm" bindtap="onSaveBalance">确认校准</button>
+      </view>
+    </view>
+  </view>
+
+</view>

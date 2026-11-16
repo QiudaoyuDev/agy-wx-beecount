@@ -296,6 +296,26 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+.item-edit-btn {
+  padding: 8rpx 14rpx;
+  margin-left: 14rpx;
+  background: #F5F7FA;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.item-edit-btn:active {
+  background: var(--honey-gold-light);
+  transform: scale(0.9);
+}
+
+.item-edit-btn .edit-icon {
+  font-size: 24rpx;
+}
+
 .item-arrow {
   font-size: 32rpx;
   color: var(--text-muted);

@@ -1,0 +1,590 @@
+/* miniprogram/pages/report/annual_report.wxss */
+
+.annual-report-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #F7F8FA;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* =======================================================
+   1. 顶部年份选择器
+   ======================================================= */
+
+.year-selector-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24rpx;
+  padding: 16rpx 32rpx;
+  background: #FFFFFF;
+  border-bottom: 1rpx solid #F0F0F0;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.year-nav-btn {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: #F7F8FA;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #EAEAEA;
+}
+
+.nav-arrow {
+  font-size: 38rpx;
+  color: #1F1F1F;
+  line-height: 1;
+}
+
+.year-display-pill {
+  display: flex;
+  align-items: center;
+  background: #FFF8E1;
+  padding: 10rpx 32rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid #F8C91C;
+  gap: 10rpx;
+}
+
+.pill-hover {
+  background-color: #FFECA8;
+}
+
+.year-icon {
+  font-size: 28rpx;
+}
+
+.year-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.year-arrow {
+  font-size: 18rpx;
+  color: #8C8C8C;
+}
+
+/* =======================================================
+   2. 滚动报告容器与金色 Hero 卡片
+   ======================================================= */
+
+.report-scroll-container {
+  flex: 1;
+  height: 0;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  padding: 24rpx 28rpx 0;
+  box-sizing: border-box;
+}
+
+.annual-hero-card {
+  background: linear-gradient(135deg, #FFF8E1 0%, #FFFFFF 100%);
+  border-radius: 36rpx;
+  padding: 36rpx 32rpx 32rpx;
+  margin-bottom: 24rpx;
+  border: 2rpx solid #F8C91C;
+  box-shadow: 0 8rpx 28rpx rgba(248, 201, 28, 0.2);
+}
+
+.hero-top-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  background: rgba(248, 201, 28, 0.2);
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  margin-bottom: 16rpx;
+}
+
+.badge-dot {
+  font-size: 16rpx;
+  color: #EF6C00;
+}
+
+.badge-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #EF6C00;
+}
+
+.hero-main-title {
+  font-size: 40rpx;
+  font-weight: 800;
+  color: #1F1F1F;
+  letter-spacing: -0.5rpx;
+  margin-bottom: 6rpx;
+}
+
+.hero-subtitle {
+  font-size: 24rpx;
+  color: #8C8C8C;
+  margin-bottom: 28rpx;
+}
+
+.hero-numbers-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 24rpx 16rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
+}
+
+.number-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.item-label {
+  font-size: 22rpx;
+  color: #8C8C8C;
+  margin-bottom: 6rpx;
+}
+
+.item-val {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.exp-val {
+  color: #F5222D;
+}
+
+.inc-val {
+  color: #52C41A;
+}
+
+.balance-val {
+  color: #1890FF;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.number-divider {
+  width: 1rpx;
+  height: 48rpx;
+  background: #EAEAEA;
+}
+
+.hero-achieve-row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.achieve-pill {
+  flex: 1;
+  background: #FFFFFF;
+  border-radius: 18rpx;
+  padding: 16rpx 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+}
+
+.achieve-icon {
+  font-size: 28rpx;
+  margin-bottom: 4rpx;
+}
+
+.achieve-val {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  line-height: 1.2;
+}
+
+.achieve-label {
+  font-size: 20rpx;
+  color: #8C8C8C;
+}
+
+/* =======================================================
+   3. 趋势图与年度之最卡片
+   ======================================================= */
+
+.chart-section-card, .highlights-section-card, .ranking-section-card {
+  background: #FFFFFF;
+  border-radius: 32rpx;
+  padding: 32rpx 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
+  border: 1rpx solid #F0F0F0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.card-icon {
+  font-size: 32rpx;
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.card-tag {
+  font-size: 22rpx;
+  color: #EF6C00;
+  font-weight: 600;
+  background: #FFF8E1;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+/* 12 个月柱状图 */
+.trend-bar-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 240rpx;
+  padding: 24rpx 8rpx 0;
+  border-bottom: 1rpx solid #F0F0F0;
+}
+
+.bar-column {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+}
+
+.peak-crown-tag {
+  font-size: 20rpx;
+  margin-bottom: 4rpx;
+  line-height: 1;
+}
+
+.bar-track {
+  width: 22rpx;
+  height: 160rpx;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 12rpx;
+  background: #F7F8FA;
+  overflow: hidden;
+}
+
+.bar-fill {
+  width: 100%;
+  border-radius: 12rpx;
+  transition: height 0.4s ease;
+  min-height: 6rpx;
+}
+
+.bar-month-label {
+  font-size: 20rpx;
+  color: #8C8C8C;
+  margin-top: 10rpx;
+}
+
+.bar-peak .bar-month-label {
+  color: #EF6C00;
+  font-weight: 700;
+}
+
+.chart-footer-hint {
+  font-size: 20rpx;
+  color: #BFBFBF;
+  text-align: center;
+  margin-top: 16rpx;
+}
+
+/* 年度之最网格 (2x2) */
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16rpx;
+}
+
+.highlight-item {
+  background: #F7F8FA;
+  border-radius: 20rpx;
+  padding: 20rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.highlight-header {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-bottom: 8rpx;
+}
+
+.hl-icon {
+  font-size: 28rpx;
+}
+
+.hl-title {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #8C8C8C;
+}
+
+.hl-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.hl-main {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  line-height: 1.2;
+  margin-bottom: 4rpx;
+}
+
+.hl-sub {
+  font-size: 22rpx;
+  color: #595959;
+}
+
+.hl-note {
+  font-size: 20rpx;
+  color: #8C8C8C;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inc-color {
+  color: #52C41A;
+}
+
+/* =======================================================
+   4. 年度分类金银铜牌榜
+   ======================================================= */
+
+.annual-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.cat-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.medal-badge {
+  width: 44rpx;
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  flex-shrink: 0;
+}
+
+.rank-num {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #8C8C8C;
+}
+
+.cat-icon-circle {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cat-emoji {
+  font-size: 30rpx;
+}
+
+.cat-content-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.cat-name-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 26rpx;
+}
+
+.cat-name {
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.cat-amount {
+  font-weight: 600;
+  color: #595959;
+}
+
+.cat-progress-track {
+  width: 100%;
+  height: 12rpx;
+  background: #F0F2F5;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.cat-progress-bar {
+  height: 100%;
+  border-radius: 999rpx;
+  transition: width 0.4s ease;
+}
+
+.empty-hint {
+  font-size: 24rpx;
+  color: #BFBFBF;
+  text-align: center;
+  padding: 24rpx 0;
+}
+
+/* 温暖结语卡片 */
+.annual-footer-card {
+  padding: 40rpx 32rpx;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.footer-warm-text {
+  font-size: 24rpx;
+  color: #8C8C8C;
+  font-style: italic;
+}
+
+.footer-brand-line {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #BFBFBF;
+}
+
+.scroll-spacer {
+  height: calc(env(safe-area-inset-bottom) + 160rpx);
+}
+
+/* =======================================================
+   5. 底部固定分享栏
+   ======================================================= */
+
+.annual-bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  padding: 20rpx 32rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  border-top: 1rpx solid #F0F0F0;
+  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.04);
+  z-index: 100;
+}
+
+.annual-copy-btn {
+  flex: 1;
+  height: 88rpx;
+  background: #F7F8FA;
+  border-radius: 24rpx;
+  border: 1rpx solid #E4E7ED;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.annual-copy-btn .btn-text {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.annual-share-btn {
+  flex: 1.5;
+  height: 88rpx;
+  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  box-shadow: 0 6rpx 18rpx rgba(248, 201, 28, 0.4);
+  margin: 0;
+  padding: 0;
+  line-height: normal;
+}
+
+.annual-share-btn .btn-text {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.btn-icon {
+  font-size: 32rpx;
+}
+
+.btn-hover {
+  opacity: 0.88;
+  transform: scale(0.98);
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  gap: 20rpx;
+}
+
+.loading-spinner {
+  width: 56rpx;
+  height: 56rpx;
+  border: 4rpx solid #F0F0F0;
+  border-top-color: #F8C91C;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 28rpx;
+  color: #8C8C8C;
+}

@@ -165,6 +165,34 @@ function formatPercent(rate, decimals = 1) {
   return `${(num * 100).toFixed(decimals)}%`;
 }
 
+/**
+ * 获取某年某月的天数
+ * @param {number} year 
+ * @param {number} month 1-12
+ * @returns {number}
+ */
+function getDaysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+
+/**
+ * 格式化 CSV 文本（带 UTF-8 BOM 便于 Excel 正确解析中文）
+ * @param {string[]} headers 
+ * @param {Array<Array<any>>} rows 
+ * @returns {string}
+ */
+function toCSV(headers, rows) {
+  const escapeCell = (val) => {
+    if (val === null || val === undefined) return '""';
+    const str = String(val).replace(/"/g, '""');
+    return `"${str}"`;
+  };
+
+  const headerLine = headers.map(escapeCell).join(",");
+  const dataLines = rows.map((row) => row.map(escapeCell).join(","));
+  return "\uFEFF" + [headerLine, ...dataLines].join("\r\n");
+}
+
 module.exports = {
   formatAmount,
   splitAmount,
@@ -172,4 +200,6 @@ module.exports = {
   formatRelativeDate,
   formatPercent,
   toDate,
+  getDaysInMonth,
+  toCSV,
 };

@@ -65,6 +65,9 @@
               <text class="balance-symbol">¥</text>
               <text class="balance-num">{{item.balanceFormatted}}</text>
             </view>
+            <view class="item-edit-btn" catchtap="onEditAccountModal" data-account="{{item}}">
+              <text class="edit-icon">⚙️</text>
+            </view>
             <text class="item-arrow">›</text>
           </view>
         </block>
@@ -94,6 +97,9 @@
             <view class="account-balance-wrap text-expense">
               <text class="balance-symbol">-¥</text>
               <text class="balance-num">{{item.balanceFormatted}}</text>
+            </view>
+            <view class="item-edit-btn" catchtap="onEditAccountModal" data-account="{{item}}">
+              <text class="edit-icon">⚙️</text>
             </view>
             <text class="item-arrow">›</text>
           </view>

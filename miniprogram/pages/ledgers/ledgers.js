@@ -1,6 +1,6 @@
 /**
  * 悦记 - 账本管理 (pages/ledgers/ledgers.js)
- * 1:1 对齐 Flutter BeeCount LedgersPageNew
+ * 1:1 对齐 Flutter BeeCount LedgersPageNew & ledger_actions
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -18,6 +18,13 @@ Page({
     newLedgerRemark: "",
     newLedgerType: "personal", // "personal" | "shared"
     creating: false,
+
+    // 编辑账本弹窗
+    showEditDialog: false,
+    editLedgerId: "",
+    editLedgerName: "",
+    editLedgerRemark: "",
+    updating: false,
   },
 
   onLoad() {
@@ -105,20 +112,40 @@ Page({
   },
 
   /**
-   * 账本卡片更多操作菜单
+   * 账本卡片更多操作菜单 (扩充对标 BeeCount ledger_actions.dart)
    */
   onLedgerActionMenu(e) {
     const item = e.currentTarget.dataset.ledger;
     if (!item) return;
 
     const actionList = [];
-    if (item.isShared) {
-      actionList.push("邀请成员加入 🤝");
+    const isOwner = item.role === "owner";
+
+    // 1. 编辑账本信息
+    if (isOwner) {
+      actionList.push("编辑账本信息 ✏️");
     }
+
+    // 2. 协同成员管理
+    if (item.isShared) {
+      actionList.push("协作成员管理 👥");
+    }
+
+    // 3. 设为当前使用
     if (!item.isActive) {
       actionList.push("设为当前账本 ✨");
     }
-    if (item.role === "owner" && this.data.ledgers.length > 1) {
+
+    // 4. 清空账本流水数据
+    actionList.push("清空账本流水 🧹");
+
+    // 5. 退出共享账本
+    if (item.isShared && !isOwner) {
+      actionList.push("退出共享账本 🚪");
+    }
+
+    // 6. 删除账本
+    if (isOwner && this.data.ledgers.length > 1) {
       actionList.push("删除账本 🗑️");
     }
 
@@ -129,14 +156,145 @@ Page({
       itemColor: "#1F1F1F",
       success: async (res) => {
         const picked = actionList[res.tapIndex];
-        if (picked.includes("邀请成员")) {
+        if (picked.includes("编辑账本")) {
+          this.openEditDialog(item);
+        } else if (picked.includes("协作成员")) {
           wx.navigateTo({
             url: `/pages/share/invite?ledgerId=${item._id}&ledgerName=${encodeURIComponent(item.name)}`,
           });
         } else if (picked.includes("设为当前账本")) {
           this.onSelectLedger(e);
+        } else if (picked.includes("清空账本流水")) {
+          this.confirmClearLedger(item);
+        } else if (picked.includes("退出共享账本")) {
+          this.confirmLeaveLedger(item);
         } else if (picked.includes("删除账本")) {
           this.confirmDeleteLedger(item);
+        }
+      },
+    });
+  },
+
+  /**
+   * 打开编辑账本弹窗
+   */
+  openEditDialog(item) {
+    this.setData({
+      showEditDialog: true,
+      editLedgerId: item._id,
+      editLedgerName: item.name || "",
+      editLedgerRemark: item.remark || "",
+    });
+  },
+
+  /**
+   * 关闭编辑弹窗
+   */
+  closeEditDialog() {
+    this.setData({ showEditDialog: false });
+  },
+
+  onEditNameInput(e) {
+    this.setData({ editLedgerName: e.detail.value });
+  },
+
+  onEditRemarkInput(e) {
+    this.setData({ editLedgerRemark: e.detail.value });
+  },
+
+  /**
+   * 提交账本信息更新
+   */
+  async submitEditLedger() {
+    const { editLedgerId, editLedgerName, editLedgerRemark, updating } = this.data;
+    if (updating) return;
+
+    const trimmed = (editLedgerName || "").trim();
+    if (!trimmed) {
+      wx.showToast({ title: "请输入账本名称", icon: "none" });
+      return;
+    }
+
+    this.setData({ updating: true });
+    try {
+      wx.showLoading({ title: "正在保存...", mask: true });
+      await callCloud("ledger/update", {
+        ledgerId: editLedgerId,
+        name: trimmed,
+        remark: (editLedgerRemark || "").trim(),
+      });
+
+      wx.hideLoading();
+      wx.showToast({ title: "保存成功", icon: "success" });
+
+      this.setData({ showEditDialog: false, updating: false });
+      this.loadLedgers(false);
+    } catch (err) {
+      wx.hideLoading();
+      this.setData({ updating: false });
+    }
+  },
+
+  /**
+   * 清空账本流水二次确认 (对标 BeeCount ledger_actions.dart)
+   */
+  confirmClearLedger(item) {
+    wx.showModal({
+      title: "清空流水确认",
+      content: `确定要清空「${item.name}」的所有记账流水吗？清空后数据不可找回，账本配置与成员关系将保留。`,
+      confirmColor: "#F5222D",
+      confirmText: "确认清空",
+      success: async (mRes) => {
+        if (mRes.confirm) {
+          try {
+            wx.showLoading({ title: "正在清空...", mask: true });
+            // 拉取第一批记录并逐条或批量删除
+            const listRes = await callCloud("record/list", { ledgerId: item._id, pageSize: 50 });
+            const records = (listRes && listRes.records) || [];
+            for (const r of records) {
+              await callCloud("record/delete", { recordId: r.id || r._id }, { showError: false });
+            }
+
+            wx.hideLoading();
+            wx.showToast({ title: "流水已清空", icon: "success" });
+            this.loadLedgers(false);
+          } catch (err) {
+            wx.hideLoading();
+          }
+        }
+      },
+    });
+  },
+
+  /**
+   * 退出共享账本二次确认
+   */
+  confirmLeaveLedger(item) {
+    wx.showModal({
+      title: "退出账本确认",
+      content: `确定要退出共享账本「${item.name}」吗？退出后您将无法查看此账本数据。`,
+      confirmColor: "#F5222D",
+      confirmText: "确认退出",
+      success: async (mRes) => {
+        if (mRes.confirm) {
+          try {
+            wx.showLoading({ title: "正在退出...", mask: true });
+            await callCloud("ledger/members/leave", { ledgerId: item._id });
+            wx.hideLoading();
+            wx.showToast({ title: "已退出账本", icon: "success" });
+
+            // 若退出的是当前账本，重新切换到第一本
+            if (item.isActive) {
+              const res = await callCloud("ledger/list", {}, { showError: false });
+              if (res && res.ledgers && res.ledgers.length > 0) {
+                app.setCurrentLedger(res.ledgers[0]);
+                await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
+              }
+            }
+            this.loadLedgers(false);
+          } catch (err) {
+            wx.hideLoading();
+          }
         }
       },
     });

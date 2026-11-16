@@ -164,8 +164,18 @@ Page({
     });
   },
 
-  // 点击账户卡片进行编辑
+  // 点击账户卡片跳转流水明细页
   onAccountTap(e) {
+    const acc = e.currentTarget.dataset.account;
+    if (!acc) return;
+
+    wx.navigateTo({
+      url: `/pages/account/detail?id=${acc.id}&name=${encodeURIComponent(acc.name)}`,
+    });
+  },
+
+  // 点击齿轮配置按钮打开编辑弹窗
+  onEditAccountModal(e) {
     const acc = e.currentTarget.dataset.account;
     if (!acc) return;
 

@@ -1,0 +1,638 @@
+/* miniprogram/pages/report/share_card.wxss */
+
+.share-card-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #F0F2F5;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* =======================================================
+   1. 顶部控制栏
+   ======================================================= */
+
+.top-controls-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 28rpx;
+  background: #FFFFFF;
+  border-bottom: 1rpx solid #EAEAEA;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.month-pill {
+  display: flex;
+  align-items: center;
+  background: #F7F8FA;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  gap: 8rpx;
+  border: 1rpx solid #E8E8E8;
+}
+
+.pill-hover {
+  background-color: #ECEEF2;
+}
+
+.month-pill-icon {
+  font-size: 26rpx;
+}
+
+.month-pill-text {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.month-pill-arrow {
+  font-size: 18rpx;
+  color: #8C8C8C;
+}
+
+.style-toggle {
+  display: flex;
+  background: #F2F4F7;
+  border-radius: 999rpx;
+  padding: 4rpx;
+}
+
+.style-item {
+  padding: 8rpx 20rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #595959;
+  border-radius: 999rpx;
+  transition: all 0.2s ease;
+}
+
+.style-active {
+  background: #F8C91C;
+  color: #1F1F1F;
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.4);
+}
+
+/* =======================================================
+   2. 海报卡片滚动容器
+   ======================================================= */
+
+.poster-scroll-wrapper {
+  flex: 1;
+  height: 0;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  padding: 24rpx 28rpx 0;
+  box-sizing: border-box;
+}
+
+.poster-container {
+  width: 100%;
+  border-radius: 36rpx;
+  overflow: hidden;
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.08);
+  margin-bottom: 24rpx;
+  border: 1rpx solid #EAEAEA;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+/* 经典暖金风格 */
+.style-gold {
+  background: #FFFFFF;
+  border-top: 14rpx solid #F8C91C;
+}
+
+/* 象牙极简风格 */
+.style-clean {
+  background: #FFFDF9;
+  border-top: 14rpx solid #EF6C00;
+}
+
+/* 海报头部 */
+.poster-header {
+  padding: 32rpx 32rpx 24rpx;
+  background: linear-gradient(180deg, rgba(248, 201, 28, 0.12) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.brand-logo {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.brand-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  letter-spacing: 1rpx;
+}
+
+.poster-period-tag {
+  font-size: 22rpx;
+  background: #F8C91C;
+  color: #1F1F1F;
+  font-weight: 700;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.user-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  border: 3rpx solid #F8C91C;
+  background: #F0F0F0;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.user-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.user-ledger {
+  font-size: 22rpx;
+  color: #8C8C8C;
+}
+
+/* 核心数字总览 */
+.poster-summary-section {
+  padding: 20rpx 32rpx 32rpx;
+  text-align: center;
+}
+
+.summary-hero-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.hero-label {
+  font-size: 24rpx;
+  color: #8C8C8C;
+  margin-bottom: 8rpx;
+}
+
+.hero-val {
+  display: flex;
+  align-items: baseline;
+}
+
+.hero-sign {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #F5222D;
+  margin-right: 4rpx;
+}
+
+.hero-digits {
+  font-size: 68rpx;
+  font-weight: 800;
+  color: #F5222D;
+  letter-spacing: -1rpx;
+}
+
+.summary-sub-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #F7F8FA;
+  border-radius: 20rpx;
+  padding: 20rpx 12rpx;
+}
+
+.sub-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.sub-label {
+  font-size: 22rpx;
+  color: #8C8C8C;
+  margin-bottom: 6rpx;
+}
+
+.sub-val {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.income-color {
+  color: #52C41A;
+}
+
+.color-balance {
+  color: #1890FF;
+}
+
+.expense-color {
+  color: #F5222D;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-divider {
+  width: 1rpx;
+  height: 44rpx;
+  background: #E8E8E8;
+}
+
+/* 记账数据胶囊行 */
+.metrics-pill-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 32rpx 28rpx;
+  gap: 16rpx;
+}
+
+.metric-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: #FFF8E1;
+  border-radius: 18rpx;
+  padding: 16rpx 14rpx;
+  gap: 10rpx;
+  border: 1rpx solid rgba(248, 201, 28, 0.4);
+}
+
+.pill-metric-icon {
+  font-size: 32rpx;
+}
+
+.pill-metric-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.metric-num {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+  line-height: 1.2;
+}
+
+.metric-desc {
+  font-size: 18rpx;
+  color: #8C8C8C;
+}
+
+/* 分类排行 TOP 榜 */
+.poster-ranking-section {
+  padding: 0 32rpx 28rpx;
+}
+
+.section-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 20rpx;
+}
+
+.section-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.section-subtitle {
+  font-size: 20rpx;
+  color: #BFBFBF;
+}
+
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.rank-index-badge {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #8C8C8C;
+  background: #F0F0F0;
+  flex-shrink: 0;
+}
+
+.rank-1 {
+  background: #F8C91C;
+  color: #1F1F1F;
+}
+
+.rank-2 {
+  background: #E6E8EB;
+  color: #1F1F1F;
+}
+
+.rank-3 {
+  background: #F0D9B5;
+  color: #8C5A2B;
+}
+
+.rank-cat-icon {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rank-cat-emoji {
+  font-size: 28rpx;
+}
+
+.rank-info-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.rank-header-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 24rpx;
+}
+
+.rank-cat-name {
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.rank-cat-val {
+  font-weight: 600;
+  color: #595959;
+}
+
+.rank-bar-bg {
+  width: 100%;
+  height: 10rpx;
+  background: #F0F2F5;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+
+.rank-bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  transition: width 0.3s ease;
+}
+
+.ranking-empty {
+  font-size: 24rpx;
+  color: #BFBFBF;
+  text-align: center;
+  padding: 24rpx 0;
+}
+
+/* 最大单笔支出卡片 */
+.poster-max-expense {
+  margin: 0 32rpx 28rpx;
+  background: #F9FAFB;
+  border-radius: 20rpx;
+  padding: 20rpx 24rpx;
+  border: 1rpx dashed #E0E0E0;
+}
+
+.max-badge-label {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #EF6C00;
+  margin-bottom: 12rpx;
+}
+
+.max-badge-icon {
+  font-size: 24rpx;
+}
+
+.max-expense-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.max-cat-info {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.max-emoji {
+  font-size: 40rpx;
+}
+
+.max-text-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.max-cat-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1F1F1F;
+}
+
+.max-note {
+  font-size: 22rpx;
+  color: #8C8C8C;
+}
+
+.max-date {
+  font-size: 20rpx;
+  color: #BFBFBF;
+}
+
+.max-amount {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #F5222D;
+}
+
+/* 海报底部 */
+.poster-footer {
+  padding: 0 32rpx 36rpx;
+}
+
+.footer-divider {
+  height: 1rpx;
+  background: #EAEAEA;
+  margin-bottom: 24rpx;
+}
+
+.footer-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-slogan {
+  display: flex;
+  flex-direction: column;
+}
+
+.slogan-main {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.slogan-sub {
+  font-size: 20rpx;
+  color: #8C8C8C;
+}
+
+.footer-qr-mock {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 16rpx;
+  background: #FFF8E1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #F8C91C;
+}
+
+.qr-bee {
+  font-size: 36rpx;
+}
+
+.poster-bottom-spacer {
+  height: calc(env(safe-area-inset-bottom) + 160rpx);
+}
+
+/* 隐藏的 2D Canvas */
+.hidden-poster-canvas {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  z-index: -1;
+  visibility: hidden;
+}
+
+/* =======================================================
+   3. 底部固定操作栏
+   ======================================================= */
+
+.bottom-action-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  padding: 20rpx 24rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  border-top: 1rpx solid #F0F0F0;
+  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.04);
+  z-index: 100;
+}
+
+.action-btn-copy, .action-btn-save, .action-btn-share {
+  height: 84rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  transition: all 0.15s ease;
+  padding: 0 16rpx;
+  margin: 0;
+  line-height: normal;
+}
+
+.btn-hover {
+  opacity: 0.88;
+  transform: scale(0.98);
+}
+
+.action-btn-copy {
+  flex: 1.2;
+  background: #F7F8FA;
+  border: 1rpx solid #E4E7ED;
+}
+
+.action-btn-copy .btn-text {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.action-btn-save {
+  flex: 1.4;
+  background: linear-gradient(135deg, #F8C91C 0%, #F5BE0B 100%);
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.4);
+}
+
+.action-btn-save .btn-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #1F1F1F;
+}
+
+.action-btn-share {
+  flex: 1.1;
+  background: #E6F7FF;
+  border: 1rpx solid #91D5FF;
+}
+
+.action-btn-share .btn-text {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1890FF;
+}
+
+.btn-icon {
+  font-size: 28rpx;
+}

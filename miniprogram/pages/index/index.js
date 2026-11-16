@@ -328,6 +328,59 @@ Page({
     this.setData({ hideAmounts: nextVal });
     wx.setStorageSync("beecount_hide_amounts", nextVal);
     wx.vibrateShort && wx.vibrateShort({ type: "light" });
+    wx.showToast({
+      title: nextVal ? "已隐藏金额" : "已显示金额",
+      icon: "none",
+    });
+  },
+
+  /**
+   * 顶部右上角更多操作菜单（对标 BeeCount home_header.dart）
+   */
+  openHomeMoreMenu() {
+    const isHidden = this.data.hideAmounts;
+    const itemList = [
+      "日历视图 📅",
+      "月度账单海报 🖼️",
+      "年度账单报告 📊",
+      "账本管理 📒",
+      isHidden ? "显示金额 👁️" : "隐藏金额 🙈",
+    ];
+
+    wx.showActionSheet({
+      itemList,
+      itemColor: "#1F1F1F",
+      success: (res) => {
+        const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
+        const selectedMonth = this.data.selectedMonth || "";
+        const currentYear = selectedMonth ? selectedMonth.slice(0, 4) : String(new Date().getFullYear());
+
+        switch (res.tapIndex) {
+          case 0:
+            // 日历视图
+            wx.navigateTo({ url: `/pages/calendar/calendar?month=${selectedMonth}&ledgerId=${ledgerId}` });
+            break;
+          case 1:
+            // 月度账单海报
+            wx.navigateTo({ url: `/pages/report/share_card?month=${selectedMonth}&ledgerId=${ledgerId}` });
+            break;
+          case 2:
+            // 年度账单报告
+            wx.navigateTo({ url: `/pages/report/annual_report?year=${currentYear}&ledgerId=${ledgerId}` });
+            break;
+          case 3:
+            // 账本管理
+            wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+            break;
+          case 4:
+            // 金额隐私切换
+            this.toggleHideAmounts();
+            break;
+          default:
+            break;
+        }
+      },
+    });
   },
 
   /**

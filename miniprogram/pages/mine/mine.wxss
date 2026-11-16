@@ -191,6 +191,11 @@
 .icon-category { background-color: #F6FFED; }
 .icon-account { background-color: #E6F7FF; }
 .icon-search { background-color: #F9F0FF; }
+.icon-calendar { background-color: #E6FFFB; }
+.icon-poster { background-color: #FFF0F6; }
+.icon-report { background-color: #FFF7E6; }
+.icon-export { background-color: #F0F5FF; }
+.icon-help { background-color: #FCFFE6; }
 .icon-about { background-color: #FFF8E1; }
 
 .menu-emoji {
