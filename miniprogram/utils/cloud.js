@@ -1,9 +1,9 @@
 /**
- * 悦记 - 云函数调用封装 (ourNest)
+ * 悦记 - 云函数调用封装 (yueji)
  */
 
 /**
- * 调用 ourNest 统一云函数
+ * 调用 yueji 统一云函数
  * @param {string} route 路由名称，如 "auth/login", "ledger/list"
  * @param {object} payload 负载数据
  * @param {object} options 附加选项 { showError: true, loadingText: "加载中..." }
@@ -20,7 +20,7 @@ function callCloud(route, payload = {}, options = {}) {
 
   return new Promise((resolve, reject) => {
     wx.cloud.callFunction({
-      name: "ourNest",
+      name: "yueji",
       data: {
         route,
         payload,

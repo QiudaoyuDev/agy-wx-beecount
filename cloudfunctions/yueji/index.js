@@ -81,7 +81,7 @@ const routes = {
 };
 
 function logRequest(fields) {
-  console.info(JSON.stringify({ type: "ourNest", ...fields }));
+  console.info(JSON.stringify({ type: "yueji", ...fields }));
 }
 
 const sensitiveFieldPattern = /password|token|secret|credential|authorization|cookie|session|code/i;
@@ -106,10 +106,10 @@ function sanitizePayload(value, depth = 0) {
 async function writeErrorLog(fields) {
   try {
     await db.collection("errorLogs").add({
-      data: { type: "ourNestError", occurredAt: new Date(), status: "failure", ...fields },
+      data: { type: "yuejiError", occurredAt: new Date(), status: "failure", ...fields },
     });
   } catch (error) {
-    console.warn("Failed to write ourNest error log", error);
+    console.warn("Failed to write yueji error log", error);
   }
 }
 
@@ -135,7 +135,7 @@ exports.main = async (event = {}) => {
     try {
       ({ OPENID: openid } = cloud.getWXContext());
     } catch (error) {
-      console.warn("Failed to get OpenID for ourNest error log", error);
+      console.warn("Failed to get OpenID for yueji error log", error);
     }
     await writeErrorLog({
       requestId,
@@ -190,7 +190,7 @@ exports.main = async (event = {}) => {
     const normalized = toFailure(error);
     console.error(
       JSON.stringify({
-        type: "ourNest",
+        type: "yueji",
         requestId,
         route,
         ledgerId,
@@ -204,7 +204,7 @@ exports.main = async (event = {}) => {
       try {
         ({ OPENID: openid } = cloud.getWXContext());
       } catch (contextError) {
-        console.warn("Failed to get OpenID for ourNest error log", contextError);
+        console.warn("Failed to get OpenID for yueji error log", contextError);
       }
     }
     await writeErrorLog({

@@ -1,6 +1,6 @@
 /**
  * 悦记 - 分类与图标配置中心 (icons.js)
- * 对齐 BeeCount 与 ourNest 后端预设分类及图标定义
+ * 对齐 BeeCount 与 yueji 后端预设分类及图标定义
  */
 
 // 预设支出分类

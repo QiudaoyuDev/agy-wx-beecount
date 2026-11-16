@@ -1,7 +1,7 @@
 {
-  "name": "ourNest",
+  "name": "yueji",
   "version": "1.0.0",
-  "description": "Cloud API for OurNest (咱家小账)",
+  "description": "Cloud API for 悦记 (yueji)",
   "main": "index.js",
   "license": "ISC",
   "dependencies": {

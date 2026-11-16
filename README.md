@@ -7,7 +7,7 @@
 ## 🌟 核心特性
 
 - **1:1 原生视觉与交互**：沉淀 Honey Gold (`#F8C91C`) 经典蜜蜂金品牌色，Tabular 数字字体与高对比度排版。
-- **全链路云开发 (WeChat CloudBase)**：单云函数微服务架构 (`ourNest`)，聚合路由、原子事务、严格权限校验。
+- **全链路云开发 (WeChat CloudBase)**：单云函数微服务架构 (`yueji`)，聚合路由、原子事务、严格权限校验。
 - **多账本协同**：支持个人账本与多成员家庭/情侣共享账本，邀请码一键加入与微信卡片裂变分享。
 - **沉浸式记账**：支出/收入/转账三模态，内置 4x4 表达式计算键盘与震动触感反馈 (`vibrateShort`)。
 - **精细化图表分析**：月度/年度/全部收支透视、6 个月动态柱状图、分类排行与金银铜勋章。
@@ -46,7 +46,7 @@ agy-wx-beecount/
 │       ├── share/                   # 邀请共享（8位邀请码、微信好友分享）
 │       └── settings/                # 关于悦记（版本信息、故事、反馈建议）
 ├── cloudfunctions/
-│   └── ourNest/                     # 核心业务云函数 (WeChat CloudBase)
+│   └── yueji/                       # 核心业务云函数 (WeChat CloudBase)
 │       ├── index.js                 # 统一路由网关分发
 │       ├── package.json             # wx-server-sdk 依赖定义
 │       ├── handlers/                # 业务控制器 (auth, record, ledger, budget, analysis...)
@@ -68,7 +68,7 @@ agy-wx-beecount/
 4. 项目配置会自动加载 `miniprogram/` 为小程序根目录，`cloudfunctions/` 为云函数根目录。
 
 ### 2. 部署云函数
-1. 在微信开发者工具左侧资源管理器中，右键点击 `cloudfunctions/ourNest`。
+1. 在微信开发者工具左侧资源管理器中，右键点击 `cloudfunctions/yueji`。
 2. 选择 **上传并部署：云端安装依赖**。
 3. 在微信云开发控制台中开通云数据库，集合命名根据 handlers 自动索引或首次写入自动生成。
 
