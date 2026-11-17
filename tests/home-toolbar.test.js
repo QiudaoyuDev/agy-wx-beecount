@@ -91,14 +91,9 @@ test('报表菜单提供海报及年度报告，传递当前月份、账本和�
     const t = setup();
     t.page.setData({ hideAmounts: hidden });
     t.page.openHomeMoreMenu();
-    const sheet = t.sheet();
-    assert.ok(sheet, '打开账单工具菜单');
-    assert.deepEqual(sheet.itemList, ['月度账单海报', '年度账单报告', '账本管理']);
-    const poster = sheet.itemList.findIndex(item => /海报/.test(item));
-    const annual = sheet.itemList.findIndex(item => /年度/.test(item));
-    assert.ok(poster >= 0 && annual >= 0, '菜单包含海报和年度报告');
-    sheet.success({ tapIndex: poster });
-    sheet.success({ tapIndex: annual });
+    assert.equal(t.page.data.showReportSheet, true, '打开自定义账单工具抽屉');
+    t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'monthly' } } });
+    t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'annual' } } });
     assert.deepEqual(query(t.navigations[0]), { pathname: '/pages/report/share_card', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
     assert.deepEqual(query(t.navigations[1]), { pathname: '/pages/report/annual_report', params: { year: '2024', ledgerId: 'ledger-1' } });
   }
@@ -107,8 +102,12 @@ test('报表菜单提供海报及年度报告，传递当前月份、账本和�
 test('工具菜单提供账本管理入口', () => {
   const t = setup();
   t.page.openHomeMoreMenu();
-  t.sheet().success({ tapIndex: 2 });
+  assert.equal(t.page.data.showReportSheet, true);
+  t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'ledger' } } });
   assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
+  t.page.openHomeMoreMenu();
+  t.page.closeHomeMoreMenu();
+  assert.equal(t.page.data.showReportSheet, false);
 });
 
 test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留无障碍标签', () => {

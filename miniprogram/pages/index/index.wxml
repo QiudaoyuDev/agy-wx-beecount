@@ -289,6 +289,74 @@
       </view>
     </view>
   </view>
+
+  <!-- 5. 账单工具与报表自定义抽屉 (全新 UI 优化：精致卡片式层级，带专属图标、标签与副标题) -->
+  <view class="report-sheet-mask {{showReportSheet ? 'sheet-show' : ''}}"
+        wx:if="{{showReportSheet}}"
+        catchtouchmove="preventTouchMove"
+        bindtap="closeHomeMoreMenu">
+    <view class="report-sheet-panel" catchtap="preventBubble">
+      <view class="sheet-handle-bar"></view>
+      <view class="report-sheet-header">
+        <view class="report-sheet-title-group">
+          <text class="report-sheet-title">账单工具与报告</text>
+          <text class="report-sheet-subtitle">回顾收支分析或管理当前账本</text>
+        </view>
+        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" aria-label="关闭">✕</view>
+      </view>
+
+      <view class="report-action-cards">
+        <!-- 选项 1: 月度账单海报 -->
+        <view class="report-card-item card-monthly" hover-class="touch-active" bindtap="onSelectReportItem" data-type="monthly">
+          <view class="report-icon-box box-monthly">
+            <image class="report-card-svg" src="/icons/ui/Images.svg" mode="aspectFit" />
+          </view>
+          <view class="report-card-info">
+            <view class="report-card-title-row">
+              <text class="report-card-title">月度账单海报</text>
+              <text class="report-card-tag tag-monthly">当月汇总</text>
+            </view>
+            <text class="report-card-desc">生成精美月度收支长图，支持保存或分享给好友</text>
+          </view>
+          <text class="report-card-arrow">›</text>
+        </view>
+
+        <!-- 选项 2: 年度账单报告 -->
+        <view class="report-card-item card-annual" hover-class="touch-active" bindtap="onSelectReportItem" data-type="annual">
+          <view class="report-icon-box box-annual">
+            <image class="report-card-svg" src="/icons/ui/ChartColumn.svg" mode="aspectFit" />
+          </view>
+          <view class="report-card-info">
+            <view class="report-card-title-row">
+              <text class="report-card-title">年度账单报告</text>
+              <text class="report-card-tag tag-annual">趋势洞察</text>
+            </view>
+            <text class="report-card-desc">回顾全年消费走势、年度收支与分类洞察</text>
+          </view>
+          <text class="report-card-arrow">›</text>
+        </view>
+
+        <!-- 选项 3: 账本管理 -->
+        <view class="report-card-item card-ledger" hover-class="touch-active" bindtap="onSelectReportItem" data-type="ledger">
+          <view class="report-icon-box box-ledger">
+            <image class="report-card-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
+          </view>
+          <view class="report-card-info">
+            <view class="report-card-title-row">
+              <text class="report-card-title">账本管理</text>
+              <text class="report-card-tag tag-ledger">成员与设置</text>
+            </view>
+            <text class="report-card-desc">管理多人协同成员、专属邀请码或切换账本</text>
+          </view>
+          <text class="report-card-arrow">›</text>
+        </view>
+      </view>
+
+      <view class="report-sheet-cancel-btn" hover-class="touch-active" bindtap="closeHomeMoreMenu">
+        取消
+      </view>
+    </view>
+  </view>
   </block>
 
 </view>

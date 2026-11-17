@@ -20,6 +20,7 @@ Page({
     currentLedger: null,
     ledgers: [],
     showLedgerSheet: false,
+    showReportSheet: false,
     hideAmounts: false,
     loading: true,
     refreshing: false,
@@ -617,26 +618,31 @@ Page({
   },
 
   /**
-   * 账单工具使用原生底部菜单，并保留当前账本和月份上下文。
+   * 账单工具与报告：唤起全新精美卡片式半屏抽屉
    */
   openHomeMoreMenu() {
+    this.setData({ showReportSheet: true });
+  },
+
+  closeHomeMoreMenu() {
+    this.setData({ showReportSheet: false });
+  },
+
+  onSelectReportItem(e) {
+    const type = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type) || '';
+    this.closeHomeMoreMenu();
     const selectedMonth = this.data.selectedMonth || "";
     const currentYear = selectedMonth ? selectedMonth.slice(0, 4) : String(new Date().getFullYear());
     const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
     const hideAmount = this.data.hideAmounts;
-    wx.showActionSheet({
-      itemList: ["月度账单海报", "年度账单报告", "账本管理"],
-      itemColor: "#1F1F1F",
-      success: (res) => {
-        if (res.tapIndex === 0) {
-          wx.navigateTo({ url: `/pages/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
-        } else if (res.tapIndex === 1) {
-          wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
-        } else if (res.tapIndex === 2) {
-          wx.navigateTo({ url: "/pages/ledgers/ledgers" });
-        }
-      },
-    });
+
+    if (type === 'monthly') {
+      wx.navigateTo({ url: `/pages/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
+    } else if (type === 'annual') {
+      wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
+    } else if (type === 'ledger') {
+      wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+    }
   },
 
   goToCalendar() {
