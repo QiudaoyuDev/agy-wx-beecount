@@ -93,34 +93,22 @@ test('报表菜单提供海报及年度报告，传递当前月份、账本和�
     t.page.openHomeMoreMenu();
     const sheet = t.sheet();
     assert.ok(sheet, '打开账单工具菜单');
-    assert.deepEqual(sheet.itemList, ['月度账单海报', '年度账单报告', '账本管理', hidden ? '显示金额' : '隐藏金额']);
+    assert.deepEqual(sheet.itemList, ['月度账单海报', '年度账单报告', '账本管理']);
     const poster = sheet.itemList.findIndex(item => /海报/.test(item));
     const annual = sheet.itemList.findIndex(item => /年度/.test(item));
     assert.ok(poster >= 0 && annual >= 0, '菜单包含海报和年度报告');
     sheet.success({ tapIndex: poster });
     sheet.success({ tapIndex: annual });
-    if (hidden) {
-      assert.equal(t.modals.length, 1, '隐藏金额时先明确告知年度报告将显示金额');
-      t.modals[0].success({ confirm: false });
-      assert.equal(t.navigations.length, 1, '取消不进入年度报告');
-      t.modals[0].success({ confirm: true });
-    }
     assert.deepEqual(query(t.navigations[0]), { pathname: '/pages/report/share_card', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
     assert.deepEqual(query(t.navigations[1]), { pathname: '/pages/report/annual_report', params: { year: '2024', ledgerId: 'ledger-1' } });
   }
 });
 
-test('工具菜单恢复账本管理和金额切换，并动态更新菜单文案', () => {
+test('工具菜单提供账本管理入口', () => {
   const t = setup();
   t.page.openHomeMoreMenu();
   t.sheet().success({ tapIndex: 2 });
   assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
-  t.sheet().success({ tapIndex: 3 });
-  assert.equal(t.page.data.hideAmounts, true);
-  t.page.openHomeMoreMenu();
-  assert.equal(t.sheet().itemList[3], '显示金额');
-  t.sheet().success({ tapIndex: 3 });
-  assert.equal(t.page.data.hideAmounts, false);
 });
 
 test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留无障碍标签', () => {

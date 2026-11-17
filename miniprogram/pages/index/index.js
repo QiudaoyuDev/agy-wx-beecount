@@ -625,27 +625,15 @@ Page({
     const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
     const hideAmount = this.data.hideAmounts;
     wx.showActionSheet({
-      itemList: ["月度账单海报", "年度账单报告", "账本管理", hideAmount ? "显示金额" : "隐藏金额"],
+      itemList: ["月度账单海报", "年度账单报告", "账本管理"],
       itemColor: "#1F1F1F",
       success: (res) => {
         if (res.tapIndex === 0) {
           wx.navigateTo({ url: `/pages/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
         } else if (res.tapIndex === 1) {
-          const openAnnualReport = () => wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
-          if (hideAmount) {
-            wx.showModal({
-              title: "年度报告会显示金额",
-              content: "首页已隐藏金额，年度报告页面仍会显示收支数据。确定继续吗？",
-              confirmText: "继续查看",
-              success: (result) => { if (result.confirm) openAnnualReport(); },
-            });
-          } else {
-            openAnnualReport();
-          }
+          wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
         } else if (res.tapIndex === 2) {
           wx.navigateTo({ url: "/pages/ledgers/ledgers" });
-        } else if (res.tapIndex === 3) {
-          this.toggleHideAmounts();
         }
       },
     });
