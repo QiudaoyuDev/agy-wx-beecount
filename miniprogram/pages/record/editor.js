@@ -999,7 +999,11 @@ Page({
         wx.showToast({ title: '已保存', icon: 'success' });
         this._draftDirty = false;
         // 重置金额、运算符和备注，保持当前分类与账户，以便快速记下一笔
+        // 同时清除编辑模式标记，确保下一笔走 create 而非 update
         this.setData({
+          isEdit: false,
+          recordId: '',
+          syncVersion: 1,
           amountStr: '0',
           acc: 0,
           op: null,
