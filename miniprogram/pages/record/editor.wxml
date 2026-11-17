@@ -208,7 +208,7 @@
     </view>
   </scroll-view>
 
-  <!-- 底部定制数字键盘 (4x4 坚固网格，触觉振动反馈) -->
+  <!-- 底部定制数字键盘 (4x4 坚固网格) -->
   <view class="keypad-container" wx:if="{{entryStep === 'form'}}">
     <!-- 键盘上方的快捷操作条 -->
     <view class="keypad-action-bar">

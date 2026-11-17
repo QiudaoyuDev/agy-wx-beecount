@@ -141,9 +141,6 @@ Page({
   },
 
   prevYear() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const cur = Number(this.data.selectedYear) || 2026;
     this.setData({ selectedYear: String(cur - 1) });
@@ -151,9 +148,6 @@ Page({
   },
 
   nextYear() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const cur = Number(this.data.selectedYear) || 2026;
     this.setData({ selectedYear: String(cur + 1) });
@@ -509,9 +503,6 @@ Page({
       this._annualRequestId === requestId && this._annualDataVersion === dataVersion &&
       !this._annualRequestPending && this.data.ledgerId === ledgerId && this.data.selectedYear === year;
 
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const palette = appearance.getResolvedAppearance();
     const paletteKey = `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}`;
@@ -615,9 +606,6 @@ Page({
 
   togglePosterPrivacy() {
     if (this.data.generatingPoster || !this.data.showPosterModal || !this.data.posterPreviewUrl) return;
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     this._posterPrivacyBeforeToggle = this.data.hidePosterIncome;
     this.setData({ hidePosterIncome: !this.data.hidePosterIncome });

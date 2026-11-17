@@ -148,9 +148,6 @@ Page({
     const record = this.data.record;
     if (!record) return;
 
-    // 轻微触觉震动反馈
-    wx.vibrateShort && wx.vibrateShort({ type: 'medium' });
-
     this.setData({
       showDeleteModal: true,
       deletingLoading: false,

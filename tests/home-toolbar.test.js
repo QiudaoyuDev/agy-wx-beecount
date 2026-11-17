@@ -8,7 +8,7 @@ const Module = require('node:module');
 const pagePath = require.resolve('../miniprogram/pages/index/index');
 const wxmlPath = path.join(__dirname, '../miniprogram/pages/index/index.wxml');
 
-function setup() {
+function setup(cloudHandler) {
   let definition, sheet;
   const navigations = [], cloudCalls = [], switched = [], modals = [];
   const app = { globalData: {}, setCurrentLedger: ledger => switched.push(ledger) };
@@ -23,7 +23,7 @@ function setup() {
   const original = Module._load;
   Module._load = function(request, parent) {
     if (parent && parent.filename === pagePath && request === '../../utils/cloud') {
-      return { callCloud: async (name, params) => { cloudCalls.push([name, params]); } };
+      return { callCloud: async (name, params) => { cloudCalls.push([name, params]); if (cloudHandler) return cloudHandler(name, params); } };
     }
     return original.apply(this, arguments);
   };
@@ -110,6 +110,23 @@ test('工具菜单提供账本管理入口', () => {
   assert.equal(t.page.data.showReportSheet, false);
 });
 
+test('报表菜单随系统深浅色变化，并使用我的页面对应图标', () => {
+  const t = setup();
+  wx.getSystemInfoSync = () => ({ theme: 'dark' });
+  let listener;
+  wx.onThemeChange = cb => { listener = cb; };
+  t.page.applyTheme({ primaryColor: '#F8C91C' });
+  assert.equal(t.page.data.reportSheetDark, true);
+  t.page.initThemeListener();
+  listener({ theme: 'light' });
+  assert.equal(t.page.data.reportSheetDark, false);
+  listener({ theme: 'dark' });
+  assert.equal(t.page.data.reportSheetDark, true);
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  for (const icon of ['Share2.svg', 'ChartNoAxesCombined.svg', 'BookOpen.svg']) assert.ok(wxml.includes(icon));
+  assert.match(wxml, /appearance\.animationEnabled/);
+});
+
 test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留无障碍标签', () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
@@ -131,41 +148,83 @@ test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留�
   assert.match(summaryCard, /aria-label="账单工具与报告"/);
 });
 
-test('大量账本的原生菜单保留当前账本和完整管理入口', async () => {
+test('账本抽屉展示完整列表并支持管理入口', () => {
   const t = setup();
   const ledgers = Array.from({ length: 8 }, (_, i) => ({ _id: `ledger-${i}`, name: `账本${i}` }));
   t.page.setData({ ledgers, currentLedger: ledgers[7] });
   t.page.onTapLedgerSelector();
-  const sheet = t.sheet();
-  assert.equal(sheet.itemList.length, 6);
-  assert.match(sheet.itemList[0], /账本7.*当前/);
-  assert.match(sheet.itemList[5], /全部/);
-  await sheet.success({ tapIndex: 5 });
+  assert.equal(t.page.data.showLedgerSheet, true);
+  assert.equal(t.page.data.ledgers.length, 8);
+  t.page.goToLedgerManagement();
+  assert.equal(t.page.data.showLedgerSheet, false);
   assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
+  assert.doesNotMatch(header, /ChevronDown/);
+  assert.match(wxml, /wx:for="{{ledgers}}"/);
 });
 
-test('单账本和多账本均通过菜单选择，支持管理和切换账本', async () => {
-  for (const ledgers of [
-    [{ _id: 'ledger-1', name: '家庭' }],
-    [{ _id: 'ledger-1', name: '家庭' }, { _id: 'ledger-2', name: '旅行' }],
-  ]) {
-    const t = setup();
-    t.page.setData({ ledgers, currentLedger: ledgers[0] });
-    t.page.onTapLedgerSelector();
-    const sheet = t.sheet();
-    assert.ok(sheet, '无论账本数量均打开选择菜单');
-    assert.ok(sheet.itemList.some(item => item.includes('家庭')));
-    const manage = sheet.itemList.findIndex(item => /管理|新建/.test(item));
-    assert.ok(manage >= 0, '提供管理或新建账本入口');
-    await sheet.success({ tapIndex: manage });
-    assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
-    if (ledgers.length > 1) {
-      const other = sheet.itemList.findIndex(item => item.includes('旅行'));
-      assert.ok(other >= 0);
-      await sheet.success({ tapIndex: other });
-      assert.deepEqual(t.cloudCalls, [['ledger/current/set', { ledgerId: 'ledger-2' }]]);
-      assert.equal(t.page.data.currentLedger._id, 'ledger-2');
-      assert.equal(t.switched[0]._id, 'ledger-2');
-    }
-  }
+test('切换账本、点击当前账本及重复点击', async () => {
+  const t = setup();
+  const ledgers = [{ _id: 'ledger-1', name: '家庭' }, { _id: 'ledger-2', name: '旅行' }];
+  t.page.setData({ ledgers, currentLedger: ledgers[0] });
+  t.page.onTapLedgerSelector();
+  await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-1' } } });
+  assert.equal(t.page.data.showLedgerSheet, false);
+  assert.equal(t.cloudCalls.length, 0);
+  t.page.onTapLedgerSelector();
+  const switching = t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
+  await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
+  await switching;
+  assert.deepEqual(t.cloudCalls, [['ledger/current/set', { ledgerId: 'ledger-2' }]]);
+  assert.equal(t.page.data.currentLedger._id, 'ledger-2');
+  assert.equal(t.switched[0]._id, 'ledger-2');
+  assert.equal(t.page.data.showLedgerSheet, false);
+});
+
+test('账本切换失败保留原账本和抽屉，恢复后可以重试', async () => {
+  let fail = true;
+  const ledgers = [{ _id: 'ledger-1', name: '家庭' }, { _id: 'ledger-2', name: '旅行' }];
+  const t = setup(async name => {
+    if (name === 'ledger/list') return { ledgers };
+    if (fail) throw new Error('network');
+  });
+  t.page.setData({ ledgers, currentLedger: ledgers[0] });
+  t.page.onTapLedgerSelector();
+  await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
+  assert.equal(t.page.data.currentLedger._id, 'ledger-1');
+  assert.equal(t.page.data.showLedgerSheet, true);
+  assert.equal(t.page.data.switchingLedgerId, '');
+  fail = false;
+  await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
+  assert.equal(t.page.data.currentLedger._id, 'ledger-2');
+});
+
+test('账本抽屉跟随动态主题色和系统深浅色，皮肤材质不会穿透面板', () => {
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
+  const sheet = css.slice(css.indexOf('/* 首页账本选择：'));
+  assert.match(wxml, /ledger-sheet-mask[^>]*reportSheetDark/);
+  assert.match(wxml, /ledger-sheet-mask[^>]*appearance\.animationEnabled/);
+  assert.match(sheet, /\.ledger-sheet-panel\s*\{[^}]*background:\s*var\(--ledger-sheet-surface\)/);
+  assert.match(sheet, /--ledger-sheet-surface:\s*#fff/i);
+  assert.match(sheet, /\.ledger-sheet-dark\s*\{[^}]*--ledger-sheet-surface:\s*#181b20/i);
+  assert.match(sheet, /\.ledger-sheet-choice-active\s*\{[^}]*var\(--bee-primary-light/);
+  assert.doesNotMatch(sheet, /rgba\(248,\s*201,\s*28/);
+  assert.match(sheet, /\.ledger-choice-checked\s*\{[^}]*var\(--bee-on-primary/);
+  assert.match(sheet, /\.ledger-sheet-still[^}]*animation:\s*none/);
+});
+
+test('账本抽屉显示时隐藏底部导航，关闭、管理或切换后恢复', async () => {
+  const t = setup();
+  const states = [];
+  t.page.getTabBar = () => ({ setData: patch => states.push(patch.modalHidden) });
+  t.page.setData({ ledgers: [{ _id: 'ledger-1', name: '家庭' }, { _id: 'ledger-2', name: '旅行' }] });
+  t.page.onTapLedgerSelector();
+  t.page.closeLedgerSheet();
+  t.page.onTapLedgerSelector();
+  t.page.goToLedgerManagement();
+  t.page.onTapLedgerSelector();
+  await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
+  assert.deepEqual(states, [true, false, true, false, true, false]);
 });

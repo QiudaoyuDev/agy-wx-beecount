@@ -362,7 +362,6 @@ Page({
   navigateTo(e) {
     const url = e.currentTarget.dataset.url;
     if (!url) return;
-    wx.vibrateShort && wx.vibrateShort({ type: "light" });
     wx.navigateTo({ url });
   },
 

@@ -341,9 +341,6 @@ Page({
    */
   copyTextSummary() {
     if (this.data.loading || this.data.reportError) return;
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const {
       displayYearMonth,
@@ -409,9 +406,6 @@ Page({
     const generationId = this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     const isCurrent = () => this._posterGenerationId === generationId;
     this.setData({ generatingPoster: true, posterPreviewUrl: '' });
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     if (!this.data.showPosterModal) wx.showLoading({ title: '正在生成海报...', mask: true });
 

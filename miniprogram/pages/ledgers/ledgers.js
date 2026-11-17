@@ -135,8 +135,6 @@ Page({
       wx.showLoading({ title: "正在切换...", mask: true });
       await callCloud("ledger/current/set", { ledgerId: item._id });
       app.setCurrentLedger(item);
-
-      wx.vibrateShort && wx.vibrateShort({ type: "light" });
       wx.hideLoading();
       wx.showToast({ title: `已切换至：${item.name}`, icon: "success" });
 

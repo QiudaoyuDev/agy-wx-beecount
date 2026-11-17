@@ -306,9 +306,6 @@ Page({
     const date = e.currentTarget.dataset.date;
     if (!date || date === this.data.selectedDate) return;
 
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
     const curMonthStr = formatDate(new Date(), 'YYYY-MM');
@@ -327,9 +324,6 @@ Page({
    * 上一月
    */
   prevMonth() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const prevDate = new Date(y, m - 2, 1);
@@ -349,9 +343,6 @@ Page({
    * 下一月
    */
   nextMonth() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const nextDate = new Date(y, m, 1);
@@ -387,9 +378,6 @@ Page({
    * 回到今天
    */
   jumpToToday() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const now = new Date();
     const curYear = now.getFullYear();
@@ -429,9 +417,6 @@ Page({
    * editor 是 tabBar 页，不能用 navigateTo，改用 switchTab + 全局状态传参
    */
   addRecordForSelectedDate() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (_) {}
 
     const date = this.data.selectedDate || formatDate(new Date(), 'YYYY-MM-DD');
     // 通过一次性上下文传递日期，并在记账完成后返回当前日期的日历视图

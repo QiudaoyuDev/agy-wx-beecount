@@ -110,14 +110,12 @@ Component({
         if (path === '/pages/record/editor') {
           if (isEditor && current.startRecordContext) {
             current.startRecordContext({ type: 'expense' });
-            try { wx.vibrateShort({ type: 'light' }); } catch (err) { wx.vibrateShort(); }
             this.setData({ selected: index });
             return;
           }
           const app = getApp();
           app.globalData.pendingRecordContext = { type: 'expense' };
         }
-        try { wx.vibrateShort({ type: 'light' }); } catch (err) { wx.vibrateShort(); }
         this.setData({ selected: index });
         wx.switchTab({ url: path, fail: (err) => console.error('[TabBar] switchTab failed for path:', path, err) });
       };

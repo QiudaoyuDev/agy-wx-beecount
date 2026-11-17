@@ -435,8 +435,6 @@ Page({
     const type = e.currentTarget.dataset.type;
     if (type === this.data.recordType) return;
 
-    this.vibrate();
-
     this.setData({
       recordType: type,
       entryStep: type === 'transfer' ? 'form' : 'category',
@@ -461,7 +459,6 @@ Page({
    */
   selectCategory(e) {
     const category = e.currentTarget.dataset.category;
-    this.vibrate();
     this.setData({
       selectedCategory: category,
       entryStep: 'form',
@@ -521,23 +518,12 @@ Page({
     return !!(this._draftDirty || this.data.isEdit || this.data.amountStr !== '0' || this.data.op || this.data.note || this.data.receiptImage);
   },
 
-  /**
-   * 轻触振动反馈
-   */
-  vibrate() {
-    try {
-      wx.vibrateShort({ type: 'light' });
-    } catch (e) {
-      // 忽略部分模拟器不支持
-    }
-  },
 
   /**
    * 数字键盘按键点击
    */
   onKeyTap(e) {
     const key = e.currentTarget.dataset.key;
-    this.vibrate();
     this._draftDirty = true;
 
     if (key === '+' || key === '-') {
@@ -637,7 +623,6 @@ Page({
    * 退格删除键
    */
   onBackspace() {
-    this.vibrate();
     let current = this.data.amountStr;
 
     if (current.length <= 1) {
@@ -654,7 +639,6 @@ Page({
    * 长按清空金额
    */
   onClearAmount() {
-    this.vibrate();
     this.setData({
       amountStr: '0',
       acc: 0,
@@ -668,7 +652,6 @@ Page({
    * 点击完成或等号
    */
   onDoneOrEquals() {
-    this.vibrate();
 
     // 如果处于运算中，先计算出结果
     if (this.data.op) {
@@ -726,7 +709,6 @@ Page({
    */
   appendQuickNote(e) {
     this._draftDirty = true;
-    this.vibrate();
     const tag = e.currentTarget.dataset.text;
     const current = this.data.note.trim();
     const newNote = current ? `${current} ${tag}` : tag;
@@ -737,7 +719,6 @@ Page({
    * 选择凭证图片
    */
   chooseReceiptImage() {
-    this.vibrate();
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
@@ -768,7 +749,6 @@ Page({
    * 移除凭证
    */
   removeReceipt() {
-    this.vibrate();
     this._draftDirty = true;
     this.setData({ receiptImage: '' });
   },
@@ -777,7 +757,6 @@ Page({
    * 打开账户选择器弹窗
    */
   openAccountPicker(e) {
-    this.vibrate();
     const target = e.currentTarget.dataset.target || 'normal';
     let current = this.data.selectedAccount;
     if (target === 'from') current = this.data.fromAccount;
@@ -804,7 +783,6 @@ Page({
   onAccountSelected(e) {
     const account = e.currentTarget.dataset.account || {};
     const name = account.name || e.currentTarget.dataset.name;
-    this.vibrate();
     this._draftDirty = true;
 
     const target = this.data.pickingAccountTarget;
@@ -836,7 +814,6 @@ Page({
    * 互换转出与转入账户
    */
   swapTransferAccounts() {
-    this.vibrate();
     this._draftDirty = true;
     const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon } = this.data;
     this.setData({
@@ -853,7 +830,6 @@ Page({
    * 保存并继续记一笔
    */
   saveAndContinue() {
-    this.vibrate();
     this.saveRecord({ continueAdding: true });
   },
 
@@ -861,7 +837,6 @@ Page({
    * 快捷提交完成
    */
   submitRecord() {
-    this.vibrate();
     if (this.data.op) {
       this.onDoneOrEquals();
       return;

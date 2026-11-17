@@ -1103,241 +1103,83 @@
 .dashboard-sync-retry { min-width: 64rpx; padding: 6rpx 12rpx; color: var(--bee-text-primary, #20242a); font-weight: 650; text-align: right; }
 
 
-/* =======================================================
-   5. 账单工具与报告自定义抽屉 (Report Bottom Sheet)
-   ======================================================= */
-
+/* 账单工具与报告 */
 .report-sheet-mask {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background: rgba(0, 0, 0, 0.45);
   z-index: 200;
   display: flex;
   align-items: flex-end;
   animation: reportFadeIn 0.18s ease;
 }
-
-@keyframes reportFadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
+@keyframes reportFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reportSlideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .report-sheet-panel {
   width: 100%;
-  background: var(--bee-surface, #FFFFFF);
-  border-radius: 40rpx 40rpx 0 0;
-  padding: 20rpx 36rpx calc(36rpx + env(safe-area-inset-bottom));
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: var(--bee-radius-sheet, 50rpx) var(--bee-radius-sheet, 50rpx) 0 0;
+  padding: 20rpx 34rpx calc(36rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   animation: reportSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.08);
 }
+.report-sheet-still, .report-sheet-still .report-sheet-panel { animation: none; }
+.sheet-handle-bar { width: 72rpx; height: 8rpx; border-radius: 4rpx; background: var(--bee-divider, #ECEEEF); margin: 0 auto 38rpx; }
+.report-sheet-header { display: flex; align-items: flex-start; justify-content: space-between; margin: 0 6rpx 36rpx; }
+.report-sheet-title-group { display: flex; flex-direction: column; gap: 10rpx; }
+.report-sheet-title { font-size: 36rpx; font-weight: 700; color: var(--bee-text-primary, #111827); }
+.report-sheet-subtitle { font-size: 24rpx; color: var(--bee-text-secondary, #6B7280); }
+.report-sheet-close { width: 64rpx; height: 64rpx; border-radius: 50%; background: var(--bee-soft, #F3F4F5); color: var(--bee-text-secondary, #6B7280); font-size: 40rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.report-action-cards { background: #F7F8F8; border-radius: 36rpx; overflow: hidden; }
+.report-card-item { display: flex; align-items: center; gap: 24rpx; min-height: 152rpx; padding: 28rpx; box-sizing: border-box; }
+.report-card-item + .report-card-item { border-top: 1rpx solid var(--bee-divider, #ECEEEF); }
+.report-card-active { background: rgba(0, 0, 0, 0.04); }
+.report-icon-box { width: 76rpx; height: 76rpx; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.box-monthly { background: rgba(236, 72, 153, 0.12); }
+.box-annual { background: rgba(245, 158, 11, 0.12); }
+.box-ledger { background: rgba(250, 203, 22, 0.16); }
+.report-card-svg { width: 40rpx; height: 40rpx; background: #262829; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.report-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+.report-card-title { font-size: 28rpx; font-weight: 600; color: var(--bee-text-primary, #111827); }
+.report-card-desc { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); line-height: 1.45; }
+.report-card-arrow { width: 28rpx; height: 28rpx; flex-shrink: 0; background: #9CA3AF; -webkit-mask: url('/icons/ui/ChevronRight.svg') center / contain no-repeat; mask: url('/icons/ui/ChevronRight.svg') center / contain no-repeat; }
+.report-sheet-cancel-btn { margin-top: 24rpx; width: 100%; height: 92rpx; border-radius: 28rpx; background: var(--bee-soft, #F3F4F5); color: #374151; font-size: 28rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.report-sheet-dark .report-sheet-panel { background: #181B20; }
+.report-sheet-dark .sheet-handle-bar { background: #414750; }
+.report-sheet-dark .report-sheet-title, .report-sheet-dark .report-card-title { color: #F1F3F5; }
+.report-sheet-dark .report-sheet-subtitle, .report-sheet-dark .report-card-desc { color: #B3BAC5; }
+.report-sheet-dark .report-action-cards, .report-sheet-dark .report-sheet-cancel-btn, .report-sheet-dark .report-sheet-close { background: #242932; color: #E2E6EB; }
+.report-sheet-dark .report-card-item + .report-card-item { border-color: #383F49; }
+.report-sheet-dark .report-card-active { background: rgba(255, 255, 255, 0.07); }
+.report-sheet-dark .report-card-svg { background: #F1F3F5; }
 
-@keyframes reportSlideUp {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
-}
 
-.sheet-handle-bar {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: 4rpx;
-  background: var(--bee-divider, #E5E7EB);
-  margin: 0 auto 24rpx;
-}
-
-.report-sheet-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 28rpx;
-  padding: 0 4rpx;
-}
-
-.report-sheet-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-}
-
-.report-sheet-title {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary, #18191B);
-  letter-spacing: 0.5rpx;
-}
-
-.report-sheet-subtitle {
-  font-size: 24rpx;
-  color: var(--bee-text-secondary, #5F6672);
-}
-
-.report-sheet-close {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background: var(--bee-soft, #F3F4F5);
-  color: var(--bee-text-secondary, #5F6672);
-  font-size: 26rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.report-action-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-  margin-bottom: 32rpx;
-}
-
-.report-card-item {
-  display: flex;
-  align-items: center;
-  gap: 24rpx;
-  padding: 24rpx 28rpx;
-  border-radius: 24rpx;
-  background: var(--bee-soft, #F9FAFB);
-  border: 1rpx solid var(--bee-divider, #ECEEF0);
-  transition: background-color 0.15s, transform 0.15s;
-}
-
-.report-icon-box {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.report-card-svg {
-  width: 44rpx;
-  height: 44rpx;
-}
-
-.box-monthly {
-  background: rgba(248, 201, 28, 0.18);
-  border: 1rpx solid rgba(248, 201, 28, 0.35);
-}
-
-.box-annual {
-  background: rgba(59, 130, 246, 0.12);
-  border: 1rpx solid rgba(59, 130, 246, 0.25);
-}
-
-.box-ledger {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1rpx solid rgba(16, 185, 129, 0.25);
-}
-
-.report-card-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-}
-
-.report-card-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.report-card-title {
-  font-size: 29rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary, #18191B);
-}
-
-.report-card-tag {
-  font-size: 20rpx;
-  padding: 3rpx 12rpx;
-  border-radius: 8rpx;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.tag-monthly {
-  background: rgba(248, 201, 28, 0.22);
-  color: #8C6200;
-}
-
-.tag-annual {
-  background: rgba(59, 130, 246, 0.15);
-  color: #1D4ED8;
-}
-
-.tag-ledger {
-  background: rgba(16, 185, 129, 0.15);
-  color: #047857;
-}
-
-.report-card-desc {
-  font-size: 22rpx;
-  color: var(--bee-text-muted, #717680);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.report-card-arrow {
-  font-size: 34rpx;
-  color: var(--bee-text-muted, #9CA3AF);
-  font-weight: 300;
-  flex-shrink: 0;
-}
-
-.report-sheet-cancel-btn {
-  width: 100%;
-  height: 88rpx;
-  border-radius: 9999rpx;
-  background: var(--bee-soft, #F3F4F5);
-  color: var(--bee-text-secondary, #5F6672);
-  font-size: 28rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 深色模式适配 */
-.theme-dark .report-sheet-panel {
-  background: #181B20;
-}
-
-.theme-dark .report-sheet-title {
-  color: #F1F3F5;
-}
-
-.theme-dark .report-sheet-subtitle {
-  color: #9DA5B4;
-}
-
-.theme-dark .report-sheet-close {
-  background: #242932;
-  color: #9DA5B4;
-}
-
-.theme-dark .report-card-item {
-  background: #20242C;
-  border-color: #2D333F;
-}
-
-.theme-dark .report-card-title {
-  color: #F1F3F5;
-}
-
-.theme-dark .report-card-desc {
-  color: #7E8694;
-}
-
-.theme-dark .report-sheet-cancel-btn {
-  background: #20242C;
-  color: #9DA5B4;
-}
+/* 首页账本选择：弹层使用不透明表面，主题强调色继承外观令牌。 */
+.ledger-sheet-mask { --ledger-sheet-surface: #fff; --ledger-sheet-text: #111827; --ledger-sheet-secondary: #606975; --ledger-sheet-soft: #f3f4f5; --ledger-sheet-divider: #d9dde1; --ledger-sheet-outline: rgba(17,24,39,.2); position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; background: rgba(17,24,39,.53); animation: reportFadeIn .18s ease; }
+.ledger-sheet-dark { --ledger-sheet-surface: #181b20; --ledger-sheet-text: #f3f4f5; --ledger-sheet-secondary: #b3bac4; --ledger-sheet-soft: #31363e; --ledger-sheet-divider: #4a515c; --ledger-sheet-outline: rgba(255,255,255,.35); }
+.ledger-sheet-panel { width: 100%; max-height: 70vh; box-sizing: border-box; display: flex; flex-direction: column; padding: 22rpx 34rpx calc(32rpx + env(safe-area-inset-bottom)); border-radius: 50rpx 50rpx 0 0; background: var(--ledger-sheet-surface); animation: reportSlideUp .22s cubic-bezier(.16,1,.3,1); }
+.ledger-sheet-still, .ledger-sheet-still .ledger-sheet-panel { animation: none; }
+.ledger-sheet-handle { width: 72rpx; height: 8rpx; flex: none; border-radius: 8rpx; background: var(--ledger-sheet-divider); margin: 0 auto 34rpx; }
+.ledger-sheet-heading { display: flex; flex: none; align-items: flex-start; justify-content: space-between; margin: 0 4rpx 28rpx; }
+.ledger-sheet-title { font-size: 38rpx; font-weight: 700; color: var(--ledger-sheet-text); }
+.ledger-sheet-subtitle { margin-top: 10rpx; color: var(--ledger-sheet-secondary); font-size: 24rpx; }
+.ledger-sheet-close { width: 88rpx; height: 88rpx; margin: -12rpx -12rpx 0 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--ledger-sheet-secondary); font-size: 44rpx; }
+.ledger-sheet-list { min-height: 0; flex: 1; overflow: auto; }
+.ledger-sheet-choice { display: flex; align-items: center; gap: 24rpx; min-height: 132rpx; padding: 20rpx 24rpx; margin-bottom: 10rpx; box-sizing: border-box; border: 2rpx solid transparent; border-radius: 32rpx; }
+.ledger-sheet-choice-active { background: var(--bee-primary-light, rgba(100,100,100,.12)); border-color: var(--ledger-sheet-outline); }
+.ledger-choice-icon { width: 80rpx; height: 80rpx; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 26rpx; background: var(--ledger-sheet-soft); }
+.ledger-sheet-choice-active .ledger-choice-icon { background: var(--bee-primary, #f8c91c); box-shadow: 0 0 0 1rpx var(--ledger-sheet-outline); }
+.ledger-choice-icon-image { width: 40rpx; height: 40rpx; background: var(--ledger-sheet-secondary); mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
+.ledger-sheet-choice-active .ledger-choice-icon-image { background: var(--bee-on-primary, #111827); }
+.ledger-choice-info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.ledger-choice-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 28rpx; font-weight: 700; color: var(--ledger-sheet-text); }
+.ledger-choice-current { margin-top: 6rpx; color: var(--ledger-sheet-secondary); font-size: 22rpx; }
+.ledger-choice-check { width: 44rpx; height: 44rpx; flex: none; display: flex; align-items: center; justify-content: center; border: 3rpx solid var(--ledger-sheet-divider); border-radius: 50%; box-sizing: border-box; font-size: 28rpx; }
+.ledger-choice-checked { background: var(--bee-primary, #f8c91c); border-color: var(--ledger-sheet-outline); color: var(--bee-on-primary, #111827); }
+.ledger-sheet-state { padding: 60rpx 10rpx; text-align: center; color: var(--ledger-sheet-secondary); font-size: 26rpx; }
+.ledger-sheet-retry, .ledger-sheet-error { color: var(--ledger-sheet-text); text-decoration: underline; }
+.ledger-sheet-error { padding: 16rpx; font-size: 24rpx; }
+.ledger-sheet-manage { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; margin-top: 16rpx; padding: 18rpx 8rpx 0; border-top: 1rpx solid var(--ledger-sheet-divider); box-sizing: border-box; color: var(--ledger-sheet-text); font-size: 28rpx; font-weight: 600; }

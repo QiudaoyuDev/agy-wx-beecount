@@ -174,7 +174,6 @@ Page({
   onCardTabChange(e) {
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.cardTab) return;
-    wx.vibrateShort && wx.vibrateShort({ type: "light" });
     this.setData({ cardTab: tab });
   },
 

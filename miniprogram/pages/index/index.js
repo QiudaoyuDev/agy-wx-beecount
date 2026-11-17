@@ -20,6 +20,9 @@ Page({
     currentLedger: null,
     ledgers: [],
     showLedgerSheet: false,
+    ledgerListLoading: false,
+    ledgerListError: false,
+    switchingLedgerId: "",
     showReportSheet: false,
     hideAmounts: false,
     loading: true,
@@ -172,7 +175,7 @@ Page({
     this.applyTheme();
     this.setData({ hideAmounts: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 0 });
+      this.getTabBar().setData({ selected: 0, modalHidden: this.data.showLedgerSheet });
     }
     // 每次前台展示，同步刷新最新流水与账本状态
     if (app.globalData.isLoggedIn) {
@@ -195,7 +198,12 @@ Page({
   /**
    * 应用主题并动态同步窗口背景色与滚动回弹区域色彩
    */
-  applyTheme(themeValue) {
+  applyTheme(themeValue, systemTheme) {
+    let darkMode = systemTheme === 'dark';
+    if (!systemTheme) {
+      try { darkMode = !!(wx.getSystemInfoSync && wx.getSystemInfoSync().theme === 'dark'); } catch (_) {}
+    }
+    if (this.data.reportSheetDark !== darkMode) this.setData({ reportSheetDark: darkMode });
     const currentAppearance = themeValue || (this.data && this.data.appearance) || (appearance && appearance.getResolvedAppearance ? appearance.getResolvedAppearance() : null);
     if (!currentAppearance) return;
 
@@ -236,8 +244,8 @@ Page({
    */
   initThemeListener() {
     if (typeof wx !== 'undefined' && wx.onThemeChange && !this._themeChangeListener) {
-      this._themeChangeListener = () => {
-        this.applyTheme();
+      this._themeChangeListener = (event) => {
+        this.applyTheme(undefined, event && event.theme);
       };
       wx.onThemeChange(this._themeChangeListener);
     }
@@ -312,16 +320,21 @@ Page({
    * 加载用户账本列表（用于账本快速切换）
    */
   async loadLedgersList() {
+    const requestId = (this._ledgerListRequestId || 0) + 1;
+    this._ledgerListRequestId = requestId;
+    this.setData({ ledgerListLoading: true, ledgerListError: false });
     try {
       const res = await callCloud("ledger/list", {}, { showError: false });
-      if (res && Array.isArray(res.ledgers)) {
-        this.setData({ ledgers: res.ledgers });
-        if (!this.data.currentLedger && res.ledgers.length > 0) {
-          this.setData({ currentLedger: res.ledgers[0] });
-          app.setCurrentLedger(res.ledgers[0]);
-        }
+      if (!res || !Array.isArray(res.ledgers)) throw new Error("Invalid ledger list");
+      if (requestId !== this._ledgerListRequestId) return;
+      this.setData({ ledgers: res.ledgers, ledgerListLoading: false });
+      if (!this.data.currentLedger && res.ledgers.length > 0) {
+        this.setData({ currentLedger: res.ledgers[0] });
+        app.setCurrentLedger(res.ledgers[0]);
       }
     } catch (err) {
+      if (requestId !== this._ledgerListRequestId) return;
+      this.setData({ ledgerListLoading: false, ledgerListError: true });
       console.warn("loadLedgersList fail:", err);
     }
   },
@@ -610,7 +623,6 @@ Page({
     const nextVal = !this.data.hideAmounts;
     this.setData({ hideAmounts: nextVal });
     wx.setStorageSync("yueji_hide_amounts", nextVal);
-    wx.vibrateShort && wx.vibrateShort({ type: "light" });
     wx.showToast({
       title: nextVal ? "已隐藏金额" : "已显示金额",
       icon: "none",
@@ -654,43 +666,51 @@ Page({
   /**
    * 打开账本切换菜单
    */
+  setLedgerSheetTabBarHidden(hidden) {
+    const tabBar = typeof this.getTabBar === "function" && this.getTabBar();
+    if (tabBar) tabBar.setData({ modalHidden: hidden });
+  },
+
   onTapLedgerSelector() {
-    const { currentLedger } = this.data;
-    const allLedgers = this.data.ledgers && this.data.ledgers.length ? this.data.ledgers : (currentLedger ? [currentLedger] : []);
-    // 原生操作菜单最多展示六项；保留当前账本及四个快捷项，完整列表在账本管理中。
-    const ledgers = allLedgers.length > 5
-      ? [currentLedger, ...allLedgers.filter((l) => !currentLedger || l._id !== currentLedger._id)].filter(Boolean).slice(0, 5)
-      : allLedgers;
-    const itemList = ledgers.map((l) => {
-      const activeMark = currentLedger && currentLedger._id === l._id ? " (当前)" : "";
-      return `${l.name}${activeMark}`;
-    });
-    itemList.push(allLedgers.length > ledgers.length ? "+ 查看全部/管理账本" : "+ 管理/新建账本");
+    this.setData({ showLedgerSheet: true });
+    this.setLedgerSheetTabBarHidden(true);
+  },
 
-    wx.showActionSheet({
-      itemList,
-      success: async (res) => {
-        if (res.tapIndex === ledgers.length) {
-          wx.navigateTo({ url: "/pages/ledgers/ledgers" });
-          return;
-        }
+  closeLedgerSheet() {
+    if (this.data.switchingLedgerId) return;
+    this.setData({ showLedgerSheet: false });
+    this.setLedgerSheetTabBarHidden(false);
+  },
 
-        const selected = ledgers[res.tapIndex];
-        if (selected && (!currentLedger || selected._id !== currentLedger._id)) {
-          wx.showLoading({ title: "正在切换...", mask: true });
-          try {
-            await callCloud("ledger/current/set", { ledgerId: selected._id });
-            this.setData({ currentLedger: selected });
-            app.setCurrentLedger(selected);
-            await this.loadDashboardData(true);
-            wx.hideLoading();
-            wx.showToast({ title: `已切换至: ${selected.name}`, icon: "none" });
-          } catch (e) {
-            wx.hideLoading();
-          }
-        }
-      },
-    });
+  goToLedgerManagement() {
+    if (this.data.switchingLedgerId) return;
+    this.setData({ showLedgerSheet: false });
+    this.setLedgerSheetTabBarHidden(false);
+    wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+  },
+
+  async onSelectLedger(e) {
+    if (this.data.switchingLedgerId) return;
+    const ledgerId = e.currentTarget.dataset.id;
+    const selected = this.data.ledgers.find((ledger) => ledger._id === ledgerId);
+    if (!selected) return;
+    if (this.data.currentLedger && this.data.currentLedger._id === ledgerId) {
+      this.closeLedgerSheet();
+      return;
+    }
+    this.setData({ switchingLedgerId: ledgerId });
+    try {
+      await callCloud("ledger/current/set", { ledgerId }, { showError: false });
+      this.setData({ currentLedger: selected, showLedgerSheet: false });
+      this.setLedgerSheetTabBarHidden(false);
+      app.setCurrentLedger(selected);
+      this.loadDashboardData(true);
+    } catch (err) {
+      wx.showToast({ title: "切换失败，请重试", icon: "none" });
+      this.loadLedgersList();
+    } finally {
+      this.setData({ switchingLedgerId: "" });
+    }
   },
 
   /**
@@ -741,7 +761,6 @@ Page({
     // 从右往左滑动（手指向左移动，位移为负）展示删除操作
     if (deltaX < -35) {
       this.setData({ openedRecordId: id });
-      wx.vibrateShort && wx.vibrateShort({ type: "light" });
     } else if (deltaX > 35) {
       // 从左往右滑动（手指向右移动）：若该项处于展开状态则将其平滑收起；若未展开则绝不响应任何动作（杜绝误触）
       if (this.data.openedRecordId === id) {
@@ -795,9 +814,6 @@ Page({
   onDeleteRecord(e) {
     const item = e.currentTarget.dataset.item;
     if (!item) return;
-
-    // 轻微触觉震动反馈
-    wx.vibrateShort && wx.vibrateShort({ type: "medium" });
 
     // 唤起自定义确认弹窗
     this.setData({
@@ -875,7 +891,6 @@ Page({
    * 跳转记账页
    */
   goToAddRecord() {
-    wx.vibrateShort && wx.vibrateShort({ type: "light" });
     app.globalData.pendingRecordContext = { type: 'expense' };
     // editor 是 TabBar 页面，必须通过 switchTab 打开。
     wx.switchTab({ url: "/pages/record/editor" });
