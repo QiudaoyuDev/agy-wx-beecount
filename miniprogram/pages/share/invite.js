@@ -25,7 +25,7 @@ Page({
     this.applyTheme();
     if (wx.onThemeChange) wx.onThemeChange(this._themeChangeListener);
     this._unsubscribeAppearance = appearance.subscribe((resolved) => this.applyTheme(resolved));
-    this.setData({ safeBottom: sys.bottom || 0, activeTab: code ? "join" : "invite", inputCode: code });
+    this.setData({ safeBottom: sys.bottom || 0, activeTab: code || options.tab === "join" ? "join" : "invite", inputCode: code });
     app.whenLoginReady(async (loginData) => {
       if (this._unloaded) return;
       const requestedId = options.ledgerId ? String(options.ledgerId) : "";

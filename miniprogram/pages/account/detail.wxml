@@ -97,7 +97,7 @@
                     <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
                   </view>
                   <view class="item-amount amount-font tabular-nums" style="color: {{item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6'}};">
-                    <text>{{item.type === 'expense' ? '-' : item.type === 'income' ? '+' : ''}}¥{{item.amountFormatted}}</text>
+                    <text>{{item.type === 'expense' || (item.type === 'transfer' && item.accountDirection === 'out') ? '-' : item.type === 'income' || (item.type === 'transfer' && item.accountDirection === 'in') ? '+' : ''}}¥{{item.amountFormatted}}</text>
                   </view>
                   <text class="item-arrow">›</text>
                 </view>

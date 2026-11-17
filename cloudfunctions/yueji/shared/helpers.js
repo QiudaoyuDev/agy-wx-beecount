@@ -37,11 +37,14 @@ const defaultAvatarUrl = "/images/logo_216.png";
 const SCHEMA_VERSION = 1;
 const OTHER_CATEGORY_SORT = 9999999999999;
 const defaultQuickAmounts = [9.9, 20, 100, 200, 500];
-const defaultPaymentAccounts = ["微信", "支付宝", "银行卡", "信用卡", "现金"];
+// Asset accounts are user-owned rows in the accounts collection; new ledgers
+// must not seed payment names as if they were real financial accounts.
+const defaultPaymentAccounts = [];
 
 const REQUIRED_COLLECTIONS = [
   "users",
   "ledgers",
+  "accounts",
   "records",
   "categories",
   "ledgerInvites",

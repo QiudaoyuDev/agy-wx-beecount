@@ -170,7 +170,7 @@
                         catchtap="onRecordTap"
                         hover-class="touch-active">
                     <!-- SVG 分类图标徽章 (Rounded 12px / 24rpx) -->
-                    <view class="category-icon-box" style="background-color: {{record.color}}18;">
+                    <view class="category-icon-box">
                       <image class="category-svg-icon" src="{{record.iconPath}}" mode="aspectFit"></image>
                     </view>
 
@@ -234,7 +234,7 @@
       <!-- 待删除账单预览信息卡片 -->
       <view class="modal-record-card" wx:if="{{deletingRecord}}">
         <view class="modal-record-left">
-          <view class="modal-cat-icon" style="background-color: {{deletingRecord.color || '#FACB16'}}18;">
+          <view class="modal-cat-icon">
             <image class="modal-cat-svg" src="{{deletingRecord.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
           </view>
           <view class="modal-record-info">

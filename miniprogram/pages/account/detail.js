@@ -13,6 +13,7 @@ Page({
     accountName: "",
     account: null,
     ledgerId: "",
+    assetRevision: 0,
 
     // 统计数据
     totalExpense: "0.00",
@@ -46,7 +47,7 @@ Page({
   },
 
   onShow() {
-    if (this.data.ledgerId && this.data.accountName) {
+    if (this.data.accountId) {
       this.loadAccountInfo();
       this.loadAccountTransactions(false);
     }
@@ -72,7 +73,9 @@ Page({
     app.whenLoginReady((loginData) => {
       const currentLedger = loginData.currentLedger || app.globalData.currentLedger;
       if (!currentLedger) {
-        this.setData({ loading: false });
+        this.setData({ loading: false, ledgerId: "" });
+        this.loadAccountInfo();
+        this.loadAccountTransactions(true);
         return;
       }
 
@@ -86,18 +89,28 @@ Page({
   },
 
   // 读取账户元数据
-  loadAccountInfo() {
+  async loadAccountInfo() {
     const { ledgerId, accountId, accountName } = this.data;
-    if (!ledgerId) return;
+    if (!accountId) return;
 
-    const localAccounts = wx.getStorageSync(`bee_account_list_${ledgerId}`) || [];
+    const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
+    let localAccounts = wx.getStorageSync(accountStorageKey) || [];
+    try {
+      const cloud = await callCloud("asset/accounts/get", { scope: "owner" }, { showError: false });
+      localAccounts = cloud.accounts || [];
+      this.setData({ assetRevision: Number(cloud.revision || 0) });
+      wx.setStorageSync(accountStorageKey, localAccounts);
+    } catch (error) {
+      console.warn("[AccountDetail] using cached account:", error);
+    }
+    if (this.data.accountId !== accountId) return;
     let acc = localAccounts.find((a) => a.id === accountId || a.name === accountName);
 
     if (!acc) {
       acc = {
-        id: accountId || "acc_default",
-        name: accountName || "账户",
-        typeName: "资产账户",
+        id: accountId || "",
+        name: accountName || "账户已不存在",
+        typeName: "",
         icon: "/icons/account/bank_card.svg",
         color: "#FACB16",
         balance: 0,
@@ -120,8 +133,8 @@ Page({
 
   // 拉取该账户关联的历史交易
   async loadAccountTransactions(showLoading = false) {
-    const { ledgerId, accountName } = this.data;
-    if (!ledgerId) return;
+    const { ledgerId, accountId, accountName } = this.data;
+    if (!accountId) return;
 
     if (showLoading) {
       this.setData({ loading: true });
@@ -129,30 +142,21 @@ Page({
 
     try {
       // 筛选该账户流水
-      const res = await callCloud(
-        "record/list",
-        {
-          ledgerId,
-          pageSize: 100,
-        },
-        { showError: false }
-      );
+      const res = await callCloud("asset/records/list", { accountId: this.data.accountId, scope: "owner" }, { showError: false });
 
       const allRecords = (res && res.records) || [];
 
       // 过滤属于该账户的流水 (account 或 toAccount)
-      const accountRecords = allRecords.filter(
-        (r) => (r.account && r.account === accountName) || (r.toAccount && r.toAccount === accountName)
-      );
+      const accountRecords = allRecords;
 
       let sumExp = 0;
       let sumInc = 0;
 
       accountRecords.forEach((r) => {
         const amt = Number(r.amount) || 0;
-        if (r.type === "expense") {
+        if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) {
           sumExp += amt;
-        } else if (r.type === "income") {
+        } else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) {
           sumInc += amt;
         }
       });
@@ -172,8 +176,8 @@ Page({
         }
 
         const amt = Number(r.amount) || 0;
-        if (r.type === "expense") groupMap[d].dayExpense += amt;
-        else if (r.type === "income") groupMap[d].dayIncome += amt;
+        if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) groupMap[d].dayExpense += amt;
+        else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) groupMap[d].dayIncome += amt;
 
         const catMeta = getCategoryMeta(r.categoryName || r.categoryIcon);
         groupMap[d].items.push({
@@ -232,7 +236,7 @@ Page({
 
   // 保存新余额
   async onSaveBalance() {
-    const { ledgerId, account, inputBalance } = this.data;
+    const { account, inputBalance } = this.data;
     const balanceNum = Number(inputBalance);
 
     if (isNaN(balanceNum)) {
@@ -243,18 +247,22 @@ Page({
     wx.showLoading({ title: "保存中...", mask: true });
 
     try {
-      const localAccounts = wx.getStorageSync(`bee_account_list_${ledgerId}`) || [];
+      const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
+      const localAccounts = wx.getStorageSync(accountStorageKey) || [];
       const updatedAccounts = localAccounts.map((a) => {
         if (a.id === account.id || a.name === account.name) {
           return {
             ...a,
             balance: balanceNum,
+            balanceAdjusted: Math.abs(balanceNum - Number(account.balance || 0)) > 0.000001,
           };
         }
         return a;
       });
 
-      wx.setStorageSync(`bee_account_list_${ledgerId}`, updatedAccounts);
+      const saved = await callCloud("asset/accounts/update", { accounts: updatedAccounts, expectedRevision: this.data.assetRevision });
+      this.setData({ assetRevision: saved.revision });
+      wx.setStorageSync(accountStorageKey, updatedAccounts);
 
       this.setData({
         showEditModal: false,
@@ -271,9 +279,11 @@ Page({
 
   // 快速记一笔并默认带入当前账户
   onAddTransaction() {
-    const { accountName } = this.data;
-    wx.navigateTo({
-      url: `/pages/record/editor?defaultAccount=${encodeURIComponent(accountName)}`,
-    });
+    const { accountName, accountId, ledgerId } = this.data;
+    app.globalData.pendingRecordContext = {
+      type: 'expense', ledgerId, defaultAccountId: accountId, defaultAccount: accountName,
+      returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
+    };
+    wx.switchTab({ url: '/pages/record/editor' });
   },
 });

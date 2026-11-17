@@ -4,23 +4,18 @@ const { callCloud } = require('../../utils/cloud');
 const {
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
-  DEFAULT_ACCOUNTS,
   getCategoryMeta,
 } = require('../../utils/icons');
 const { formatDate, formatRelativeDate } = require('../../utils/format');
 
 // 账户选项定义及矢量 SVG 图标
-const ACCOUNT_OPTIONS = [
-  { name: '微信', iconPath: '/icons/account/wechat.svg' },
-  { name: '支付宝', iconPath: '/icons/account/alipay.svg' },
-  { name: '银行卡', iconPath: '/icons/account/bank_card.svg' },
-  { name: '信用卡', iconPath: '/icons/account/credit_card.svg' },
-  { name: '现金', iconPath: '/icons/account/cash.svg' },
-];
-
 function getAccountIcon(name) {
-  const match = ACCOUNT_OPTIONS.find((a) => a.name === name);
-  return match ? match.iconPath : '/icons/account/other_account.svg';
+  const icons = {
+    '微信': '/icons/account/wechat.svg', '支付宝': '/icons/account/alipay.svg',
+    '银行卡': '/icons/account/bank_card.svg', '信用卡': '/icons/account/credit_card.svg',
+    '现金': '/icons/account/cash.svg',
+  };
+  return icons[name] || '/icons/account/other_account.svg';
 }
 
 Page({
@@ -33,6 +28,8 @@ Page({
 
     // 类型：支出 (expense) / 收入 (income) / 转账 (transfer)
     recordType: 'expense',
+    // 新建收支分为分类选择和信息填写两步；编辑与转账直接填写。
+    entryStep: 'category',
 
     // 分类
     categories: [],
@@ -46,13 +43,16 @@ Page({
     formulaResult: '',
 
     // 辅助参数
-    accounts: ['微信', '支付宝', '银行卡', '信用卡', '现金'],
-    selectedAccount: '微信',
-    selectedAccountIcon: '/icons/account/wechat.svg',
-    fromAccount: '微信',
-    toAccount: '银行卡',
-    fromAccountIcon: '/icons/account/wechat.svg',
-    toAccountIcon: '/icons/account/bank_card.svg',
+    accounts: [],
+    selectedAccount: '',
+    selectedAccountId: '',
+    selectedAccountIcon: '/icons/account/other_account.svg',
+    fromAccount: '',
+    toAccount: '',
+    fromAccountId: '',
+    toAccountId: '',
+    fromAccountIcon: '/icons/account/other_account.svg',
+    toAccountIcon: '/icons/account/other_account.svg',
 
     // 日期
     date: '', // YYYY-MM-DD
@@ -69,8 +69,8 @@ Page({
     isSaving: false,
     showAccountModal: false,
     pickingAccountTarget: 'normal', // 'normal' | 'from' | 'to'
-    currentPickedAccountName: '微信',
-    accountOptions: ACCOUNT_OPTIONS,
+    currentPickedAccountName: '',
+    accountOptions: [],
   },
 
   onLoad(options) {
@@ -102,9 +102,19 @@ Page({
   },
 
   onShow() {
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 2 });
+    const pendingContext = app.globalData.pendingRecordContext;
+    if (pendingContext) {
+      app.globalData.pendingRecordContext = null;
+      this.startRecordContext(pendingContext);
     }
+    if (this._returningFromCategories && this.data.ledgerId) {
+      this._returningFromCategories = false;
+      this.fetchCustomCategories(this.data.ledgerId, this.data.recordType);
+    }
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 2, modalHidden: this.data.entryStep === 'form' });
+    }
+    if (pendingContext) return;
     // 作为一级 Tab 切换到记账页时，若非编辑模式，确保日期和账本是最新状态
     if (!this.data.isEdit) {
       const now = new Date();
@@ -133,6 +143,7 @@ Page({
         });
         if (pendingLedgerId && pendingLedgerId !== this.data.ledgerId) {
           this.setData({ ledgerId: pendingLedgerId });
+          this.fetchAssetAccounts(pendingLedgerId);
           this.fetchCustomCategories(pendingLedgerId, this.data.recordType);
         }
         return;
@@ -152,8 +163,51 @@ Page({
       if (app.globalData.currentLedger && app.globalData.currentLedger._id !== this.data.ledgerId) {
         const newLedgerId = app.globalData.currentLedger._id;
         this.setData({ ledgerId: newLedgerId });
+        this.fetchAssetAccounts(newLedgerId);
         this.fetchCustomCategories(newLedgerId, this.data.recordType);
       }
+    }
+  },
+
+  async startRecordContext(context = {}) {
+    const requestId = this._entryContextRequestId = (this._entryContextRequestId || 0) + 1;
+    this._recordReturnUrl = context.returnUrl || '';
+    this._recordReturnState = context.returnState || null;
+    this._draftDirty = false;
+    const now = new Date();
+    const todayStr = formatDate(now, 'YYYY-MM-DD');
+    const type = context.type || 'expense';
+    this.initCategories(type);
+    const date = context.date || todayStr;
+    this.setData({
+      isEdit: false,
+      recordId: '',
+      syncVersion: 1,
+      recordType: type,
+      entryStep: (context.id || type === 'transfer') ? 'form' : 'category',
+      ledgerId: context.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
+      amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
+      note: '', receiptImage: '',
+      date,
+      time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
+      displayDate: formatRelativeDate(date),
+      dateKeyLabel: formatRelativeDate(date),
+    });
+    wx.setNavigationBarTitle({ title: context.id ? '编辑账单' : '记账' });
+    this.syncTabBarForStep();
+    const ledgerId = context.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    if (ledgerId) {
+      await this.fetchAssetAccounts(ledgerId);
+      if (requestId !== this._entryContextRequestId) return;
+      const account = this.data.accountOptions.find(item => item.id === context.defaultAccountId);
+      if (!context.id && context.defaultAccountId) this.setData(account
+        ? { selectedAccount: account.name, selectedAccountId: account.id, selectedAccountIcon: account.iconPath }
+        : { selectedAccount: '', selectedAccountId: '', selectedAccountIcon: '/icons/account/other_account.svg' });
+    }
+    if (context.id) {
+      await this.loadRecordForEdit(context.id, requestId);
+    } else if (ledgerId) {
+      this.fetchCustomCategories(ledgerId, type);
     }
   },
 
@@ -161,6 +215,7 @@ Page({
    * 重置记账表单为干净初始状态
    */
   resetForm() {
+    this._draftDirty = false;
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
@@ -169,6 +224,7 @@ Page({
       isEdit: false,
       recordId: '',
       syncVersion: 1,
+      entryStep: 'category',
       amountStr: '0',
       acc: 0,
       op: null,
@@ -182,28 +238,71 @@ Page({
       dateKeyLabel: '今天',
       isSaving: false,
     });
+    this.syncTabBarForStep();
   },
 
   /**
    * 确保用户登录与当前账本就绪
    */
   ensureLedgerAndLoad(options) {
-    app.whenLoginReady((loginData) => {
+    app.whenLoginReady(async (loginData) => {
       const currentLedger = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (currentLedger ? currentLedger._id : '');
 
       this.setData({ ledgerId });
 
+      if (ledgerId) await this.fetchAssetAccounts(ledgerId);
+
+      if (options.defaultAccountId) {
+        const selected = this.data.accountOptions.find((account) => account.id === options.defaultAccountId);
+        this.setData(selected ? {
+          selectedAccount: selected.name, selectedAccountId: selected.id,
+          selectedAccountIcon: selected.iconPath,
+        } : {
+          selectedAccount: '', selectedAccountId: '',
+          selectedAccountIcon: '/icons/account/other_account.svg',
+        });
+      }
+
       // 若云端有自定义分类，异步拉取并合并
-      if (ledgerId) {
+      if (ledgerId && !options.id) {
         this.fetchCustomCategories(ledgerId, this.data.recordType);
       }
 
       // 如果是编辑模式
       if (options.id) {
-        this.loadRecordForEdit(options.id);
+        await this.loadRecordForEdit(options.id);
       }
     });
+  },
+
+  async fetchAssetAccounts(ledgerId) {
+    try {
+      const result = await callCloud('asset/accounts/get', { ledgerId, scope: 'ledger', forTransactions: true }, { showError: false });
+      if (this.data.ledgerId !== ledgerId) return;
+      const options = (result.accounts || []).map((account) => ({
+        id: account.id, name: account.name, iconPath: account.icon || getAccountIcon(account.name),
+      }));
+      this.setData({
+        accountOptions: options,
+        accounts: options.map((item) => item.name),
+        selectedAccount: options.length ? options[0].name : '',
+        selectedAccountId: options.length ? options[0].id : '',
+        selectedAccountIcon: options.length ? options[0].iconPath : '/icons/account/other_account.svg',
+        fromAccount: options.length ? options[0].name : '',
+        fromAccountId: options.length ? options[0].id : '',
+        fromAccountIcon: options.length ? options[0].iconPath : '/icons/account/other_account.svg',
+        toAccount: options.length > 1 ? options[1].name : '',
+        toAccountId: options.length > 1 ? options[1].id : '',
+        toAccountIcon: options.length > 1 ? options[1].iconPath : '/icons/account/other_account.svg',
+      });
+    } catch (error) {
+      console.warn('[Editor] asset accounts unavailable:', error);
+      if (this.data.ledgerId === ledgerId) this.setData({
+        accountOptions: [], accounts: [], selectedAccount: '', selectedAccountId: '',
+        fromAccount: '', fromAccountId: '', toAccount: '', toAccountId: '',
+      });
+    }
   },
 
   /**
@@ -223,8 +322,10 @@ Page({
    * 异步拉取云端自定义分类
    */
   async fetchCustomCategories(ledgerId, type) {
+    const requestId = this._categoryRequestId = (this._categoryRequestId || 0) + 1;
     try {
       const res = await callCloud('category/list', { ledgerId }, { showError: false });
+      if (requestId !== this._categoryRequestId || this.data.ledgerId !== ledgerId || this.data.recordType !== type) return;
       if (res && Array.isArray(res.categories) && res.categories.length > 0) {
         const filtered = res.categories.filter((c) => c.type === type);
         if (filtered.length > 0) {
@@ -241,12 +342,19 @@ Page({
           });
 
           // 保留当前选中的分类
-          const currentName = this.data.selectedCategory.name;
-          const matched = mapped.find((item) => item.name === currentName);
+          const current = this.data.selectedCategory;
+          const matched = mapped.find((item) => current.id ? item.id === current.id : item.name === current.name);
+
+          if (this.data.entryStep === 'form' && current.id && !matched) {
+            this.setData({ categories: mapped, selectedCategory: {}, entryStep: 'category' });
+            this.syncTabBarForStep();
+            wx.showToast({ title: '原分类已不可用，请重新选择', icon: 'none' });
+            return;
+          }
 
           this.setData({
             categories: mapped,
-            selectedCategory: matched || mapped[0],
+            selectedCategory: matched || (this.data.isEdit && current.id ? current : mapped[0]),
           });
         }
       }
@@ -258,10 +366,11 @@ Page({
   /**
    * 加载待编辑的记录数据
    */
-  async loadRecordForEdit(recordId) {
+  async loadRecordForEdit(recordId, requestId) {
     wx.showLoading({ title: '加载记录中...' });
     try {
       const res = await callCloud('record/get', { recordId }, { showError: true });
+      if (requestId && requestId !== this._entryContextRequestId) return;
       const record = res.record;
       if (!record) {
         wx.hideLoading();
@@ -269,7 +378,7 @@ Page({
         return;
       }
 
-      const recType = record.type === 'income' ? 'income' : 'expense';
+      const recType = record.type === 'transfer' ? 'transfer' : (record.type === 'income' ? 'income' : 'expense');
       this.initCategories(recType);
 
       // 匹配分类
@@ -286,14 +395,20 @@ Page({
 
       this.setData({
         isEdit: true,
+        entryStep: 'form',
         recordId: record._id || recordId,
         syncVersion: record.syncVersion || 1,
         ledgerId: record.ledgerId || this.data.ledgerId,
         recordType: recType,
         selectedCategory,
         amountStr: String(record.amount || 0),
-        selectedAccount: record.account || '微信',
-        selectedAccountIcon: getAccountIcon(record.account || '微信'),
+        selectedAccount: record.account || '',
+        selectedAccountId: record.accountId || '',
+        fromAccount: record.account || '',
+        fromAccountId: record.accountId || '',
+        toAccount: record.toAccount || '',
+        toAccountId: record.toAccountId || '',
+        selectedAccountIcon: getAccountIcon(record.account || ''),
         date: dateStr,
         time: record.time || '',
         displayDate: formatRelativeDate(dateStr),
@@ -301,7 +416,9 @@ Page({
         note: record.note || '',
         receiptImage: record.attachmentUrl || '',
       });
+      this.syncTabBarForStep();
 
+      this.fetchCustomCategories(record.ledgerId || this.data.ledgerId, recType);
       wx.setNavigationBarTitle({ title: '编辑账单' });
     } catch (err) {
       console.error('[Editor] loadRecordForEdit error:', err);
@@ -321,7 +438,9 @@ Page({
 
     this.setData({
       recordType: type,
+      entryStep: type === 'transfer' ? 'form' : 'category',
     });
+    this.syncTabBarForStep();
 
     if (type === 'expense' || type === 'income') {
       this.initCategories(type);
@@ -329,6 +448,11 @@ Page({
         this.fetchCustomCategories(this.data.ledgerId, type);
       }
     }
+  },
+
+  openCategoryManagement() {
+    this._returningFromCategories = true;
+    wx.navigateTo({ url: "/pages/category/category?type=" + this.data.recordType });
   },
 
   /**
@@ -339,7 +463,25 @@ Page({
     this.vibrate();
     this.setData({
       selectedCategory: category,
+      entryStep: 'form',
     });
+    this.syncTabBarForStep();
+  },
+
+  backToCategories() {
+    if (this.data.recordType === 'transfer') return;
+    this.setData({ entryStep: 'category' });
+    this.syncTabBarForStep();
+  },
+
+  syncTabBarForStep() {
+    if (typeof this.getTabBar !== 'function') return;
+    const tabBar = this.getTabBar();
+    if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' });
+  },
+
+  hasUnsavedDraft() {
+    return !!(this._draftDirty || this.data.isEdit || this.data.amountStr !== '0' || this.data.op || this.data.note || this.data.receiptImage);
   },
 
   /**
@@ -359,6 +501,7 @@ Page({
   onKeyTap(e) {
     const key = e.currentTarget.dataset.key;
     this.vibrate();
+    this._draftDirty = true;
 
     if (key === '+' || key === '-') {
       this.handleOperator(key);
@@ -513,6 +656,7 @@ Page({
    * 日期变更
    */
   onDateChange(e) {
+    this._draftDirty = true;
     const date = e.detail.value;
     const rel = formatRelativeDate(date);
     this.setData({
@@ -526,6 +670,7 @@ Page({
    * 备注输入
    */
   onNoteInput(e) {
+    this._draftDirty = true;
     this.setData({
       note: e.detail.value,
     });
@@ -535,6 +680,7 @@ Page({
    * 清除备注
    */
   clearNote() {
+    this._draftDirty = true;
     this.setData({ note: '' });
   },
 
@@ -542,6 +688,7 @@ Page({
    * 快捷追加常用备注
    */
   appendQuickNote(e) {
+    this._draftDirty = true;
     this.vibrate();
     const tag = e.currentTarget.dataset.text;
     const current = this.data.note.trim();
@@ -560,6 +707,7 @@ Page({
       sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
       success: (res) => {
+        this._draftDirty = true;
         const tempPath = res.tempFiles[0].tempFilePath;
         this.setData({
           receiptImage: tempPath,
@@ -584,6 +732,7 @@ Page({
    */
   removeReceipt() {
     this.vibrate();
+    this._draftDirty = true;
     this.setData({ receiptImage: '' });
   },
 
@@ -616,26 +765,31 @@ Page({
    * 选中账户
    */
   onAccountSelected(e) {
-    const name = e.currentTarget.dataset.name;
+    const account = e.currentTarget.dataset.account || {};
+    const name = account.name || e.currentTarget.dataset.name;
     this.vibrate();
+    this._draftDirty = true;
 
     const target = this.data.pickingAccountTarget;
     if (target === 'from') {
       this.setData({
         fromAccount: name,
-        fromAccountIcon: getAccountIcon(name),
+        fromAccountId: account.id || '',
+        fromAccountIcon: account.iconPath || getAccountIcon(name),
         showAccountModal: false,
       });
     } else if (target === 'to') {
       this.setData({
         toAccount: name,
-        toAccountIcon: getAccountIcon(name),
+        toAccountId: account.id || '',
+        toAccountIcon: account.iconPath || getAccountIcon(name),
         showAccountModal: false,
       });
     } else {
       this.setData({
         selectedAccount: name,
-        selectedAccountIcon: getAccountIcon(name),
+        selectedAccountId: account.id || '',
+        selectedAccountIcon: account.iconPath || getAccountIcon(name),
         showAccountModal: false,
       });
     }
@@ -646,12 +800,15 @@ Page({
    */
   swapTransferAccounts() {
     this.vibrate();
-    const { fromAccount, toAccount } = this.data;
+    this._draftDirty = true;
+    const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon } = this.data;
     this.setData({
       fromAccount: toAccount,
       toAccount: fromAccount,
-      fromAccountIcon: getAccountIcon(toAccount),
-      toAccountIcon: getAccountIcon(fromAccount),
+      fromAccountId: toAccountId,
+      toAccountId: fromAccountId,
+      fromAccountIcon: toAccountIcon || getAccountIcon(toAccount),
+      toAccountIcon: fromAccountIcon || getAccountIcon(fromAccount),
     });
   },
 
@@ -709,7 +866,11 @@ Page({
 
     // 3. 转账模式账户校验
     if (this.data.recordType === 'transfer') {
-      if (this.data.fromAccount === this.data.toAccount) {
+      if (!this.data.fromAccountId || !this.data.toAccountId) {
+        wx.showToast({ title: '请选择转出和转入账户', icon: 'none' });
+        return;
+      }
+      if (this.data.fromAccountId === this.data.toAccountId) {
         wx.showToast({ title: '转出和转入账户不能相同', icon: 'none' });
         return;
       }
@@ -737,23 +898,21 @@ Page({
       }
 
       // 5. 构造 Payload
-      const { recordType, selectedCategory, selectedAccount, fromAccount, toAccount, date, time, note } = this.data;
+      const { recordType, selectedCategory, selectedAccount, selectedAccountId, fromAccount, toAccount, fromAccountId, toAccountId, date, time, note } = this.data;
 
       if (recordType === 'transfer') {
-        // 转账在收支域落地为：转出账户支出，附带转入账户说明
-        const transferNote = note
-          ? `${note} (转账: ${fromAccount} -> ${toAccount})`
-          : `转账: ${fromAccount} -> ${toAccount}`;
-
         const payload = {
           ledgerId,
-          type: 'expense',
+          type: 'transfer',
           amount,
+          accountId: fromAccountId,
+          account: fromAccount,
+          toAccountId,
+          toAccount,
           categoryId: '',
           categoryName: '转账',
           categoryIcon: 'category-repayment',
-          account: fromAccount,
-          note: transferNote,
+          note,
           date,
           time,
           attachmentUrl,
@@ -777,7 +936,8 @@ Page({
           categoryId: selectedCategory.id || '',
           categoryName: selectedCategory.name || '其他',
           categoryIcon: selectedCategory.icon || 'price-tag-3-line',
-          account: selectedAccount,
+          account: selectedAccount || '',
+          accountId: selectedAccountId,
           note,
           date,
           time,
@@ -799,6 +959,7 @@ Page({
 
       if (continueAdding) {
         wx.showToast({ title: '已保存', icon: 'success' });
+        this._draftDirty = false;
         // 重置金额、运算符和备注，保持当前分类与账户，以便快速记下一笔
         this.setData({
           amountStr: '0',
@@ -814,6 +975,14 @@ Page({
         wx.showToast({ title: '保存成功', icon: 'success' });
         this.resetForm();
         setTimeout(() => {
+          const returnUrl = this._recordReturnUrl;
+          this._recordReturnUrl = '';
+          if (returnUrl) {
+            if (this._recordReturnState) app.globalData.pendingRecordSearchState = this._recordReturnState;
+            this._recordReturnState = null;
+            wx.navigateTo({ url: returnUrl });
+            return;
+          }
           const pages = getCurrentPages();
           if (pages.length > 1) {
             wx.navigateBack();

@@ -354,11 +354,7 @@ Page({
     const url = e.currentTarget.dataset.url;
     if (!url) return;
     wx.vibrateShort && wx.vibrateShort({ type: "light" });
-    if (url === "/pages/account/account") {
-      wx.switchTab({ url });
-    } else {
-      wx.navigateTo({ url });
-    }
+    wx.navigateTo({ url });
   },
 
   /**

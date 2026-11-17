@@ -1,6 +1,7 @@
 const COLLECTIONS = [
   "users",
   "ledgers",
+  "accounts",
   "categories",
   "records",
   "ledgerInvites",

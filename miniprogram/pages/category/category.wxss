@@ -427,3 +427,23 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+/* BeeCount-style neutral category tiles and line icon picker. */
+.category-card { box-shadow: none; border-color: transparent; background: transparent; }
+.card-icon-circle, .preview-icon-circle { border: 0; border-radius: 22rpx; background: var(--bee-soft, #f3f4f5); }
+.add-card { background: transparent; border: 0; }
+.add-circle { background: var(--bee-soft, #f3f4f5); }
+.add-plus-icon, .add-text { color: var(--text-primary); }
+.category-icon-image { width: 38rpx; height: 38rpx; }
+.icon-scroll { height: 320rpx; }
+.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12rpx; }
+.icon-choice { height: 76rpx; display: flex; align-items: center; justify-content: center; background: var(--bee-soft, #f3f4f5); border-radius: 20rpx; }
+.icon-selected { background: var(--bee-primary); }
+
+.category-grid { display: flex; flex-direction: column; gap: 0; background: var(--bee-surface, #fff); border-radius: 24rpx; overflow: hidden; }
+.category-card { flex-direction: row; justify-content: flex-start; padding: 16rpx 24rpx; border-bottom: 1rpx solid var(--bee-soft, #f3f4f5); }
+.card-icon-circle { flex-shrink: 0; margin: 0 20rpx 0 0; width: 72rpx; height: 72rpx; }
+.card-name { text-align: left; max-width: none; flex: 1; margin: 0; font-weight: 400; }
+.card-chevron { width: 30rpx; height: 30rpx; opacity: .5; }
+.preview-card-wrap { margin-bottom: 24rpx; }
+.btn-confirm { background: var(--bee-primary); box-shadow: none; }

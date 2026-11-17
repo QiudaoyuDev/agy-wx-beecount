@@ -128,7 +128,7 @@
         hover-class="card-hover"
       >
         <!-- 左侧分类图标 -->
-        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#FACB16'}}18;">
+        <view class="record-icon-box">
           <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
         </view>
 

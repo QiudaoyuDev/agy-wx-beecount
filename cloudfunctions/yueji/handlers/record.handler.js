@@ -11,6 +11,7 @@ const {
   ok,
   fail,
   now,
+  getUser,
   getLedgerForUser,
   getUsersByOpenids,
   resolveUsersAvatarUrls,
@@ -26,6 +27,7 @@ const {
 } = require("../shared/helpers");
 const { assertRecordPayload, isValidRecordDate } = require("../validators/schemas");
 const { assertLedgerActive } = require("../shared/ledger-state");
+const { getAccountForLedger, accountCanBeUsed } = require("../shared/asset-accounts");
 
 // --- 校验与展示辅助 ---
 
@@ -37,6 +39,19 @@ function attachRecordOwner(record = {}, ownerMap = {}, currentOpenid = "") {
     memberName: owner.nickName || (record.ownerOpenid === currentOpenid ? "我" : "成员"),
     memberAvatar: owner.avatarUrl || defaultAvatarUrl,
   };
+}
+
+async function attachRecordAccounts(records = [], ledger) {
+  const ownerOpenid = ledger && ledger.type === "shared" ? ledger.ownerOpenid : ledger && ledger.ownerOpenid;
+  const ids = [...new Set(records.flatMap((record) => [record.accountId, record.toAccountId]).filter(Boolean))];
+  if (!ownerOpenid || !ids.length) return records;
+  const accounts = await db.collection("accounts").where({ ownerOpenid, id: _.in(ids) }).limit(100).get();
+  const names = new Map((accounts.data || []).map((account) => [account.id, account.name]));
+  return records.map((record) => ({
+    ...record,
+    account: names.get(record.accountId) || record.account || "",
+    toAccount: names.get(record.toAccountId) || record.toAccount || "",
+  }));
 }
 
 async function resolveRecordCategory(ledgerId, type, categoryId, readCategory = getCategoryById) {
@@ -128,6 +143,8 @@ async function createRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
+  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
+  const accountOwner = data.accountId || data.toAccountId ? await getUser(accountOwnerOpenid) : null;
   const category = await resolveRecordCategory(ledger._id, data.type, data.categoryId);
   const familyAttribution = normalizeFamilyAttribution({
     ledger,
@@ -155,7 +172,10 @@ async function createRecord(openid, data = {}) {
     ...(category || {}),
     note: data.note || "",
     tags: Array.isArray(data.tags) ? data.tags.slice(0, 8) : [],
-    account: data.account || "微信",
+    account: data.account || "",
+    accountId: data.accountId || "",
+    toAccount: data.toAccount || "",
+    toAccountId: data.toAccountId || "",
     date: data.date || new Date().toISOString().slice(0, 10),
     time: data.time || "",
     attachmentUrl: data.attachmentUrl || "",
@@ -169,6 +189,10 @@ async function createRecord(openid, data = {}) {
     const currentLedger = (await ledgerRef.get()).data;
     assertWritable(getLedgerRole(openid, currentLedger));
     assertNoCategoryMigration(currentLedger);
+    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, data.accountId);
+    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, data.toAccountId);
+    if ((data.accountId && !accountCanBeUsed(sourceAccount)) ||
+        (data.toAccountId && !accountCanBeUsed(targetAccount))) throw new Error("ASSET_ACCOUNT_NOT_FOUND");
     const currentCategory = await resolveRecordCategory(
       ledger._id,
       data.type,
@@ -177,6 +201,8 @@ async function createRecord(openid, data = {}) {
     );
     const currentRecord = {
       ...record,
+      account: sourceAccount ? sourceAccount.name : record.account,
+      toAccount: targetAccount ? targetAccount.name : record.toAccount,
       incomeOwnerOpenid: normalizeIncomeOwner({
         ledger: currentLedger,
         type: data.type,
@@ -191,6 +217,9 @@ async function createRecord(openid, data = {}) {
     };
     const created = await transaction.collection("records").add({ data: currentRecord });
     await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId)) {
+      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    }
     return { recordId: created._id, record: currentRecord };
   });
   return ok(result);
@@ -406,8 +435,9 @@ async function listRecords(openid, data = {}) {
   )
     throw recordSnapshotChangedError();
   const last = page[page.length - 1];
+  const recordsWithAccounts = await attachRecordAccounts(page, ledger);
   return ok({
-    records: page.map((item) => attachRecordOwner(item, ownerMap, openid)),
+    records: recordsWithAccounts.map((item) => attachRecordOwner(item, ownerMap, openid)),
     nextCursor: hasMore && last ? { date: last.date, id: last._id } : null,
     hasMore,
     historyRecordCount: historyCountResult ? historyCountResult.total || 0 : null,
@@ -467,9 +497,10 @@ async function getRecord(openid, data = {}) {
             : "其他",
   };
   const canEdit = (role === "owner" || record.ownerOpenid === openid) && role !== "readonly";
+  const [recordWithAccount] = await attachRecordAccounts([record], ledger);
   return ok({
     record: {
-      ...attachRecordOwner(record, ownerMap, openid),
+      ...attachRecordOwner(recordWithAccount, ownerMap, openid),
       incomeOwnerOpenid: record.type === "income" ? record.incomeOwnerOpenid || "" : "",
       incomeOwnerName:
         record.type === "income" && record.incomeOwnerOpenid
@@ -503,6 +534,10 @@ async function updateRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, record.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
+  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
+  const accountOwner = record.accountId || record.toAccountId || data.accountId || data.toAccountId
+    ? await getUser(accountOwnerOpenid)
+    : null;
   if (role !== "owner" && record.ownerOpenid !== openid)
     throw new Error("ONLY_OWNER_CAN_EDIT_OTHERS");
 
@@ -545,7 +580,10 @@ async function updateRecord(openid, data = {}) {
     ...(category || {}),
     note: data.note || "",
     tags: Array.isArray(data.tags) ? data.tags.slice(0, 8) : record.tags || [],
-    account: data.account || record.account,
+    account: data.account !== undefined ? data.account : record.account || "",
+    accountId: data.accountId !== undefined ? data.accountId : record.accountId || "",
+    toAccount: data.toAccount !== undefined ? data.toAccount : record.toAccount || "",
+    toAccountId: data.toAccountId !== undefined ? data.toAccountId : record.toAccountId || "",
     date: data.date || record.date,
     time: data.time || record.time || "",
     attachmentUrl: data.attachmentUrl !== undefined ? data.attachmentUrl : record.attachmentUrl || "",
@@ -571,6 +609,16 @@ async function updateRecord(openid, data = {}) {
       error.code = "RECORD_CONFLICT";
       throw error;
     }
+    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.accountId);
+    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.toAccountId);
+    if ((patch.accountId && !accountCanBeUsed(sourceAccount, currentRecord.accountId)) ||
+        (patch.toAccountId && !accountCanBeUsed(targetAccount, currentRecord.toAccountId)))
+      throw new Error("ASSET_ACCOUNT_NOT_FOUND");
+    const resolvedPatch = {
+      ...patch,
+      account: sourceAccount ? sourceAccount.name : patch.account,
+      toAccount: targetAccount ? targetAccount.name : patch.toAccount,
+    };
     const currentCategory = await resolveRecordCategory(
       ledger._id,
       data.type,
@@ -586,7 +634,7 @@ async function updateRecord(openid, data = {}) {
     });
     await recordRef.update({
       data: {
-        ...patch,
+        ...resolvedPatch,
         ...(currentCategory || {}),
         familyAttribution: currentFamily,
         incomeOwnerOpenid: normalizeIncomeOwner({
@@ -598,6 +646,9 @@ async function updateRecord(openid, data = {}) {
       },
     });
     await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId || resolvedPatch.accountId || resolvedPatch.toAccountId)) {
+      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    }
   });
   return ok();
 }
@@ -612,6 +663,8 @@ async function deleteRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, record.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
+  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
+  const accountOwner = record.accountId || record.toAccountId ? await getUser(accountOwnerOpenid) : null;
   if (role !== "owner" && record.ownerOpenid !== openid)
     throw new Error("ONLY_OWNER_CAN_DELETE_OTHERS");
 
@@ -644,6 +697,9 @@ async function deleteRecord(openid, data = {}) {
     }
     await recordRef.remove();
     await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId)) {
+      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    }
     return { ledgerId: ledger._id, revision: Number(currentLedger.syncRevision || 0) + 1 };
   });
   return ok(result);
@@ -887,7 +943,7 @@ function sourceImportRecords(sourceData, ledgerId, openid, defaultAccount) {
       parentIcon: "more-2-line",
       note: String(row.note || row.product || row.merchant || "").slice(0, 100),
       tags: [],
-      account: String(row.account || defaultAccount || "微信"),
+      account: String(row.account || defaultAccount || ""),
       date: row.date,
       time: row.time,
       source: row.source,
@@ -1000,7 +1056,7 @@ async function prepareImport(openid, data = {}) {
       parentIcon: "more-2-line",
       note: String(importCell(row, ["备注"]) || "").slice(0, 100),
       tags,
-      account: String(importCell(row, ["账户"]) || data.defaultAccount || "微信"),
+      account: String(importCell(row, ["账户"]) || data.defaultAccount || ""),
       date,
       time: "",
       schemaVersion: SCHEMA_VERSION,
@@ -1195,7 +1251,7 @@ async function previewImport(openid, data = {}) {
         fileId,
         fileHash,
         fileMarkerId,
-        defaultAccount: String(data.defaultAccount || "微信"),
+        defaultAccount: String(data.defaultAccount || ""),
         selectedRows: [],
         processedRows: [],
         status: "preview",
@@ -1282,6 +1338,16 @@ async function importRecords(openid, data = {}) {
     fileId: batch.fileId,
     defaultAccount: batch.defaultAccount,
   });
+  const importLedger = await getLedgerForUser(openid, batch.ledgerId);
+  const accountOwnerOpenid = importLedger.type === "shared" ? importLedger.ownerOpenid : openid;
+  const accountNames = [...new Set(prepared.records.map((record) => String(record.account || "").trim()).filter(Boolean))];
+  const importedAccounts = accountNames.length
+    ? await db.collection("accounts").where({ ownerOpenid: accountOwnerOpenid, name: _.in(accountNames) }).limit(100).get()
+    : { data: [] };
+  const importAccountsByName = new Map((importedAccounts.data || [])
+    .filter((account) => !account.hidden && !account.archived)
+    .map((account) => [account.name, account]));
+  const accountOwner = importAccountsByName.size ? await getUser(accountOwnerOpenid) : null;
   if (prepared.fileHash !== batch.fileHash) throw new Error("IMPORT_FILE_CHANGED");
   if (!Array.isArray(data.selectedRows) || !data.selectedRows.length)
     throw new Error("IMPORT_ROWS_REQUIRED");
@@ -1460,6 +1526,7 @@ async function importRecords(openid, data = {}) {
     }
     const duplicateRows = [...(operation.duplicateRows || [])];
     let written = 0;
+    let linkedRecordCount = 0;
     for (const row of pending) {
       const index = prepared.rowNumbers.indexOf(row);
       const choice = manualChoices.find((item) => item.row === row);
@@ -1472,15 +1539,22 @@ async function importRecords(openid, data = {}) {
       const record = {
         ...prepared.records[index],
         type: recordType,
+        accountId: (importAccountsByName.get(String(prepared.records[index].account || "").trim()) || {}).id || "",
         ...(resolved || {}),
         importBatchId: batchId,
       };
+      if (record.accountId) {
+        const currentAccount = await getAccountForLedger(transaction, ledger, openid, record.accountId);
+        if (!accountCanBeUsed(currentAccount)) record.accountId = "";
+        else record.account = currentAccount.name;
+      }
       const identityId = sourceIdentityId(batch.ledgerId, record);
       if (identityId && markers.get(identityId)) {
         duplicateRows.push(row);
         continue;
       }
       const created = await transaction.collection("records").add({ data: record });
+      if (record.accountId) linkedRecordCount += 1;
       if (identityId) {
         const identity = {
           type: "import-source-identity",
@@ -1495,6 +1569,9 @@ async function importRecords(openid, data = {}) {
         markers.set(identityId, identity);
       }
       written += 1;
+    }
+    if (linkedRecordCount && accountOwner) {
+      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
     }
     const processedRows = [...processed, ...pending];
     const complete = processedRows.length === selectedRows.length;
@@ -1647,6 +1724,7 @@ async function listImportPreviews(openid, data = {}) {
 
 module.exports = {
   attachRecordOwner,
+  attachRecordAccounts,
   applyCategoryFilter,
   makeFamilyFilter,
   isValidImportDate,

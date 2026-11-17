@@ -12,7 +12,7 @@ const {
   resolveUsersAvatarUrls,
   getCurrentMonthRange,
 } = require("../shared/helpers");
-const { attachRecordOwner } = require("./record.handler");
+const { attachRecordOwner, attachRecordAccounts } = require("./record.handler");
 const { loadAllMonthRecords, summarizeDashboardRecords } = require("../dashboard.helpers");
 
 async function getMonthRecords(query) {
@@ -144,6 +144,7 @@ async function getDashboard(openid, data = {}) {
   const budget = budgetEnabled ? Number(ledger.monthlyBudget || 0) : 0;
   const budgetRate = budgetEnabled && budget ? (monthExpense / budget) * 100 : 0;
 
+  const recentWithAccounts = await attachRecordAccounts(latestRecords, ledger);
   return ok({
     ledgerId: ledger._id,
     ledgerName: ledger.name,
@@ -166,7 +167,7 @@ async function getDashboard(openid, data = {}) {
     largestExpenseAmount: dashboardSummary.largestExpense,
     familyMood: dashboardSummary.hasRecords ? "本月记录持续更新" : "本月还没有记录",
     monthRange,
-    recentRecords: latestRecords.map((item) => attachRecordOwner(item, ownerMap, openid)),
+    recentRecords: recentWithAccounts.map((item) => attachRecordOwner(item, ownerMap, openid)),
   });
 }
 

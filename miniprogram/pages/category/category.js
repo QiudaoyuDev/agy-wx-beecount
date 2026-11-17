@@ -3,21 +3,9 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
-const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } = require("../../utils/icons");
+const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, getCategoryMeta } = require("../../utils/icons");
 
-const PRESET_EMOJIS = [
-  "🍚", "🛍️", "🧻", "🚌", "🥬", "🍎", "🍿", "🏃",
-  "🎮", "📱", "👕", "💄", "🏠", "🛋️", "👶", "👵",
-  "👥", "✈️", "🍷", "💻", "🚗", "💊", "📖", "✏️",
-  "🐱", "🧧", "🎁", "💼", "🔧", "🎗️", "🎫", "📦",
-  "💳", "🚄", "💰", "📈", "🕒", "🪙", "🏷️", "☕"
-];
-
-const PRESET_COLORS = [
-  "#FF7D00", "#F5222D", "#FA8C16", "#1890FF",
-  "#52C41A", "#722ED1", "#EB2F96", "#13C2C2",
-  "#FAAD14", "#36CFC9", "#A8071A", "#595959"
-];
+const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
 
 Page({
   data: {
@@ -36,16 +24,16 @@ Page({
     isEditing: false,
     editingCategory: null,
     inputName: "",
-    selectedEmoji: "🍚",
-    selectedColor: "#FF7D00",
-    presetEmojis: PRESET_EMOJIS,
-    presetColors: PRESET_COLORS,
+    selectedIcon: "Shapes",
+    selectedIconPath: "/icons/category/Shapes.svg",
+    presetIcons: PRESET_ICONS,
 
     // 安全区域
     safeBottom: 0,
   },
 
-  onLoad() {
+  onLoad(options = {}) {
+    if (options.type === "income") this.setData({ activeTab: "income" });
     this.initSafeArea();
     this.initLedgerAndLoad();
   },
@@ -160,6 +148,8 @@ Page({
         });
       }
 
+      expenseList = expenseList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
+      incomeList = incomeList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
       const activeTab = this.data.activeTab;
       this.setData({
         loading: false,
@@ -186,14 +176,13 @@ Page({
 
   // 打开新建弹窗
   onOpenAddModal() {
-    const isExpense = this.data.activeTab === "expense";
     this.setData({
       showModal: true,
       isEditing: false,
       editingCategory: null,
       inputName: "",
-      selectedEmoji: isExpense ? "🍚" : "💰",
-      selectedColor: isExpense ? "#FF7D00" : "#52C41A",
+      selectedIcon: "Shapes",
+      selectedIconPath: "/icons/category/Shapes.svg",
     });
   },
 
@@ -207,8 +196,8 @@ Page({
       isEditing: true,
       editingCategory: item,
       inputName: item.name || "",
-      selectedEmoji: item.emoji || "🏷️",
-      selectedColor: item.color || "#FF7D00",
+      selectedIcon: item.icon || "Shapes",
+      selectedIconPath: item.iconPath || getCategoryMeta(item.icon).iconPath,
     });
   },
 
@@ -216,12 +205,9 @@ Page({
     this.setData({ inputName: e.detail.value });
   },
 
-  onSelectEmoji(e) {
-    this.setData({ selectedEmoji: e.currentTarget.dataset.emoji });
-  },
-
-  onSelectColor(e) {
-    this.setData({ selectedColor: e.currentTarget.dataset.color });
+  onSelectIcon(e) {
+    const icon = e.currentTarget.dataset.icon;
+    this.setData({ selectedIcon: icon, selectedIconPath: getCategoryMeta(icon).iconPath });
   },
 
   onCloseModal() {
@@ -233,7 +219,7 @@ Page({
 
   // 保存分类
   async onSaveCategory() {
-    const { ledgerId, activeTab, isEditing, editingCategory, inputName, selectedEmoji, selectedColor } = this.data;
+    const { ledgerId, activeTab, isEditing, editingCategory, inputName, selectedIcon } = this.data;
     const trimmed = String(inputName || "").trim();
 
     if (!trimmed) {
@@ -253,7 +239,7 @@ Page({
         ledgerId,
         type: activeTab,
         name: trimmed,
-        icon: selectedEmoji, // 将选中的 emoji 存为 icon 标识
+        icon: selectedIcon,
       };
 
       if (isEditing && editingCategory && !editingCategory._id.startsWith("def_")) {

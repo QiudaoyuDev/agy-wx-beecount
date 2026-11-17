@@ -146,6 +146,30 @@ Page({
     }
   },
 
+  onJoinLedger() {
+    wx.navigateTo({ url: "/pages/share/invite?tab=join" });
+  },
+
+  onInviteMembers() {
+    const ledger = app.globalData.currentLedger;
+    if (!ledger || !ledger._id) {
+      wx.showToast({ title: "请先选择当前账本", icon: "none" });
+      return;
+    }
+    const current = this.data.ledgers.find((item) => item._id === ledger._id);
+    if (!current || current.role === "unknown") {
+      wx.showToast({ title: "账本信息未就绪，请稍后重试", icon: "none" });
+      return;
+    }
+    if (current.role !== "owner") {
+      wx.showToast({ title: "仅账本所有者可发起邀请", icon: "none" });
+      return;
+    }
+    wx.navigateTo({
+      url: `/pages/share/invite?ledgerId=${encodeURIComponent(ledger._id)}&ledgerName=${encodeURIComponent(ledger.name || "")}`,
+    });
+  },
+
   /**
    * 账本卡片更多操作菜单
    */

@@ -718,3 +718,7 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+.hero-icon-box, .modal-cat-icon { background: var(--bee-soft, #f3f4f5); }
+
+.hero-icon-box { border-radius: 32rpx; box-shadow: none; }

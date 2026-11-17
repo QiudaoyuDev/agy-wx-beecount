@@ -103,6 +103,12 @@
   color: var(--bee-text-primary);
 }
 
+.pill-chevron {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.55;
+}
+
 .formula-preview {
   display: flex;
   align-items: baseline;
@@ -172,6 +178,10 @@
   height: 0;
   overflow-y: scroll;
   -webkit-overflow-scrolling: touch;
+}
+
+.category-step .editor-content-scroll {
+  padding-bottom: 150rpx;
 }
 
 /* 分类网格 (5列) */
@@ -633,6 +643,103 @@
   transform: scale(0.96);
 }
 
+/* 两步记账：分类阶段腾出页面空间，填写阶段保留金额和键盘主视觉。 */
+.header-category {
+  padding-top: 24rpx;
+  padding-bottom: 30rpx;
+}
+
+.header-form {
+  padding-top: 14rpx;
+}
+
+.form-navigation {
+  height: 58rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--bee-on-primary, #202124);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.form-back {
+  min-height: 58rpx;
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding-right: 20rpx;
+}
+
+.form-back image {
+  width: 30rpx;
+  height: 30rpx;
+}
+
+.form-type-label {
+  font-size: 24rpx;
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.category-heading {
+  padding: 10rpx 4rpx 2rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.category-title {
+  color: var(--bee-on-primary, #202124);
+  font-size: 38rpx;
+  line-height: 1.25;
+  font-weight: 750;
+}
+
+.category-subtitle {
+  color: var(--bee-on-primary, #202124);
+  opacity: 0.72;
+  font-size: 24rpx;
+}
+
+.category-grid-section {
+  padding: 28rpx 22rpx 18rpx;
+}
+
+.category-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 28rpx;
+  column-gap: 8rpx;
+}
+
+.category-icon-wrapper {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: var(--bee-radius-card);
+}
+
+.category-label {
+  max-width: 150rpx;
+  margin-top: 8rpx;
+}
+
+.category-active .category-icon-wrapper {
+  box-shadow: 0 6rpx 18rpx var(--bee-primary-soft-25);
+}
+
+.key-btn-op {
+  color: var(--bee-text-primary);
+}
+
+@media (max-height: 740px) {
+  .key-btn { height: 82rpx; }
+  .keypad-container { padding-top: 10rpx; }
+  .action-btn-secondary, .action-btn-primary { height: 68rpx; }
+  .category-grid-section { padding-top: 18rpx; }
+  .category-grid { row-gap: 18rpx; }
+  .category-icon-wrapper { width: 88rpx; height: 88rpx; }
+}
+
 /* =======================================================
    5. 底部账户选择弹窗 (Action Sheet)
    ======================================================= */
@@ -702,6 +809,13 @@
   gap: 16rpx;
 }
 
+.modal-empty {
+  padding: 28rpx;
+  color: var(--bee-text-secondary);
+  text-align: center;
+  font-size: 26rpx;
+}
+
 .modal-account-item {
   display: flex;
   justify-content: space-between;
@@ -749,3 +863,5 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+.manage-categories { text-align: right; padding: 24rpx 8rpx 12rpx; font-size: 24rpx; color: var(--bee-text-secondary, #6b7280); }

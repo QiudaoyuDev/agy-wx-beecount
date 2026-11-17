@@ -83,6 +83,8 @@ Page({
       if (app.globalData.currentLedger) {
         this.setData({ currentLedger: app.globalData.currentLedger });
       }
+      // 账本管理页可能刚创建或加入了账本；返回明细页时同步切换菜单数据。
+      this.loadLedgersList();
       this.loadDashboardData(false);
     }
   },
@@ -716,7 +718,9 @@ Page({
    */
   goToAddRecord() {
     wx.vibrateShort && wx.vibrateShort({ type: "light" });
-    wx.navigateTo({ url: "/pages/record/editor" });
+    app.globalData.pendingRecordContext = { type: 'expense' };
+    // editor 是 TabBar 页面，必须通过 switchTab 打开。
+    wx.switchTab({ url: "/pages/record/editor" });
   },
 
   /**

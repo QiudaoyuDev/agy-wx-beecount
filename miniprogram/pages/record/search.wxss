@@ -525,3 +525,5 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+.record-icon-box { background: var(--bee-soft, #f3f4f5); }

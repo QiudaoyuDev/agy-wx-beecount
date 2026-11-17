@@ -85,6 +85,11 @@
 
   </scroll-view>
 
+  <view class="ledger-entry-bar">
+    <button class="ledger-entry-btn join-entry" hover-class="touch-active" bindtap="onJoinLedger">加入账本</button>
+    <button class="ledger-entry-btn invite-entry" hover-class="touch-active" bindtap="onInviteMembers">邀请成员</button>
+  </view>
+
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showCreateDialog ? 'show' : ''}}" bindtap="closeCreateDialog" wx:if="{{showCreateDialog}}">
     <view class="modal-sheet" catchtap="true">

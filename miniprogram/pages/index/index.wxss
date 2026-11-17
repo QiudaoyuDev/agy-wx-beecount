@@ -992,3 +992,5 @@
 .appearance-skinned .record-row {
   background-color: transparent;
 }
+
+.category-icon-box, .modal-cat-icon { background: var(--bee-soft, #f3f4f5); }

@@ -92,34 +92,6 @@
 
         <view class="menu-divider"></view>
 
-        <!-- 资产账户 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/account/account">
-          <view class="menu-icon-box icon-account">
-            <image class="menu-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">资产账户</text>
-            <text class="menu-subtitle">管理微信、支付宝、银行卡与现金余额</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 预算设置 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/budget/budget">
-          <view class="menu-icon-box icon-budget">
-            <image class="menu-svg-icon" src="/icons/ui/PiggyBank.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">预算设置</text>
-            <text class="menu-subtitle">合理规划月度与各分类支出预算</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
         <!-- 分类管理 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/category/category">
           <view class="menu-icon-box icon-category">
@@ -151,34 +123,6 @@
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
-        <view class="menu-divider"></view>
-
-        <!-- 账单搜索 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/record/search">
-          <view class="menu-icon-box icon-search">
-            <image class="menu-svg-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">账单搜索</text>
-            <text class="menu-subtitle">多维度快速检索历史收支流水记录</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 日历打卡视图 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/calendar/calendar">
-          <view class="menu-icon-box icon-calendar">
-            <image class="menu-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">日历视图</text>
-            <text class="menu-subtitle">按日期查看账单与每日记账打卡</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
         <view class="menu-divider"></view>
 
         <!-- 月度海报分享 -->

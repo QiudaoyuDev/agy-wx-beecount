@@ -3,7 +3,6 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
-
   <!-- 加载状态 -->
   <view wx:if="{{loading}}" class="loading-state">
     <view class="loading-spinner"></view>
@@ -14,7 +13,7 @@
     <!-- 1. 净资产汇总与趋势/构成切换卡片 -->
     <view class="net-worth-card bee-card">
       <view class="net-worth-header">
-        <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}">{{privacyHidden ? '显示' : '隐藏'}}</view></view>
+        <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
       </view>
 
       <view class="net-worth-main">
@@ -62,7 +61,7 @@
             </view>
           </block>
         </view>
-        <view class="trend-footer-hint">
+        <view class="trend-footer-hint" wx:if="{{!trendPoints.length}}">
           <text>暂无净资产历史数据</text>
         </view>
       </view>
@@ -92,7 +91,7 @@
 
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
-      <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text><view class="more-action" bindtap="onOpenMore" hover-class="touch-active" aria-label="更多账户操作">···</view></view>
+      <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text></view>
       <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountModal">
         <text class="add-icon">＋</text>
         <text class="add-label">新增账户</text>
@@ -102,9 +101,9 @@
     <!-- 账户筛选、搜索与排序入口 -->
     <view class="account-toolbar">
       <view class="filter-segments">
-        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">全部</view>
-        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">资产</view>
-        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">负债</view>
+        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">全部<text wx:if="{{assetFilter === 'all'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
+        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">资产<text wx:if="{{assetFilter === 'assets'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
+        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">负债<text wx:if="{{assetFilter === 'liabilities'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
       </view>
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
     </view>
@@ -138,7 +137,8 @@
               <!-- 账户名称与类型 -->
               <view class="account-info">
                 <text class="account-name">{{item.name}}</text>
-                <text class="account-type-tag {{item.isLiability ? 'text-expense' : ''}}">{{item.typeName}}{{item.isLiability ? ' · 待还' : ''}}</text>
+                <text class="account-type-tag {{item.isLiability ? 'text-expense' : ''}}">{{item.typeName}}{{item.isLiability ? ' · 待还' : (item.isCreditOverpayment ? ' · 溢缴款' : '')}}</text>
+                <text wx:if="{{item.hidden}}" class="account-type-tag">已隐藏</text>
               </view>
 
               <!-- 账户余额 (Tabular Figures) -->
@@ -160,35 +160,36 @@
       </view>
     </block>
 
-    <view wx:if="{{filteredAccountGroups.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
-
-    <!-- 提示卡片 -->
-    <view class="account-hint-card bee-card">
-      <view class="hint-content">
-        <view class="hint-header">
-          <image class="hint-svg-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit"></image>
-          <text class="hint-title">资产账户使用指南</text>
+    <view wx:if="{{hiddenAccounts.length}}" class="hidden-accounts-section bee-card">
+      <text class="hidden-accounts-title">已隐藏账户</text>
+      <block wx:for="{{hiddenAccounts}}" wx:key="id">
+        <view class="account-item" hover-class="touch-active" bindtap="onEditAccountModal" data-account="{{item}}">
+          <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
+            <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
+          </view>
+          <view class="account-info">
+            <text class="account-name">{{item.name}}</text>
+            <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
+          </view>
+          <view class="account-balance-wrap">
+            <text class="balance-num amount-font tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
+          </view>
+          <text class="item-arrow">编辑恢复</text>
         </view>
-        <text class="hint-text">点击任意账户可查看账单明细流水；记账时选择对应账户将自动沉淀资金变动并实时计算净资产。</text>
-      </view>
+      </block>
     </view>
-  </block>
 
-  <view wx:if="{{showMoreSheet}}" class="modal-mask" bindtap="onCloseMore">
-    <view class="more-sheet" catchtap="stopPropagation">
-      <view class="more-sheet-title">账户管理</view>
-      <view class="more-option" bindtap="onMoreAdd">＋ 新增账户</view>
-      <view class="more-option" bindtap="onMoreSort">⇅ 账户排序</view>
-      <view class="more-option" bindtap="onCloseMore">完成</view>
-    </view>
-  </view>
+    <view wx:if="{{filteredAccountGroups.length === 0 && hiddenAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
+
+  </block>
 
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
+</view>
 
   <!-- 3. 账户新增 / 编辑模态弹窗 -->
-  <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal">
-    <view class="modal-sheet" catchtap="true">
+  <view wx:if="{{showModal}}" class="modal-mask appearance-root" style="{{appearance.style}}" bindtap="onCloseModal" catchtouchmove="stopModalScroll">
+    <view class="modal-sheet" catchtap="stopModalTap">
       <view class="modal-header">
         <text class="modal-title">{{isEditing ? '编辑账户' : '添加新账户'}}</text>
         <view class="modal-close" hover-class="touch-active" bindtap="onCloseModal">
@@ -196,7 +197,7 @@
         </view>
       </view>
 
-      <view class="modal-body">
+      <scroll-view class="modal-body" scroll-y catchtouchmove="stopModalScroll">
         <!-- 账户类型选择 -->
         <view class="form-item">
           <text class="form-label">账户分类</text>
@@ -242,7 +243,7 @@
             bindinput="onBalanceInput"
           />
         </view>
-      </view>
+      </scroll-view>
 
       <view class="modal-footer">
         <button
@@ -263,5 +264,3 @@
       </view>
     </view>
   </view>
-
-</view>

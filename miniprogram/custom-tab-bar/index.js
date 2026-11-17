@@ -8,6 +8,7 @@ const { readMigratedStorage } = require('../utils/storage-migration');
 Component({
   data: {
     selected: 0,
+    modalHidden: false,
     avatarUrl: '',
     list: [
       {
@@ -87,22 +88,41 @@ Component({
       const { path, index } = e.currentTarget.dataset;
       if (!path) return;
 
-      // 触觉震动反馈 (轻快触感)
-      try {
-        wx.vibrateShort({ type: 'light' });
-      } catch (err) {
-        wx.vibrateShort();
-      }
-
-      // 立即刷新选中项，消除视觉顿挫
-      this.setData({ selected: index });
-
-      wx.switchTab({
-        url: path,
-        fail: (err) => {
-          console.error('[TabBar] switchTab failed for path:', path, err);
+      const pages = getCurrentPages();
+      const current = pages[pages.length - 1];
+      const isEditor = current && current.route === 'pages/record/editor';
+      const hasDraft = isEditor && current.hasUnsavedDraft && current.hasUnsavedDraft();
+      const openTarget = () => {
+        if (path === '/pages/record/editor') {
+          if (isEditor && current.startRecordContext) {
+            current.startRecordContext({ type: 'expense' });
+            try { wx.vibrateShort({ type: 'light' }); } catch (err) { wx.vibrateShort(); }
+            this.setData({ selected: index });
+            return;
+          }
+          const app = getApp();
+          app.globalData.pendingRecordContext = { type: 'expense' };
         }
-      });
+        try { wx.vibrateShort({ type: 'light' }); } catch (err) { wx.vibrateShort(); }
+        this.setData({ selected: index });
+        wx.switchTab({ url: path, fail: (err) => console.error('[TabBar] switchTab failed for path:', path, err) });
+      };
+
+      if (hasDraft) {
+        wx.showModal({
+          title: '放弃这笔记录？',
+          content: '当前填写内容尚未保存，离开后将丢失。',
+          confirmText: '放弃',
+          cancelText: '继续填写',
+          success: (result) => {
+            if (!result.confirm) return;
+            current.resetForm();
+            openTarget();
+          },
+        });
+        return;
+      }
+      openTarget();
     }
   }
 });

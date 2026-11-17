@@ -108,16 +108,13 @@ const ICON_MAP = {};
   ICON_MAP[shortKey] = item;
 });
 
-// 默认账户类型及图标配置
-const DEFAULT_ACCOUNTS = [
-  { id: "wechat", name: "微信钱包", icon: "/icons/account/wechat.svg", color: "#07C160" },
-  { id: "alipay", name: "支付宝", icon: "/icons/account/alipay.svg", color: "#1677FF" },
-  { id: "cash", name: "现金", icon: "/icons/account/cash.svg", color: "#FACB16" },
-  { id: "bank_card", name: "储蓄卡", icon: "/icons/account/bank_card.svg", color: "#FA8C16" },
-  { id: "credit_card", name: "信用卡", icon: "/icons/account/credit_card.svg", color: "#EF4444" },
-  { id: "investment", name: "理财账户", icon: "/icons/account/investment.svg", color: "#722ED1" },
-  { id: "other", name: "其他账户", icon: "/icons/account/other_account.svg", color: "#6B7280" },
-];
+// BeeCount line icon names and legacy identifiers resolve to local assets.
+const BEE_LINE_ICONS = ["Accessibility", "AirVent", "Armchair", "ArrowDown", "ArrowDownLeft", "ArrowLeftRight", "ArrowUpRight", "Award", "Baby", "BadgeAlert", "BadgeCheck", "BadgeDollarSign", "BadgePercent", "Bandage", "Banknote", "Bath", "BedDouble", "Bike", "Biohazard", "BookOpen", "BookOpenText", "Bookmark", "Brain", "BrickWall", "BriefcaseBusiness", "Brush", "BrushCleaning", "Bug", "Building2", "Bus", "BusFront", "Cable", "CakeSlice", "Calculator", "Camera", "Car", "CarFront", "CarTaxiFront", "ChartColumn", "ChartNoAxesCombined", "Circle", "CircleDollarSign", "CircleDot", "CircleHelp", "Clapperboard", "ClipboardPlus", "Clock", "Code", "CodeXml", "Coffee", "Coins", "Compass", "CreditCard", "Croissant", "Cylinder", "Diamond", "Dices", "Drama", "Droplet", "Dumbbell", "Ellipsis", "Euro", "Factory", "FerrisWheel", "FileText", "Fish", "FlaskConical", "Flower", "Flower2", "Footprints", "Fuel", "Gamepad2", "Gavel", "Gift", "Globe", "Goal", "GraduationCap", "Hammer", "Hand", "HandHeart", "Handshake", "HardHat", "Headphones", "Headset", "Heart", "HeartPulse", "History", "Hospital", "House", "IceCreamBowl", "JapaneseYen", "Keyboard", "Landmark", "Languages", "Laptop", "Leaf", "LibraryBig", "Lightbulb", "LogIn", "Mail", "Map", "MapPin", "Martini", "Medal", "Microscope", "Monitor", "MonitorSmartphone", "Mouse", "Music", "Package", "Palette", "PartyPopper", "PawPrint", "Pencil", "PencilLine", "PencilRuler", "PersonStanding", "Phone", "PhoneCall", "Piano", "PiggyBank", "Pill", "Pizza", "Plane", "PlugZap", "Printer", "Rabbit", "ReceiptText", "RefreshCw", "Refrigerator", "RotateCw", "Route", "Router", "Sandwich", "Scale", "Scissors", "Shapes", "ShieldCheck", "ShieldPlus", "Ship", "Shirt", "ShoppingBag", "ShoppingBasket", "ShoppingCart", "Signal", "Smartphone", "Smile", "Soup", "Sparkles", "Sprout", "SquareParking", "Star", "Store", "Sun", "Syringe", "Table", "Tablet", "Tag", "Ticket", "Tractor", "TrafficCone", "TrainFront", "TreeDeciduous", "Trees", "TrendingDown", "TrendingUp", "Trophy", "Truck", "Umbrella", "Undo2", "Users", "UsersRound", "Utensils", "Video", "Wallet", "WashingMachine", "Watch", "Waves", "Wifi", "Wind", "Wine", "Wrench", "Zap"];
+const BEE_ICON_ALIASES = {"access_time": "Clock", "accessible": "Accessibility", "account_balance": "Landmark", "account_balance_wallet": "Wallet", "add_shopping_cart": "ShoppingCart", "agriculture": "Tractor", "air": "Wind", "airport_shuttle": "BusFront", "alt_route": "Route", "analytics": "ChartColumn", "apartment": "Building2", "attach_money": "Banknote", "attractions": "FerrisWheel", "auto_awesome": "Sparkles", "auto_stories": "BookOpenText", "autorenew": "RotateCw", "bakery_dining": "Croissant", "balance": "Scale", "bathtub": "Bath", "beach_access": "Umbrella", "bed": "BedDouble", "biotech": "Microscope", "boat": "Ship", "book": "BookOpen", "bookmark": "Bookmark", "breakfast_dining": "Coffee", "brush": "Brush", "bug_report": "Bug", "build": "Wrench", "business": "Building2", "business_center": "BriefcaseBusiness", "cable": "Cable", "cake": "CakeSlice", "calculate": "Calculator", "call_made": "ArrowUpRight", "call_received": "ArrowDownLeft", "camera_alt": "Camera", "car_rental": "CarFront", "card_giftcard": "Gift", "card_travel": "BriefcaseBusiness", "casino": "Dices", "category": "Shapes", "celebration": "PartyPopper", "chair": "Armchair", "checkroom": "Shirt", "child_care": "Baby", "child_friendly": "Baby", "circle": "Circle", "cleaning_services": "BrushCleaning", "code": "Code", "coffee": "Coffee", "compare_arrows": "ArrowLeftRight", "compass": "Compass", "computer": "Monitor", "confirmation_number": "Ticket", "construction": "Hammer", "content_cut": "Scissors", "coronavirus": "Biohazard", "create": "PencilLine", "credit_card": "CreditCard", "cruelty_free": "Rabbit", "currency_exchange": "Coins", "delivery_dining": "Bike", "design_services": "PencilRuler", "desktop_windows": "Monitor", "developer_mode": "CodeXml", "devices_other": "MonitorSmartphone", "diamond": "Diamond", "dinner_dining": "Soup", "directions_bike": "Bike", "directions_bus": "Bus", "directions_car": "Car", "directions_railway": "TrainFront", "directions_subway": "TrainFront", "directions_transit": "TrainFront", "directions_walk": "Footprints", "dry_cleaning": "Shirt", "eco": "Leaf", "edit": "Pencil", "elderly": "PersonStanding", "electric_bolt": "Zap", "electric_scooter": "Bike", "electrical_services": "PlugZap", "emoji_events": "Trophy", "emoji_nature": "Flower", "energy_savings_leaf": "Leaf", "engineering": "HardHat", "euro": "Euro", "explore": "Compass", "face": "Smile", "face_retouching": "Sparkles", "factory": "Factory", "family_restroom": "UsersRound", "fastfood": "Sandwich", "favorite": "Heart", "fitness_center": "Dumbbell", "flash_on": "Zap", "flight": "Plane", "food_bank": "Utensils", "forest": "Trees", "foundation": "BrickWall", "free_breakfast": "Coffee", "games": "Gamepad2", "gavel": "Gavel", "gesture": "Hand", "grass": "Sprout", "group": "Users", "groups": "Users", "handshake": "Handshake", "handyman": "Wrench", "headphones": "Headphones", "headset": "Headset", "healing": "Bandage", "health_and_safety": "ShieldPlus", "home": "House", "home_repair_service": "Wrench", "home_work": "Building2", "hotel": "BedDouble", "house": "House", "hvac": "AirVent", "icecream": "IceCreamBowl", "input": "LogIn", "inventory": "Package", "iron": "Shirt", "keyboard": "Keyboard", "kitchen": "Refrigerator", "label": "Tag", "language": "Globe", "laptop": "Laptop", "library_books": "LibraryBig", "lightbulb": "Lightbulb", "liquor": "Wine", "local_activity": "Ticket", "local_bar": "Wine", "local_cafe": "Coffee", "local_dining": "Utensils", "local_florist": "Flower2", "local_gas_station": "Fuel", "local_grocery_store": "ShoppingBasket", "local_hospital": "Hospital", "local_laundry_service": "WashingMachine", "local_mall": "ShoppingBag", "local_offer": "Tag", "local_parking": "SquareParking", "local_pharmacy": "Pill", "local_pizza": "Pizza", "local_post_office": "Mail", "local_shipping": "Truck", "local_taxi": "CarTaxiFront", "location_on": "MapPin", "loyalty": "BadgePercent", "lunch_dining": "Utensils", "mail": "Mail", "map": "Map", "medical_information": "ClipboardPlus", "medical_services": "HeartPulse", "medication": "Pill", "menu_book": "BookOpen", "military_tech": "Medal", "monetization_on": "CircleDollarSign", "money": "Banknote", "monitor_heart": "HeartPulse", "more_horiz": "Ellipsis", "motorcycle": "Bike", "mouse": "Mouse", "move_down": "ArrowDown", "movie": "Clapperboard", "music_note": "Music", "music_video": "Music", "network_cell": "Signal", "new_releases": "BadgeAlert", "nightlife": "Martini", "oil_barrel": "Cylinder", "paid": "BadgeDollarSign", "palette": "Palette", "park": "TreeDeciduous", "party_mode": "PartyPopper", "payment": "CreditCard", "payments": "Banknote", "pedal_bike": "Bike", "pets": "PawPrint", "phone": "Phone", "phone_android": "Smartphone", "phone_iphone": "Smartphone", "photo_camera": "Camera", "piano": "Piano", "place": "MapPin", "plumbing": "Wrench", "pool": "Waves", "price_change": "BadgeDollarSign", "price_check": "BadgeDollarSign", "print": "Printer", "psychology": "Brain", "public": "Globe", "published_with_changes": "RefreshCw", "quiz": "CircleHelp", "ramen_dining": "Soup", "real_estate_agent": "House", "receipt": "ReceiptText", "receipt_long": "ReceiptText", "redeem": "Gift", "refresh": "RefreshCw", "request_quote": "FileText", "restaurant": "Utensils", "restaurant_menu": "Utensils", "ring_volume": "PhoneCall", "roofing": "House", "router": "Router", "savings": "PiggyBank", "schedule": "Clock", "school": "GraduationCap", "science": "FlaskConical", "security": "ShieldCheck", "self_improvement": "PersonStanding", "sell": "Tag", "set_meal": "Fish", "shopping_bag": "ShoppingBag", "shopping_basket": "ShoppingBasket", "shopping_cart": "ShoppingCart", "show_chart": "ChartNoAxesCombined", "smartphone": "Smartphone", "solar_power": "Sun", "south": "ArrowDown", "spa": "Flower2", "sports": "Trophy", "sports_basketball": "CircleDot", "sports_esports": "Gamepad2", "sports_soccer": "Goal", "sports_tennis": "CircleDot", "star": "Star", "store": "Store", "storefront": "Store", "subway": "TrainFront", "support_agent": "Headset", "swap_horiz": "ArrowLeftRight", "sync": "RefreshCw", "table_restaurant": "Table", "tablet": "Tablet", "theater_comedy": "Drama", "theaters": "Clapperboard", "toll": "Coins", "traffic": "TrafficCone", "train": "TrainFront", "translate": "Languages", "trending_down": "TrendingDown", "trending_up": "TrendingUp", "undo": "Undo2", "update": "History", "vaccines": "Syringe", "verified": "BadgeCheck", "videocam": "Video", "volunteer_activism": "HandHeart", "wallet": "Wallet", "watch": "Watch", "watch_later": "Clock", "water_drop": "Droplet", "wifi": "Wifi", "wine_bar": "Wine", "work": "BriefcaseBusiness", "work_outline": "BriefcaseBusiness", "workspace_premium": "Award", "yard": "Flower", "yen": "JapaneseYen"};
+const LEGACY_EMOJI_ICONS = {};
+[...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES].forEach(item => {
+  if (!LEGACY_EMOJI_ICONS[item.emoji]) LEGACY_EMOJI_ICONS[item.emoji] = item.icon;
+});
 
 /**
  * 根据图标标识或分类名获取分类元信息
@@ -135,18 +132,11 @@ function getCategoryMeta(iconOrName) {
     };
   }
 
-  if (ICON_MAP[iconOrName]) {
-    return ICON_MAP[iconOrName];
-  }
-
-  // 尝试自动推断与兜底
-  return {
-    name: iconOrName,
-    icon: iconOrName,
-    iconPath: `/icons/category/${iconOrName}.svg`,
-    emoji: "🔖",
-    color: "#6B7280",
-  };
+  const legacy = LEGACY_EMOJI_ICONS[iconOrName];
+  const known = ICON_MAP[legacy || iconOrName];
+  if (known) return known;
+  const lineName = BEE_ICON_ALIASES[iconOrName] || (BEE_LINE_ICONS.includes(iconOrName) ? iconOrName : 'Shapes');
+  return { name: iconOrName, icon: iconOrName, iconPath: `/icons/category/${lineName}.svg`, emoji: '', color: '#6B7280' };
 }
 
 /**
@@ -187,9 +177,9 @@ function getUiIcon(name) {
 
 module.exports = {
   UI_ICONS,
+  BEE_LINE_ICONS,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
-  DEFAULT_ACCOUNTS,
   getCategoryMeta,
   getCategoryIconPath,
   getCategoryEmoji,

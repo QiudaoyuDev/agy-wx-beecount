@@ -42,14 +42,15 @@ Page({
 
   onLoad(options) {
     const now = new Date();
-    const curYear = now.getFullYear();
-    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
     const todayStr = formatDate(now, 'YYYY-MM-DD');
+    const initialDate = options.date || todayStr;
+    const initialMonth = initialDate.slice(0, 7);
+    const [initialYear, initialMonthNumber] = initialMonth.split('-');
 
     this.setData({
-      selectedMonth: `${curYear}-${curMonth}`,
-      displayYearMonth: `${curYear}年${curMonth}月`,
-      selectedDate: todayStr,
+      selectedMonth: initialMonth,
+      displayYearMonth: `${initialYear}年${Number(initialMonthNumber)}月`,
+      selectedDate: initialDate,
     });
 
     app.whenLoginReady((loginData) => {
@@ -413,9 +414,11 @@ Page({
     } catch (_) {}
 
     const date = this.data.selectedDate || formatDate(new Date(), 'YYYY-MM-DD');
-    // 通过 globalData 传递预设日期，editor 的 onShow 中读取并消费
-    app.globalData.pendingRecordDate = date;
-    app.globalData.pendingRecordLedgerId = this.data.ledgerId;
+    // 通过一次性上下文传递日期，并在记账完成后返回当前日期的日历视图
+    app.globalData.pendingRecordContext = {
+      type: 'expense', date, ledgerId: this.data.ledgerId,
+      returnUrl: `/pages/calendar/calendar?ledgerId=${encodeURIComponent(this.data.ledgerId)}&date=${encodeURIComponent(date)}`,
+    };
 
     wx.switchTab({
       url: '/pages/record/editor',

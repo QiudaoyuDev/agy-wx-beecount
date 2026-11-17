@@ -291,11 +291,8 @@
 }
 
 .icon-ledger { background-color: rgba(250, 203, 22, 0.16); }
-.icon-budget { background-color: rgba(245, 158, 11, 0.12); }
 .icon-category { background-color: rgba(34, 197, 94, 0.12); }
-.icon-account { background-color: rgba(59, 130, 246, 0.12); }
 .icon-search { background-color: rgba(139, 92, 246, 0.12); }
-.icon-calendar { background-color: rgba(6, 182, 212, 0.12); }
 .icon-poster { background-color: rgba(236, 72, 153, 0.12); }
 .icon-report { background-color: rgba(245, 158, 11, 0.12); }
 
@@ -337,17 +334,18 @@
 
 .app-branding-footer {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  padding: 48rpx 0 20rpx;
+  gap: 10rpx;
+  padding: 24rpx 0 20rpx;
 }
 
 .footer-logo {
   width: 60rpx;
   height: 60rpx;
   opacity: 0.5;
-  margin-bottom: 10rpx;
+  flex: 0 0 60rpx;
 }
 
 .footer-slogan {

@@ -56,3 +56,41 @@ test('空账户列表不会被默认账户替换', async () => {
   await p.loadAccounts();
   assert.equal(p.data.allAccounts.length, 0);
 });
+
+test('首次进入不创建模拟资产账户', async () => {
+  const p = page();
+  p.data.ledgerId = 'new-ledger-no-demo';
+  storage.delete('bee_account_list_new-ledger-no-demo');
+  await p.loadAccounts();
+  assert.deepEqual(p.data.allAccounts, []);
+  assert.equal(storage.has('bee_account_list_new-ledger-no-demo'), false);
+});
+
+test('重复点击当前分类切换组内余额正序倒序，切换分类保留筛选', () => {
+  const p = page();
+  p.calculateAndSetAccounts(accounts);
+  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['1', '2']);
+  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['2', '1']);
+  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
+  assert.equal(p.data.filteredAccountGroups.length, 1);
+  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['2', '1']);
+  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
+  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['1', '2']);
+});
+
+test('新增与编辑弹窗显示时隐藏导航，关闭后恢复', () => {
+  const p = page();
+  const bar = { data: {}, setData(changes) { Object.assign(this.data, changes); } };
+  p.getTabBar = () => bar;
+  p.onOpenAddAccountModal();
+  assert.equal(p.data.showModal, true);
+  assert.equal(bar.data.modalHidden, true);
+  p.onCloseModal();
+  assert.equal(bar.data.modalHidden, false);
+  p.onEditAccountModal({ currentTarget: { dataset: { account: accounts[0] } } });
+  assert.equal(p.data.showModal, true);
+  assert.equal(bar.data.modalHidden, true);
+  p.onCloseModal();
+  assert.equal(bar.data.modalHidden, false);
+});

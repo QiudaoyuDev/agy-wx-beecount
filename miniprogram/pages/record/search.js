@@ -4,7 +4,7 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 
-const ACCOUNT_OPTIONS = ['全部账户', '微信', '支付宝', '银行卡', '信用卡', '现金'];
+const ACCOUNT_OPTIONS = ['全部账户'];
 const DATE_RANGE_OPTIONS = ['全部时间', '今天', '本周', '本月', '上月', '今年'];
 
 Page({
@@ -44,12 +44,33 @@ Page({
 
   onLoad(options) {
     console.log('[Search] onLoad options:', options);
-    app.whenLoginReady((loginData) => {
+    app.whenLoginReady(async (loginData) => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
-      this.setData({ ledgerId });
+      const returnState = app.globalData.pendingRecordSearchState;
+      app.globalData.pendingRecordSearchState = null;
+      this.setData({ ledgerId, ...(returnState || {}) });
+      await this.fetchAccountOptions(ledgerId);
       this.fetchRecords();
     });
+  },
+
+  async fetchAccountOptions(ledgerId) {
+    if (!ledgerId) return;
+    try {
+      const result = await callCloud('asset/accounts/get', {
+        ledgerId, scope: 'ledger', forTransactions: true,
+      }, { showError: false });
+      if (this.data.ledgerId !== ledgerId) return;
+      const accountOptions = ['全部账户', ...(result.accounts || []).map((account) => account.name)];
+      const selectedAccount = accountOptions.includes(this.data.selectedAccount)
+        ? this.data.selectedAccount
+        : '全部账户';
+      this.setData({ accountOptions, selectedAccount, accountIndex: accountOptions.indexOf(selectedAccount) });
+    } catch (error) {
+      console.warn('[Search] asset accounts unavailable:', error);
+      this.setData({ accountOptions: ['全部账户'], accountIndex: 0, selectedAccount: '全部账户' });
+    }
   },
 
   onShow() {
@@ -177,7 +198,7 @@ Page({
       }
 
       // 2. 账户过滤
-      if (selectedAccount !== '全部账户' && item.account !== selectedAccount) {
+      if (selectedAccount !== '全部账户' && item.account !== selectedAccount && item.toAccount !== selectedAccount) {
         return false;
       }
 
@@ -359,9 +380,21 @@ Page({
   editActiveRecord() {
     const record = this.data.activeRecord;
     this.closeActionSheet();
-    wx.navigateTo({
-      url: `/pages/record/editor?id=${record.id}&ledgerId=${this.data.ledgerId}`,
-    });
+    app.globalData.pendingRecordContext = {
+      id: record.id, ledgerId: this.data.ledgerId,
+      returnUrl: `/pages/record/search?ledgerId=${encodeURIComponent(this.data.ledgerId)}`,
+      returnState: {
+        keyword: this.data.keyword,
+        selectedType: this.data.selectedType,
+        accountIndex: this.data.accountIndex,
+        selectedAccount: this.data.selectedAccount,
+        dateRangeIndex: this.data.dateRangeIndex,
+        selectedDateRange: this.data.selectedDateRange,
+        isFiltered: this.data.isFiltered,
+        hasSearched: this.data.hasSearched,
+      },
+    };
+    wx.switchTab({ url: '/pages/record/editor' });
   },
 
   /**

@@ -61,9 +61,14 @@ function assertRecordPayload(data = {}) {
     error.code = ERR.INVALID_RECORD_AMOUNT;
     throw error;
   }
-  if (!["income", "expense"].includes(data.type)) {
+  if (!["income", "expense", "transfer"].includes(data.type)) {
     const error = new Error("INVALID_RECORD_TYPE");
     error.code = ERR.INVALID_RECORD_TYPE;
+    throw error;
+  }
+  if (data.type === "transfer" && (!data.accountId || !data.toAccountId || data.accountId === data.toAccountId)) {
+    const error = new Error("INVALID_TRANSFER_ACCOUNTS");
+    error.code = "INVALID_TRANSFER_ACCOUNTS";
     throw error;
   }
   if (data.date && !isValidRecordDate(data.date)) {

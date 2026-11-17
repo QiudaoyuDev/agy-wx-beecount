@@ -72,6 +72,36 @@
   flex: 1;
 }
 
+/* 固定底部入口，列表末尾留出按钮和安全区空间。 */
+.bottom-padding { height: calc(132rpx + env(safe-area-inset-bottom)); }
+.ledger-entry-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  gap: 20rpx;
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--bee-surface, #FFFFFF);
+  border-top: 1rpx solid var(--bee-border, #E8EAED);
+}
+.ledger-entry-btn {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 42rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.ledger-entry-btn::after { border: 0; }
+.join-entry { background: var(--bee-surface-muted, #F5F5F5); color: var(--text-primary, #1F1F1F); }
+.invite-entry { background: var(--bee-primary, #F8C91C); color: #1F1F1F; }
+.theme-dark .ledger-entry-bar { background: var(--bee-surface, #24292e); border-color: #3b4147; }
+.theme-dark .join-entry { background: #30363c; color: #f1f2f3; }
+
 .loading-box {
   display: flex;
   flex-direction: column;

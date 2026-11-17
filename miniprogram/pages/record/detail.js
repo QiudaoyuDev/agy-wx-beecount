@@ -134,9 +134,11 @@ Page({
     if (!record) return;
 
     const ledgerId = record.ledgerId || this.data.ledgerId;
-    wx.navigateTo({
-      url: `/pages/record/editor?id=${record.id}&ledgerId=${ledgerId}`,
-    });
+    app.globalData.pendingRecordContext = {
+      id: record.id, ledgerId,
+      returnUrl: `/pages/record/detail?id=${encodeURIComponent(record.id)}&ledgerId=${encodeURIComponent(ledgerId)}`,
+    };
+    wx.switchTab({ url: '/pages/record/editor' });
   },
 
   /**

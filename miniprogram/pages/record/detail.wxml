@@ -14,7 +14,7 @@
       <!-- 顶部大额金额 Hero 卡片 -->
       <view class="hero-amount-card">
         <!-- 分类圆形图标 -->
-        <view class="hero-icon-box" style="background-color: {{record.categoryColor || '#FACB16'}}18;">
+        <view class="hero-icon-box">
           <image class="hero-svg-icon" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
         </view>
 
@@ -209,7 +209,7 @@
       <!-- 待删除账单预览信息卡片 -->
       <view class="modal-record-card" wx:if="{{record}}">
         <view class="modal-record-left">
-          <view class="modal-cat-icon" style="background-color: {{record.categoryColor || '#FACB16'}}18;">
+          <view class="modal-cat-icon">
             <image class="modal-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
           </view>
           <view class="modal-record-info">

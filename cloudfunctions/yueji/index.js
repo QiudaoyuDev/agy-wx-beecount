@@ -12,6 +12,7 @@ const budgetHandler = require("./handlers/budget.handler");
 const settingsHandler = require("./handlers/settings.handler");
 const appearanceHandler = require("./handlers/appearance.handler");
 const feedback = require("./actions/feedback");
+const accountHandler = require("./handlers/account.handler");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -57,6 +58,10 @@ const routes = {
   "ledger/budget/update": wrap(budgetHandler.updateBudget),
   "ledger/quick-amounts/update": wrap(settingsHandler.updateQuickAmounts),
   "ledger/accounts/update": wrap(settingsHandler.updateAccounts),
+  "asset/accounts/get": wrap(accountHandler.getAccounts),
+  "asset/accounts/update": wrap(accountHandler.updateAccounts),
+  "asset/net-worth/trend": wrap(accountHandler.getNetWorthTrend),
+  "asset/records/list": wrap(accountHandler.listAccountRecords),
   "record/create": wrap(recordHandler.createRecord),
   "record/get": wrap(recordHandler.getRecord),
   "record/list": wrap(recordHandler.listRecords),

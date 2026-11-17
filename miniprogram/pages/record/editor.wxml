@@ -1,12 +1,12 @@
 <!-- miniprogram/pages/record/editor.wxml -->
-<view class="editor-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="editor-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{entryStep === 'category' ? 'category-step' : 'form-step'}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
   <!-- 顶部主色卡片：分类切换与金额大字展示 -->
-  <view class="header-card">
+  <view class="header-card {{entryStep === 'category' ? 'header-category' : 'header-form'}}">
     <!-- 类型切换分段器：支出 / 收入 / 转账 -->
-    <view class="segment-wrap">
+    <view class="segment-wrap" wx:if="{{entryStep === 'category'}}">
       <view class="segment-pill">
         <view
           class="segment-item {{recordType === 'expense' ? 'active' : ''}}"
@@ -33,11 +33,26 @@
     </view>
 
     <!-- 金额展示区域 -->
-    <view class="amount-display-box">
+    <view class="form-navigation" wx:if="{{entryStep === 'form'}}">
+      <view class="form-back" wx:if="{{recordType !== 'transfer'}}" bindtap="backToCategories">
+        <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
+        <text>返回分类</text>
+      </view>
+      <text wx:else>转账</text>
+      <text class="form-type-label">{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '账户划拨' : '支出')}}</text>
+    </view>
+
+    <view class="category-heading" wx:if="{{entryStep === 'category'}}">
+      <text class="category-title">{{recordType === 'income' ? '选择收入分类' : (recordType === 'transfer' ? '账户转账' : '选择支出分类')}}</text>
+      <text class="category-subtitle">{{recordType === 'income' ? '这笔收入来自哪里' : '先选这笔钱花在了哪里'}}</text>
+    </view>
+
+    <view class="amount-display-box" wx:if="{{entryStep === 'form'}}">
       <view class="amount-meta-row">
-        <view class="selected-category-pill" wx:if="{{recordType !== 'transfer'}}">
+        <view class="selected-category-pill" wx:if="{{recordType !== 'transfer'}}" bindtap="backToCategories">
           <image class="pill-cat-svg" src="{{selectedCategory.iconPath}}" mode="aspectFit"></image>
           <text class="pill-name">{{selectedCategory.name || '其他'}}</text>
+          <image class="pill-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
         </view>
         <view class="selected-category-pill transfer-pill" wx:else>
           <image class="pill-cat-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
@@ -63,7 +78,7 @@
   <!-- 主体内容区域 (分类列表或转账表单) -->
   <scroll-view scroll-y class="editor-content-scroll" enable-passive>
     <!-- 分类网格 (支出 / 收入，矢量 SVG 图标) -->
-    <view class="category-grid-section" wx:if="{{recordType !== 'transfer'}}">
+    <view class="category-grid-section" wx:if="{{entryStep === 'category'}}">
       <view class="category-grid">
         <view
           wx:for="{{categories}}"
@@ -74,22 +89,23 @@
           hover-class="category-hover"
           hover-stay-time="100"
         >
-          <view class="category-icon-wrapper" style="background-color: {{selectedCategory.name === item.name ? (item.color || '#FACB16') : 'var(--bee-soft)'}};">
+          <view class="category-icon-wrapper" style="background-color: {{selectedCategory.name === item.name ? 'var(--bee-primary)' : 'var(--bee-soft)'}};">
             <image class="category-svg-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
           </view>
           <text class="category-label">{{item.name}}</text>
         </view>
       </view>
+      <view class="manage-categories" bindtap="openCategoryManagement">管理分类 ›</view>
     </view>
 
     <!-- 转账表单卡片 -->
-    <view class="transfer-card-section" wx:else>
+    <view class="transfer-card-section" wx:if="{{entryStep === 'form' && recordType === 'transfer'}}">
       <view class="transfer-box bee-card">
         <view class="transfer-account-item" bindtap="openAccountPicker" data-target="from">
           <text class="transfer-label">转出账户</text>
           <view class="transfer-account-value">
             <image class="account-svg-tag" src="{{fromAccountIcon}}" mode="aspectFit"></image>
-            <text class="account-name-text">{{fromAccount}}</text>
+            <text class="account-name-text">{{fromAccount || '不选择账户'}}</text>
             <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </view>
@@ -102,7 +118,7 @@
           <text class="transfer-label">转入账户</text>
           <view class="transfer-account-value">
             <image class="account-svg-tag" src="{{toAccountIcon}}" mode="aspectFit"></image>
-            <text class="account-name-text">{{toAccount}}</text>
+            <text class="account-name-text">{{toAccount || '不选择账户'}}</text>
             <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
         </view>
@@ -111,12 +127,12 @@
     </view>
 
     <!-- 辅助工具栏：账户、日期、凭证、备注 -->
-    <view class="auxiliary-section">
+    <view class="auxiliary-section" wx:if="{{entryStep === 'form'}}">
       <!-- 快捷标签行 (普通收支模式下显示账户选择) -->
       <view class="aux-row" wx:if="{{recordType !== 'transfer'}}">
         <view class="aux-chip" bindtap="openAccountPicker" data-target="normal">
           <image class="aux-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
-          <text class="aux-text">{{selectedAccount}}</text>
+          <text class="aux-text">{{selectedAccount || '不选择账户'}}</text>
           <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
         </view>
 
@@ -191,7 +207,7 @@
   </scroll-view>
 
   <!-- 底部定制数字键盘 (4x4 坚固网格，触觉振动反馈) -->
-  <view class="keypad-container">
+  <view class="keypad-container" wx:if="{{entryStep === 'form'}}">
     <!-- 键盘上方的快捷操作条 -->
     <view class="keypad-action-bar">
       <view class="action-btn-secondary" bindtap="saveAndContinue" hover-class="btn-hover">
@@ -252,12 +268,14 @@
           <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>
+      <view wx:if="{{accountOptions.length === 0}}" class="modal-empty">不选择账户</view>
       <view class="modal-account-list">
         <view
           wx:for="{{accountOptions}}"
           wx:key="name"
           class="modal-account-item {{currentPickedAccountName === item.name ? 'modal-account-active' : ''}}"
           bindtap="onAccountSelected"
+          data-account="{{item}}"
           data-name="{{item.name}}"
           hover-class="account-item-hover"
         >

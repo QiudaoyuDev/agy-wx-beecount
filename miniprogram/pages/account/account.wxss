@@ -47,22 +47,19 @@
 
 /* Assets parity controls */
 .summary-heading { display:flex; align-items:center; gap:14rpx; }
-.privacy-toggle { padding:12rpx; color:var(--bee-text-secondary,#6b7280); font-size:22rpx; }
+.privacy-toggle { width:72rpx; height:72rpx; display:flex; align-items:center; justify-content:center; }
+.privacy-icon { width:34rpx; height:34rpx; }
 .asset-chart-card { background:var(--bee-surface,#fff); border-radius:var(--bee-radius-card,44rpx); padding:30rpx 32rpx; margin-bottom:28rpx; }
 .chart-header { margin-bottom:20rpx; }
 .chart-title { font-size:28rpx; font-weight:600; color:var(--bee-text-primary,#111827); }
 .accounts-title-group { display:flex; align-items:center; gap:18rpx; }
-.more-action { width:64rpx; height:64rpx; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--bee-surface,#fff); color:var(--bee-text-primary,#222); font-size:36rpx; letter-spacing:2rpx; }
 .account-toolbar { margin:-8rpx 0 24rpx; padding:18rpx; border-radius:28rpx; background:var(--bee-surface,#fff); }
 .filter-segments { display:flex; gap:10rpx; margin-bottom:14rpx; }
 .filter-segment { flex:1; text-align:center; padding:14rpx 8rpx; border-radius:999rpx; color:var(--bee-text-secondary,#667085); font-size:24rpx; }
 .filter-segment.selected { color:var(--bee-text-primary,#222); background:var(--bee-primary-soft-20,#fff2b3); font-weight:700; }
 .account-search { height:68rpx; padding:0 20rpx; border-radius:18rpx; background:var(--bee-canvas,#f5f6f7); font-size:24rpx; }
-.more-sheet { position:absolute; left:0; right:0; bottom:0; padding:32rpx 34rpx calc(36rpx + env(safe-area-inset-bottom)); border-radius:36rpx 36rpx 0 0; background:var(--bee-surface,#fff); }
 .group-chevron { margin-left:12rpx; color:var(--bee-text-secondary,#6b7280); font-size:30rpx; }
 .accounts-empty { padding:64rpx 24rpx; text-align:center; color:var(--bee-text-secondary,#6b7280); font-size:26rpx; }
-.more-sheet-title { font-size:32rpx; font-weight:700; margin-bottom:18rpx; }
-.more-option { min-height:88rpx; display:flex; align-items:center; border-bottom:1rpx solid var(--bee-divider,#eee); font-size:28rpx; }
 
 /* =======================================================
    1. 净资产汇总与趋势/构成切换卡片 (BeeAssetsCard)
@@ -554,40 +551,6 @@
   margin-left: 4rpx;
 }
 
-/* 提示卡片 */
-.account-hint-card {
-  background-color: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-card, 44rpx);
-  padding: 28rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
-  margin-top: 8rpx;
-}
-
-.hint-header {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  margin-bottom: 8rpx;
-}
-
-.hint-svg-icon {
-  width: 28rpx;
-  height: 28rpx;
-}
-
-.hint-title {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary, #111827);
-  display: block;
-}
-
-.hint-text {
-  font-size: 24rpx;
-  color: var(--bee-text-secondary, #6B7280);
-  line-height: 1.6;
-}
-
 /* 底部防遮挡留白 */
 .safe-bottom-holder {
   height: calc(140rpx + env(safe-area-inset-bottom));
@@ -606,7 +569,7 @@
   background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: flex-end;
-  z-index: 1000;
+  z-index: 10000;
 }
 
 .modal-sheet {
@@ -615,6 +578,9 @@
   border-radius: var(--bee-radius-sheet, 50rpx) var(--bee-radius-sheet, 50rpx) 0 0;
   padding: 34rpx var(--bee-page-inset, 34rpx) calc(34rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   animation: slideUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -628,6 +594,7 @@
 }
 
 .modal-header {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -659,6 +626,8 @@
 }
 
 .modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
   margin-bottom: 34rpx;
 }
 
@@ -726,6 +695,7 @@
 
 .modal-footer {
   display: flex;
+  flex-shrink: 0;
   gap: 20rpx;
 }
 
@@ -782,8 +752,7 @@
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
-.appearance-skinned .account-section,
-.appearance-skinned .account-hint-card {
+.appearance-skinned .account-section {
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));

@@ -17,19 +17,11 @@ const ACCOUNT_TYPES = [
   { key: "loan", label: "贷款负债", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true },
 ];
 
-const DEFAULT_ACCOUNTS = [
-  { id: "acc_1", name: "现金钱包", typeKey: "cash", typeName: "现金", group: "cash", icon: "/icons/account/cash.svg", color: "#52C41A", balance: 500.0, isLiability: false },
-  { id: "acc_2", name: "微信零钱", typeKey: "wechat", typeName: "微信支付", group: "cash", icon: "/icons/account/wechat.svg", color: "#07C160", balance: 2680.5, isLiability: false },
-  { id: "acc_3", name: "支付宝余额", typeKey: "alipay", typeName: "支付宝", group: "cash", icon: "/icons/account/alipay.svg", color: "#1677FF", balance: 5320.0, isLiability: false },
-  { id: "acc_4", name: "招商银行储蓄卡", typeKey: "debit", typeName: "储蓄卡", group: "bank", icon: "/icons/account/bank_card.svg", color: "#722ED1", balance: 18500.0, isLiability: false },
-  { id: "acc_5", name: "建设银行信用卡", typeKey: "credit", typeName: "信用卡", group: "liability", icon: "/icons/account/credit_card.svg", color: "#EF4444", balance: 2350.0, isLiability: true },
-  { id: "acc_6", name: "稳健理财与基金", typeKey: "investment", typeName: "投资理财", group: "investment", icon: "/icons/account/investment.svg", color: "#3B82F6", balance: 12000.0, isLiability: false },
-];
-
 Page({
   data: {
     loading: true,
     ledgerId: "",
+    assetRevision: 0,
     isOwner: true,
 
     // 资产总览
@@ -46,12 +38,13 @@ Page({
     // 分组、筛选与账户管理状态
     accountGroups: [],
     allAccounts: [],
+    hiddenAccounts: [],
     assetFilter: "all",
+    sortDirection: "desc",
     accountSearch: "",
     selectedTrendIndex: 5,
     privacyHidden: false,
     collapsedGroups: {},
-    showMoreSheet: false,
 
     // 模态弹窗
     showModal: false,
@@ -74,7 +67,7 @@ Page({
   onShow() {
     this.setData({ privacyHidden: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 3 });
+      this.getTabBar().setData({ selected: 3, modalHidden: this.data.showModal });
     }
 
     const currentLedger = app.globalData.currentLedger;
@@ -86,6 +79,8 @@ Page({
       });
       this.loadAccounts(false);
     } else if (this.data.ledgerId) {
+      this.loadAccounts(false);
+    } else {
       this.loadAccounts(false);
     }
   },
@@ -107,7 +102,8 @@ Page({
     app.whenLoginReady((loginData) => {
       const currentLedger = loginData.currentLedger || app.globalData.currentLedger;
       if (!currentLedger) {
-        this.setData({ loading: false });
+        this.setData({ loading: false, ledgerId: "" });
+        this.loadAccounts(true);
         return;
       }
 
@@ -124,30 +120,51 @@ Page({
   },
 
   async loadAccounts(showLoading = false) {
-    const { ledgerId } = this.data;
-    if (!ledgerId) return;
+    const ledgerId = this.data.ledgerId;
+    const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
 
     if (showLoading) {
       this.setData({ loading: true });
     }
 
     try {
-      // 1. 读取本地持久化账户资产信息
-      let localAccounts = wx.getStorageSync(`bee_account_list_${ledgerId}`);
-      if (!Array.isArray(localAccounts)) {
-        localAccounts = DEFAULT_ACCOUNTS;
-        wx.setStorageSync(`bee_account_list_${ledgerId}`, localAccounts);
-      }
+      const response = await callCloud("asset/accounts/get", {}, { showError: false });
+      let localAccounts = response.accounts || [];
+      this.setData({ assetRevision: Number(response.revision || 0) });
+      wx.setStorageSync(accountStorageKey, localAccounts);
 
-      const savedOrder = wx.getStorageSync(`bee_account_order_${ledgerId}`);
+      const savedOrder = wx.getStorageSync(`bee_account_order_${app.globalData.openid || "anonymous"}`);
       if (Array.isArray(savedOrder) && savedOrder.length) {
         const rank = new Map(savedOrder.map((id, index) => [id, index]));
         localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
       }
       this.calculateAndSetAccounts(localAccounts);
+      this.loadNetWorthTrend();
     } catch (err) {
       console.error("[AccountPage] loadAccounts error:", err);
-      this.setData({ loading: false });
+      const cached = wx.getStorageSync(accountStorageKey);
+      this.calculateAndSetAccounts(Array.isArray(cached) ? cached : []);
+      if (wx.showToast) wx.showToast({ title: "云端账户加载失败，显示本地缓存", icon: "none" });
+    }
+  },
+
+  async loadNetWorthTrend() {
+    try {
+      const result = await callCloud("asset/net-worth/trend", {}, { showError: false });
+      const source = (result.points || []).slice(-6);
+      const values = source.map((point) => point.netCents);
+      const min = Math.min(0, ...values);
+      const max = Math.max(0, ...values);
+      const points = source.map((point, index) => ({
+        ...point,
+        label: point.date.slice(5),
+        amount: formatAmount(Math.abs(point.netCents) / 100, { showSymbol: false }),
+        height: max === min ? 50 : Math.round(12 + ((point.netCents - min) / (max - min)) * 78),
+        isActive: index === source.length - 1,
+      }));
+      this.setData({ trendPoints: points, selectedTrendIndex: points.length - 1 });
+    } catch (error) {
+      console.warn("[AccountPage] net worth trend unavailable:", error);
     }
   },
 
@@ -166,25 +183,30 @@ Page({
     let sumLiabilities = 0;
 
     const formattedAccounts = accounts.map((acc) => {
-      const b = Number(acc.balance) || 0;
+      const shownBalance = Number(acc.balance) || 0;
       const typeMeta = ACCOUNT_TYPES.find((t) => t.key === acc.typeKey) || {};
-      const isLiability = acc.isLiability !== undefined ? acc.isLiability : (typeMeta.isLiability || false);
-      const group = acc.group || typeMeta.group || (isLiability ? "liability" : "bank");
+      const signedBalance = Number.isFinite(Number(acc.balanceSigned))
+        ? Number(acc.balanceSigned)
+        : (acc.isLiability || typeMeta.isLiability ? -Math.abs(shownBalance) : shownBalance);
+      const isCreditOverpayment = (acc.type === "credit_card" || acc.typeKey === "credit") && signedBalance > 0;
+      const isLiability = (acc.isLiability !== undefined ? acc.isLiability : (typeMeta.isLiability || false)) && !isCreditOverpayment;
+      const group = isCreditOverpayment ? "bank" : (acc.group || typeMeta.group || (isLiability ? "liability" : "bank"));
       const icon = acc.icon || typeMeta.icon || (isLiability ? "/icons/account/credit_card.svg" : "/icons/account/bank_card.svg");
 
       if (isLiability) {
-        sumLiabilities += Math.abs(b);
+        sumLiabilities += Math.abs(signedBalance);
       } else {
-        sumAssets += b;
+        sumAssets += signedBalance;
       }
 
       return {
         ...acc,
         isLiability,
+        isCreditOverpayment,
         group,
         icon,
         color: acc.color || typeMeta.color || "#FACB16",
-        balanceFormatted: formatAmount(Math.abs(b), { showSymbol: false }),
+        balanceFormatted: formatAmount(Math.abs(signedBalance), { showSymbol: false }),
       };
     });
 
@@ -246,6 +268,7 @@ Page({
       loading: false,
       allAccounts: formattedAccounts,
       accountGroups,
+      hiddenAccounts: formattedAccounts.filter((account) => account.hidden),
       compositionList,
       trendPoints,
       totalAssets: formatAmount(sumAssets, { showSymbol: false }),
@@ -262,8 +285,14 @@ Page({
     const normalized = (value) => String(value || "").toLowerCase();
     return (groups || []).map((group) => {
       const accounts = group.accounts.filter((account) => {
+        if (account.hidden) return false;
         const matchesType = this.data.assetFilter === "all" || (this.data.assetFilter === "liabilities" ? account.isLiability : !account.isLiability);
         return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.typeName).includes(query));
+      });
+      accounts.sort((a, b) => {
+        const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
+        const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
+        return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
       });
       const subtotalNum = accounts.reduce((sum, account) => sum + (account.isLiability ? Math.abs(Number(account.balance) || 0) : (Number(account.balance) || 0)), 0);
       return {
@@ -284,7 +313,10 @@ Page({
 
   onAssetFilterChange(e) {
     const assetFilter = e.currentTarget.dataset.filter;
-    this.setData({ assetFilter }, () => this.refreshVisibleGroups());
+    const sortDirection = assetFilter === this.data.assetFilter
+      ? (this.data.sortDirection === "desc" ? "asc" : "desc")
+      : this.data.sortDirection;
+    this.setData({ assetFilter, sortDirection }, () => this.refreshVisibleGroups());
   },
 
   onAccountSearch(e) {
@@ -309,26 +341,16 @@ Page({
     this.setData({ collapsedGroups }, () => this.refreshVisibleGroups());
   },
 
-  onOpenMore() { this.setData({ showMoreSheet: true }); },
-  onCloseMore() { this.setData({ showMoreSheet: false }); },
-  stopPropagation() {},
-  onMoreAdd() { this.onCloseMore(); this.onOpenAddAccountModal(); },
-  onMoreSort() {
-    this.onCloseMore();
-    wx.showActionSheet({
-      itemList: ["组内按名称排列", "组内按余额从高到低", "组内按余额从低到高"],
-      success: (result) => {
-        const accounts = [...this.data.allAccounts];
-        const order = result.tapIndex;
-        accounts.sort((a, b) => order === 0 ? a.name.localeCompare(b.name, "zh-CN") : (order === 1 ? b.balance - a.balance : a.balance - b.balance));
-        wx.setStorageSync(`bee_account_order_${this.data.ledgerId}`, accounts.map((account) => account.id));
-        this.calculateAndSetAccounts(accounts);
-      },
-    });
+  // 打开添加账户弹窗
+  stopModalTap() {},
+  stopModalScroll() {},
+  setModalTabBarHidden(hidden) {
+    const tabBar = typeof this.getTabBar === "function" && this.getTabBar();
+    if (tabBar) tabBar.setData({ modalHidden: hidden });
   },
 
-  // 打开添加账户弹窗
   onOpenAddAccountModal() {
+    this.setModalTabBarHidden(true);
     this.setData({
       showModal: true,
       isEditing: false,
@@ -353,6 +375,8 @@ Page({
   onEditAccountModal(e) {
     const acc = e.currentTarget.dataset.account;
     if (!acc) return;
+
+    this.setModalTabBarHidden(true);
 
     const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey);
 
@@ -379,6 +403,7 @@ Page({
   },
 
   onCloseModal() {
+    this.setModalTabBarHidden(false);
     this.setData({
       showModal: false,
       editingAccount: null,
@@ -387,7 +412,7 @@ Page({
 
   // 保存账户并同步
   async onSaveAccount() {
-    const { ledgerId, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance } = this.data;
+    const { assetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance } = this.data;
     const trimmedName = String(inputName || "").trim();
     const typeObj = ACCOUNT_TYPES[selectedTypeIndex];
 
@@ -425,19 +450,21 @@ Page({
               color: typeObj.color,
               isLiability: typeObj.isLiability,
               balance: balanceNum,
+              balanceAdjusted: Math.abs(balanceNum - Number(a.balance || 0)) > 0.000001 || typeObj.key !== a.typeKey,
+              hidden: false,
             };
           }
           return a;
         });
       } else {
-        if (updatedList.length >= 16) {
+        if (updatedList.filter((account) => !account.hidden).length >= 16) {
           wx.hideLoading();
           wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
           return;
         }
 
         updatedList.push({
-          id: "acc_" + Date.now(),
+          id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           name: trimmedName,
           typeKey: typeObj.key,
           typeName: typeObj.label,
@@ -446,27 +473,16 @@ Page({
           color: typeObj.color,
           isLiability: typeObj.isLiability,
           balance: balanceNum,
+          hidden: false,
         });
       }
 
-      // 同步到后端 ledger/accounts/update
-      try {
-        const accountNames = updatedList.map((a) => a.name);
-        await callCloud(
-          "ledger/accounts/update",
-          {
-            ledgerId,
-            accounts: accountNames,
-          },
-          { showError: false }
-        );
-      } catch (err) {
-        console.warn("[AccountPage] ledger/accounts/update optional sync:", err);
-      }
+      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: assetRevision });
+      this.setData({ assetRevision: saved.revision });
 
       // 持久化到本地存储
-      wx.setStorageSync(`bee_account_list_${ledgerId}`, updatedList);
-      this.calculateAndSetAccounts(updatedList);
+      wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
+      await this.loadAccounts(false);
 
       wx.hideLoading();
       wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
@@ -480,43 +496,28 @@ Page({
 
   // 删除账户
   onDeleteAccount() {
-    const { ledgerId, editingAccount, allAccounts } = this.data;
+    const { editingAccount, allAccounts } = this.data;
     if (!editingAccount) return;
-
-    if (allAccounts.length <= 1) {
-      wx.showToast({ title: "至少需保留一个账户", icon: "none" });
-      return;
-    }
 
     wx.showModal({
       title: "确认删除账户",
-      content: `确定删除账户「${editingAccount.name}」吗？历史记账记录保留。`,
+      content: `隐藏账户「${editingAccount.name}」？账户余额和历史记账仍计入资产统计。`,
       confirmColor: "#EF4444",
       success: async (res) => {
         if (!res.confirm) return;
 
         wx.showLoading({ title: "删除中...", mask: true });
         try {
-          const updatedList = allAccounts.filter((a) => a.id !== editingAccount.id);
+          const updatedList = allAccounts.map((a) => a.id === editingAccount.id ? { ...a, hidden: true } : a);
 
-          try {
-            await callCloud(
-              "ledger/accounts/update",
-              {
-                ledgerId,
-                accounts: updatedList.map((a) => a.name),
-              },
-              { showError: false }
-            );
-          } catch (e) {
-            console.warn("[AccountPage] ledger/accounts/update sync:", e);
-          }
+          const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: this.data.assetRevision });
+          this.setData({ assetRevision: saved.revision });
 
-          wx.setStorageSync(`bee_account_list_${ledgerId}`, updatedList);
-          this.calculateAndSetAccounts(updatedList);
+          wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
+          await this.loadAccounts(false);
 
           wx.hideLoading();
-          wx.showToast({ title: "已删除", icon: "success" });
+          wx.showToast({ title: "已隐藏", icon: "success" });
           this.onCloseModal();
         } catch (err) {
           wx.hideLoading();
