@@ -181,6 +181,7 @@ Page({
         recordId: record.id,
         syncVersion: record.syncVersion,
       });
+      app.invalidateDashboardCache(record.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id));
 
       this.setData({
         showDeleteModal: false,

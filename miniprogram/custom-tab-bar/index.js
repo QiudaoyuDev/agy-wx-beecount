@@ -9,6 +9,7 @@ Component({
   data: {
     selected: 0,
     modalHidden: false,
+    isLoggedIn: false,
     avatarUrl: '',
     list: [
       {
@@ -47,17 +48,24 @@ Component({
 
   lifetimes: {
     attached() {
+      this.syncAuthState();
+      const app = getApp();
+      if (app && typeof app.whenLoginReady === 'function') {
+        this._unsubscribeLogin = app.whenLoginReady(() => this.syncAuthState());
+      }
       this.syncUserInfo();
       this.syncAppearance();
       this._unsubscribeAppearance = appearance.subscribe(() => this.syncAppearance());
     },
     detached() {
+      if (this._unsubscribeLogin) this._unsubscribeLogin();
       if (this._unsubscribeAppearance) this._unsubscribeAppearance();
     }
   },
 
   pageLifetimes: {
     show() {
+      this.syncAuthState();
       this.syncUserInfo();
       this.syncAppearance();
       this.setData({ pageVisible: true });
@@ -68,6 +76,12 @@ Component({
   },
 
   methods: {
+    syncAuthState() {
+      const app = getApp();
+      const isLoggedIn = Boolean(app && app.globalData && app.globalData.isLoggedIn);
+      this.setData({ isLoggedIn });
+    },
+
     syncAppearance() {
       const resolved = appearance.getResolvedAppearance();
       this.setData({ appearanceStyle: resolved.style, primaryColor: resolved.primaryColor, skinId: resolved.skinId, animationEnabled: resolved.animationEnabled });

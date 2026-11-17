@@ -43,8 +43,7 @@
     </view>
 
     <view class="category-heading" wx:if="{{entryStep === 'category'}}">
-      <text class="category-title">{{recordType === 'income' ? '选择收入分类' : (recordType === 'transfer' ? '账户转账' : '选择支出分类')}}</text>
-      <text class="category-subtitle">{{recordType === 'income' ? '这笔收入来自哪里' : '先选这笔钱花在了哪里'}}</text>
+      <text class="category-subtitle">{{recordType === 'income' ? '这笔收入来自哪里？' : '这笔钱花在了哪里？'}}</text>
     </view>
 
     <view class="amount-display-box" wx:if="{{entryStep === 'form'}}">
@@ -95,7 +94,7 @@
           <text class="category-label">{{item.name}}</text>
         </view>
       </view>
-      <view class="manage-categories" bindtap="openCategoryManagement">管理分类 ›</view>
+      <view class="manage-categories" bindtap="openCategoryManagement" hover-class="manage-categories-hover">管理分类 ›</view>
     </view>
 
     <!-- 转账表单卡片 -->

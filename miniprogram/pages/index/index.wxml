@@ -4,27 +4,42 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{statusBarHeight}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
+  <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
+    <auth-restore-state animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  </view>
+
+  <view wx:elif="{{loginRequired}}" class="login-gate">
+    <image class="login-logo" src="/images/logo_216.png" mode="aspectFit" />
+    <text class="login-title">欢迎使用悦记</text>
+    <text class="login-description">登录后可保存账单、同步账本，并在不同设备继续使用。</text>
+    <text wx:if="{{loginError}}" class="login-error">{{loginError}}</text>
+    <button class="login-button" bindtap="onLoginTap" loading="{{loginLoading}}" disabled="{{loginLoading}}">
+      {{loginLoading ? '正在登录…' : (loginErrorType === 'timeout' ? '重新检查' : (loginErrorType === 'failed' ? '重试登录' : '授权并登录'))}}
+    </button>
+  </view>
+
+  <block wx:else>
+
   <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->
   <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
-    <!-- 顶部状态栏及标题栏 -->
+    <!-- 品牌行只与微信胶囊共存，业务操作不进入胶囊所在区域。 -->
     <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
-      <!-- 左侧：应用图标 + 标题 + 账本切换胶囊 -->
       <view class="header-left">
         <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
         <text class="app-title">悦记</text>
-        <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector">
-          <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
-          <view class="capsule-arrow-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/ChevronDown.svg');mask-image:url('/icons/ui/ChevronDown.svg');"></view>
-        </view>
       </view>
-
-      <!-- 右侧：快捷工具 (账单搜索 + 更多操作菜单) -->
+    </view>
+    <view class="home-actions">
+      <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name || '默认账本'}}">
+        <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
+        <view class="capsule-arrow-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/ChevronDown.svg');mask-image:url('/icons/ui/ChevronDown.svg');"></view>
+      </view>
       <view class="header-right-tools">
-        <view class="tool-btn" hover-class="touch-active" bindtap="goToSearch">
-          <image class="tool-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
+        <view class="tool-btn search-tool" hover-class="touch-active" bindtap="goToSearch" role="button" aria-label="搜索当前账本">
+          <view class="tool-icon search-icon" aria-hidden="true"></view>
         </view>
-        <view class="tool-btn" hover-class="touch-active" bindtap="openHomeMoreMenu">
-          <image class="tool-svg" src="/icons/ui/Ellipsis.svg" mode="aspectFit"></image>
+        <view class="tool-btn reports-tool" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具">
+          <view class="tool-icon tools-icon" aria-hidden="true"></view>
         </view>
       </view>
     </view>
@@ -52,7 +67,7 @@
         <!-- Middle row: "当月支出" with Eye/EyeOff toggle icon for privacy amount hiding -->
         <view class="card-middle-row">
           <text class="expense-caption">当月支出</text>
-          <view class="privacy-toggle-btn" hover-class="touch-active" bindtap="toggleHideAmounts">
+          <view class="privacy-toggle-btn" hover-class="touch-active" bindtap="toggleHideAmounts" role="button" aria-label="{{hideAmounts ? '显示金额' : '隐藏金额'}}">
             <image class="privacy-icon" src="{{hideAmounts ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
           </view>
         </view>
@@ -88,7 +103,7 @@
               <text class="budget-caption">预算已使用 {{budgetRate}}%</text>
             </view>
             <text class="budget-remaining {{budgetRate >= 100 ? 'budget-overflow' : ''}}">
-              {{budgetRate >= 100 ? '超支 ¥' + budgetLeft : '剩余 ¥' + budgetLeft}}
+              {{budgetRate >= 100 ? '超支 ' : '剩余 '}}{{hideAmounts ? '••••' : '¥' + budgetLeft}}
             </text>
           </view>
           <view class="budget-bar-track">
@@ -100,11 +115,27 @@
 
     <!-- 3. 日期分组流水记录列表 -->
     <view class="records-container">
+      <view class="records-heading">
+        <text class="records-heading-title">本月明细</text>
+        <view class="calendar-link" hover-class="touch-active" bindtap="goToCalendar" role="button" aria-label="日历查看">
+          <image class="calendar-link-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+          <text>日历查看</text>
+          <image class="calendar-link-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+      <view wx:if="{{dashboardError && hasDashboardSnapshot}}" class="dashboard-sync-note dashboard-sync-error">
+        <text>更新失败 · 显示最近数据（{{dashboardCacheUpdatedAt}}）</text>
+        <text class="dashboard-sync-retry" bindtap="retryDashboardLoad">重试</text>
+      </view>
       
       <!-- 加载中状态 -->
       <view class="loading-state" wx:if="{{loading && !refreshing}}">
-        <view class="loading-spinner"></view>
-        <text class="loading-tip">正在同步账本数据...</text>
+        <dashboard-skeleton animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      </view>
+
+      <view class="loading-state" wx:elif="{{dashboardError && !hasDashboardSnapshot}}">
+        <text class="loading-tip">账单暂时无法加载，请检查网络后重试。</text>
+        <button class="dashboard-retry" bindtap="retryDashboardLoad">重新加载</button>
       </view>
 
       <!-- 空数据状态 -->
@@ -115,7 +146,6 @@
         <text class="bee-empty-title">本月还没有记账记录</text>
         <text class="bee-empty-desc">记录每一笔收支，让生活井然有序</text>
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
-          <view class="empty-btn-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/Plus.svg');mask-image:url('/icons/ui/Plus.svg');"></view>
           <text class="btn-text">立即记一笔</text>
         </view>
       </view>
@@ -261,5 +291,6 @@
       </view>
     </view>
   </view>
+  </block>
 
 </view>

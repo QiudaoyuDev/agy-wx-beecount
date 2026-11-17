@@ -1,0 +1,31 @@
+<view class="members-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" class="appearance-backdrop"><appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" /></view>
+  <view class="ledger-card">
+    <view class="ledger-top"><view class="ledger-label">正在管理的账本</view><button class="ledger-switch" bindtap="onOpenLedgerPicker" disabled="{{busy}}">切换账本 <text class="chevron">›</text></button></view>
+    <view class="ledger-name">{{ledger.name || '选择账本'}}</view>
+    <view class="ledger-meta">管理账本成员与协作权限</view>
+  </view>
+  <view wx:if="{{loading}}" class="card state page-state">正在加载成员…</view>
+  <view wx:elif="{{error}}" class="card state page-state">成员信息暂时无法加载<button class="secondary retry" bindtap="loadMembers">重新加载</button></view>
+  <block wx:else>
+    <view class="section-head"><text>账本成员</text><text class="count">{{members.length}} 人</text></view>
+    <view class="card list"><view class="member" wx:for="{{members}}" wx:key="openid">
+      <view class="member-main"><image class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" /><view class="identity"><view class="name">{{item.nickName}}</view><text class="role {{item.role}}">{{item.roleText}}</text></view></view>
+      <view wx:if="{{canManage && item.role !== 'owner'}}" class="actions"><button disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onRemove">移除</button><button wx:if="{{ledger.type === 'shared'}}" disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onRole">调整权限</button><button wx:if="{{ledger.type === 'shared' && item.role === 'member'}}" disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onTransfer">转移所有权</button></view>
+    </view></view>
+    <view wx:if="{{ownerTransfer}}" class="card transfer"><view class="card-title">所有权转移待确认</view><view class="hint">{{canManage ? '等待对方接收，你可以取消此次转移。' : '你收到一项账本所有权转移。'}}</view><view class="transfer-actions"><button wx:if="{{!canManage}}" class="primary" disabled="{{busy}}" data-accept="{{true}}" bindtap="onRespondTransfer">确认接收</button><button class="secondary" disabled="{{busy}}" data-accept="{{false}}" bindtap="onRespondTransfer">{{canManage ? '取消转移' : '拒绝接收'}}</button></view></view>
+    <button wx:if="{{canManage}}" class="primary main-action" disabled="{{busy}}" bindtap="onInvite">邀请成员</button>
+    <block wx:else><view class="hint permission-note">仅账本所有者可以邀请或管理成员</view><button class="secondary main-action" disabled="{{busy}}" bindtap="onLeave">退出账本</button></block>
+    <block wx:if="{{canManage}}"><view class="section-head invites-head"><text>有效邀请</text><text class="count">{{invites.length}} 条</text></view><view class="card"><view wx:if="{{invitesLoading}}" class="state">正在加载邀请…</view><view wx:elif="{{invitesError}}" class="state">邀请列表加载失败<button class="secondary retry" bindtap="loadInvites">重新加载</button></view><view wx:elif="{{!invites.length}}" class="state">暂无有效邀请</view><block wx:else><view class="invite-row" wx:for="{{invites}}" wx:key="id"><view><view class="invite-title">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</view><view class="hint">有效至 {{item.expiresText}}</view></view><button class="revoke" disabled="{{busy}}" data-id="{{item.id}}" bindtap="onRevoke">撤销</button></view></block></view></block>
+  </block>
+  <view wx:if="{{ledgerPickerVisible}}" class="picker-layer">
+    <view class="picker-mask" bindtap="onCloseLedgerPicker"></view>
+    <view class="picker-sheet" role="dialog" aria-label="选择账本">
+      <view class="picker-heading"><view><view class="picker-title">选择账本</view><view class="picker-subtitle">切换要管理的账本</view></view><button class="picker-close" aria-label="关闭" bindtap="onCloseLedgerPicker">×</button></view>
+      <view wx:if="{{ledgerListLoading}}" class="state">正在加载账本…</view>
+      <view wx:elif="{{ledgerListError}}" class="state">账本列表加载失败<button class="secondary retry" bindtap="loadLedgers">重新加载</button></view>
+      <view wx:elif="{{!ledgerOptions.length}}" class="state">暂无可管理的账本</view>
+      <scroll-view wx:else scroll-y class="picker-list"><button class="picker-option" wx:for="{{ledgerOptions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onSelectLedger"><text class="option-name">{{item.name}}</text><text wx:if="{{item._id === ledgerId}}" class="option-current">已选择 ✓</text><text wx:else class="option-arrow">›</text></button></scroll-view>
+    </view>
+  </view>
+</view>

@@ -10,7 +10,7 @@
  * @returns {Promise<any>}
  */
 function callCloud(route, payload = {}, options = {}) {
-  const { showError = true, loadingText = "" } = options;
+  const { showError = true, loadingText = "", timeoutMs = 0 } = options;
 
   if (loadingText) {
     wx.showLoading({ title: loadingText, mask: true });
@@ -18,7 +18,8 @@ function callCloud(route, payload = {}, options = {}) {
 
   const requestId = "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
 
-  return new Promise((resolve, reject) => {
+  let timeoutId;
+  const request = new Promise((resolve, reject) => {
     wx.cloud.callFunction({
       name: "yueji",
       data: {
@@ -76,6 +77,15 @@ function callCloud(route, payload = {}, options = {}) {
       },
     });
   });
+  if (!timeoutMs) return request;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const error = new Error(`云请求超过 ${timeoutMs}ms`);
+      error.code = 'CLOUD_TIMEOUT';
+      reject(error);
+    }, timeoutMs);
+  });
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timeoutId));
 }
 
 module.exports = {

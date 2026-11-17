@@ -1,0 +1,16 @@
+<view class="profile-edit-page" style="{{appearance.style}}">
+  <view class="edit-card">
+    <view class="form-group avatar-row">
+      <text class="form-label">头像</text>
+      <button class="avatar-field" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{saving}}">
+        <image class="edit-avatar" src="{{avatarUrl}}" mode="aspectFill" />
+        <image class="arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+      </button>
+    </view>
+    <view class="form-group">
+      <text class="form-label">昵称</text>
+      <input class="profile-input" type="nickname" value="{{nickName}}" placeholder="请输入昵称" maxlength="16" bindinput="onNickNameInput" disabled="{{saving}}" />
+    </view>
+  </view>
+  <button class="save-button" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving}}">{{saving ? '保存中...' : '保存资料'}}</button>
+</view>

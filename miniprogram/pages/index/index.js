@@ -23,6 +23,14 @@ Page({
     hideAmounts: false,
     loading: true,
     refreshing: false,
+    loginRequired: true,
+    loginRestoring: true,
+    loginLoading: false,
+    loginError: '',
+    loginErrorType: '',
+    dashboardError: false,
+    hasDashboardSnapshot: false,
+    dashboardCacheUpdatedAt: '',
 
     // 月度统计
     monthExpense: "0.00",
@@ -62,14 +70,101 @@ Page({
     const savedHideAmounts = readMigratedStorage("hideAmounts") || false;
     this.setData({ hideAmounts: !!savedHideAmounts });
 
+    const restoring = !app.globalData.isLoggedIn && !!app._loginPromise &&
+      (app.globalData.loginStatus === 'restoring' || app.globalData.loginStatus === 'authorizing');
+    this.setData({
+      loginRequired: !app.globalData.isLoggedIn && !restoring,
+      loginRestoring: restoring,
+    });
+
     // 等待登录与小家账本初始化完毕
     app.whenLoginReady((loginData) => {
+      this.setData({ loginRequired: false, loginRestoring: false, loginLoading: false, loginError: '', loginErrorType: '' });
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
       this.loadLedgersList();
       this.loadDashboardData();
     });
+
+    // 启动静默登录失败时没有 ready 回调，需要把 loading 收敛为首次授权入口。
+    if (app._loginPromise) {
+      app._loginPromise.then((result) => {
+        if (result && result.success) return;
+        const error = result && result.error;
+        const timedOut = result && result.status === 'timeout';
+        this.setData({
+          loginRestoring: false,
+          loginRequired: true,
+          loginErrorType: timedOut ? 'timeout' : (error && error.code === 'PROFILE_AUTHORIZATION_REQUIRED' ? '' : 'failed'),
+          loginError: timedOut ? '连接超时，账本状态还未确认。请重试。' : (error && error.code === 'PROFILE_AUTHORIZATION_REQUIRED' ? '' : ((error && error.message) || '登录失败，请重试。')),
+        });
+      }).catch(() => {
+        this.setData({ loginRestoring: false, loginRequired: true, loginErrorType: 'failed', loginError: '登录失败，请重试。' });
+      });
+    }
+  },
+
+  async onLoginTap() {
+    if (this.data.loginLoading) return;
+    const previousLoginErrorType = this.data.loginErrorType;
+    this.setData({ loginLoading: true, loginError: '', loginErrorType: '' });
+    // 已完成过资料授权的用户只需静默重试，网络超时或账本同步失败时不再重复弹授权框。
+    let hasSession = false;
+    try {
+      hasSession = wx.getStorageSync('profileAuthorizationAccepted') === true ||
+        !!wx.getStorageSync('yueji_auth_session_v1') ||
+        !!wx.getStorageSync('yueji_user_info') ||
+        !!wx.getStorageSync('beecount_user_info');
+    } catch (_) {}
+    if (hasSession && (previousLoginErrorType === 'timeout' || previousLoginErrorType === 'failed')) {
+      const loginResult = await app.login();
+      if (loginResult && loginResult.success) return;
+      const timedOut = loginResult && loginResult.status === 'timeout';
+      this.setData({
+        loginLoading: false,
+        loginRequired: true,
+        loginErrorType: timedOut ? 'timeout' : 'failed',
+        loginError: timedOut ? '连接超时，账本状态还未确认。请重新检查。' : ((loginResult && loginResult.error && loginResult.error.message) || '登录或默认账本准备失败，请重试。'),
+      });
+      return;
+    }
+    if (typeof wx.getUserProfile !== 'function') {
+      this.setData({ loginLoading: false, loginErrorType: 'failed', loginError: '当前微信版本暂不支持资料授权，请更新微信后重试。' });
+      return;
+    }
+    try {
+      const result = await new Promise((resolve, reject) => {
+        wx.getUserProfile({
+          desc: '用于设置悦记账号昵称',
+          success: resolve,
+          fail: reject,
+        });
+      });
+      const nickName = String(result && result.userInfo && result.userInfo.nickName || '').trim();
+      if (!nickName) throw new Error('没有获取到微信昵称，请授权后重试。');
+      if (nickName.length > 20) throw new Error('微信昵称超过悦记允许的长度，请调整昵称后重试。');
+      const loginResult = await app.login({ nickName });
+      if (loginResult && loginResult.success) {
+        const tabBar = typeof this.getTabBar === 'function' ? this.getTabBar() : null;
+        if (tabBar && typeof tabBar.syncAuthState === 'function') tabBar.syncAuthState();
+        return;
+      }
+      const timedOut = loginResult && loginResult.status === 'timeout';
+      this.setData({
+        loginLoading: false,
+        loginRequired: true,
+        loginErrorType: timedOut ? 'timeout' : 'failed',
+        loginError: timedOut ? '连接超时，账本状态还未确认。请重新检查。' : ((loginResult && loginResult.error && loginResult.error.message) || '登录或默认账本准备失败，请重试。'),
+      });
+    } catch (err) {
+      const canceled = err && err.errMsg && /cancel|deny/i.test(err.errMsg);
+      this.setData({
+        loginLoading: false,
+        loginErrorType: canceled ? '' : 'failed',
+        loginError: canceled ? '你取消了资料授权，尚未登录。' : ((err && err.message) || '资料授权失败，请重试。'),
+      });
+    }
   },
 
   onShow() {
@@ -154,16 +249,21 @@ Page({
     const sys = app.globalData.systemInfo || (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync());
     const statusBarHeight = sys.statusBarHeight || 20;
 
-    let capsule = { top: statusBarHeight + 6, height: 32, right: (sys.screenWidth || 375) - 10, width: 88 };
+    const screenWidth = sys.windowWidth || sys.screenWidth || 375;
+    let capsule = { top: statusBarHeight + 6, height: 32, left: screenWidth - 98 };
     if (wx.getMenuButtonBoundingClientRect) {
       try {
-        capsule = wx.getMenuButtonBoundingClientRect();
+        const measured = wx.getMenuButtonBoundingClientRect();
+        if (measured && Number.isFinite(measured.left) && measured.left > 0 && measured.left < screenWidth &&
+            Number.isFinite(measured.top) && measured.top >= statusBarHeight && measured.top < statusBarHeight + 40 &&
+            Number.isFinite(measured.height) && measured.height > 0 && measured.height <= 60) {
+          capsule = measured;
+        }
       } catch (e) {
         console.warn("getMenuButtonBoundingClientRect fail", e);
       }
     }
 
-    const screenWidth = sys.screenWidth || 375;
     const navBarContentHeight = (capsule.top - statusBarHeight) * 2 + capsule.height;
     const capsuleRightOffset = screenWidth - capsule.left + 10;
 
@@ -229,13 +329,51 @@ Page({
    * 获取月度流水与汇总数据
    */
   async loadDashboardData(showLoading = true) {
-    if (showLoading) {
-      this.setData({ loading: true });
+    const { selectedMonth, currentLedger } = this.data;
+    const ledgerId = currentLedger && currentLedger._id;
+    if (!ledgerId || !app.globalData.openid) {
+      this.setData({ loading: false, refreshing: false, dashboardError: false });
+      return;
+    }
+    const cacheKey = `yueji_dashboard_v1:${app.globalData.openid}:${ledgerId}`;
+    const viewKey = `${cacheKey}:${selectedMonth}`;
+    const cacheRevision = app.getDashboardCacheRevision(ledgerId);
+    if (this._dashboardInFlightKey === viewKey && this._dashboardInFlight && this._dashboardInFlightRevision === cacheRevision) return this._dashboardInFlight;
+
+    if (this._dashboardDisplayCacheKey && this._dashboardDisplayCacheKey !== viewKey) {
+      this.setData({
+        hasDashboardSnapshot: false, groupedRecords: [], hasRecords: false,
+        monthExpense: '0.00', monthExpenseFormatted: '0.00', monthIncome: '0.00',
+        monthIncomeFormatted: '0.00', balance: '0.00', balanceFormattedAbs: '0.00', recordCount: 0,
+        budget: '0.00', budgetEnabled: false, budgetRate: 0, budgetLeft: '0.00',
+      });
+      this._dashboardDisplayCacheKey = viewKey;
     }
 
-    try {
-      const { selectedMonth, currentLedger } = this.data;
-      const ledgerId = currentLedger ? currentLedger._id : undefined;
+    if (showLoading) {
+      let cached = null;
+      try {
+        const value = wx.getStorageSync(cacheKey);
+        if (value && value.version === 1 && value.month === selectedMonth && value.savedAt && Date.now() - value.savedAt <= 10 * 60 * 1000) cached = value;
+        else if (value && value.savedAt && Date.now() - value.savedAt > 10 * 60 * 1000) wx.removeStorageSync(cacheKey);
+      } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
+      if (cached && cached.snapshot) {
+        this._dashboardDisplayCacheKey = viewKey;
+        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
+      } else {
+        this.setData({ loading: true, refreshing: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
+      }
+    } else {
+      if (this.data.hasDashboardSnapshot) this.setData({ refreshing: true, dashboardError: false });
+      else this.setData({ loading: true, refreshing: false, dashboardError: false });
+    }
+
+    const requestId = (this._dashboardRequestId || 0) + 1;
+    this._dashboardRequestId = requestId;
+    this._dashboardInFlightKey = viewKey;
+    this._dashboardInFlightRevision = cacheRevision;
+    const request = (async () => {
+      try {
 
       // 计算所选月份的日期边界 [start, end)
       const [yearStr, monthStr] = selectedMonth.split("-");
@@ -255,7 +393,7 @@ Page({
       const dashboardPromise = callCloud(
         "ledger/dashboard/get",
         { ledgerId },
-        { showError: false }
+        { showError: false, timeoutMs: 10000 }
       );
 
       // 2. 调用当前月份全部记录
@@ -268,10 +406,11 @@ Page({
           pageSize: 50,
           metadataMode: "full",
         },
-        { showError: false }
+        { showError: false, timeoutMs: 10000 }
       );
 
       const [dashRes, recordsRes] = await Promise.all([dashboardPromise, recordsPromise]);
+      if (requestId !== this._dashboardRequestId || cacheRevision !== app.getDashboardCacheRevision(ledgerId)) return;
 
       // 处理明细列表并按日期分组
       const rawRecords = (recordsRes && recordsRes.records) || [];
@@ -306,9 +445,11 @@ Page({
       const currCode = (currentLedger && currentLedger.currency) || "CNY";
       const currLabel = currCode === "USD" ? "美元 · USD" : "人民币 · CNY";
 
-      this.setData({
+      const snapshot = {
         loading: false,
         refreshing: false,
+        dashboardError: false,
+        hasDashboardSnapshot: true,
         monthExpense: totalExpense.toFixed(2),
         monthExpenseFormatted: formatAmount(totalExpense, { showSymbol: false }),
         monthIncome: totalIncome.toFixed(2),
@@ -324,11 +465,41 @@ Page({
         recordCount: rawRecords.length,
         hasRecords: rawRecords.length > 0,
         groupedRecords: grouped,
-      });
-    } catch (err) {
-      console.error("loadDashboardData error:", err);
-      this.setData({ loading: false, refreshing: false });
-    }
+      };
+      this._dashboardDisplayCacheKey = viewKey;
+      this.setData({ ...snapshot, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
+      try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }
+      catch (err) { console.warn('[Dashboard] cache write failed:', err); }
+      } catch (err) {
+        console.error("loadDashboardData error:", err);
+        if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) this.setData({ loading: false, refreshing: false, dashboardError: true });
+      } finally {
+        if (this._dashboardInFlightKey === viewKey && requestId === this._dashboardRequestId) {
+          this._dashboardInFlightKey = '';
+          this._dashboardInFlight = null;
+          this._dashboardInFlightRevision = null;
+        }
+      }
+    })();
+    this._dashboardInFlight = request;
+    return request;
+  },
+
+  formatCacheTime(timestamp) {
+    const date = new Date(timestamp);
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  },
+
+  retryDashboardLoad() {
+    this.loadDashboardData(true);
+  },
+
+  onDashboardCacheInvalidated(ledgerId) {
+    if (!this.data.currentLedger || this.data.currentLedger._id !== ledgerId) return;
+    this._dashboardRequestId = (this._dashboardRequestId || 0) + 1;
+    this._dashboardInFlightKey = '';
+    this._dashboardInFlight = null;
+    this.setData({ dashboardError: false, refreshing: true });
   },
 
   /**
@@ -446,69 +617,61 @@ Page({
   },
 
   /**
-   * 顶部右上角更多操作菜单
+   * 账单工具使用原生底部菜单，并保留当前账本和月份上下文。
    */
   openHomeMoreMenu() {
-    const isHidden = this.data.hideAmounts;
-    const itemList = [
-      "日历视图",
-      "月度账单海报",
-      "年度账单报告",
-      "账本管理",
-      isHidden ? "显示金额" : "隐藏金额",
-    ];
-
+    const selectedMonth = this.data.selectedMonth || "";
+    const currentYear = selectedMonth ? selectedMonth.slice(0, 4) : String(new Date().getFullYear());
+    const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
+    const hideAmount = this.data.hideAmounts;
     wx.showActionSheet({
-      itemList,
+      itemList: ["月度账单海报", "年度账单报告", "账本管理", hideAmount ? "显示金额" : "隐藏金额"],
       itemColor: "#1F1F1F",
       success: (res) => {
-        const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
-        const selectedMonth = this.data.selectedMonth || "";
-        const currentYear = selectedMonth ? selectedMonth.slice(0, 4) : String(new Date().getFullYear());
-
-        switch (res.tapIndex) {
-          case 0:
-            // 日历视图
-            wx.navigateTo({ url: `/pages/calendar/calendar?month=${selectedMonth}&ledgerId=${ledgerId}` });
-            break;
-          case 1:
-            // 月度账单海报
-            wx.navigateTo({ url: `/pages/report/share_card?month=${selectedMonth}&ledgerId=${ledgerId}` });
-            break;
-          case 2:
-            // 年度账单报告
-            wx.navigateTo({ url: `/pages/report/annual_report?year=${currentYear}&ledgerId=${ledgerId}` });
-            break;
-          case 3:
-            // 账本管理
-            wx.navigateTo({ url: "/pages/ledgers/ledgers" });
-            break;
-          case 4:
-            // 金额隐私切换
-            this.toggleHideAmounts();
-            break;
-          default:
-            break;
+        if (res.tapIndex === 0) {
+          wx.navigateTo({ url: `/pages/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
+        } else if (res.tapIndex === 1) {
+          const openAnnualReport = () => wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
+          if (hideAmount) {
+            wx.showModal({
+              title: "年度报告会显示金额",
+              content: "首页已隐藏金额，年度报告页面仍会显示收支数据。确定继续吗？",
+              confirmText: "继续查看",
+              success: (result) => { if (result.confirm) openAnnualReport(); },
+            });
+          } else {
+            openAnnualReport();
+          }
+        } else if (res.tapIndex === 2) {
+          wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+        } else if (res.tapIndex === 3) {
+          this.toggleHideAmounts();
         }
       },
     });
+  },
+
+  goToCalendar() {
+    const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
+    const selectedMonth = this.data.selectedMonth || "";
+    wx.navigateTo({ url: `/pages/calendar/calendar?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${this.data.hideAmounts}` });
   },
 
   /**
    * 打开账本切换菜单
    */
   onTapLedgerSelector() {
-    const { ledgers, currentLedger } = this.data;
-    if (!ledgers || ledgers.length <= 1) {
-      wx.navigateTo({ url: "/pages/ledgers/ledgers" });
-      return;
-    }
-
+    const { currentLedger } = this.data;
+    const allLedgers = this.data.ledgers && this.data.ledgers.length ? this.data.ledgers : (currentLedger ? [currentLedger] : []);
+    // 原生操作菜单最多展示六项；保留当前账本及四个快捷项，完整列表在账本管理中。
+    const ledgers = allLedgers.length > 5
+      ? [currentLedger, ...allLedgers.filter((l) => !currentLedger || l._id !== currentLedger._id)].filter(Boolean).slice(0, 5)
+      : allLedgers;
     const itemList = ledgers.map((l) => {
       const activeMark = currentLedger && currentLedger._id === l._id ? " (当前)" : "";
       return `${l.name}${activeMark}`;
     });
-    itemList.push("+ 管理/新建账本");
+    itemList.push(allLedgers.length > ledgers.length ? "+ 查看全部/管理账本" : "+ 管理/新建账本");
 
     wx.showActionSheet({
       itemList,
@@ -673,6 +836,7 @@ Page({
 
     try {
       await callCloud("record/delete", { recordId: record.id });
+      app.invalidateDashboardCache(this.data.currentLedger && this.data.currentLedger._id);
 
       // 重置状态与关闭弹窗
       this.setData({

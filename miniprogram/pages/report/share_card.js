@@ -5,6 +5,10 @@ const { formatAmount, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const appearance = require('../../utils/appearance');
 
+function validMonth(value) {
+  return typeof value === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
 /**
  * 辅助绘制圆角矩形
  */
@@ -71,23 +75,23 @@ Page({
     generatingPoster: false,
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     const now = new Date();
     const curYear = now.getFullYear();
     const curMonth = String(now.getMonth() + 1).padStart(2, '0');
-    const defaultMonth = options.month || `${curYear}-${curMonth}`;
+    const defaultMonth = validMonth(options.month) ? options.month : `${curYear}-${curMonth}`;
 
     const [y, m] = defaultMonth.split('-');
     this.setData({
       selectedMonth: defaultMonth,
       displayYearMonth: `${y}年${m}月`,
-      hideAmount: options.hideAmount === 'true' || false,
+      hideAmount: options.hideAmount === 'true' || options.hideAmount === true,
     });
 
     app.whenLoginReady(() => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
-      const ledgerName = (current && current.name) || '日常账本';
+      const ledgerName = (current && current._id === ledgerId && current.name) || '日常账本';
       const user = app.globalData.user || {};
 
       this.setData({
@@ -125,7 +129,7 @@ Page({
    */
   onMonthChange(e) {
     const val = e.detail.value; // "YYYY-MM"
-    if (!val || val === this.data.selectedMonth) return;
+    if (!validMonth(val) || val === this.data.selectedMonth) return;
     const [y, m] = val.split('-');
     // 立即失效正在导出的海报和旧报表，避免新标题展示旧数据。
     this._reportRequest = (this._reportRequest || 0) + 1;

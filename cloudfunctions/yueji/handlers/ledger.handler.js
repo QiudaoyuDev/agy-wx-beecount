@@ -84,6 +84,56 @@ async function createLedger(openid, data = {}) {
   return ok({ ledgerId: res._id, ledger: { ...ledger, _id: res._id } });
 }
 
+// 登录首次建账采用事务检查用户当前账本，客户端超时后重试也只会复用已有结果。
+async function ensureDefaultLedger(openid, userId) {
+  assertOpenid(openid);
+  const ledgerNo = await generateUniqueLedgerCode("ledgerNo", { prefix: "L", min: 7, max: 11 });
+  return db.runTransaction(async (transaction) => {
+    const userRef = transaction.collection("users").doc(userId);
+    const user = (await userRef.get()).data;
+    if (!user) throw new Error("USER_NOT_FOUND");
+
+    if (user.currentLedgerId) {
+      let current = null;
+      try { current = (await transaction.collection("ledgers").doc(user.currentLedgerId).get()).data; } catch (_) {}
+      if (current && getLedgerRole(openid, current) !== "none") return current;
+    }
+
+    const memberships = await transaction.collection("ledgers").where({ memberOpenids: openid }).limit(1).get();
+    const existing = memberships.data && memberships.data[0];
+    if (existing) {
+      await userRef.update({ data: { currentLedgerId: existing._id, updatedAt: now() } });
+      return existing;
+    }
+
+    const ledger = {
+      ledgerNo,
+      name: "日常账本",
+      remark: "我的默认记账本",
+      type: "personal",
+      ownerOpenid: openid,
+      members: [{ openid, role: "owner", joinedAt: new Date() }],
+      memberOpenids: [openid],
+      viewers: [],
+      viewerOpenids: [],
+      budgetEnabled: false,
+      monthlyBudget: 0,
+      quickAmountsEnabled: false,
+      quickAmounts: [],
+      accounts: defaultPaymentAccounts,
+      accountsConfigured: true,
+      syncRevision: 1,
+      schemaVersion: SCHEMA_VERSION,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+    const created = await transaction.collection("ledgers").add({ data: ledger });
+    await createDefaultCategories(created._id, openid, transaction);
+    await userRef.update({ data: { currentLedgerId: created._id, updatedAt: now() } });
+    return { ...ledger, _id: created._id };
+  });
+}
+
 async function updateLedger(openid, data = {}) {
   assertLedgerId(data.ledgerId);
   const ledger = await getLedgerForUser(openid, data.ledgerId);
@@ -772,6 +822,7 @@ async function deleteLedger(openid, data = {}) {
 
 module.exports = {
   createLedger,
+  ensureDefaultLedger,
   updateLedger,
   listLedgers,
   syncLedgers,

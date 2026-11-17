@@ -1,0 +1,26 @@
+<view class="dashboard-skeleton {{animationEnabled ? '' : 'reduced-motion'}}" role="status" aria-label="正在读取本月账单">
+  <view class="skeleton-header">
+    <view class="skeleton-line skeleton-brand"></view>
+    <view class="skeleton-pill skeleton-tool"></view>
+  </view>
+  <view class="skeleton-summary">
+    <view class="skeleton-line skeleton-month"></view>
+    <view class="skeleton-line skeleton-amount"></view>
+    <view class="skeleton-metrics">
+      <view class="skeleton-metric"></view>
+      <view class="skeleton-metric"></view>
+    </view>
+  </view>
+  <view class="skeleton-section-title"></view>
+  <view class="skeleton-record-card" wx:for="{{[0, 1, 2]}}" wx:key="*this">
+    <view class="skeleton-record-date"></view>
+    <view class="skeleton-record-row" wx:for="{{[0, 1]}}" wx:key="*this">
+      <view class="skeleton-icon"></view>
+      <view class="skeleton-record-copy">
+        <view class="skeleton-line skeleton-record-title"></view>
+        <view class="skeleton-line skeleton-record-note"></view>
+      </view>
+      <view class="skeleton-line skeleton-record-amount"></view>
+    </view>
+  </view>
+</view>

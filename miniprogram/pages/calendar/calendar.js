@@ -4,12 +4,23 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 
+function validMonth(value) {
+  return typeof value === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  return day >= 1 && day <= getDaysInMonth(year, month);
+}
+
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 Page({
   data: {
     ledgerId: '',
+    hideAmount: false,
     weekdays: WEEKDAYS,
 
     selectedMonth: '', // "YYYY-MM"
@@ -40,17 +51,20 @@ Page({
     loading: true,
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
-    const initialDate = options.date || todayStr;
-    const initialMonth = initialDate.slice(0, 7);
+    const date = validDate(options.date) ? options.date : '';
+    const initialMonth = validMonth(options.month) ? options.month : (date ? date.slice(0, 7) : todayStr.slice(0, 7));
+    const initialDate = date && date.slice(0, 7) === initialMonth
+      ? date : (todayStr.slice(0, 7) === initialMonth ? todayStr : `${initialMonth}-01`);
     const [initialYear, initialMonthNumber] = initialMonth.split('-');
 
     this.setData({
       selectedMonth: initialMonth,
       displayYearMonth: `${initialYear}年${Number(initialMonthNumber)}月`,
       selectedDate: initialDate,
+      hideAmount: options.hideAmount === 'true' || options.hideAmount === true,
     });
 
     app.whenLoginReady((loginData) => {
@@ -84,7 +98,10 @@ Page({
       this.setData({ loading: true });
     }
 
-    const [yStr, mStr] = this.data.selectedMonth.split('-');
+    const selectedMonth = this.data.selectedMonth;
+    const requestId = this._monthRequest = (this._monthRequest || 0) + 1;
+    const isCurrent = () => this._monthRequest === requestId && this.data.selectedMonth === selectedMonth && this.data.ledgerId === ledgerId;
+    const [yStr, mStr] = selectedMonth.split('-');
     const year = Number(yStr);
     const month = Number(mStr);
 
@@ -105,6 +122,7 @@ Page({
         { showError: false }
       );
 
+      if (!isCurrent()) return;
       const rawList = res.records || [];
       const records = rawList.map((item) => {
         const meta = getCategoryMeta(item.categoryIcon || item.categoryName);
@@ -126,6 +144,7 @@ Page({
       // 渲染日历网格并更新选中日期的流水
       this.renderCalendarGrid(year, month, records);
     } catch (err) {
+      if (!isCurrent()) return;
       console.warn('[Calendar] loadMonthData failed:', err);
       this.setData({ loading: false });
     }
@@ -352,7 +371,7 @@ Page({
    */
   onMonthChange(e) {
     const val = e.detail.value; // "YYYY-MM"
-    if (!val || val === this.data.selectedMonth) return;
+    if (!validMonth(val) || val === this.data.selectedMonth) return;
 
     const [y, m] = val.split('-');
     this.setData({
@@ -417,7 +436,7 @@ Page({
     // 通过一次性上下文传递日期，并在记账完成后返回当前日期的日历视图
     app.globalData.pendingRecordContext = {
       type: 'expense', date, ledgerId: this.data.ledgerId,
-      returnUrl: `/pages/calendar/calendar?ledgerId=${encodeURIComponent(this.data.ledgerId)}&date=${encodeURIComponent(date)}`,
+      returnUrl: `/pages/calendar/calendar?ledgerId=${encodeURIComponent(this.data.ledgerId)}&date=${encodeURIComponent(date)}&hideAmount=${this.data.hideAmount}`,
     };
 
     wx.switchTab({

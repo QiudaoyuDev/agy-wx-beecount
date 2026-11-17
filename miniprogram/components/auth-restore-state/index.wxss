@@ -1,0 +1,124 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.auth-restore {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  padding: 120rpx 56rpx 96rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bee-canvas, #F5F6F7);
+  color: var(--bee-text-primary, #111827);
+  text-align: center;
+}
+
+.auth-restore__visual {
+  position: relative;
+  width: 232rpx;
+  height: 232rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-restore__logo {
+  position: relative;
+  z-index: 2;
+  width: 128rpx;
+  height: 128rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--bee-surface, #FFFFFF);
+}
+
+.auth-restore__orbit {
+  position: absolute;
+  border: 3rpx solid var(--bee-primary, #F8C91C);
+  border-radius: 50%;
+  box-sizing: border-box;
+  opacity: .35;
+}
+
+.auth-restore__orbit--outer {
+  width: 220rpx;
+  height: 220rpx;
+  border-top-color: transparent;
+  animation: auth-restore-spin 2.4s linear infinite;
+}
+
+.auth-restore__orbit--inner {
+  width: 178rpx;
+  height: 178rpx;
+  border-bottom-color: transparent;
+  opacity: .18;
+  animation: auth-restore-spin-reverse 1.8s linear infinite;
+}
+
+.auth-restore__dot {
+  position: absolute;
+  z-index: 3;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--bee-primary, #F8C91C);
+  animation: auth-restore-pulse 1.8s ease-in-out infinite;
+}
+
+.auth-restore__dot--one { top: 18rpx; right: 42rpx; }
+.auth-restore__dot--two { bottom: 30rpx; left: 32rpx; animation-delay: -.9s; opacity: .6; }
+
+.auth-restore__title {
+  margin-top: 42rpx;
+  font-size: 38rpx;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.auth-restore__subtitle {
+  margin-top: 16rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.auth-restore__progress {
+  position: relative;
+  overflow: hidden;
+  width: 280rpx;
+  height: 8rpx;
+  margin-top: 42rpx;
+  border-radius: 8rpx;
+  background: var(--bee-soft, #F3F4F5);
+}
+
+.auth-restore__progress-fill {
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bee-primary, #F8C91C);
+  animation: auth-restore-progress 1.5s ease-in-out infinite;
+}
+
+.reduced-motion .auth-restore__orbit,
+.reduced-motion .auth-restore__dot,
+.reduced-motion .auth-restore__progress-fill {
+  animation: none;
+}
+
+@keyframes auth-restore-spin { to { transform: rotate(360deg); } }
+@keyframes auth-restore-spin-reverse { to { transform: rotate(-360deg); } }
+@keyframes auth-restore-pulse {
+  0%, 100% { transform: scale(.7); opacity: .35; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+@keyframes auth-restore-progress {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(360%); }
+}

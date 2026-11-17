@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+const targets=await (await fetch('http://127.0.0.1:9337/json')).json();
+const ws=new WebSocket(targets.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+let seq=0;const pending=new Map();const errors=[];ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.id){const p=pending.get(d.id);if(p){pending.delete(d.id);d.error?p.reject(d.error):p.resolve(d.result)}}if(d.method==='Runtime.exceptionThrown')errors.push(d.params.exceptionDetails.text)};
+const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}))});
+const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
+await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1360,height:1120,deviceScaleFactor:1,mobile:false});
+await send('Page.navigate',{url:'file:///D:/CRRC/agy-wx-beecount/design-previews/home-toolbar-three-options.html'});
+await new Promise(resolve=>setTimeout(resolve,1400));
+console.log('page',await evaluate(`({title:document.title,phones:document.querySelectorAll('.viewport').length,broken:[...document.images].filter(i=>!i.complete||i.naturalWidth===0).length})`));
+fs.writeFileSync('design-previews/home-toolbar-comparison.png',Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+console.log('tests',await evaluate(`(()=>{let checks=[];for(const id of ['a','b','c']){const v=document.querySelector('.viewport.'+id);v.querySelector('[data-action="ledger"]').click();checks.push([id+' ledger',!!v.querySelector('.sheet')]);v.querySelector('[data-action="ledger-family"]').click();checks.push([id+' long ledger',v.querySelector('.ledger-label').textContent==='家庭共同生活账本']);v.querySelector('[data-action="search"]').click();checks.push([id+' search',!!v.querySelector('input')]);v.querySelector('[data-action="close"]').click();if(id!=='c'){v.querySelector('[data-action="tools"]').click();checks.push([id+' tools',!!v.querySelector('.sheet')]);v.querySelector('[data-action="close"]').click()}v.querySelector('[data-action="privacy"]').click();if(id==='a'){v.querySelector('[data-action="tools"]').click();v.querySelector('[data-action="poster"]').click()}else if(id==='b'){v.querySelector('[data-action="tools"]').click();v.querySelector('[data-action="poster"]').click()}else v.querySelector('[data-action="poster"]').click();checks.push([id+' poster privacy',v.querySelector('.big').textContent==='••••']);v.querySelector('[data-action="close"]').click();v.querySelector('[data-action="privacy"]').click();v.querySelector('[data-action="ledger"]').click();v.querySelector('[data-action="ledger-daily"]').click()}return checks})()`));
+await evaluate(`document.querySelector('[data-mode="b"]').click()`);await send('Emulation.setDeviceMetricsOverride',{width:390,height:1100,deviceScaleFactor:1,mobile:false});
+fs.writeFileSync('design-previews/home-toolbar-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+console.log('mobile',await evaluate(`({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,viewport:document.querySelector('.viewport.b').getBoundingClientRect().width})`));
+await evaluate(`document.querySelector('.viewport.b [data-action="tools"]').click()`);
+fs.writeFileSync('design-previews/home-toolbar-tools.png',Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+console.log('errors',errors);ws.close();

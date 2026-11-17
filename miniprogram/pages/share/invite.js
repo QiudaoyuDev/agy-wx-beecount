@@ -101,6 +101,23 @@ Page({
   onCodeInput(e) {
     this.setData({ inputCode: normalizeCode(e.detail.value), previewData: null });
   },
+  onEditCode() {
+    if (!this.data.isPreviewing && !this.data.isJoining) this.setData({ previewData: null });
+  },
+  onPasteCode() {
+    if (this.data.isPreviewing || this.data.isJoining) return;
+    wx.getClipboardData({
+      success: (result) => {
+        if (this._unloaded || this.data.isPreviewing || this.data.isJoining) return;
+        const code = normalizeCode(result.data);
+        if (!code) {
+          wx.showToast({ title: "剪贴板没有内容", icon: "none" });
+          return;
+        }
+        this.setData({ inputCode: code, previewData: null });
+      },
+    });
+  },
   async onPreviewInvite() {
     const { inputCode, isPreviewing, isJoining } = this.data;
     if (isPreviewing || isJoining) return;
@@ -108,6 +125,7 @@ Page({
       wx.showToast({ title: "请输入有效的8位邀请码", icon: "none" });
       return;
     }
+    if (wx.hideKeyboard) wx.hideKeyboard();
     this.setData({ isPreviewing: true, previewData: null });
     try {
       const preview = await callCloud("invite/preview", { inviteCode: inputCode }, { showError: false });

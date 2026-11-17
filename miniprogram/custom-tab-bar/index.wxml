@@ -1,6 +1,6 @@
 <!-- miniprogram/custom-tab-bar/index.wxml -->
 <!-- 浮动胶囊底部导航栏 -->
-<view wx:if="{{!modalHidden}}" class="bee-tab-bar-container" style="{{appearanceStyle}}">
+<view wx:if="{{!modalHidden && isLoggedIn}}" class="bee-tab-bar-container" style="{{appearanceStyle}}">
   <view class="bee-tab-bar">
     <view wx:if="{{skinId === 'anniversary'}}" class="tab-skin tab-stars {{animationEnabled && pageVisible ? '' : 'tab-still'}}"><view class="tab-moon"></view><view class="tab-star-one">✧</view><view class="tab-constellation">1</view></view>
     <view wx:elif="{{skinId === 'anniv_cake'}}" class="tab-skin tab-cake {{animationEnabled && pageVisible ? '' : 'tab-still'}}">

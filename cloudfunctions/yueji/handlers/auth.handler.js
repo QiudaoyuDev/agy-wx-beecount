@@ -11,7 +11,7 @@ const {
   ensureCollections,
 } = require("../shared/helpers");
 const { assertOpenid, assertProfileInput } = require("../validators/schemas");
-const { createLedger } = require("./ledger.handler");
+const { ensureDefaultLedger } = require("./ledger.handler");
 
 // --- 用户辅助函数 ---
 
@@ -87,31 +87,25 @@ async function getUserStats(openid) {
 
 // --- 业务入口 ---
 
-async function login(openid) {
+async function login(openid, data = {}) {
   assertOpenid(openid);
   await ensureCollections();
+  const authorizedNickName = String(data.profile && data.profile.nickName || '').trim();
 
   const existed = await getUser(openid);
   if (existed) {
     let user = await normalizeUserProfile(existed);
+    if (authorizedNickName && isPlaceholderName(user.nickName)) {
+      const updated = await updateProfile(openid, { nickName: authorizedNickName });
+      user = updated.data.user;
+    }
     let currentLedger = await getLedgerById(user.currentLedgerId);
     let currentLedgerId = user.currentLedgerId || "";
 
     if (!currentLedger || getLedgerRole(openid, currentLedger) === "none") {
       let ledgers = await listLedgersForUser(openid);
       if (!ledgers.length) {
-        try {
-          const ledgerRes = await createLedger(openid, {
-            name: "日常账本",
-            remark: "我的默认记账本",
-            type: "personal",
-          });
-          if (ledgerRes && ledgerRes.data && ledgerRes.data.ledger) {
-            ledgers = [ledgerRes.data.ledger];
-          }
-        } catch (createErr) {
-          console.warn("createDefaultLedger fail", createErr);
-        }
+        ledgers = [await ensureDefaultLedger(openid, user._id)];
       }
       currentLedger = ledgers[0] || null;
       currentLedgerId = currentLedger ? currentLedger._id : "";
@@ -129,10 +123,16 @@ async function login(openid) {
   }
 
   const userNo = await generateUniqueUserNo();
+  if (!authorizedNickName) {
+    const error = new Error("请先完成微信资料授权");
+    error.code = "PROFILE_AUTHORIZATION_REQUIRED";
+    throw error;
+  }
+  const profile = assertProfileInput({ nickName: authorizedNickName, systemNickName: makeUserName(userNo) });
   const user = {
     openid,
     userNo,
-    nickName: makeUserName(userNo),
+    nickName: profile.nickName,
     avatarUrl: defaultAvatarUrl,
     currentLedgerId: "",
     createdAt: now(),
@@ -141,20 +141,8 @@ async function login(openid) {
   const userRes = await db.collection("users").add({ data: user });
   user._id = userRes._id;
 
-  let currentLedger = null;
-  try {
-    const ledgerRes = await createLedger(openid, {
-      name: "日常账本",
-      remark: "我的默认记账本",
-      type: "personal",
-    });
-    if (ledgerRes && ledgerRes.data && ledgerRes.data.ledger) {
-      currentLedger = ledgerRes.data.ledger;
-      user.currentLedgerId = currentLedger._id;
-    }
-  } catch (createErr) {
-    console.warn("createDefaultLedger for new user fail", createErr);
-  }
+  const currentLedger = await ensureDefaultLedger(openid, user._id);
+  user.currentLedgerId = currentLedger._id;
 
   return ok({
     openid,

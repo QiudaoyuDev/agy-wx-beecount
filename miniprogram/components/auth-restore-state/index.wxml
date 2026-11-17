@@ -1,0 +1,14 @@
+<view class="auth-restore {{animationEnabled ? '' : 'reduced-motion'}}" role="status" aria-label="{{title}}，{{subtitle}}">
+  <view class="auth-restore__visual" aria-hidden="true">
+    <view class="auth-restore__orbit auth-restore__orbit--outer"></view>
+    <view class="auth-restore__orbit auth-restore__orbit--inner"></view>
+    <view class="auth-restore__dot auth-restore__dot--one"></view>
+    <view class="auth-restore__dot auth-restore__dot--two"></view>
+    <image class="auth-restore__logo" src="/images/logo_216.png" mode="aspectFit"></image>
+  </view>
+  <text class="auth-restore__title">{{title}}</text>
+  <text class="auth-restore__subtitle">{{subtitle}}</text>
+  <view class="auth-restore__progress" aria-hidden="true">
+    <view class="auth-restore__progress-fill"></view>
+  </view>
+</view>

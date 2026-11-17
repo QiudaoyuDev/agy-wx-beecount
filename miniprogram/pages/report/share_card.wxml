@@ -15,8 +15,14 @@
   </view>
 
   <!-- 海报卡片滚动预览区域 -->
-  <view wx:if="{{loading}}">正在加载月度报告...</view>
-  <view wx:elif="{{reportError}}" bindtap="loadMonthReportData">月度报告加载失败，点击重试</view>
+  <view class="loading-state" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="loading-text">正在盘点 {{displayYearMonth}} 账单...</text>
+  </view>
+  <view class="loading-state" wx:elif="{{reportError}}">
+    <text class="loading-text">月度报告加载失败，请重试</text>
+    <button bindtap="loadMonthReportData">重试</button>
+  </view>
   <scroll-view wx:else scroll-y class="poster-scroll-wrapper" enable-passive>
     <view class="poster-card">
       <!-- 海报头部：品牌与账本属性 -->

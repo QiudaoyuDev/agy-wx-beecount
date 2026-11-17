@@ -955,6 +955,7 @@ Page({
         }
       }
 
+      app.invalidateDashboardCache(ledgerId);
       wx.hideLoading();
 
       if (continueAdding) {

@@ -13,8 +13,10 @@ test('个人中心菜单使用页面导航，空地址不跳转', () => {
   };
   const tap = (url) => page.navigateTo({ currentTarget: { dataset: { url } } });
   tap('/pages/ledgers/ledgers');
+  tap('/pages/members/members');
   tap('');
   assert.deepEqual(calls, [
     ['navigateTo', '/pages/ledgers/ledgers'],
+    ['navigateTo', '/pages/members/members'],
   ]);
 });

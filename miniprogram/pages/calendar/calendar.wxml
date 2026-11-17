@@ -32,12 +32,12 @@
   <view class="month-stat-card bee-card">
     <view class="stat-col">
       <text class="stat-label">当月支出</text>
-      <text class="stat-val expense-color font-tabular">{{monthExpenseFormatted}}</text>
+      <text class="stat-val expense-color font-tabular">{{hideAmount ? '****' : monthExpenseFormatted}}</text>
     </view>
     <view class="stat-divider"></view>
     <view class="stat-col">
       <text class="stat-label">当月收入</text>
-      <text class="stat-val income-color font-tabular">{{monthIncomeFormatted}}</text>
+      <text class="stat-val income-color font-tabular">{{hideAmount ? '****' : monthIncomeFormatted}}</text>
     </view>
     <view class="stat-divider"></view>
     <view class="stat-col">
@@ -76,11 +76,11 @@
           <text
             wx:if="{{item.hasExpense}}"
             class="micro-amount expense-micro font-tabular"
-          >-{{item.expenseShort}}</text>
+          >{{hideAmount ? '****' : '-' + item.expenseShort}}</text>
           <text
             wx:elif="{{item.hasIncome}}"
             class="micro-amount income-micro font-tabular"
-          >+{{item.incomeShort}}</text>
+          >{{hideAmount ? '****' : '+' + item.incomeShort}}</text>
           <!-- 无记录时不显示任何内容，避免出现空白或 '--' -->
         </view>
       </view>
@@ -96,8 +96,8 @@
         <text class="header-weekday-tag">{{selectedDayWeekday}}</text>
       </view>
       <view class="header-day-totals font-tabular">
-        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支 -¥{{selectedDayExpenseFormatted}}</text>
-        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收 +¥{{selectedDayIncomeFormatted}}</text>
+        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支 {{hideAmount ? '****' : '-¥' + selectedDayExpenseFormatted}}</text>
+        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收 {{hideAmount ? '****' : '+¥' + selectedDayIncomeFormatted}}</text>
       </view>
     </view>
 
@@ -129,7 +129,7 @@
 
         <view class="record-amount-wrap">
           <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}} font-tabular">
-            {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
+            {{hideAmount ? '****' : (item.type === 'income' ? '+' : '-') + '¥' + item.amountFormatted}}
           </text>
         </view>
       </view>

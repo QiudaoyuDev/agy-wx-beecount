@@ -57,6 +57,7 @@ Page({
       this.getTabBar().setData({ selected: 4 });
     }
     if (app.globalData.isLoggedIn) {
+      if (app.globalData.user) this.setData({ user: app.globalData.user });
       this.loadUserData(false);
     }
   },
@@ -267,8 +268,12 @@ Page({
       this.setData({ loading: true });
     }
 
+    const userAtRequest = app.globalData.user;
     try {
       const data = await callCloud("auth/login", {}, { showError: false });
+      if (data && userAtRequest !== app.globalData.user) {
+        data.user = app.globalData.user;
+      }
       if (data) {
         this.initUserData(data);
         if (data.currentLedger) {
@@ -345,6 +350,10 @@ Page({
       this.setData({ submitting: false });
       wx.showToast({ title: err.message || "更新失败", icon: "none" });
     }
+  },
+
+  openProfileEdit() {
+    wx.navigateTo({ url: "/pages/profile-edit/profile-edit" });
   },
 
   /**

@@ -28,12 +28,37 @@
 }
 
 .profile-card {
+  position: relative;
   background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-radius-card, 44rpx);
   padding: 34rpx 32rpx;
   margin-bottom: 0;
   box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
 }
+
+.profile-setting {
+  position: absolute;
+  top: 28rpx;
+  right: 28rpx;
+  z-index: 2;
+  width: 58rpx;
+  min-width: 0;
+  max-width: 58rpx;
+  height: 58rpx;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background: var(--bee-soft, #F3F4F5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.profile-setting::after { border: none; }
+.profile-setting-icon { width: 30rpx; height: 30rpx; }
 
 .greeting-banner {
   margin-bottom: 6rpx;
@@ -49,6 +74,7 @@
 .user-row {
   display: flex;
   align-items: center;
+  padding-right: 74rpx;
 }
 
 .avatar-btn {
@@ -108,13 +134,15 @@
   width: 24rpx;
   height: 24rpx;
   background-color: var(--bee-on-primary, #111827);
-  -webkit-mask: url('/icons/ui/Camera.svg') center / contain no-repeat;
-  mask: url('/icons/ui/Camera.svg') center / contain no-repeat;
+  /* 内嵌现有相机图标，避免 WXSS 请求本地资源并保留主题前景色。 */
+  -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNjI4MjkiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMy45OTcgNGEyIDIgMCAwIDEgMS43NiAxLjA1bC40ODYuOUEyIDIgMCAwIDAgMTguMDAzIDdIMjBhMiAyIDAgMCAxIDIgMnY5YTIgMiAwIDAgMS0yIDJINGEyIDIgMCAwIDEtMi0yVjlhMiAyIDAgMCAxIDItMmgxLjk5N2EyIDIgMCAwIDAgMS43NTktMS4wNDhsLjQ4OS0uOTA0QTIgMiAwIDAgMSAxMC4wMDQgNHoiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEzIiByPSIzIi8+PC9zdmc+DQo=') center / contain no-repeat;
+  mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNjI4MjkiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMy45OTcgNGEyIDIgMCAwIDEgMS43NiAxLjA1bC40ODYuOUEyIDIgMCAwIDAgMTguMDAzIDdIMjBhMiAyIDAgMCAxIDIgMnY5YTIgMiAwIDAgMS0yIDJINGEyIDIgMCAwIDEtMi0yVjlhMiAyIDAgMCAxIDItMmgxLjk5N2EyIDIgMCAwIDAgMS43NTktMS4wNDhsLjQ4OS0uOTA0QTIgMiAwIDAgMSAxMC4wMDQgNHoiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEzIiByPSIzIi8+PC9zdmc+DQo=') center / contain no-repeat;
 }
 
 .user-info-col {
   flex: 1;
   min-width: 0;
+  padding-left: 16rpx;
 }
 
 .nickname-row {
@@ -131,25 +159,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-right: 12rpx;
-}
-
-.edit-badge {
-  width: 44rpx;
-  height: 44rpx;
-  min-width: 44rpx;
-  min-height: 44rpx;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background-color: var(--bee-soft, #F3F4F5);
-}
-
-.edit-svg-icon {
-  width: 26rpx;
-  height: 26rpx;
 }
 
 .tags-row {
