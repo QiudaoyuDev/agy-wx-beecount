@@ -3,7 +3,7 @@ const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
 
 Page({
-  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, appearance: {}, appearanceVisible: false, darkMode: false },
+  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, revokeConfirm: { visible: false, id: '', code: '' }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
     this._themeListener = () => this.applyTheme();
@@ -54,7 +54,11 @@ Page({
     try {
       const result = await callCloud('ledger/members/get', { ledgerId }, { showError: false });
       if (this._unloaded || sequence !== this._loadSequence) return;
-      const members = (result.members || []).map((item) => ({ ...item, roleText: item.role === 'owner' ? '所有者' : item.role === 'member' ? '协作成员' : '只读访客' }));
+      const members = (result.members || []).map((item) => ({
+        ...item,
+        roleText: item.role === 'owner' ? '所有者' : item.role === 'member' ? '协作成员' : '只读访客',
+        roleDesc: item.role === 'owner' ? '账本所有者 · 拥有全部管理权限' : item.role === 'member' ? '协作成员 · 可共同记账与查看' : '只读访客 · 仅支持查看账目'
+      }));
       this.setData({ loading: false, ledger: result.ledger || {}, members, canManage: !!result.canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: !!result.canManage });
       if (result.canManage) await this.loadInvites(ledgerId, sequence);
     } catch (_) { if (!this._unloaded && sequence === this._loadSequence) this.setData({ loading: false, error: true, canManage: false, members: [] }); }
@@ -94,11 +98,58 @@ Page({
       finally { if (!this._unloaded) this.setData({ busy: false }); }
     } });
   },
-  onRemove(e) { const { openid, name, role } = e.currentTarget.dataset; if (!this.data.canManage || !openid || role === 'owner') return; this.confirmAction('移除成员', `确认将“${name}”移出账本？权限立即失效，历史记录保留。`, 'ledger/members/remove', { targetOpenid: openid }); },
-  onRole(e) { const { openid, name, role } = e.currentTarget.dataset; if (!this.data.canManage || this.data.ledger.type !== 'shared' || !openid || !['member', 'visitor'].includes(role)) return; const next = role === 'member' ? 'visitor' : 'member'; this.confirmAction('调整权限', `将“${name}”设为${next === 'member' ? '协作成员' : '只读访客'}？历史记录保留。`, 'ledger/members/role', { targetOpenid: openid, role: next }); },
-  onTransfer(e) { const { openid, name, role } = e.currentTarget.dataset; if (!this.data.canManage || this.data.ledger.type !== 'shared' || role !== 'member' || !openid) return; this.confirmAction('转移账本所有权', `向“${name}”发起转移？对方确认后，你将成为协作成员。`, 'ledger/owner-transfer/request', { targetOpenid: openid }); },
+  onOpenMemberActions(e) {
+    if (this.data.busy) return;
+    const member = e.currentTarget.dataset.member;
+    if (member) this.setData({ activeMemberSheet: member });
+  },
+  onCloseMemberActions() {
+    this.setData({ activeMemberSheet: null });
+  },
+  onRemove(e) {
+    this.setData({ activeMemberSheet: null });
+    const { openid, name, role } = e.currentTarget.dataset;
+    if (!this.data.canManage || !openid || role === 'owner') return;
+    this.confirmAction('移除成员', `确认将“${name}”移出账本？权限立即失效，历史记录保留。`, 'ledger/members/remove', { targetOpenid: openid });
+  },
+  onRole(e) {
+    this.setData({ activeMemberSheet: null });
+    const { openid, name, role } = e.currentTarget.dataset;
+    if (!this.data.canManage || this.data.ledger.type !== 'shared' || !openid || !['member', 'visitor'].includes(role)) return;
+    const next = role === 'member' ? 'visitor' : 'member';
+    this.confirmAction('调整权限', `将“${name}”设为${next === 'member' ? '协作成员' : '只读访客'}？历史记录保留。`, 'ledger/members/role', { targetOpenid: openid, role: next });
+  },
+  onTransfer(e) {
+    this.setData({ activeMemberSheet: null });
+    const { openid, name, role } = e.currentTarget.dataset;
+    if (!this.data.canManage || this.data.ledger.type !== 'shared' || role !== 'member' || !openid) return;
+    this.confirmAction('转移账本所有权', `向“${name}”发起转移？对方确认后，你将成为协作成员。`, 'ledger/owner-transfer/request', { targetOpenid: openid });
+  },
   onRespondTransfer(e) { if (!this.data.ownerTransfer) return; const accept = e.currentTarget.dataset.accept; if (accept && this.data.canManage) return; this.confirmAction(accept ? '接受所有权' : '取消转移', accept ? '确认成为账本所有者？原所有者将成为协作成员。' : '确认取消此次所有权转移？', accept ? 'ledger/owner-transfer/accept' : 'ledger/owner-transfer/cancel'); },
   onLeave() { if (this.data.canManage || this.data.loading || this.data.error) return; this.confirmAction('退出账本', '退出后将无法访问账本，历史记录及创建者信息保留。确认退出？', 'ledger/members/leave', {}, true); },
   onInvite() { if (!this.data.canManage || !this.data.ledgerId || this.data.busy || this.data.loading || this.data.error) return; wx.navigateTo({ url: `/pages/share/invite?ledgerId=${encodeURIComponent(this.data.ledgerId)}` }); },
   onRevoke(e) { const id = e.currentTarget.dataset.id; if (!this.data.canManage || !id) return; this.confirmAction('撤销邀请', '撤销后该邀请码及分享链接将立即失效。', 'invite/revoke', { inviteId: id }); },
+  onRevokeConfirmOpen(e) {
+    const { id, code } = e.currentTarget.dataset;
+    if (!this.data.canManage || !id) return;
+    this.setData({ revokeConfirm: { visible: true, id: String(id), code: String(code || id) } });
+  },
+  onRevokeConfirmClose() {
+    this.setData({ revokeConfirm: { visible: false, id: '', code: '' } });
+  },
+  onRevokeConfirmDo(e) {
+    const id = e.currentTarget.dataset.id || this.data.revokeConfirm.id;
+    this.setData({ revokeConfirm: { visible: false, id: '', code: '' } });
+    if (!this.data.canManage || !id || this.data.busy || this.data.loading || this.data.error || !this.data.ledgerId) return;
+    const ledgerId = this.data.ledgerId;
+    const sequence = this._loadSequence;
+    this.setData({ busy: true });
+    callCloud('invite/revoke', { inviteId: id, ledgerId }, { showError: false })
+      .then(() => {
+        if (this._unloaded) return;
+        return this.loadMembers();
+      })
+      .catch((error) => { if (!this._unloaded) wx.showToast({ title: error.message || '撤销失败，请重试', icon: 'none' }); })
+      .finally(() => { if (!this._unloaded && this._loadSequence === sequence) this.setData({ busy: false }); });
+  },
 });

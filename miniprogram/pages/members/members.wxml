@@ -1,31 +1,263 @@
+<!-- 悦记 - 账本成员与协作管理 (pages/members/members.wxml) -->
 <view class="members-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
-  <view aria-hidden="true" class="appearance-backdrop"><appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" /></view>
-  <view class="ledger-card">
-    <view class="ledger-top"><view class="ledger-label">正在管理的账本</view><button class="ledger-switch" bindtap="onOpenLedgerPicker" disabled="{{busy}}">切换账本 <text class="chevron">›</text></button></view>
-    <view class="ledger-name">{{ledger.name || '选择账本'}}</view>
-    <view class="ledger-meta">管理账本成员与协作权限</view>
+  <view aria-hidden="true" class="appearance-backdrop">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
-  <view wx:if="{{loading}}" class="card state page-state">正在加载成员…</view>
-  <view wx:elif="{{error}}" class="card state page-state">成员信息暂时无法加载<button class="secondary retry" bindtap="loadMembers">重新加载</button></view>
+
+  <!-- 顶部账本身份主卡片 (全新优化：名称集成下拉小箭头 + 属性标签单行紧凑化) -->
+  <view class="ledger-hero-card">
+    <view class="ledger-selector-row" hover-class="touch-active" bindtap="onOpenLedgerPicker" disabled="{{busy}}">
+      <view class="ledger-title-wrap">
+        <text class="ledger-hero-name">{{ledger.name || '选择账本'}}</text>
+        <view class="ledger-dropdown-icon">
+          <text class="dropdown-arrow">▾</text>
+        </view>
+      </view>
+      <view class="ledger-badges-row">
+        <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '多人协同' : '个人专属'}}</text>
+        <text class="hero-chip chip-role">{{canManage ? '创建者' : '成员'}}</text>
+      </view>
+    </view>
+    <view class="ledger-hero-meta">
+      <text class="meta-item">共 {{members.length}} 位成员</text>
+      <text class="meta-dot">·</text>
+      <text class="meta-item">{{canManage ? (invites.length ? '有效邀请 ' + invites.length + ' 条' : '暂无待用邀请') : '多人协同记账'}}</text>
+    </view>
+  </view>
+
+  <!-- 全局加载与异常状态 -->
+  <view wx:if="{{loading}}" class="card state-box page-state">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载账本成员信息…</text>
+  </view>
+  <view wx:elif="{{error}}" class="card state-box page-state">
+    <text class="state-text">成员信息加载失败，请检查网络</text>
+    <button class="btn-retry" hover-class="touch-active" bindtap="loadMembers">重新加载</button>
+  </view>
+
+  <!-- 正常内容视图 -->
   <block wx:else>
-    <view class="section-head"><text>账本成员</text><text class="count">{{members.length}} 人</text></view>
-    <view class="card list"><view class="member" wx:for="{{members}}" wx:key="openid">
-      <view class="member-main"><image class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" /><view class="identity"><view class="name">{{item.nickName}}</view><text class="role {{item.role}}">{{item.roleText}}</text></view></view>
-      <view wx:if="{{canManage && item.role !== 'owner'}}" class="actions"><button disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onRemove">移除</button><button wx:if="{{ledger.type === 'shared'}}" disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onRole">调整权限</button><button wx:if="{{ledger.type === 'shared' && item.role === 'member'}}" disabled="{{busy}}" data-openid="{{item.openid}}" data-name="{{item.nickName}}" data-role="{{item.role}}" bindtap="onTransfer">转移所有权</button></view>
-    </view></view>
-    <view wx:if="{{ownerTransfer}}" class="card transfer"><view class="card-title">所有权转移待确认</view><view class="hint">{{canManage ? '等待对方接收，你可以取消此次转移。' : '你收到一项账本所有权转移。'}}</view><view class="transfer-actions"><button wx:if="{{!canManage}}" class="primary" disabled="{{busy}}" data-accept="{{true}}" bindtap="onRespondTransfer">确认接收</button><button class="secondary" disabled="{{busy}}" data-accept="{{false}}" bindtap="onRespondTransfer">{{canManage ? '取消转移' : '拒绝接收'}}</button></view></view>
-    <button wx:if="{{canManage}}" class="primary main-action" disabled="{{busy}}" bindtap="onInvite">邀请成员</button>
-    <block wx:else><view class="hint permission-note">仅账本所有者可以邀请或管理成员</view><button class="secondary main-action" disabled="{{busy}}" bindtap="onLeave">退出账本</button></block>
-    <block wx:if="{{canManage}}"><view class="section-head invites-head"><text>有效邀请</text><text class="count">{{invites.length}} 条</text></view><view class="card"><view wx:if="{{invitesLoading}}" class="state">正在加载邀请…</view><view wx:elif="{{invitesError}}" class="state">邀请列表加载失败<button class="secondary retry" bindtap="loadInvites">重新加载</button></view><view wx:elif="{{!invites.length}}" class="state">暂无有效邀请</view><block wx:else><view class="invite-row" wx:for="{{invites}}" wx:key="id"><view><view class="invite-title">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</view><view class="hint">有效至 {{item.expiresText}}</view></view><button class="revoke" disabled="{{busy}}" data-id="{{item.id}}" bindtap="onRevoke">撤销</button></view></block></view></block>
+
+    <!-- 所有权转移待确认警示条 (存在所有权交接时透出) -->
+    <view wx:if="{{ownerTransfer}}" class="card transfer-banner">
+      <view class="transfer-header-row">
+        <view class="transfer-warning-dot">!</view>
+        <text class="transfer-title">所有权转移待确认</text>
+      </view>
+      <view class="transfer-hint">{{canManage ? '已向成员发起账本所有权移交，等待对方确认接收；您可随时取消。' : '您收到一项来自账本所有者的转移申请，确认后您将成为新所有者。'}}</view>
+      <view class="transfer-actions">
+        <button wx:if="{{!canManage}}" class="btn-transfer-confirm" hover-class="touch-active" disabled="{{busy}}" data-accept="{{true}}" bindtap="onRespondTransfer">确认接收</button>
+        <button class="btn-transfer-cancel" hover-class="touch-active" disabled="{{busy}}" data-accept="{{false}}" bindtap="onRespondTransfer">{{canManage ? '取消转移' : '拒绝接收'}}</button>
+      </view>
+    </view>
+
+    <!-- 成员分组标题 -->
+    <view class="section-head">
+      <text class="section-title">账本成员</text>
+      <text class="count">共 {{members.length}} 人</text>
+    </view>
+
+    <!-- 成员卡片列表 -->
+    <view class="card list members-card-list">
+      <view class="member-item-row" wx:for="{{members}}" wx:key="openid">
+        <!-- 左侧：头像与身份信息 -->
+        <view class="member-main-col">
+          <view class="avatar-box">
+            <image class="avatar-img" src="{{item.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
+            <view wx:if="{{item.role === 'owner'}}" class="owner-crown-badge" title="所有者">👑</view>
+          </view>
+          <view class="member-info-col">
+            <view class="name-row">
+              <text class="member-name">{{item.nickName || '未命名成员'}}</text>
+            </view>
+            <view class="role-desc-row">
+              <text class="role-status-dot dot-{{item.role}}"></text>
+              <text class="role-desc-text">{{item.roleDesc || (item.role === 'owner' ? '账本所有者 · 全部管理权限' : (item.role === 'member' ? '协作成员 · 可共同记账' : '只读访客 · 仅支持查看'))}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 右侧：操作区（如果是所有者本人显示标识，非本人则提供“···”操作入口） -->
+        <view class="member-action-col">
+          <text wx:if="{{item.role === 'owner'}}" class="owner-pill">所有者</text>
+          <button wx:elif="{{canManage}}" class="btn-more-trigger" hover-class="touch-active" disabled="{{busy}}" bindtap="onOpenMemberActions" data-member="{{item}}" aria-label="更多操作">
+            <text class="more-dots">···</text>
+          </button>
+          <text wx:else class="role-tag-subtle">{{item.roleText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 有效邀请分组 (仅所有者可查看与管理) -->
+    <block wx:if="{{canManage}}">
+      <view class="section-head invites-head">
+        <text class="section-title">有效邀请记录</text>
+        <text class="count">{{invites.length}} 条待使用</text>
+      </view>
+
+      <view class="card invites-card">
+        <view wx:if="{{invitesLoading}}" class="state-box">
+          <view class="loading-spinner"></view>
+          <text class="state-text">正在查询有效邀请…</text>
+        </view>
+        <view wx:elif="{{invitesError}}" class="state-box">
+          <text class="state-text">邀请列表加载失败</text>
+          <button class="btn-retry" hover-class="touch-active" bindtap="loadInvites">重新加载</button>
+        </view>
+        <view wx:elif="{{!invites.length}}" class="state-box empty-state">
+          <text class="empty-text">暂无有效邀请码</text>
+          <text class="empty-subtext">点击下方按钮可快速生成专属入账邀请函</text>
+        </view>
+        <block wx:else>
+          <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
+            <!-- 左侧：悦记蜜蜂主图标 -->
+            <view class="invite-bee-icon">
+              <image class="invite-bee-img" src="/images/logo_216.png" mode="aspectFit" />
+            </view>
+            <view class="invite-left-info">
+              <view class="invite-title-row">
+                <!-- 主文案：直接显示邀请码值（等宽字体高亮） -->
+                <text class="invite-code-value">{{item.token}}</text>
+                <text class="invite-permission-pill {{item.mode === 'member' ? 'pill-member' : 'pill-visitor'}}">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</text>
+              </view>
+              <text class="invite-expire-text">有效期至 {{item.expiresText}}</text>
+            </view>
+            <view class="btn-revoke-pill" hover-class="touch-active-revoke" data-id="{{item.id}}" data-code="{{item.token}}" bindtap="onRevokeConfirmOpen">撤销</view>
+          </view>
+        </block>
+      </view>
+    </block>
+
+    <!-- 底部操作区域 (页面内常驻) -->
+    <view class="members-cta-wrapper">
+      <button wx:if="{{canManage}}" class="btn-primary-main" hover-class="touch-active" disabled="{{busy}}" bindtap="onInvite">
+        <text class="btn-icon-plus">+</text>
+        <text>邀请新成员加入账本</text>
+      </button>
+      <block wx:else>
+        <view class="non-owner-hint">当前为协作或访客视角，如需管理成员请联系账本所有者</view>
+        <button class="btn-leave-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onLeave">退出此账本</button>
+      </block>
+    </view>
+
   </block>
+
+  <!-- 底部半屏操作抽屉 (点击成员···唤起，彻底解决按钮凌乱排布问题) -->
+  <view wx:if="{{activeMemberSheet}}" class="sheet-mask" bindtap="onCloseMemberActions">
+    <view class="sheet-panel" catchtap="true">
+      <view class="sheet-handle"></view>
+      <view class="sheet-target-info">
+        <image class="sheet-target-avatar" src="{{activeMemberSheet.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
+        <view class="sheet-target-texts">
+          <text class="sheet-target-name">{{activeMemberSheet.nickName}}</text>
+          <text class="sheet-target-desc">当前身份：{{activeMemberSheet.roleText}}</text>
+        </view>
+      </view>
+
+      <view class="sheet-action-list">
+        <!-- 调整权限 (仅共享账本支持) -->
+        <button wx:if="{{ledger.type === 'shared'}}" class="sheet-action-btn" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onRole">
+          <text class="action-btn-text">调整权限为「{{activeMemberSheet.role === 'member' ? '只读访客' : '协作成员'}}」</text>
+          <text class="action-btn-arrow">›</text>
+        </button>
+
+        <!-- 转移所有权 (仅共享账本且目标为协作成员时支持) -->
+        <button wx:if="{{ledger.type === 'shared' && activeMemberSheet.role === 'member'}}" class="sheet-action-btn" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onTransfer">
+          <text class="action-btn-text">移交账本所有权</text>
+          <text class="action-btn-arrow">›</text>
+        </button>
+
+        <!-- 移除成员 (高危操作红色标注) -->
+        <button class="sheet-action-btn btn-danger-action" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onRemove">
+          <text class="action-btn-text">移出该账本</text>
+          <text class="action-btn-arrow">›</text>
+        </button>
+      </view>
+
+      <button class="sheet-btn-cancel" hover-class="touch-active" bindtap="onCloseMemberActions">取消</button>
+    </view>
+  </view>
+
+  <!-- 自定义撤销确认弹窗 (统一品牌风格，替代原生 wx.showModal) -->
+  <view wx:if="{{revokeConfirm.visible}}" class="custom-modal-mask" catchtap="onRevokeConfirmClose">
+    <view class="custom-modal-panel" catchtap="true">
+      <!-- 顶部图标 + 标题 -->
+      <view class="custom-modal-header">
+        <view class="custom-modal-icon-wrap">
+          <image class="custom-modal-bee" src="/images/logo_216.png" mode="aspectFit" />
+        </view>
+        <text class="custom-modal-title">撤销邀请码</text>
+      </view>
+      <!-- 内容区 -->
+      <view class="custom-modal-body">
+        <view class="custom-modal-code-preview">
+          <text class="custom-modal-code-label">即将撤销</text>
+          <text class="custom-modal-code-val">{{revokeConfirm.code}}</text>
+        </view>
+        <text class="custom-modal-desc">撤销后该邀请码及分享链接将立即失效，已加入的成员不受影响。</text>
+      </view>
+      <!-- 操作按钮行 -->
+      <view class="custom-modal-actions">
+        <view class="custom-modal-btn-cancel" hover-class="touch-active" bindtap="onRevokeConfirmClose">取消</view>
+        <view class="custom-modal-btn-confirm" hover-class="touch-active-primary" data-id="{{revokeConfirm.id}}" bindtap="onRevokeConfirmDo">确认撤销</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 账本选择器弹层 (Bottom Sheet · 卡片式单选架构) -->
   <view wx:if="{{ledgerPickerVisible}}" class="picker-layer">
     <view class="picker-mask" bindtap="onCloseLedgerPicker"></view>
     <view class="picker-sheet" role="dialog" aria-label="选择账本">
-      <view class="picker-heading"><view><view class="picker-title">选择账本</view><view class="picker-subtitle">切换要管理的账本</view></view><button class="picker-close" aria-label="关闭" bindtap="onCloseLedgerPicker">×</button></view>
-      <view wx:if="{{ledgerListLoading}}" class="state">正在加载账本…</view>
-      <view wx:elif="{{ledgerListError}}" class="state">账本列表加载失败<button class="secondary retry" bindtap="loadLedgers">重新加载</button></view>
-      <view wx:elif="{{!ledgerOptions.length}}" class="state">暂无可管理的账本</view>
-      <scroll-view wx:else scroll-y class="picker-list"><button class="picker-option" wx:for="{{ledgerOptions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onSelectLedger"><text class="option-name">{{item.name}}</text><text wx:if="{{item._id === ledgerId}}" class="option-current">已选择 ✓</text><text wx:else class="option-arrow">›</text></button></scroll-view>
+      <view class="picker-heading">
+        <view class="picker-title-group">
+          <text class="picker-title">切换管理账本</text>
+          <text class="picker-subtitle">选择要查看或管理成员的账本</text>
+        </view>
+        <view class="picker-close-circle" hover-class="touch-active" aria-label="关闭" bindtap="onCloseLedgerPicker">✕</view>
+      </view>
+
+      <view wx:if="{{ledgerListLoading}}" class="state-box">
+        <view class="loading-spinner"></view>
+        <text class="state-text">正在加载账本列表…</text>
+      </view>
+      <view wx:elif="{{ledgerListError}}" class="state-box">
+        <text class="state-text">账本列表加载失败</text>
+        <button class="btn-retry" hover-class="touch-active" bindtap="loadLedgers">重新加载</button>
+      </view>
+      <view wx:elif="{{!ledgerOptions.length}}" class="state-box empty-state">
+        <text class="empty-text">暂无可切换的账本</text>
+      </view>
+      <scroll-view wx:else scroll-y class="picker-list">
+        <view class="ledger-choice-card {{item._id === ledgerId ? 'choice-active' : ''}}"
+              wx:for="{{ledgerOptions}}"
+              wx:key="_id"
+              data-id="{{item._id}}"
+              bindtap="onSelectLedger"
+              hover-class="touch-active">
+          <!-- 账本小图标 -->
+          <view class="choice-icon-box {{item.type === 'shared' ? 'icon-shared' : 'icon-personal'}}">
+            <text class="choice-icon-symbol">{{item.type === 'shared' ? '📖' : '📒'}}</text>
+          </view>
+
+          <!-- 标题与属性说明 -->
+          <view class="choice-info-col">
+            <view class="choice-title-row">
+              <text class="choice-ledger-name">{{item.name}}</text>
+              <text class="choice-type-pill {{item.type === 'shared' ? 'pill-shared' : 'pill-personal'}}">{{item.type === 'shared' ? '多人协同' : '个人专属'}}</text>
+            </view>
+            <text class="choice-sub-desc">{{item.remark || (item.type === 'shared' ? '小家与伙伴收支共同记录' : '仅自己可见与记账')}}</text>
+          </view>
+
+          <!-- 醒目的单选状态反馈指示器 -->
+          <view class="choice-radio-indicator">
+            <view wx:if="{{item._id === ledgerId}}" class="radio-circle-checked">
+              <text class="radio-check-symbol">✓</text>
+            </view>
+            <view wx:else class="radio-circle-unchecked"></view>
+          </view>
+        </view>
+      </scroll-view>
     </view>
   </view>
+
 </view>

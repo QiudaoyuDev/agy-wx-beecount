@@ -125,81 +125,84 @@
       <view class="transfer-tip">提示：转账记录将在账户间做资金划拨，不计入净收支</view>
     </view>
 
-    <!-- 辅助工具栏：账户、日期、凭证、备注 -->
+    <!-- 辅助工具栏：账户、日期、凭证、备注、精选快捷便签 -->
     <view class="auxiliary-section" wx:if="{{entryStep === 'form'}}">
-      <!-- 快捷标签行 (普通收支模式下显示账户选择) -->
-      <view class="aux-row" wx:if="{{recordType !== 'transfer'}}">
-        <view class="aux-chip" bindtap="openAccountPicker" data-target="normal">
-          <image class="aux-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
-          <text class="aux-text">{{selectedAccount || '不选择账户'}}</text>
-          <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
-        </view>
-
-        <picker mode="date" value="{{date}}" bindchange="onDateChange">
-          <view class="aux-chip">
-            <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-            <text class="aux-text">{{displayDate}}</text>
+      <view class="form-content-card">
+        <!-- 账户、日期、凭证 3个大功能按钮 (普通收支模式，平分整行，触摸面积加大) -->
+        <view class="aux-btn-row" wx:if="{{recordType !== 'transfer'}}">
+          <view class="aux-btn-card aux-chip" bindtap="openAccountPicker" data-target="normal" hover-class="btn-card-hover">
+            <image class="aux-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
+            <text class="aux-text">{{selectedAccount || '不选账户'}}</text>
             <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
-        </picker>
 
-        <view class="aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage">
-          <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-          <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
-        </view>
-      </view>
+          <picker mode="date" value="{{date}}" bindchange="onDateChange" class="aux-picker-item">
+            <view class="aux-btn-card aux-chip" hover-class="btn-card-hover">
+              <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+              <text class="aux-text">{{displayDate}}</text>
+              <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
 
-      <!-- 转账模式下的日期与凭证行 -->
-      <view class="aux-row" wx:else>
-        <picker mode="date" value="{{date}}" bindchange="onDateChange">
-          <view class="aux-chip">
-            <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-            <text class="aux-text">{{displayDate}}</text>
-            <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+          <view class="aux-btn-card aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage" hover-class="btn-card-hover">
+            <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+            <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
           </view>
-        </picker>
-
-        <view class="aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage">
-          <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-          <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
         </view>
-      </view>
 
-      <!-- 凭证缩略图展示 -->
-      <view class="receipt-preview-wrap" wx:if="{{receiptImage}}">
-        <image class="receipt-thumb" src="{{receiptImage}}" mode="aspectFill" bindtap="previewReceipt"></image>
-        <view class="receipt-del-badge" catchtap="removeReceipt">
-          <image class="badge-del-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        <!-- 转账模式下的日期与凭证行 (2个大按钮平分整行) -->
+        <view class="aux-btn-row aux-btn-row-2" wx:else>
+          <picker mode="date" value="{{date}}" bindchange="onDateChange" class="aux-picker-item">
+            <view class="aux-btn-card aux-chip" hover-class="btn-card-hover">
+              <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+              <text class="aux-text">{{displayDate}}</text>
+              <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
+
+          <view class="aux-btn-card aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage" hover-class="btn-card-hover">
+            <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+            <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
+          </view>
         </view>
-        <text class="receipt-hint">点击可全屏预览</text>
-      </view>
 
-      <!-- 备注输入框 -->
-      <view class="note-input-wrap">
-        <image class="note-prefix-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
-        <input
-          class="note-input"
-          placeholder="点击写备注..."
-          placeholder-class="note-placeholder"
-          value="{{note}}"
-          bindinput="onNoteInput"
-          maxlength="80"
-        />
-        <view class="note-clear-box" wx:if="{{note}}" bindtap="clearNote">
-          <image class="note-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        <!-- 凭证缩略图展示 -->
+        <view class="receipt-preview-wrap" wx:if="{{receiptImage}}">
+          <image class="receipt-thumb" src="{{receiptImage}}" mode="aspectFill" bindtap="previewReceipt"></image>
+          <view class="receipt-del-badge" catchtap="removeReceipt">
+            <image class="badge-del-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+          </view>
+          <text class="receipt-hint">点击可全屏预览</text>
         </view>
-      </view>
 
-      <!-- 常用快捷备注标签 -->
-      <view class="quick-tags-scroll">
-        <view
-          wx:for="{{frequentNotes}}"
-          wx:key="*this"
-          class="quick-tag-item"
-          bindtap="appendQuickNote"
-          data-text="{{item}}"
-        >
-          {{item}}
+        <!-- 备注输入框 -->
+        <view class="note-input-wrap">
+          <image class="note-prefix-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
+          <input
+            class="note-input"
+            placeholder="点击写备注..."
+            placeholder-class="note-placeholder"
+            value="{{note}}"
+            bindinput="onNoteInput"
+            maxlength="80"
+          />
+          <view class="note-clear-box" wx:if="{{note}}" bindtap="clearNote">
+            <image class="note-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+          </view>
+        </view>
+
+        <!-- 常用快捷场景备注便签 (精选 8 个核心便签，清爽规整排布) -->
+        <view class="quick-notes-wrap">
+          <view
+            wx:for="{{frequentNotes}}"
+            wx:key="*this"
+            class="quick-tag-item"
+            bindtap="appendQuickNote"
+            data-text="{{item}}"
+            hover-class="quick-tag-hover"
+          >
+            {{item}}
+          </view>
         </view>
       </view>
     </view>
@@ -284,6 +287,59 @@
           </view>
           <image class="modal-acc-check-svg" src="/icons/ui/Check.svg" wx:if="{{currentPickedAccountName === item.name}}" mode="aspectFit"></image>
         </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 统一高质感放弃记录确认弹窗 (Unslop) -->
+  <view class="bee-modal-overlay {{showAbandonModal ? 'modal-show' : ''}}"
+        wx:if="{{showAbandonModal}}"
+        catchtouchmove="stopPropagation"
+        bindtap="onCancelAbandon">
+    <view class="bee-modal-card" catchtap="stopPropagation">
+      <!-- 顶部警示微徽标 (纯 SVG 矢量) -->
+      <view class="modal-badge-wrapper">
+        <view class="modal-badge-outer">
+          <view class="modal-badge-inner">
+            <image class="modal-warn-svg" src="/icons/ui/TriangleAlert.svg" mode="aspectFit"></image>
+          </view>
+        </view>
+      </view>
+
+      <!-- 弹窗标题与描述 -->
+      <view class="modal-text-content">
+        <text class="modal-title">放弃这笔记录？</text>
+        <text class="modal-desc">当前填写的内容尚未保存，离开后将丢失。</text>
+      </view>
+
+      <!-- 待放弃草稿摘要信息卡片 (Moment) -->
+      <view class="modal-record-card">
+        <view class="modal-record-left">
+          <view class="modal-cat-icon">
+            <image class="modal-cat-svg" src="{{selectedCategory.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
+          </view>
+          <view class="modal-record-info">
+            <view class="modal-record-title">
+              <text class="modal-cat-name">{{selectedCategory.name || (recordType === 'transfer' ? '账户间转账' : '日常记账')}}</text>
+              <text class="modal-acc-tag" wx:if="{{recordType !== 'transfer'}}">{{selectedAccount || '不选账户'}}</text>
+              <text class="modal-acc-tag" wx:else>{{fromAccount || '转出'}} → {{toAccount || '转入'}}</text>
+            </view>
+            <text class="modal-record-sub">{{displayDate || '今天'}}{{note ? ' · ' + note : ''}}</text>
+          </view>
+        </view>
+        <view class="modal-record-amount tabular-nums {{recordType === 'income' ? 'color-income' : 'color-expense'}}">
+          {{recordType === 'income' ? '+' : '-'}}¥{{amountStr}}
+        </view>
+      </view>
+
+      <!-- 底部操作按钮组 (主次分明：主操作黄色挽留，次操作放弃) -->
+      <view class="modal-btn-row">
+        <button class="modal-btn btn-abandon" bindtap="onConfirmAbandon" hover-class="btn-abandon-hover">
+          放弃
+        </button>
+        <button class="modal-btn btn-continue" bindtap="onCancelAbandon" hover-class="btn-continue-hover">
+          继续记账
+        </button>
       </view>
     </view>
   </view>

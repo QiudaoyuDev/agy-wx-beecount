@@ -63,11 +63,12 @@ Page({
     // 备注与凭证
     note: '',
     receiptImage: '',
-    frequentNotes: ['餐饮', '水果', '打车', '超市', '零食', '房租', '发工资', '还款'],
+    frequentNotes: ['早餐', '午餐', '晚餐', '咖啡奶茶', '高铁', '超市买菜', '水果零食', '日常用品'],
 
     // 状态标识
     isSaving: false,
     showAccountModal: false,
+    showAbandonModal: false,
     pickingAccountTarget: 'normal', // 'normal' | 'from' | 'to'
     currentPickedAccountName: '',
     accountOptions: [],
@@ -470,8 +471,44 @@ Page({
 
   backToCategories() {
     if (this.data.recordType === 'transfer') return;
+    if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
+      this.showAbandonConfirm(() => {
+        this.setData({ entryStep: 'category' });
+        this.syncTabBarForStep();
+      });
+      return;
+    }
     this.setData({ entryStep: 'category' });
     this.syncTabBarForStep();
+  },
+
+  /**
+   * 调起统一“放弃这笔记录”确认弹窗
+   */
+  showAbandonConfirm(onConfirm) {
+    this._pendingAbandonAction = typeof onConfirm === 'function' ? onConfirm : null;
+    this.setData({ showAbandonModal: true });
+  },
+
+  /**
+   * 取消放弃，继续记账
+   */
+  onCancelAbandon() {
+    this._pendingAbandonAction = null;
+    this.setData({ showAbandonModal: false });
+  },
+
+  /**
+   * 确认放弃未保存记录
+   */
+  onConfirmAbandon() {
+    const action = this._pendingAbandonAction;
+    this._pendingAbandonAction = null;
+    this.resetForm();
+    this.setData({ showAbandonModal: false });
+    if (typeof action === 'function') {
+      action();
+    }
   },
 
   syncTabBarForStep() {

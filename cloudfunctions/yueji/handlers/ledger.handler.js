@@ -502,6 +502,7 @@ async function listLedgerInvites(openid, data = {}) {
       )
       .map((item) => ({
         id: item._id,
+        token: item.token,
         mode: item.mode,
         createdAt: item.createdAt,
         expiresAt: item.expiresAt,

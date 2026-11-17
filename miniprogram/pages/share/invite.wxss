@@ -1,93 +1,840 @@
+/**
+ * 悦记 - 协同邀请与加入样式 (pages/share/invite.wxss)
+ * 遵循 Unslop 规范：去除 AI 粗劣感、三级排版、实体票据 Pass 质感
+ */
+
 .invite-page {
-  --invite-ink: var(--bee-text-primary, #20252b);
-  --invite-muted: var(--bee-text-secondary, #69727c);
-  --invite-line: var(--bee-divider, #e3e6e8);
-  --invite-surface: var(--bee-surface, #fff);
-  --invite-soft: var(--bee-soft, #f3f4f5);
-  --invite-accent: var(--bee-primary, #f8c91c);
+  --invite-ink: var(--bee-text-primary, #18191B);
+  --invite-muted: var(--bee-text-secondary, #5F6672);
+  --invite-light-muted: var(--bee-text-muted, #959CA8);
+  --invite-line: var(--bee-divider, #E8EAED);
+  --invite-surface: var(--bee-surface, #FFFFFF);
+  --invite-soft: var(--bee-soft, #F3F4F5);
+  --invite-accent: var(--bee-primary, #F8C91C);
+  --invite-accent-soft: rgba(248, 201, 28, 0.15);
+
   min-height: 100vh;
-  padding: 32rpx 28rpx 24rpx;
+  padding: 24rpx 32rpx calc(60rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   color: var(--invite-ink);
-  background: var(--bee-canvas, #f5f6f7);
+  background: var(--bee-canvas, #F4F5F7);
   position: relative;
   isolation: isolate;
 }
-.appearance-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100vh; overflow: hidden; pointer-events: none; z-index: -1; }
-.tab-switch { display: flex; gap: 8rpx; padding: 8rpx; margin-bottom: 24rpx; border: 1rpx solid var(--invite-line); border-radius: 26rpx; background: var(--invite-soft); }
-.tab-option { flex: 1; min-width: 0; min-height: 80rpx; display: flex; align-items: center; justify-content: center; border-radius: 18rpx; color: var(--invite-muted); font-size: 28rpx; font-weight: 500; }
-.tab-option.selected { color: var(--bee-on-primary, #20252b); background: var(--invite-accent); font-weight: 700; box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, .12); }
-.panel { margin-bottom: 20rpx; padding: 36rpx 32rpx; border: 1rpx solid var(--invite-line); border-radius: 32rpx; background: var(--invite-surface); }
-.appearance-skinned .panel { -webkit-backdrop-filter: var(--bee-card-blur, blur(0px)); backdrop-filter: var(--bee-card-blur, blur(0px)); }
-.state-panel { padding: 56rpx 32rpx; color: var(--invite-muted); font-size: 27rpx; text-align: center; }
-.ledger-context { display: flex; align-items: center; gap: 22rpx; margin-bottom: 20rpx; padding: 28rpx 32rpx; border: 2rpx solid var(--bee-primary-soft-30, var(--invite-line)); border-radius: 28rpx; background: var(--bee-primary-soft-12, var(--invite-soft)); }
-.context-icon, .intro-icon, .preview-icon { flex: none; display: flex; align-items: center; justify-content: center; background: var(--bee-primary-light, var(--invite-soft)); }
-.context-icon { width: 88rpx; height: 88rpx; border-radius: 24rpx; }
-.book-icon { position: relative; width: 36rpx; height: 42rpx; border: 3rpx solid var(--invite-ink); border-radius: 4rpx 8rpx 8rpx 4rpx; }
-.book-icon:before { content: ''; position: absolute; top: 0; bottom: 0; left: 7rpx; border-left: 2rpx solid var(--invite-ink); }
-.book-icon-line { position: absolute; left: 15rpx; right: 5rpx; top: 12rpx; height: 2rpx; background: var(--invite-ink); box-shadow: 0 7rpx 0 var(--invite-ink); }
-.context-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.context-label, .context-meta, .section-description, .permission-desc, .quiet-note, .result-note, .intro-desc, .input-hint, .preview-inviter, .notice-description, .already-note { color: var(--invite-muted); font-size: 24rpx; line-height: 1.5; }
-.context-name { overflow: hidden; margin: 4rpx 0; color: var(--invite-ink); font-size: 32rpx; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.section-title { display: block; color: var(--invite-ink); font-size: 32rpx; line-height: 1.4; font-weight: 600; }
-.section-description { display: block; margin-top: 8rpx; }
-.group-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16rpx; margin: 36rpx 0 16rpx; }
-.group-label { color: var(--invite-ink); font-size: 26rpx; font-weight: 600; }
-.group-hint { color: var(--invite-muted); font-size: 23rpx; }
-.permission-card { display: flex; align-items: center; gap: 20rpx; min-height: 108rpx; box-sizing: border-box; padding: 24rpx; border: 2rpx solid var(--invite-line); border-radius: 22rpx; background: var(--invite-surface); }
-.choice + .choice { margin-top: 16rpx; }
-.permission-card.choice-selected { border-color: var(--invite-accent); background: var(--bee-primary-soft-12, var(--invite-soft)); }
-.choice-disabled { opacity: .7; }
-.choice-radio { flex: none; width: 30rpx; height: 30rpx; border: 2rpx solid var(--invite-muted); border-radius: 50%; box-sizing: border-box; }
-.choice-selected .choice-radio { border: 9rpx solid var(--invite-accent); background: var(--invite-surface); }
-.visitor-icon { color: var(--invite-ink); font-size: 38rpx; line-height: 1; }
-.permission-icon { flex: none; width: 68rpx; height: 68rpx; display: flex; align-items: center; justify-content: center; border-radius: 18rpx; background: var(--invite-surface); }
-.person-icon { position: relative; width: 32rpx; height: 17rpx; margin-top: 18rpx; border: 3rpx solid var(--invite-ink); border-bottom: 0; border-radius: 20rpx 20rpx 0 0; }
-.person-icon:before { content: ''; position: absolute; left: 7rpx; top: -22rpx; width: 13rpx; height: 13rpx; border: 3rpx solid var(--invite-ink); border-radius: 50%; }
-.permission-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
-.permission-title { color: var(--invite-ink); font-size: 28rpx; font-weight: 600; }
-.permission-tag, .role-tag { flex: none; padding: 6rpx 14rpx; border-radius: 12rpx; background: var(--invite-soft); color: var(--invite-ink); font-size: 22rpx; }
-.validity-row { display: flex; justify-content: space-between; gap: 20rpx; padding: 28rpx 0; color: var(--invite-muted); font-size: 24rpx; }
-.primary-button, .secondary-button { width: 100%; height: 88rpx; padding: 0 20rpx; box-sizing: border-box; border: 0; border-radius: 24rpx; font-size: 28rpx; line-height: 88rpx; font-weight: 600; text-align: center; }
-.primary-button { background: var(--invite-accent); color: var(--bee-on-primary, #20252b); }
-.secondary-button { background: var(--invite-soft); color: var(--invite-ink); }
-.primary-button::after, .secondary-button::after { border: 0; }
-.primary-button[disabled], .secondary-button[disabled] { opacity: .48; }
-.quiet-note { display: block; margin-top: 20rpx; text-align: center; }
-.code-ticket { margin: 24rpx 0; padding: 24rpx; border: 2rpx dashed var(--invite-accent); border-radius: 20rpx; background: var(--invite-surface); }
-.ticket-header { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; color: var(--invite-muted); font-size: 24rpx; }
-.ticket-type { color: var(--invite-ink); font-size: 22rpx; }
-.ticket-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; min-height: 88rpx; }
-.invite-code { color: var(--invite-ink); font-family: monospace; font-size: 40rpx; font-weight: 600; letter-spacing: 3rpx; }
-.copy-hint { flex: none; color: var(--invite-muted); font-size: 24rpx; }
-.ticket-footer { padding-top: 16rpx; border-top: 1rpx dashed var(--invite-line); color: var(--invite-muted); font-size: 22rpx; line-height: 1.5; }
-.result-actions { display: flex; gap: 16rpx; }
-.result-actions button { flex: 1; min-width: 0; }
-.result-note { display: block; margin-top: 20rpx; }
-.reset-action { min-height: 88rpx; display: flex; align-items: center; justify-content: center; color: var(--invite-muted); font-size: 25rpx; }
-.join-intro { display: flex; flex-direction: column; align-items: center; margin-bottom: 20rpx; padding: 36rpx 20rpx; border-radius: 28rpx; background: var(--bee-primary-soft-12, var(--invite-soft)); text-align: center; }
-.intro-icon { width: 112rpx; height: 112rpx; margin-bottom: 22rpx; border-radius: 50%; }
-.intro-title { color: var(--invite-ink); font-size: 36rpx; font-weight: 600; }
-.intro-desc { margin-top: 8rpx; }
-.input-heading { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
-.paste-action { min-height: 80rpx; min-width: 96rpx; display: flex; align-items: center; justify-content: center; border-radius: 18rpx; background: var(--bee-primary-light, var(--invite-soft)); color: var(--invite-ink); font-size: 24rpx; }
-.code-entry { margin-top: 24rpx; padding: 0 24rpx; border: 2rpx solid var(--invite-line); border-radius: 22rpx; background: var(--invite-soft); }
-.code-input { width: 100%; height: 108rpx; color: var(--invite-ink); font-family: monospace; font-size: 34rpx; letter-spacing: 4rpx; text-align: center; }
-.code-placeholder { color: var(--invite-muted); font-family: sans-serif; font-size: 26rpx; letter-spacing: 0; }
-.input-hint { display: block; margin-top: 16rpx; }
-.lookup-button { margin-top: 28rpx; }
-.preview-header { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding-bottom: 20rpx; border-bottom: 1rpx dashed var(--invite-line); color: var(--invite-muted); font-size: 24rpx; }
-.preview-ledger { display: flex; flex-direction: column; align-items: center; padding: 32rpx 0; text-align: center; }
-.preview-icon { width: 96rpx; height: 96rpx; margin-bottom: 20rpx; border-radius: 28rpx; }
-.preview-name { max-width: 100%; color: var(--invite-ink); font-size: 36rpx; font-weight: 600; word-break: break-all; }
-.preview-inviter { margin-top: 8rpx; word-break: break-all; }
-.notice-box { display: flex; flex-direction: column; gap: 8rpx; padding: 24rpx; border-radius: 20rpx; background: var(--invite-soft); }
-.notice-title { color: var(--invite-ink); font-size: 26rpx; font-weight: 600; }
-.already-note { margin-top: 8rpx; }
-.confirm-button, .edit-button { margin-top: 20rpx; }
-.theme-dark.invite-page { --invite-ink: #f1f2f3; --invite-muted: #b2b8be; --invite-line: #3d444b; --invite-surface: #24292e; --invite-soft: #30363c; background: #171a1d; }
-.theme-dark.appearance-skinned.invite-page { background: transparent; }
-.theme-dark .permission-card.choice-selected { background: #403a25; border-color: var(--invite-accent); }
-.theme-dark .tab-switch { border-color: var(--invite-line); background: var(--invite-surface); }
-.theme-dark .tab-option.selected { background: var(--invite-accent); color: var(--bee-on-primary, #20252b); box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, .28); }
-.theme-dark.appearance-skinned .panel, .theme-dark.appearance-skinned .ledger-context { background: rgba(34, 39, 44, .84); }
+
+.appearance-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.touch-active {
+  opacity: 0.82;
+  transform: scale(0.985);
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+
+/* =======================================================
+   1. 顶部 Segmented Control Tab
+   ======================================================= */
+
+.tab-switch {
+  display: flex;
+  gap: 8rpx;
+  padding: 6rpx;
+  margin-bottom: 24rpx;
+  border: 1rpx solid var(--invite-line);
+  border-radius: 9999rpx;
+  background: var(--invite-soft);
+}
+
+.tab-option {
+  flex: 1;
+  min-width: 0;
+  min-height: 76rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999rpx;
+  color: var(--invite-muted);
+  font-size: 28rpx;
+  font-weight: 500;
+  transition: all 0.18s ease;
+}
+
+.tab-option.selected {
+  color: var(--invite-ink);
+  background: var(--invite-surface);
+  font-weight: 700;
+  box-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.06);
+}
+
+/* =======================================================
+   2. 账本信誉抬头卡 (沉浸卡片)
+   ======================================================= */
+
+.ledger-context {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-bottom: 24rpx;
+  padding: 28rpx 32rpx;
+  border: 1rpx solid var(--invite-line);
+  border-radius: 32rpx;
+  background: var(--invite-surface);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
+}
+
+.context-icon,
+.intro-icon,
+.preview-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24rpx;
+  background: var(--invite-accent-soft);
+}
+
+.context-icon {
+  width: 92rpx;
+  height: 92rpx;
+}
+
+/* 精致矢量书本图标 (去除粗糙 CSS 多重框线，采用优雅双页立体层) */
+.vector-book-icon {
+  position: relative;
+  width: 40rpx;
+  height: 48rpx;
+}
+
+.book-cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 4rpx 8rpx 8rpx 4rpx;
+  background: #926500;
+  box-shadow: 2rpx 3rpx 8rpx rgba(146, 101, 0, 0.25);
+  position: relative;
+}
+
+.book-cover::after {
+  content: '';
+  position: absolute;
+  top: 10rpx;
+  left: 8rpx;
+  right: 6rpx;
+  bottom: 10rpx;
+  border-left: 3rpx solid rgba(255, 255, 255, 0.7);
+  border-top: 2rpx solid rgba(255, 255, 255, 0.4);
+  border-bottom: 2rpx solid rgba(255, 255, 255, 0.4);
+  border-radius: 2rpx;
+}
+
+.book-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6rpx;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4rpx 0 0 4rpx;
+}
+
+.context-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.context-label {
+  font-size: 22rpx;
+  color: var(--invite-light-muted);
+  letter-spacing: 0.5rpx;
+}
+
+.context-name {
+  margin: 4rpx 0;
+  color: var(--invite-ink);
+  font-size: 34rpx;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-meta {
+  color: var(--invite-muted);
+  font-size: 24rpx;
+}
+
+/* =======================================================
+   3. 通用 Panel
+   ======================================================= */
+
+.panel {
+  margin-bottom: 24rpx;
+  padding: 36rpx 32rpx;
+  border: 1rpx solid var(--invite-line);
+  border-radius: 36rpx;
+  background: var(--invite-surface);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.state-panel {
+  padding: 80rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.state-hint-text {
+  font-size: 26rpx;
+  color: var(--invite-muted);
+  margin-top: 18rpx;
+}
+
+.loading-spinner {
+  width: 44rpx;
+  height: 44rpx;
+  border: 4rpx solid rgba(248, 201, 28, 0.2);
+  border-top-color: var(--invite-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.section-title {
+  display: block;
+  color: var(--invite-ink);
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.section-description {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  color: var(--invite-muted);
+}
+
+.group-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 36rpx 0 18rpx;
+}
+
+.group-label {
+  color: var(--invite-ink);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.group-hint {
+  color: var(--invite-muted);
+  font-size: 23rpx;
+}
+
+/* =======================================================
+   4. 权限选择矩阵 (消除混乱与怪异字符，精细卡片)
+   ======================================================= */
+
+.permission-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.permission-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 26rpx 24rpx;
+  box-sizing: border-box;
+  border: 2rpx solid var(--invite-line);
+  border-radius: 24rpx;
+  background: var(--invite-surface);
+  transition: all 0.15s ease;
+}
+
+.choice + .choice {
+  margin-top: 16rpx;
+}
+
+.choice-selected {
+  border-color: var(--invite-accent);
+  background: #FFFDF5;
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.15);
+}
+
+.choice-disabled {
+  opacity: 0.55;
+}
+
+.permission-icon-box {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 20rpx;
+  background: var(--invite-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.choice-selected .permission-icon-box {
+  background: var(--invite-accent-soft);
+}
+
+/* 矢量微标：成员与访客 */
+.icon-glyph {
+  width: 32rpx;
+  height: 32rpx;
+  position: relative;
+}
+
+.glyph-member {
+  border: 3rpx solid #18191B;
+  border-radius: 50% 50% 0 0;
+  height: 18rpx;
+  margin-top: 12rpx;
+  box-sizing: border-box;
+}
+
+.glyph-member::before {
+  content: '';
+  position: absolute;
+  top: -16rpx;
+  left: 5rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border: 3rpx solid #18191B;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.glyph-visitor {
+  border: 3rpx solid #18191B;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.glyph-visitor::after {
+  content: '';
+  position: absolute;
+  top: 7rpx;
+  left: 7rpx;
+  width: 12rpx;
+  height: 12rpx;
+  background: #18191B;
+  border-radius: 50%;
+}
+
+.permission-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.permission-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.permission-title {
+  color: var(--invite-ink);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.recommend-pill {
+  font-size: 20rpx;
+  font-weight: 600;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  background: var(--invite-accent-soft);
+  color: #926500;
+}
+
+.permission-desc {
+  color: var(--invite-muted);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.permission-tag,
+.role-tag {
+  flex: none;
+  padding: 6rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--invite-soft);
+  color: var(--invite-muted);
+  font-size: 23rpx;
+  font-weight: 500;
+}
+
+/* 单选 Radio 按钮 */
+.choice-radio {
+  flex: none;
+  width: 36rpx;
+  height: 36rpx;
+  border: 2rpx solid var(--invite-line);
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--invite-surface);
+}
+
+.choice-selected .choice-radio {
+  border-color: var(--invite-accent);
+  background: var(--invite-accent);
+}
+
+.choice-radio-inner {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #18191B;
+  display: none;
+}
+
+.choice-selected .choice-radio-inner {
+  display: block;
+}
+
+.validity-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 30rpx 4rpx 20rpx;
+  color: var(--invite-muted);
+  font-size: 25rpx;
+}
+
+.validity-value {
+  font-weight: 600;
+  color: var(--invite-ink);
+}
+
+.quiet-note {
+  display: block;
+  margin-top: 20rpx;
+  text-align: center;
+  font-size: 23rpx;
+  color: var(--invite-light-muted);
+}
+
+/* =======================================================
+   5. 专属邀请码票据卡片 (Pass Ticket 模式)
+   ======================================================= */
+
+.code-ticket {
+  margin: 32rpx 0 24rpx;
+  padding: 28rpx 32rpx;
+  border: 2rpx dashed var(--invite-accent);
+  border-radius: 28rpx;
+  background: #FFFDF5;
+  position: relative;
+  overflow: hidden;
+}
+
+.ticket-notch {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: var(--invite-surface);
+  border: 1rpx solid var(--invite-line);
+}
+.ticket-notch-l { left: -14rpx; }
+.ticket-notch-r { right: -14rpx; }
+
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--invite-muted);
+  font-size: 24rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx dashed rgba(248, 201, 28, 0.5);
+}
+
+.ticket-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-weight: 600;
+}
+
+.ticket-brand-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--invite-accent);
+}
+
+.ticket-type {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #926500;
+}
+
+.ticket-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 28rpx 0;
+}
+
+.invite-code-box {
+  background: rgba(0, 0, 0, 0.03);
+  padding: 8rpx 20rpx;
+  border-radius: 16rpx;
+}
+
+.invite-code {
+  color: var(--invite-ink);
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 44rpx;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+}
+
+.copy-hint {
+  flex: none;
+  color: #926500;
+  font-size: 24rpx;
+  font-weight: 600;
+  padding: 8rpx 18rpx;
+  border-radius: 9999rpx;
+  background: var(--invite-accent-soft);
+}
+
+.ticket-footer {
+  padding-top: 18rpx;
+  border-top: 1rpx dashed var(--invite-line);
+  color: var(--invite-muted);
+  font-size: 23rpx;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.result-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+
+.result-actions button {
+  flex: 1;
+  min-width: 0;
+}
+
+.result-note {
+  display: block;
+  margin-top: 24rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--invite-muted);
+  line-height: 1.45;
+}
+
+.reset-action {
+  min-height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--invite-muted);
+  font-size: 26rpx;
+  text-decoration: underline;
+  margin-top: 8rpx;
+}
+
+/* =======================================================
+   6. 加入账本模块
+   ======================================================= */
+
+.join-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24rpx;
+  padding: 40rpx 24rpx;
+  border-radius: 36rpx;
+  background: var(--invite-surface);
+  border: 1rpx solid var(--invite-line);
+  text-align: center;
+}
+
+.intro-icon {
+  width: 112rpx;
+  height: 112rpx;
+  margin-bottom: 20rpx;
+  border-radius: 50%;
+}
+
+.intro-title {
+  color: var(--invite-ink);
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.intro-desc {
+  margin-top: 8rpx;
+  color: var(--invite-muted);
+  font-size: 25rpx;
+}
+
+.input-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.paste-action {
+  min-height: 64rpx;
+  min-width: 104rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999rpx;
+  background: var(--invite-accent-soft);
+  color: #926500;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.code-entry {
+  margin-top: 24rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid var(--invite-line);
+  border-radius: 24rpx;
+  background: var(--invite-soft);
+}
+
+.code-input {
+  width: 100%;
+  height: 112rpx;
+  color: var(--invite-ink);
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 38rpx;
+  font-weight: 700;
+  letter-spacing: 5rpx;
+  text-align: center;
+}
+
+.code-placeholder {
+  color: var(--invite-light-muted);
+  font-family: inherit;
+  font-size: 26rpx;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.input-hint {
+  display: block;
+  margin-top: 16rpx;
+  color: var(--invite-light-muted);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+.lookup-button {
+  margin-top: 28rpx;
+}
+
+/* 加入预览卡片 */
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx dashed var(--invite-line);
+  color: var(--invite-muted);
+  font-size: 25rpx;
+}
+
+.preview-ledger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36rpx 0;
+  text-align: center;
+}
+
+.preview-icon {
+  width: 100rpx;
+  height: 100rpx;
+  margin-bottom: 20rpx;
+  border-radius: 28rpx;
+}
+
+.preview-name {
+  max-width: 100%;
+  color: var(--invite-ink);
+  font-size: 38rpx;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.preview-inviter {
+  margin-top: 10rpx;
+  color: var(--invite-muted);
+  font-size: 25rpx;
+}
+
+.notice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 22rpx;
+  background: var(--invite-soft);
+}
+
+.notice-title {
+  color: var(--invite-ink);
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.notice-description {
+  color: var(--invite-muted);
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.already-note {
+  margin-top: 8rpx;
+  color: #D97706;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.confirm-button,
+.edit-button {
+  margin-top: 20rpx;
+}
+
+/* =======================================================
+   7. 按钮通用类
+   ======================================================= */
+
+.primary-button,
+.secondary-button {
+  width: 100%;
+  height: 92rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 9999rpx;
+  font-size: 29rpx;
+  line-height: 92rpx;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.primary-button {
+  background: var(--invite-accent);
+  color: var(--bee-on-primary, #18191B);
+  box-shadow: 0 6rpx 20rpx rgba(248, 201, 28, 0.3);
+}
+
+.secondary-button {
+  background: var(--invite-soft);
+  color: var(--invite-ink);
+}
+
+.primary-button::after,
+.secondary-button::after {
+  border: 0;
+}
+
+.primary-button[disabled],
+.secondary-button[disabled] {
+  opacity: 0.5;
+}
+
+/* =======================================================
+   8. 深色模式适配 (Dark Mode)
+   ======================================================= */
+
+.theme-dark.invite-page {
+  --invite-ink: #F1F2F3;
+  --invite-muted: #9DA5B4;
+  --invite-light-muted: #656C7A;
+  --invite-line: #262B35;
+  --invite-surface: #181B20;
+  --invite-soft: #21252D;
+  background: #0F1115;
+}
+
+.theme-dark .panel,
+.theme-dark .ledger-context,
+.theme-dark .join-intro {
+  background: #181B20;
+  border-color: #262B35;
+  box-shadow: none;
+}
+
+.theme-dark .tab-switch {
+  background: #181B20;
+  border-color: #262B35;
+}
+
+.theme-dark .tab-option.selected {
+  background: var(--invite-accent);
+  color: #111827;
+}
+
+.theme-dark .choice-selected {
+  background: #242217;
+  border-color: var(--invite-accent);
+}
+
+.theme-dark .code-ticket {
+  background: #242217;
+  border-color: #785A0D;
+}
+
+.theme-dark .ticket-notch {
+  background: #181B20;
+  border-color: #262B35;
+}
+
+.theme-dark .glyph-member,
+.theme-dark .glyph-member::before,
+.theme-dark .glyph-visitor {
+  border-color: #F1F2F3;
+}
+
+.theme-dark .glyph-visitor::after {
+  background: #F1F2F3;
+}

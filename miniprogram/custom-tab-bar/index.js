@@ -123,6 +123,12 @@ Component({
       };
 
       if (hasDraft) {
+        if (typeof current.showAbandonConfirm === 'function') {
+          current.showAbandonConfirm(() => {
+            openTarget();
+          });
+          return;
+        }
         wx.showModal({
           title: '放弃这笔记录？',
           content: '当前填写内容尚未保存，离开后将丢失。',

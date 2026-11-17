@@ -111,8 +111,8 @@
         data-record="{{item}}"
         hover-class="card-hover"
       >
-        <view class="record-icon-box" style="background-color: {{item.categoryColor || '#F8C91C'}}">
-          <text class="record-emoji">{{item.categoryEmoji || '🔖'}}</text>
+        <view class="record-icon-box">
+          <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
         </view>
 
         <view class="record-content">

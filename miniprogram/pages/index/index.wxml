@@ -22,24 +22,14 @@
 
   <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->
   <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
-    <!-- 品牌行只与微信胶囊共存，业务操作不进入胶囊所在区域。 -->
+    <!-- 品牌与账本单行呈现，右侧为微信胶囊预留呼吸空间 -->
     <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
       <view class="header-left">
         <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
         <text class="app-title">悦记</text>
-      </view>
-    </view>
-    <view class="home-actions">
-      <view class="ledger-capsule" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name || '默认账本'}}">
-        <text class="ledger-name">{{currentLedger.name || '默认账本'}}</text>
-        <view class="capsule-arrow-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/ChevronDown.svg');mask-image:url('/icons/ui/ChevronDown.svg');"></view>
-      </view>
-      <view class="header-right-tools">
-        <view class="tool-btn search-tool" hover-class="touch-active" bindtap="goToSearch" role="button" aria-label="搜索当前账本">
-          <view class="tool-icon search-icon" aria-hidden="true"></view>
-        </view>
-        <view class="tool-btn reports-tool" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具">
-          <view class="tool-icon tools-icon" aria-hidden="true"></view>
+        <view class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name || '默认账本'}}">
+          <text class="ledger-pill-name">{{currentLedger.name || '默认账本'}}</text>
+          <view class="capsule-arrow-icon primary-mask" style="-webkit-mask-image:url('/icons/ui/ChevronDown.svg');mask-image:url('/icons/ui/ChevronDown.svg');"></view>
         </view>
       </view>
     </view>
@@ -51,7 +41,7 @@
     <!-- 2. BeeSummaryCard -->
     <view class="summary-card-wrapper fade-in">
       <view class="bee-summary-card">
-        <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, currency label ("人民币 · CNY") right -->
+        <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
           <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
             <view class="month-picker-trigger" hover-class="touch-active">
@@ -59,8 +49,10 @@
               <image class="month-picker-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
             </view>
           </picker>
-          <view class="currency-badge">
-            <text class="currency-label">{{currencyLabel}}</text>
+          <view class="report-entry-btn" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具与报告">
+            <image class="report-entry-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
+            <text class="report-entry-text">月报海报</text>
+            <image class="report-entry-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
         </view>
 
@@ -117,10 +109,16 @@
     <view class="records-container">
       <view class="records-heading">
         <text class="records-heading-title">本月明细</text>
-        <view class="calendar-link" hover-class="touch-active" bindtap="goToCalendar" role="button" aria-label="日历查看">
-          <image class="calendar-link-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-          <text>日历查看</text>
-          <image class="calendar-link-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        <view class="records-heading-actions">
+          <view class="heading-action-btn search-link" hover-class="touch-active" bindtap="goToSearch" role="button" aria-label="搜索当前账本">
+            <image class="heading-action-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
+            <text>搜索</text>
+          </view>
+          <view class="heading-action-btn calendar-link" hover-class="touch-active" bindtap="goToCalendar" role="button" aria-label="日历查看">
+            <image class="heading-action-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+            <text>日历</text>
+            <image class="calendar-link-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+          </view>
         </view>
       </view>
       <view wx:if="{{dashboardError && hasDashboardSnapshot}}" class="dashboard-sync-note dashboard-sync-error">

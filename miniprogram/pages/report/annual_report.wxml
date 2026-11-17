@@ -365,7 +365,7 @@
       <view class="modal-preview-body">
         <movable-area wx:if="{{posterPreviewUrl}}" class="poster-zoom-area" scale-area>
           <movable-view class="poster-zoom-view" direction="all" scale="{{true}}" scale-min="0.5" scale-max="3">
-            <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit"></image>
+            <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit" show-menu-by-longpress></image>
           </movable-view>
         </movable-area>
         <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><view class="loading-spinner"></view></view>

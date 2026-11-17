@@ -66,25 +66,25 @@
 /* 金额输入与表达式展示盒子 */
 .amount-display-box {
   background: var(--bee-surface);
-  border-radius: var(--bee-radius-card);
-  padding: 24rpx 28rpx;
-  box-shadow: var(--bee-shadow-subtle);
+  border-radius: 34rpx;
+  padding: 34rpx 32rpx 28rpx;
+  box-shadow: 0 10rpx 32rpx rgba(0, 0, 0, 0.06);
 }
 
 .amount-meta-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8rpx;
+  margin-bottom: 14rpx;
 }
 
 .selected-category-pill {
   display: inline-flex;
   align-items: center;
   background: var(--bee-primary-soft-14);
-  padding: 8rpx 20rpx;
-  border-radius: var(--bee-radius-control);
-  gap: 10rpx;
+  padding: 12rpx 26rpx;
+  border-radius: 30rpx;
+  gap: 12rpx;
 }
 
 .transfer-pill {
@@ -92,21 +92,21 @@
 }
 
 .pill-cat-svg {
-  width: 32rpx;
-  height: 32rpx;
+  width: 38rpx;
+  height: 38rpx;
   flex-shrink: 0;
 }
 
 .pill-name {
-  font-size: 26rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 700;
   color: var(--bee-text-primary);
 }
 
 .pill-chevron {
-  width: 22rpx;
-  height: 22rpx;
-  opacity: 0.55;
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.6;
 }
 
 .formula-preview {
@@ -116,12 +116,12 @@
 }
 
 .formula-text {
-  font-size: 26rpx;
+  font-size: 28rpx;
   color: var(--bee-text-secondary);
 }
 
 .formula-result {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #EA580C;
 }
@@ -130,23 +130,24 @@
 .amount-main-row {
   display: flex;
   align-items: baseline;
-  padding: 4rpx 0;
+  padding: 8rpx 0 4rpx;
 }
 
 .currency-symbol {
-  font-size: 44rpx;
-  font-weight: 700;
+  font-size: 88rpx;
+  font-weight: 800;
   color: var(--bee-text-primary);
   margin-right: 12rpx;
   font-family: -apple-system, sans-serif;
+  line-height: 1.1;
 }
 
 .amount-number {
-  font-size: 68rpx;
+  font-size: 88rpx;
   font-weight: 800;
   color: var(--bee-text-primary);
-  letter-spacing: -1.5rpx;
-  line-height: 1.15;
+  letter-spacing: -2rpx;
+  line-height: 1.1;
   word-break: break-all;
 }
 
@@ -155,11 +156,11 @@
 }
 
 .cursor-blink {
-  width: 4rpx;
-  height: 52rpx;
+  width: 5rpx;
+  height: 66rpx;
   background-color: var(--bee-primary);
-  margin-left: 8rpx;
-  border-radius: 2rpx;
+  margin-left: 10rpx;
+  border-radius: 3rpx;
   animation: blink 1s infinite;
   align-self: center;
 }
@@ -328,52 +329,91 @@
 }
 
 /* =======================================================
-   3. 辅助工具栏：账户、日期、凭证、备注
+   3. 辅助工具栏：账户、日期、凭证大按钮与精选快捷便签
    ======================================================= */
 
 .auxiliary-section {
-  padding: 12rpx 24rpx 24rpx;
+  padding: 16rpx 20rpx 28rpx;
 }
 
-.aux-row {
+.form-content-card {
+  background: var(--bee-surface);
+  border-radius: 32rpx;
+  padding: 28rpx 24rpx 24rpx;
+  box-shadow: 0 6rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+/* 账户、日期、凭证 3 个扩加大功能按钮 (严格均分大小) */
+.aux-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14rpx;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 22rpx;
+}
+
+.aux-btn-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.aux-picker-item {
+  width: 100%;
+  min-width: 0;
+  display: block;
+}
+
+.aux-picker-item .aux-btn-card {
+  width: 100%;
+}
+
+.aux-btn-card {
+  width: 100%;
+  min-width: 0;
+  height: 88rpx;
+  box-sizing: border-box;
+  background: var(--bee-canvas, #F5F6F7);
+  border: 1.5rpx solid transparent;
+  border-radius: 22rpx;
+  padding: 0 10rpx;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 16rpx;
-  margin-bottom: 20rpx;
+  justify-content: center;
+  gap: 8rpx;
+  transition: all 0.18s ease;
 }
 
-.aux-chip {
-  display: inline-flex;
-  align-items: center;
-  background: var(--bee-surface);
-  border: 1rpx solid var(--bee-divider);
-  border-radius: var(--bee-radius-control);
-  padding: 12rpx 24rpx;
-  gap: 10rpx;
+.btn-card-hover {
+  opacity: 0.82;
+  transform: scale(0.98);
 }
 
-.aux-chip-active {
+.aux-btn-card.aux-chip-active {
   background: var(--bee-primary-soft-14);
   border-color: var(--bee-primary);
 }
 
 .aux-svg {
-  width: 28rpx;
-  height: 28rpx;
+  width: 32rpx;
+  height: 32rpx;
   flex-shrink: 0;
 }
 
 .aux-text {
   font-size: 26rpx;
   color: var(--bee-text-primary);
-  font-weight: 500;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
 }
 
 .aux-arrow-svg {
-  width: 20rpx;
-  height: 20rpx;
-  opacity: 0.5;
+  width: 18rpx;
+  height: 18rpx;
+  opacity: 0.45;
+  flex-shrink: 0;
 }
 
 /* 凭证缩略图展示 */
@@ -420,11 +460,12 @@
 .note-input-wrap {
   display: flex;
   align-items: center;
-  background: var(--bee-surface);
-  border-radius: var(--bee-radius-control);
-  padding: 16rpx 24rpx;
-  border: 1rpx solid var(--bee-divider);
-  margin-bottom: 16rpx;
+  background: var(--bee-canvas, #F5F6F7);
+  border-radius: 22rpx;
+  padding: 20rpx 24rpx;
+  border: 1.5rpx solid transparent;
+  margin-bottom: 22rpx;
+  transition: all 0.2s ease;
 }
 
 .note-prefix-svg {
@@ -459,27 +500,28 @@
   opacity: 0.5;
 }
 
-/* 快捷备注标签 */
-.quick-tags-scroll {
+/* 常用快捷场景备注便签 (精选 8 个常用便签，清爽规整) */
+.quick-notes-wrap {
   display: flex;
-  gap: 12rpx;
-  overflow-x: auto;
-  white-space: nowrap;
-  padding-bottom: 4rpx;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  padding: 4rpx 0;
 }
 
 .quick-tag-item {
-  display: inline-block;
-  font-size: 24rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
   color: var(--bee-text-secondary);
-  background: var(--bee-surface);
-  border: 1rpx solid var(--bee-divider);
+  background: var(--bee-canvas, #F5F6F7);
+  border: 1rpx solid transparent;
   border-radius: var(--radius-full);
-  padding: 8rpx 22rpx;
+  padding: 12rpx 26rpx;
   transition: all 0.15s ease;
 }
 
-.quick-tag-item:active {
+.quick-tag-hover {
   background: var(--bee-primary-soft-14);
   color: var(--bee-text-primary);
   border-color: var(--bee-primary);
@@ -868,4 +910,238 @@
 
 .manage-categories-hover {
   opacity: 0.65;
+}
+
+/* =======================================================
+   6. 统一放弃记录二次确认弹窗 (Unslop Design System)
+   ======================================================= */
+
+.bee-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(17, 24, 39, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  box-sizing: border-box;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.bee-modal-overlay.modal-show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.bee-modal-card {
+  width: 100%;
+  max-width: 620rpx;
+  background: #FFFFFF;
+  border-radius: var(--bee-radius-sheet);
+  padding: 48rpx 36rpx 36rpx;
+  box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: scale(0.92);
+  transition: transform 0.26s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.bee-modal-overlay.modal-show .bee-modal-card {
+  transform: scale(1);
+}
+
+.modal-badge-wrapper {
+  margin-bottom: 24rpx;
+}
+
+.modal-badge-outer {
+  width: 110rpx;
+  height: 110rpx;
+  border-radius: 50%;
+  background-color: rgba(239, 68, 68, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-badge-inner {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 50%;
+  background-color: rgba(239, 68, 68, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-warn-svg {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.modal-text-content {
+  text-align: center;
+  margin-bottom: 28rpx;
+}
+
+.modal-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary);
+  display: block;
+  margin-bottom: 12rpx;
+  letter-spacing: -0.5rpx;
+}
+
+.modal-desc {
+  font-size: 26rpx;
+  color: var(--bee-text-secondary);
+  line-height: 1.5;
+  display: block;
+}
+
+/* 草稿凭据摘要卡片 (Moment) */
+.modal-record-card {
+  width: 100%;
+  background-color: var(--bee-soft, #F5F6F7);
+  border-radius: var(--bee-radius-control);
+  padding: 20rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 32rpx;
+  box-sizing: border-box;
+}
+
+.modal-record-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-cat-icon {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  background: var(--bee-surface, #FFFFFF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+  flex-shrink: 0;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.modal-cat-svg {
+  width: 38rpx;
+  height: 38rpx;
+}
+
+.modal-record-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-record-title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.modal-cat-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary);
+}
+
+.modal-acc-tag {
+  font-size: 20rpx;
+  color: var(--bee-text-secondary);
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+
+.modal-record-sub {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary);
+  margin-top: 4rpx;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-record-amount {
+  font-size: 32rpx;
+  font-weight: 800;
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.color-expense {
+  color: var(--bee-expense, #EF4444);
+}
+
+.color-income {
+  color: var(--bee-income, #10B981);
+}
+
+/* 底部操作按钮栅格 */
+.modal-btn-row {
+  width: 100%;
+  display: flex;
+  gap: 16rpx;
+}
+
+.modal-btn {
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  border-radius: 22rpx;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-btn::after {
+  border: none;
+}
+
+.btn-abandon {
+  flex: 1;
+  background-color: var(--bee-soft, #F5F6F7);
+  color: var(--bee-text-secondary);
+  transition: all 0.15s ease;
+}
+
+.btn-abandon-hover {
+  background-color: #FEE2E2;
+  color: #DC2626;
+}
+
+.btn-continue {
+  flex: 1.35;
+  background-color: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
+  box-shadow: 0 4rpx 16rpx rgba(248, 201, 28, 0.3);
+  transition: all 0.15s ease;
+}
+
+.btn-continue-hover {
+  opacity: 0.9;
 }

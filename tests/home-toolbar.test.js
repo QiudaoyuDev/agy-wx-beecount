@@ -49,11 +49,14 @@ test('首页提供标题、账本、搜索、日历及报表入口，并保留�
   const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
   assert.match(header, /logo_216\.png/);
   assert.match(header, />悦记<\/text>/);
-  for (const handler of ['onTapLedgerSelector', 'goToSearch', 'openHomeMoreMenu']) {
-    assert.match(header, new RegExp(`(?:bindtap|catchtap)="${handler}"`), handler);
-  }
-  assert.match(wxml, /(?:bindtap|catchtap)="goToCalendar"/, '提供日历直接入口');
+  assert.match(header, /(?:bindtap|catchtap)="onTapLedgerSelector"/);
   assert.ok(header.indexOf('>悦记</text>') < header.indexOf('onTapLedgerSelector'), '标题先于业务入口');
+
+  // 业务入口场景归位：报表在汇总卡片，搜索与日历在流水明细头部
+  assert.match(wxml, /(?:bindtap|catchtap)="openHomeMoreMenu"/, '提供报表/工具入口');
+  assert.match(wxml, /(?:bindtap|catchtap)="goToSearch"/, '提供搜索直接入口');
+  assert.match(wxml, /(?:bindtap|catchtap)="goToCalendar"/, '提供日历直接入口');
+
   for (const handler of ['onMonthChange', 'toggleHideAmounts', 'onRecordTap', 'onDeleteRecord', 'goToAddRecord']) {
     assert.match(wxml, new RegExp(`(?:bindchange|bindtap|catchtap)="${handler}"`), handler);
   }
@@ -120,15 +123,25 @@ test('工具菜单恢复账本管理和金额切换，并动态更新菜单文�
   assert.equal(t.page.data.hideAmounts, false);
 });
 
-test('顶部搜索和工具仅显示图标并保留无障碍名称与独立热区', () => {
+test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留无障碍标签', () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
-  const tools = wxml.slice(wxml.indexOf('<view class="header-right-tools">'), wxml.indexOf('<!-- 页面主体'));
-  assert.match(tools, /aria-label="搜索当前账本"/);
-  assert.match(tools, /aria-label="账单工具"/);
-  assert.doesNotMatch(tools, /<text>/);
-  assert.doesNotMatch(tools, /Ellipsis/);
-  assert.match(wxss, /\.tool-btn\s*\{[^}]*width:\s*48px;[^}]*height:\s*48px;/s);
+
+  // 顶栏单行药丸胶囊，移除旧版 48px 大黑块
+  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
+  assert.match(header, /class="ledger-pill"/);
+  assert.match(header, /aria-label="切换账本/);
+  assert.doesNotMatch(header, /header-right-tools/);
+  assert.doesNotMatch(wxss, /\.reports-tool\s*\{[^}]*background-color:\s*var\(--bee-text-primary/s);
+
+  // 搜索和日历位于明细列表头部并保留无障碍标签
+  const recordsHeading = wxml.slice(wxml.indexOf('<view class="records-heading">'), wxml.indexOf('<view wx:if="{{dashboardError'));
+  assert.match(recordsHeading, /aria-label="搜索当前账本"/);
+  assert.match(recordsHeading, /aria-label="日历查看"/);
+
+  // 报表工具位于汇总卡片并保留无障碍标签
+  const summaryCard = wxml.slice(wxml.indexOf('<!-- 2. BeeSummaryCard -->'), wxml.indexOf('<!-- 3. 日期分组流水'));
+  assert.match(summaryCard, /aria-label="账单工具与报告"/);
 });
 
 test('大量账本的原生菜单保留当前账本和完整管理入口', async () => {

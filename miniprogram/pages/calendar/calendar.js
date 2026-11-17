@@ -130,6 +130,7 @@ Page({
         return {
           ...item,
           id: item._id || item.id,
+          iconPath: meta.iconPath || '/icons/category/category-other.svg',
           categoryEmoji: meta.emoji,
           categoryColor: meta.color,
           amountFormatted: formatAmount(num, { showSymbol: false }),
