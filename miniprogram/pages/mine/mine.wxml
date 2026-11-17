@@ -9,12 +9,11 @@
     <!-- 1. 用户个人信息卡片 (BeeProfileCard) -->
     <view class="profile-card-wrapper fade-in">
       <view class="profile-card bee-card">
-        <view class="profile-setting" bindtap="openProfileEdit" hover-class="touch-active" role="button" aria-label="编辑个人资料">
-          <image class="profile-setting-icon" src="/icons/ui/ProfileSettings.svg" mode="aspectFit"></image>
-        </view>
-
         <!-- 头像与基本信息 -->
         <view class="user-row">
+          <view class="profile-setting" bindtap="openProfileEdit" hover-class="touch-active" role="button" aria-label="编辑个人资料">
+            <image class="profile-setting-icon" src="/icons/ui/ProfileSettings.svg" mode="aspectFit"></image>
+          </view>
           <button
             class="avatar-btn"
             bindtap="openProfileEdit"

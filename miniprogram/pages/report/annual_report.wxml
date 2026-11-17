@@ -50,20 +50,20 @@
         <!-- 核心重点：年度总支出 -->
         <view class="hero-primary-expense">
           <text class="expense-caption">年度总支出</text>
-          <text class="expense-value font-tabular">-¥{{annualExpenseFormatted}}</text>
+          <text class="expense-value font-tabular">{{hidePosterAmount ? '****' : '-¥' + annualExpenseFormatted}}</text>
         </view>
 
         <!-- 双列核心指标：总收入与净储蓄 -->
         <view class="hero-figures-row">
           <view class="figure-col">
             <text class="figure-label">年度总收入</text>
-            <text class="figure-val inc-val font-tabular">+¥{{annualIncomeFormatted}}</text>
+            <text class="figure-val inc-val font-tabular">{{hidePosterAmount ? '****' : '+¥' + annualIncomeFormatted}}</text>
           </view>
           <view class="figure-divider"></view>
           <view class="figure-col">
             <text class="figure-label">年度净储蓄</text>
             <text class="figure-val {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}} font-tabular">
-              {{annualBalanceNum >= 0 ? '+' : '-'}}¥{{annualBalanceFormatted}}
+              {{hidePosterAmount ? '****' : (annualBalanceNum >= 0 ? '+' : '-') + '¥' + annualBalanceFormatted}}
             </text>
           </view>
         </view>
@@ -82,7 +82,7 @@
           </view>
           <view class="fact-box">
             <text class="fact-caption">月均支出</text>
-            <text class="fact-num font-tabular">¥{{monthlyAverageExpenseFormatted}}</text>
+            <text class="fact-num font-tabular">{{hidePosterAmount ? '****' : '¥' + monthlyAverageExpenseFormatted}}</text>
           </view>
           <view class="fact-box">
             <text class="fact-caption">最长连续</text>
@@ -127,11 +127,11 @@
         <view class="trend-summary-row">
           <view class="trend-metric" wx:if="{{peakMonthNum > 0}}">
             <text class="metric-caption">最高消费月份</text>
-            <text class="metric-val font-tabular">{{peakMonthNum}}月 · ¥{{peakMonthExpenseFormatted}}</text>
+            <text class="metric-val font-tabular">{{peakMonthNum}}月 · {{hidePosterAmount ? '****' : '¥' + peakMonthExpenseFormatted}}</text>
           </view>
           <view class="trend-metric" wx:if="{{lowestMonthNum > 0}}">
             <text class="metric-caption">最低消费月份</text>
-            <text class="metric-val font-tabular">{{lowestMonthNum}}月 · ¥{{lowestMonthExpenseFormatted}}</text>
+            <text class="metric-val font-tabular">{{lowestMonthNum}}月 · {{hidePosterAmount ? '****' : '¥' + lowestMonthExpenseFormatted}}</text>
           </view>
         </view>
       </view>
@@ -152,7 +152,7 @@
               <text class="tile-icon">💳</text>
               <text class="tile-label">笔均支出</text>
             </view>
-            <text class="tile-val font-tabular">¥{{avgExpensePerRecordFormatted}}</text>
+            <text class="tile-val font-tabular">{{hidePosterAmount ? '****' : '¥' + avgExpensePerRecordFormatted}}</text>
             <text class="tile-hint">全年每笔流水平均消费</text>
           </view>
 
@@ -161,7 +161,7 @@
               <text class="tile-icon">📅</text>
               <text class="tile-label">日均支出</text>
             </view>
-            <text class="tile-val font-tabular">¥{{dailyAverageExpenseFormatted}}</text>
+            <text class="tile-val font-tabular">{{hidePosterAmount ? '****' : '¥' + dailyAverageExpenseFormatted}}</text>
             <text class="tile-hint">记账活跃日平均支出</text>
           </view>
 
@@ -170,7 +170,7 @@
               <text class="tile-icon">📈</text>
               <text class="tile-label">财务储蓄率</text>
             </view>
-            <text class="tile-val font-tabular {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}}">{{savingsRate}}</text>
+            <text class="tile-val font-tabular {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}}">{{hidePosterAmount ? '****' : savingsRate}}</text>
             <text class="tile-hint">净储蓄占总收入比重</text>
           </view>
 
@@ -179,7 +179,7 @@
               <text class="tile-icon">⚡</text>
               <text class="tile-label">最活跃月份</text>
             </view>
-            <text class="tile-val font-tabular">{{busiestMonthNum}} 月</text>
+            <text class="tile-val font-tabular">{{busiestMonthNum ? busiestMonthNum + ' 月' : '—'}}</text>
             <text class="tile-hint">收支总流水最高的月份</text>
           </view>
         </view>
@@ -198,7 +198,7 @@
         <view class="annual-cat-list" wx:if="{{annualCategories.length > 0}}">
           <view
             wx:for="{{annualCategories}}"
-            wx:key="name"
+            wx:key="key"
             class="cat-rank-row"
           >
             <view class="rank-index-badge">
@@ -212,7 +212,7 @@
                   <text class="cat-name">{{item.name}}</text>
                 </view>
                 <view class="cat-figures-wrap font-tabular">
-                  <text class="cat-amount">¥{{item.amountFormatted}}</text>
+                  <text class="cat-amount">{{hidePosterAmount ? '****' : '¥' + item.amountFormatted}}</text>
                   <text class="cat-percent">{{item.percent}}%</text>
                 </view>
               </view>
@@ -253,7 +253,7 @@
                 <text class="moment-cat">{{largestExpenseRecord.categoryEmoji || '🏷️'}} {{largestExpenseRecord.categoryName}}</text>
                 <text class="moment-note" wx:if="{{largestExpenseRecord.note}}">“{{largestExpenseRecord.note}}”</text>
               </view>
-              <text class="moment-amount exp-val font-tabular">-¥{{largestExpenseRecord.amountFormatted}}</text>
+              <text class="moment-amount exp-val font-tabular">{{hidePosterAmount ? '****' : '-¥' + largestExpenseRecord.amountFormatted}}</text>
             </view>
           </view>
 
@@ -271,7 +271,7 @@
                 <text class="moment-cat">{{largestIncomeRecord.categoryEmoji || '💰'}} {{largestIncomeRecord.categoryName}}</text>
                 <text class="moment-note" wx:if="{{largestIncomeRecord.note}}">“{{largestIncomeRecord.note}}”</text>
               </view>
-              <text class="moment-amount inc-val font-tabular">+¥{{largestIncomeRecord.amountFormatted}}</text>
+              <text class="moment-amount inc-val font-tabular">{{hidePosterAmount ? '****' : '+¥' + largestIncomeRecord.amountFormatted}}</text>
             </view>
           </view>
 
@@ -289,7 +289,7 @@
                 <text class="moment-cat">{{firstRecord.categoryEmoji || '🚩'}} {{firstRecord.categoryName}}</text>
                 <text class="moment-note" wx:if="{{firstRecord.note}}">“{{firstRecord.note}}”</text>
               </view>
-              <text class="moment-amount neutral-val font-tabular">¥{{firstRecord.amountFormatted}}</text>
+              <text class="moment-amount neutral-val font-tabular">{{hidePosterAmount ? '****' : '¥' + firstRecord.amountFormatted}}</text>
             </view>
           </view>
         </view>
@@ -347,38 +347,37 @@
     </button>
   </view>
 
-  <!-- 隐藏的 2D Canvas 用于导出标准年度海报图片 (750x1720) -->
-  <canvas type="2d" id="annualPosterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1720px;"></canvas>
+  <!-- 离屏 Canvas 的实际像素尺寸按年度内容计算 -->
+  <canvas type="2d" id="annualPosterCanvas" class="hidden-poster-canvas" style="width: 750px; height: {{posterCanvasHeight}}px;"></canvas>
 
   <!-- 年度海报生成与预览弹窗 -->
   <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <!-- 弹窗顶栏 -->
       <view class="modal-header">
-        <text class="modal-title">{{selectedYear}} 年度报告海报</text>
+        <text class="modal-title">年度账单</text>
         <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover">
           <text class="close-icon">✕</text>
         </view>
       </view>
 
-      <!-- 弹窗海报图片预览区 (带滚动与缩放体验) -->
-      <scroll-view scroll-y class="modal-preview-body">
-        <view class="poster-img-container">
-          <image
-            class="poster-preview-image"
-            src="{{posterPreviewUrl}}"
-            mode="widthFix"
-            show-menu-by-longpress
-          ></image>
-        </view>
-      </scroll-view>
+      <!-- 双指缩放和拖动仅影响预览，不改变导出图片 -->
+      <view class="modal-preview-body">
+        <movable-area wx:if="{{posterPreviewUrl}}" class="poster-zoom-area" scale-area>
+          <movable-view class="poster-zoom-view" direction="all" scale="{{true}}" scale-min="0.5" scale-max="3">
+            <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit"></image>
+          </movable-view>
+        </movable-area>
+        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><view class="loading-spinner"></view></view>
+        <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button bindtap="retryPoster">重试</button></view>
+      </view>
 
       <!-- 弹窗底栏操作区 -->
       <view class="modal-footer">
-        <view class="privacy-action-btn" bindtap="togglePosterPrivacy" hover-class="btn-hover">
-          <text class="privacy-icon">{{hidePosterAmount ? '🙈' : '👁️'}}</text>
-          <text class="privacy-text">{{hidePosterAmount ? '显示金额明细' : '隐藏敏感金额'}}</text>
-        </view>
+        <button class="privacy-action-btn" disabled="{{generatingPoster}}" bindtap="togglePosterPrivacy" hover-class="btn-hover">
+          <text class="privacy-icon">{{hidePosterIncome ? '🙈' : '👁️'}}</text>
+          <text class="privacy-text">{{hidePosterIncome ? '显示收入' : '隐藏收入'}}</text>
+        </button>
 
         <view class="modal-btn-row">
           <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover">
@@ -386,9 +385,9 @@
             <text class="btn-text">保存到相册</text>
           </button>
 
-          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" open-type="share" hover-class="btn-hover">
+          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover">
             <text class="btn-icon">✨</text>
-            <text class="btn-text">分享给好友</text>
+            <text class="btn-text">分享海报图片</text>
           </button>
         </view>
       </view>

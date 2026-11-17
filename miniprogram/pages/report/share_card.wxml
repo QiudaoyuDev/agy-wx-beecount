@@ -60,15 +60,15 @@
       <view class="poster-metric-pair">
         <view class="metric-col">
           <text class="metric-label">总收入</text>
-          <text class="metric-amount poster-income font-tabular">{{hideAmount ? '****' : '¥ ' + monthIncomeFormatted}}</text>
+          <text class="metric-amount poster-income font-tabular">{{hideAmount || hideIncome ? '****' : '¥ ' + monthIncomeFormatted}}</text>
         </view>
         <view class="metric-divider"></view>
         <view class="metric-col">
           <text class="metric-label">月度结余</text>
           <view class="metric-balance-row font-tabular">
-            <text class="metric-amount">{{hideAmount ? '****' : (balanceNum >= 0 ? '+' : '-') + '¥ ' + balanceFormatted}}</text>
+            <text class="metric-amount">{{hideAmount || hideIncome ? '****' : (balanceNum >= 0 ? '+' : '-') + '¥ ' + balanceFormatted}}</text>
           </view>
-          <text class="metric-rate font-tabular" wx:if="{{!hideAmount}}">储蓄率 {{savingsRate}}</text>
+          <text class="metric-rate font-tabular" wx:if="{{!hideAmount && !hideIncome}}">储蓄率 {{savingsRate}}</text>
         </view>
       </view>
 
@@ -90,48 +90,31 @@
         </view>
       </view>
 
-      <!-- 支出分类排行 TOP 5 (BeePosterRanking 风格：克制精简、统一色阶) -->
-      <view class="poster-ranking-section">
-        <view class="ranking-header">
-          <text class="ranking-title">支出分类排行 Top 5</text>
-          <text class="ranking-subtitle">共 {{topCategories.length}} 个分类</text>
-        </view>
-
-        <view class="ranking-list" wx:if="{{topCategories.length > 0}}">
-          <view class="ranking-item" wx:for="{{topCategories}}" wx:key="name">
-            <view class="ranking-meta-row">
-              <view class="ranking-left">
-                <text class="ranking-index">{{index + 1}}</text>
-                <text class="ranking-name">{{item.name}}</text>
-              </view>
-              <view class="ranking-right font-tabular">
-                <text class="ranking-amount">{{hideAmount ? '****' : '¥' + item.amountFormatted}}</text>
-                <text class="ranking-percent">{{item.percent}}%</text>
-              </view>
-            </view>
-            <view class="ranking-bar-track">
-              <view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view>
-            </view>
+      <view class="ranking-columns">
+        <view class="ranking-column">
+          <text class="ranking-title">支出排行</text>
+          <view class="ranking-item" wx:for="{{topCategories}}" wx:key="key">
+            <text class="ranking-name">{{item.name}}</text>
+            <view class="ranking-meta-row"><text class="ranking-amount">{{hideAmount ? '****' : '¥' + item.amountFormatted}}</text><text class="ranking-percent">{{item.percent}}%</text></view>
+            <view class="ranking-bar-track"><view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view></view>
           </view>
+          <view class="ranking-empty" wx:if="{{!topCategories.length}}">暂无分类明细</view>
         </view>
-        <view class="ranking-empty" wx:else>当月暂无支出分类明细</view>
+        <view class="ranking-column">
+          <text class="ranking-title">收入排行</text>
+          <view class="ranking-item" wx:for="{{incomeCategories}}" wx:key="key">
+            <text class="ranking-name">{{item.name}}</text>
+            <view class="ranking-meta-row"><text class="ranking-amount">{{hideAmount || hideIncome ? '****' : '¥' + item.amountFormatted}}</text><text class="ranking-percent">{{item.percent}}%</text></view>
+            <view class="ranking-bar-track"><view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view></view>
+          </view>
+          <view class="ranking-empty" wx:if="{{!incomeCategories.length}}">暂无分类明细</view>
+        </view>
       </view>
 
-      <!-- 单笔最大支出高光卡片 (Restrained Highlight) -->
       <view class="poster-max-expense" wx:if="{{largestExpense}}">
-        <view class="max-header">
-          <text class="max-badge-label">本月单笔最大支出</text>
-          <text class="max-date font-tabular">{{largestExpense.date}}</text>
-        </view>
-        <view class="max-body">
-          <view class="max-info">
-            <text class="max-name">{{largestExpense.categoryName}}</text>
-            <text class="max-note" wx:if="{{largestExpense.note}}">· {{largestExpense.note}}</text>
-          </view>
-          <text class="max-amount font-tabular">{{hideAmount ? '****' : '-¥' + largestExpense.amountFormatted}}</text>
-        </view>
+        <view class="max-header"><text class="max-badge-label">本月单笔最大支出</text><text class="max-date">{{largestExpense.date}}</text></view>
+        <view class="max-body"><text class="max-name">{{largestExpense.categoryName}}</text><text class="max-amount">{{hideAmount ? '****' : '-¥' + largestExpense.amountFormatted}}</text></view>
       </view>
-
       <!-- 纸质底栏与品牌标语 (BeePosterFooter) -->
       <view class="poster-footer">
         <view class="poster-rule"></view>
@@ -149,6 +132,7 @@
       </view>
     </view>
 
+    <view class="poster-preview-hint">页面含额外月度信息，分享海报内容以生成预览为准</view>
     <!-- 底部垫高，防止固定操作栏遮挡 -->
     <view class="poster-bottom-spacer"></view>
   </scroll-view>
@@ -167,22 +151,26 @@
   <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <view class="modal-header">
-        <text class="modal-title">{{displayYearMonth}}月度报告海报</text>
+        <text class="modal-title">▧　分享卡片</text>
         <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover"><text class="close-icon">✕</text></view>
       </view>
-      <scroll-view scroll-y class="modal-preview-body">
-        <view class="poster-img-container">
-          <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="widthFix" show-menu-by-longpress></image>
-        </view>
-      </scroll-view>
+      <view class="modal-preview-body">
+        <movable-area wx:if="{{!generatingPoster && posterPreviewUrl}}" class="poster-zoom-area" scale-area>
+          <movable-view class="poster-zoom-view" direction="all" scale="{{true}}" scale-min="1" scale-max="5">
+            <image wx:for="{{[posterPreviewUrl]}}" wx:key="*this" class="poster-preview-image" src="{{item}}" data-url="{{item}}" binderror="onPosterImageError" mode="aspectFit" show-menu-by-longpress></image>
+          </movable-view>
+        </movable-area>
+        <view wx:else class="poster-preview-placeholder"><text>{{generatingPoster ? '海报生成中…' : '海报生成失败'}}</text><button wx:if="{{!generatingPoster}}" bindtap="generatePoster">重试</button></view>
+      </view>
       <view class="modal-footer">
         <view class="privacy-action-btn" bindtap="togglePrivacy" hover-class="btn-hover">
-          <text class="privacy-icon">{{hideAmount ? '🙈' : '👁️'}}</text>
-          <text class="privacy-text">{{hideAmount ? '显示金额明细' : '隐藏敏感金额'}}</text>
+          <text class="privacy-icon">{{hideIncome ? '🙈' : '👁️'}}</text>
+          <text class="privacy-text">{{hideIncome ? '显示收入' : '隐藏收入'}}</text>
         </view>
+        <button class="copy-summary-btn" bindtap="copyTextSummary" disabled="{{generatingPoster}}">复制文本</button>
         <view class="modal-btn-row">
           <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover"><text class="btn-icon">📥</text><text>保存到相册</text></button>
-          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" open-type="share" hover-class="btn-hover"><text class="btn-icon">✨</text><text>分享给好友</text></button>
+          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover"><text class="btn-icon">✨</text><text>分享海报图片</text></button>
         </view>
       </view>
     </view>

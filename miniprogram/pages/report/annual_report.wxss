@@ -861,7 +861,10 @@
 }
 
 .modal-preview-body {
+  position: relative;
   flex: 1;
+  min-height: 0;
+  height: 0;
   max-height: 58vh;
   background: #F7F8FA;
   padding: 20rpx;
@@ -869,9 +872,31 @@
 }
 
 .poster-img-container {
+  position: relative;
   display: flex;
   justify-content: center;
   padding-bottom: 20rpx;
+}
+
+.poster-busy-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poster-preview-placeholder {
+  width: 100%;
+  min-height: 56vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #FFFEFA;
+  color: #777;
+  border-radius: 16rpx;
 }
 
 .poster-preview-image {
@@ -879,6 +904,10 @@
   border-radius: 16rpx;
   box-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.08);
 }
+
+.poster-zoom-area { width: 100%; height: 100%; overflow: hidden; }
+.poster-zoom-view { width: 100%; height: 100%; }
+.poster-zoom-view .poster-preview-image { display: block; width: 100%; height: 100%; }
 
 .modal-footer {
   padding: 20rpx 28rpx calc(env(safe-area-inset-bottom) + 20rpx);
@@ -895,7 +924,12 @@
   justify-content: center;
   gap: 10rpx;
   padding: 8rpx 0;
+  margin: 0;
+  background: transparent;
+  line-height: normal;
+  border: 0;
 }
+.privacy-action-btn::after { border: 0; }
 
 .privacy-icon {
   font-size: 26rpx;

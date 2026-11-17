@@ -20,18 +20,19 @@
         </view>
       </view>
       <view class="panel invite-panel">
-        <text class="section-title">邀请新成员</text>
-        <text class="section-description">生成专属邀请码，分享给家人或好友</text>
-        <text class="group-label">加入后的权限</text>
-        <view class="permission-card">
-          <view class="permission-icon" aria-hidden="true"><view class="person-icon"></view></view>
-          <view class="permission-copy">
-            <text class="permission-title">{{isShared ? '协作成员' : '只读访客'}}</text>
-            <text class="permission-desc">{{isShared ? '可共同记账，查看账本收支' : '可查看账本，不可协作记账'}}</text>
-          </view>
-          <text class="permission-tag">{{isShared ? '共享账本' : '个人账本'}}</text>
-        </view>
+        <text class="section-title">{{generatedToken ? '邀请码已生成' : '邀请新成员'}}</text>
+        <text class="section-description">{{generatedToken ? '将邀请码分享给想邀请的人' : '生成专属邀请码，分享给家人或好友'}}</text>
         <block wx:if="{{!generatedToken}}">
+          <view class="group-heading"><text class="group-label">加入后的权限</text><text class="group-hint">{{isShared ? '请选择一种' : '个人账本仅支持访客'}}</text></view>
+          <view wx:if="{{isShared}}" role="radiogroup" aria-label="加入后的权限">
+            <view class="permission-card choice {{selectedMode === 'member' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="协作成员，可共同记账，查看账本收支" aria-checked="{{selectedMode === 'member'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="member">
+              <view class="permission-icon" aria-hidden="true"><view class="person-icon"></view></view><view class="permission-copy"><text class="permission-title">协作成员</text><text class="permission-desc">可共同记账，查看账本收支</text></view><view class="choice-radio" aria-hidden="true"></view>
+            </view>
+            <view class="permission-card choice {{selectedMode === 'visitor' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="只读访客，可查看账本，不可协作记账" aria-checked="{{selectedMode === 'visitor'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="visitor">
+              <view class="permission-icon visitor-icon" aria-hidden="true">◎</view><view class="permission-copy"><text class="permission-title">只读访客</text><text class="permission-desc">可查看账本，不可协作记账</text></view><view class="choice-radio" aria-hidden="true"></view>
+            </view>
+          </view>
+          <view wx:else class="permission-card choice-selected"><view class="permission-icon visitor-icon" aria-hidden="true">◎</view><view class="permission-copy"><text class="permission-title">只读访客</text><text class="permission-desc">可查看账本，不可协作记账</text></view><text class="permission-tag">个人账本</text></view>
           <view class="validity-row"><text>有效期限</text><text>生成后 24 小时内有效</text></view>
           <button class="primary-button" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{!isOwner || isGenerating}}">生成邀请码</button>
           <text class="quiet-note">{{isOwner ? '邀请码仅限一位新成员使用' : '仅账本所有者可发起邀请'}}</text>

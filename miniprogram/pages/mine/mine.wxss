@@ -38,8 +38,9 @@
 
 .profile-setting {
   position: absolute;
-  top: 28rpx;
-  right: 28rpx;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
   z-index: 2;
   width: 58rpx;
   min-width: 0;
@@ -72,6 +73,7 @@
 }
 
 .user-row {
+  position: relative;
   display: flex;
   align-items: center;
   padding-right: 74rpx;

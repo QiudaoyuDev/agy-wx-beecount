@@ -9,7 +9,8 @@ function setup(callCloud = async () => ({ records: [], snapshotRevision: 1, hasM
   let definition;
   global.getApp = () => ({});
   global.Page = page => { definition = page; };
-  global.wx = { vibrateShort() {} };
+  let shareMenuOptions;
+  global.wx = { vibrateShort() {}, showToast() {}, showModal() {}, showShareImageMenu(options) { shareMenuOptions = options; } };
   const original = Module._load;
   Module._load = function(request, parent) {
     if (parent && parent.filename === pagePath) {
@@ -20,7 +21,7 @@ function setup(callCloud = async () => ({ records: [], snapshotRevision: 1, hasM
   };
   delete require.cache[pagePath];
   try { require(pagePath); } finally { Module._load = original; }
-  return { ...definition, data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); } };
+  return { ...definition, data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); }, shareMenuOptions: () => shareMenuOptions };
 }
 
 function render(page) {
@@ -40,8 +41,27 @@ test('年度海报隐私覆盖所有金额，公开模式保留金额及负结�
   p.setData({ hidePosterAmount: true });
   const hidden = render(p).join('|');
   for (const value of values) assert.ok(!hidden.includes(value), value);
-  assert.equal((hidden.match(/\*\*\*\*/g) || []).length, 8);
+  assert.ok((hidden.match(/\*\*\*\*/g) || []).length >= 8);
   assert.ok(hidden.includes('20%'));
+});
+
+test('仅隐藏收入时保留支出，隐藏收入、结余和收入首笔', () => {
+  const p = setup();
+  p.setData({ hidePosterIncome: true, annualExpenseFormatted: '111.11', annualIncomeFormatted: '222.22', annualBalanceFormatted: '333.33', monthlyAverageExpenseFormatted: '444.44', largestExpenseRecord: { categoryName: '餐饮', amountFormatted: '555.55' }, largestIncomeRecord: { categoryName: '工资', amountFormatted: '666.66' }, firstRecord: { type: 'income', categoryName: '工资', amountFormatted: '777.77' } });
+  const text = render(p).join('|');
+  for (const value of ['111.11', '444.44', '555.55']) assert.ok(text.includes(value), value);
+  for (const value of ['222.22', '333.33', '666.66', '777.77']) assert.ok(!text.includes(value), value);
+});
+
+test('全局隐藏金额独立于收入开关', () => {
+  const p = setup();
+  p.setData({ hidePosterAmount: true, hidePosterIncome: false, annualExpenseFormatted: '987.65', annualIncomeFormatted: '123.45' });
+  assert.ok(!render(p).join('|').includes('987.65'));
+  p.setData({ hidePosterIncome: true });
+  assert.ok(!render(p).join('|').includes('123.45'));
+  p.setData({ hidePosterIncome: false });
+  assert.ok(!render(p).join('|').includes('987.65'));
+  assert.ok(!render(p).join('|').includes('123.45'));
 });
 
 test('旧年份请求不能提前结束新请求加载，也不能覆盖新结果', async () => {
@@ -69,6 +89,55 @@ test('旧年份请求不能提前结束新请求加载，也不能覆盖新结�
     assert.equal(p.data.annualExpense, 200);
     assert.equal(p.data.loading, false);
   }
+});
+
+test('年度海报包含参考的七个章节并显示真实洞察', () => {
+  const p = setup();
+  p.setData({ avgExpensePerRecordFormatted: '121.21', dailyAverageExpenseFormatted: '232.32', savingsRate: '33.3%', peakMonthNum: 2, peakMonthExpenseFormatted: '343.43', lowestMonthNum: 3, lowestMonthExpenseFormatted: '454.54' });
+  const text = render(p).join('|');
+  for (const value of ['01 ·', '02 ·', '03 ·', '04 ·', '05 ·', '06 ·', '07 ·', '121.21', '232.32', '343.43', '454.54', '33.3%']) assert.ok(text.includes(value), value);
+});
+
+test('不连续的记账日期最长连续为一天，空年不虚构活跃月份', async () => {
+  const p = setup(async () => ({ records: [{ date: '2026-01-01', type: 'expense', amount: 1 }, { date: '2026-01-03', type: 'expense', amount: 1 }], snapshotRevision: 1, hasMore: false, nextCursor: null }));
+  p.setData({ ledgerId: 'ledger' }); await p.loadAnnualData();
+  assert.equal(p.data.maxConsecutiveDays, 1);
+  const empty = setup(); empty.setData({ ledgerId: 'ledger' }); await empty.loadAnnualData();
+  assert.equal(empty.data.busiestMonthNum, 0);
+  assert.ok(!render(empty).join('|').includes('最活跃 1月'));
+});
+
+test('海报长备注限制绘制宽度避免覆盖金额', () => {
+  const p = setup(); p.setData({ largestExpenseRecord: { categoryName: '餐饮', note: '长备注'.repeat(100), amountFormatted: '12.00' } });
+  const calls = [];
+  const ctx = new Proxy({ fillText(...args) { calls.push(args); } }, { get(target, key) { return key in target ? target[key] : () => {}; }, set(target, key, value) { target[key] = value; return true; } });
+  p.drawPosterOnCanvas(ctx, null, 750, 1720, () => {});
+  const title = calls.find(args => String(args[0]).includes('长备注'));
+  assert.ok(title && title[3] > 0 && title[3] <= 400);
+});
+
+test('转账不计入年度收支及支出分类', async () => {
+  const p = setup(async () => ({ records: [{ date: '2026-01-01', type: 'transfer', amount: 900 }, { date: '2026-01-02', type: 'expense', amount: 100, categoryName: '餐饮' }], snapshotRevision: 1, hasMore: false, nextCursor: null }));
+  p.setData({ ledgerId: 'ledger' });
+  await p.loadAnnualData();
+  assert.equal(p.data.annualExpense, 100);
+  assert.equal(p.data.annualIncome, 0);
+  assert.equal(p.data.annualCategories.length, 1);
+});
+
+test('年度分类按 categoryId 聚合，旧数据按父类和名称，兼容特殊键', async () => {
+  const records = [
+    { date: '2026-01-01', type: 'expense', amount: 10, categoryId: 'a', categoryName: '其他' },
+    { date: '2026-01-02', type: 'expense', amount: 20, categoryId: 'b', categoryName: '其他' },
+    { date: '2026-01-03', type: 'expense', amount: 30, categoryName: '餐饮', parentCategory: '生活' },
+    { date: '2026-01-04', type: 'expense', amount: 40, categoryName: '餐饮', parentCategory: '出行' },
+    { date: '2026-01-05', type: 'expense', amount: 50, categoryName: '__proto__' },
+  ];
+  const p = setup(async () => ({ records, snapshotRevision: 1, hasMore: false, nextCursor: null }));
+  p.setData({ ledgerId: 'ledger' });
+  await p.loadAnnualData();
+  assert.equal(p.data.annualCategories.length, 5);
+  assert.equal(p.data.annualCategories.reduce((sum, category) => sum + category.amount, 0), 150);
 });
 
 test('超过500条时读取所有页并固定快照版本', async () => {
@@ -105,8 +174,33 @@ test('坏游标或快照变更时报告错误，不展示部分统计', async ()
   }
 });
 
+test('当前有效的年度海报使用微信原生图片分享菜单', () => {
+  const p = setup();
+  p.setData({ posterPreviewUrl: 'annual.png', ledgerId: 'ledger', selectedYear: '2026', hidePosterAmount: false, hidePosterIncome: false, loading: false, generatingPoster: false, annualLoadError: '' });
+  p._annualRequestPending = false;
+  p._annualRequestId = 1; p._posterRequestId = 1;
+  p._annualDataVersion = 2; p._posterDataVersion = 2;
+  p._posterLedgerId = 'ledger'; p._posterYear = '2026';
+  p._posterPrivacy = false; p._posterIncomePrivacy = false;
+  const palette = { primaryColor: '#111', incomeColor: '#222', expenseColor: '#333' };
+  p._posterPaletteKey = `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}`;
+  p.sharePosterImage();
+  assert.equal(p.shareMenuOptions().path, 'annual.png');
+});
+
+test('年报页面的全部直显金额均受全局隐藏开关保护', () => {
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
+  const directAmounts = ['annualExpenseFormatted', 'annualIncomeFormatted', 'annualBalanceFormatted', 'monthlyAverageExpenseFormatted', 'avgExpensePerRecordFormatted', 'dailyAverageExpenseFormatted', 'peakMonthExpenseFormatted', 'lowestMonthExpenseFormatted', 'savingsRate', 'item.amountFormatted', 'largestExpenseRecord.amountFormatted', 'largestIncomeRecord.amountFormatted', 'firstRecord.amountFormatted'];
+  for (const value of directAmounts) {
+    const lines = wxml.split(/\r?\n/).filter(line => line.includes(value));
+    assert.ok(lines.length > 0, value);
+    assert.ok(lines.every(line => line.includes('hidePosterAmount ?')), `${value} must honor global privacy`);
+  }
+});
+
 test('页面负结余显示负号，预览使用导出的 Canvas 图片', () => {
   const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
   assert.match(wxml, /annualBalanceNum >= 0 \? '\+' : '-'/);
   assert.match(wxml, /src="{{posterPreviewUrl}}"/);
+  assert.match(wxml, /style="width: 750px; height: {{posterCanvasHeight}}px;/);
 });

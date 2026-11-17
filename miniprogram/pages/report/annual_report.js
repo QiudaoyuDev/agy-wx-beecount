@@ -4,10 +4,27 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const appearance = require('../../utils/appearance');
+const { readMigratedStorage } = require('../../utils/storage-migration');
 
 /**
  * 辅助绘制圆角矩形
  */
+function readPosterAmountPrivacy() {
+  try {
+    return !!readMigratedStorage('hideAmounts');
+  } catch (_) {
+    return true;
+  }
+}
+
+function annualPosterLayout(data) {
+  const categoryRows = Math.max(1, Math.min(5, (data.annualCategories || []).length));
+  const momentRows = [data.largestExpenseRecord, data.largestIncomeRecord, data.firstRecord].filter(Boolean).length;
+  const categoryShift = (categoryRows - 5) * 52;
+  const momentShift = (momentRows - 3) * 76;
+  return { categoryShift, momentShift, height: 2065 + categoryShift + momentShift };
+}
+
 function drawRoundRect(ctx, x, y, width, height, radius, fill, stroke) {
   ctx.save();
   ctx.beginPath();
@@ -51,11 +68,12 @@ Page({
     recordedDaysCount: 0,
     totalRecordsCount: 0,
     monthlyAverageExpenseFormatted: '0.00',
+    monthlyAverageIncomeFormatted: '0.00',
     maxConsecutiveDays: 0,
     avgExpensePerRecordFormatted: '0.00',
     dailyAverageExpenseFormatted: '0.00',
     savingsRate: '0%',
-    busiestMonthNum: 1,
+    busiestMonthNum: 0,
 
     // 12 个月趋势柱状图
     monthlyBars: [],
@@ -85,13 +103,15 @@ Page({
     showPosterModal: false,
     posterPreviewUrl: '',
     hidePosterAmount: false,
+    hidePosterIncome: false,
+    posterCanvasHeight: 2065,
   },
 
   onLoad(options) {
     const curYear = String(new Date().getFullYear());
     const year = options.year || curYear;
 
-    this.setData({ selectedYear: year });
+    this.setData({ selectedYear: year, hidePosterAmount: readPosterAmountPrivacy() });
 
     app.whenLoginReady((loginData) => {
       const current = app.globalData.currentLedger;
@@ -108,6 +128,13 @@ Page({
   },
 
   onShow() {
+    const hidePosterAmount = readPosterAmountPrivacy();
+    if (hidePosterAmount !== this.data.hidePosterAmount) {
+      this._posterGenerationId = (this._posterGenerationId || 0) + 1;
+      if (this.data.generatingPoster) wx.hideLoading();
+      this._posterPrivacyBeforeToggle = undefined;
+      this.setData({ hidePosterAmount, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
+    }
     if (this.data.ledgerId) {
       this.loadAnnualData({ silent: true });
     }
@@ -152,7 +179,10 @@ Page({
     // 立即撤销旧预览和未完成的绘制，silent 刷新也不能例外。
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     if (this.data.generatingPoster) wx.hideLoading();
+    const rollbackIncome = this._posterPrivacyBeforeToggle;
+    this._posterPrivacyBeforeToggle = undefined;
     this.setData({
+      ...(rollbackIncome !== undefined ? { hidePosterIncome: rollbackIncome } : {}),
       posterPreviewUrl: '', showPosterModal: false, generatingPoster: false,
       ...(!silent ? { loading: true, annualLoadError: '' } : {}),
     });
@@ -221,7 +251,7 @@ Page({
       let expSum = 0;
       let incSum = 0;
       const uniqueDays = new Set();
-      const catMap = {};
+      const catMap = new Map();
 
       let maxExpRecord = null;
       let maxIncRecord = null;
@@ -253,21 +283,27 @@ Page({
           if (!maxIncRecord || amt > Number(maxIncRecord.amount)) {
             maxIncRecord = r;
           }
-        } else {
+        } else if (r.type === 'expense') {
           expSum += amt;
           if (mIdx >= 0 && mIdx < 12) {
             monthExpenses[mIdx] += amt;
           }
 
           const cName = r.categoryName || '其他';
-          if (!catMap[cName]) {
-            catMap[cName] = {
-              name: cName,
-              icon: r.categoryIcon,
-              amount: 0,
-            };
-          }
-          catMap[cName].amount += amt;
+          const categoryId = String(r.categoryId || '');
+          const parentCategory = String(r.parentCategory || '');
+          const categoryKey = categoryId
+            ? JSON.stringify(['id', categoryId])
+            : JSON.stringify(['legacy', parentCategory, cName]);
+          const category = catMap.get(categoryKey) || {
+            key: categoryKey,
+            name: cName,
+            icon: r.categoryIcon,
+            amount: 0,
+          };
+          if (r.categoryIcon) category.icon = r.categoryIcon;
+          category.amount += amt;
+          catMap.set(categoryKey, category);
 
           if (!maxExpRecord || amt > Number(maxExpRecord.amount)) {
             maxExpRecord = r;
@@ -281,7 +317,7 @@ Page({
       let minMonthlyExp = Infinity;
       let lowestMonth = 1;
       let maxMonthlyTurnover = 0;
-      let busiestMonth = 1;
+      let busiestMonth = 0;
 
       monthExpenses.forEach((val, idx) => {
         if (val > maxMonthlyExp) {
@@ -315,11 +351,12 @@ Page({
       });
 
       // 3. 计算分类榜单
-      const sortedCats = Object.values(catMap).sort((a, b) => b.amount - a.amount);
+      const sortedCats = Array.from(catMap.values()).sort((a, b) => b.amount - a.amount);
       const annualCategories = sortedCats.map((c) => {
         const meta = getCategoryMeta(c.icon || c.name);
         const percent = expSum > 0 ? ((c.amount / expSum) * 100).toFixed(1) : 0;
         return {
+          key: c.key,
           name: c.name,
           emoji: meta.emoji,
           color: meta.color,
@@ -331,7 +368,7 @@ Page({
 
       // 4. 计算最长连续记账天数
       const sortedDays = Array.from(uniqueDays).sort();
-      let maxConsecutive = 0;
+      let maxConsecutive = sortedDays.length ? 1 : 0;
       let currentConsecutive = 1;
       for (let i = 1; i < sortedDays.length; i++) {
         const prev = new Date(sortedDays[i - 1].replace(/-/g, '/'));
@@ -416,6 +453,7 @@ Page({
       this.setData({
         loading: false,
         annualLoadError: '',
+        posterCanvasHeight: annualPosterLayout({ annualCategories, largestExpenseRecord: formattedMaxExp, largestIncomeRecord: formattedMaxInc, firstRecord: formattedFirst }).height,
         annualExpense: expSum,
         annualIncome: incSum,
         annualBalanceNum: balance,
@@ -425,6 +463,7 @@ Page({
         recordedDaysCount: uniqueDays.size,
         totalRecordsCount: records.length,
         monthlyAverageExpenseFormatted: formatAmount(monthlyAvg, { showSymbol: false }),
+        monthlyAverageIncomeFormatted: formatAmount(incSum / 12, { showSymbol: false }),
         dailyAverageExpenseFormatted: formatAmount(dailyAvg, { showSymbol: false }),
         avgExpensePerRecordFormatted: formatAmount(avgPerRecord, { showSymbol: false }),
         savingsRate,
@@ -477,8 +516,16 @@ Page({
     const palette = appearance.getResolvedAppearance();
     const paletteKey = `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}`;
     const posterPrivacy = this.data.hidePosterAmount;
+    const posterIncomePrivacy = this.data.hidePosterIncome;
+    const previousIncomePrivacy = this._posterPrivacyBeforeToggle;
+    const rollback = () => {
+      const patch = { generatingPoster: false };
+      if (previousIncomePrivacy !== undefined) patch.hidePosterIncome = previousIncomePrivacy;
+      this._posterPrivacyBeforeToggle = undefined;
+      this.setData(patch);
+    };
     this.setData({ generatingPoster: true });
-    wx.showLoading({ title: isRegen ? '更新海报中...' : '正在绘制年度海报...', mask: true });
+    if (!isRegen) wx.showLoading({ title: '正在绘制年度海报...', mask: true });
 
     const query = wx.createSelectorQuery();
     query
@@ -488,7 +535,7 @@ Page({
         if (!isCurrent()) return;
         if (!res || !res[0] || !res[0].node) {
           wx.hideLoading();
-          this.setData({ generatingPoster: false });
+          rollback();
           wx.showToast({ title: '无法获取画布，请重试', icon: 'none' });
           return;
         }
@@ -498,7 +545,7 @@ Page({
         const dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || 2;
 
         const width = 750;
-        const height = 1720;
+        const height = annualPosterLayout(this.data).height;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.scale(dpr, dpr);
@@ -520,8 +567,9 @@ Page({
                 if (!isCurrent()) return;
                 wx.hideLoading();
                 const latest = appearance.getResolvedAppearance();
-                if (`${latest.primaryColor}:${latest.incomeColor}:${latest.expenseColor}` !== paletteKey || posterPrivacy !== this.data.hidePosterAmount) {
-                  this.setData({ generatingPoster: false, posterPreviewUrl: '' });
+                if (`${latest.primaryColor}:${latest.incomeColor}:${latest.expenseColor}` !== paletteKey || posterPrivacy !== this.data.hidePosterAmount || posterIncomePrivacy !== this.data.hidePosterIncome) {
+                  this.setData({ posterPreviewUrl: '' });
+                  rollback();
                   wx.showToast({ title: '主题已变化，请重新生成海报', icon: 'none' });
                   return;
                 }
@@ -531,6 +579,8 @@ Page({
                 this._posterYear = year;
                 this._posterPaletteKey = paletteKey;
                 this._posterPrivacy = posterPrivacy;
+                this._posterIncomePrivacy = posterIncomePrivacy;
+                this._posterPrivacyBeforeToggle = undefined;
                 this.setData({
                   posterPreviewUrl: fileRes.tempFilePath,
                   showPosterModal: true,
@@ -540,7 +590,7 @@ Page({
               fail: (err) => {
                 if (!isCurrent()) return;
                 wx.hideLoading();
-                this.setData({ generatingPoster: false });
+                rollback();
                 console.error('[AnnualReport] canvasToTempFilePath fail:', err);
                 wx.showToast({ title: '海报导出失败，请重试', icon: 'none' });
               },
@@ -549,7 +599,7 @@ Page({
         } catch (e) {
           if (!isCurrent()) return;
           wx.hideLoading();
-          this.setData({ generatingPoster: false });
+          rollback();
           console.error('[AnnualReport] drawPosterOnCanvas error:', e);
           wx.showToast({ title: '海报绘制异常', icon: 'none' });
         }
@@ -559,16 +609,18 @@ Page({
   /**
    * 切换海报隐私保护 (隐藏/显示敏感金额)
    */
+  retryPoster() {
+    this.generatePoster({ isRegen: true });
+  },
+
   togglePosterPrivacy() {
-    if (this.data.generatingPoster) return;
+    if (this.data.generatingPoster || !this.data.showPosterModal || !this.data.posterPreviewUrl) return;
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (_) {}
 
-    this.setData({
-      hidePosterAmount: !this.data.hidePosterAmount,
-      posterPreviewUrl: '',
-    });
+    this._posterPrivacyBeforeToggle = this.data.hidePosterIncome;
+    this.setData({ hidePosterIncome: !this.data.hidePosterIncome });
     this.generatePoster({ isRegen: true });
   },
 
@@ -576,13 +628,45 @@ Page({
    * 关闭海报预览弹窗
    */
   closePosterModal() {
-    this.setData({ showPosterModal: false });
+    if (this.data.generatingPoster) return;
+    this._posterPrivacyBeforeToggle = undefined;
+    this._posterGenerationId = (this._posterGenerationId || 0) + 1;
+    if (this.data.generatingPoster) wx.hideLoading();
+    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '' });
   },
 
   /**
    * 阻止冒泡
    */
   preventDpt() {},
+
+  isPosterCurrent() {
+    if (!this.data.posterPreviewUrl || this.data.generatingPoster || this.data.loading || this.data.annualLoadError ||
+        this._annualRequestPending || this._posterRequestId !== this._annualRequestId ||
+        this._posterDataVersion !== this._annualDataVersion || this._posterLedgerId !== this.data.ledgerId ||
+        this._posterYear !== this.data.selectedYear || this._posterPrivacy !== this.data.hidePosterAmount ||
+        this._posterIncomePrivacy !== this.data.hidePosterIncome) return false;
+    const palette = appearance.getResolvedAppearance();
+    return `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}` === this._posterPaletteKey;
+  },
+
+  sharePosterImage() {
+    if (!this.isPosterCurrent()) {
+      wx.showToast({ title: '海报已失效，请重新生成', icon: 'none' });
+      return;
+    }
+    if (typeof wx.showShareImageMenu !== 'function') {
+      wx.showModal({ title: '暂不支持直接分享', content: '请先保存海报到相册，再从聊天中选择图片发送。', showCancel: false });
+      return;
+    }
+    wx.showShareImageMenu({
+      path: this.data.posterPreviewUrl,
+      fail: (err) => {
+        console.warn('showShareImageMenu fail:', err);
+        wx.showModal({ title: '分享失败', content: '请保存海报到相册后，从聊天中选择图片发送。', showCancel: false });
+      },
+    });
+  },
 
   /**
    * 保存海报图片到本地相册
@@ -591,7 +675,8 @@ Page({
     if (!this.data.posterPreviewUrl || this.data.generatingPoster || this.data.loading || this.data.annualLoadError ||
         this._annualRequestPending || this._posterRequestId !== this._annualRequestId ||
         this._posterDataVersion !== this._annualDataVersion || this._posterLedgerId !== this.data.ledgerId ||
-        this._posterYear !== this.data.selectedYear || this._posterPrivacy !== this.data.hidePosterAmount) return;
+        this._posterYear !== this.data.selectedYear || this._posterPrivacy !== this.data.hidePosterAmount ||
+        this._posterIncomePrivacy !== this.data.hidePosterIncome) return;
     const palette = appearance.getResolvedAppearance();
     if (`${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}` !== this._posterPaletteKey) {
       this.setData({ posterPreviewUrl: '' });
@@ -616,6 +701,11 @@ Page({
       recordedDaysCount,
       totalRecordsCount,
       monthlyAverageExpenseFormatted,
+      monthlyAverageIncomeFormatted,
+      avgExpensePerRecordFormatted,
+      dailyAverageExpenseFormatted,
+      savingsRate,
+      busiestMonthNum,
       maxConsecutiveDays,
       monthlyBars,
       peakMonthNum,
@@ -628,8 +718,12 @@ Page({
       firstRecord,
       achievements,
       hidePosterAmount,
+      hidePosterIncome,
     } = this.data;
 
+    const { categoryShift, momentShift } = annualPosterLayout(this.data);
+    const momentOffset = 190 + categoryShift;
+    const achievementOffset = momentOffset + momentShift;
     // 1. 全局暖调纸质底色 #FFFEFA 与精细内框
     ctx.fillStyle = '#FFFEFA';
     ctx.fillRect(0, 0, w, h);
@@ -701,7 +795,7 @@ Page({
 
       ctx.font = 'bold 28px -apple-system, sans-serif';
       ctx.fillStyle = palette.incomeColor;
-      const incomeDisplay = hidePosterAmount ? '****' : `¥ ${annualIncomeFormatted}`;
+      const incomeDisplay = (hidePosterAmount || hidePosterIncome) ? '****' : `¥ ${annualIncomeFormatted}`;
       ctx.fillText(incomeDisplay, 76, 442);
 
       // 中间分割线
@@ -720,53 +814,56 @@ Page({
       ctx.font = 'bold 28px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
       const balanceSign = annualBalanceNum >= 0 ? '+' : '-';
-      const balanceDisplay = hidePosterAmount ? '****' : `${balanceSign}¥ ${annualBalanceFormatted}`;
+      const balanceDisplay = (hidePosterAmount || hidePosterIncome) ? '****' : `${balanceSign}¥ ${annualBalanceFormatted}`;
       ctx.fillText(balanceDisplay, 405, 442);
 
-      // 6. 事实数据胶囊条 (Facts Strip)
-      drawRoundRect(ctx, 48, 478, 654, 52, 12, '#F7F7F2', null);
+      // 01 · 年度记录
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('01 · 这一年的记录', 48, 482);
+      drawRoundRect(ctx, 48, 494, 654, 52, 12, '#F7F7F2', null);
 
       ctx.font = '19px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('记账天数', 68, 510);
+      ctx.fillText('记账天数', 68, 526);
       ctx.fillStyle = '#292D31';
       ctx.font = 'bold 19px -apple-system, sans-serif';
-      ctx.fillText(`${recordedDaysCount}天`, 146, 510);
+      ctx.fillText(`${recordedDaysCount}天`, 146, 526);
 
       ctx.fillStyle = '#C2C2BB';
-      ctx.fillText('·', 205, 510);
+      ctx.fillText('·', 205, 526);
 
       ctx.font = '19px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('累计记录', 225, 510);
+      ctx.fillText('累计记录', 225, 526);
       ctx.fillStyle = '#292D31';
       ctx.font = 'bold 19px -apple-system, sans-serif';
-      ctx.fillText(`${totalRecordsCount}笔`, 303, 510);
+      ctx.fillText(`${totalRecordsCount}笔`, 303, 526);
 
       ctx.fillStyle = '#C2C2BB';
-      ctx.fillText('·', 362, 510);
+      ctx.fillText('·', 362, 526);
 
       ctx.font = '19px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('月均', 382, 510);
+      ctx.fillText('月均', 382, 526);
       ctx.fillStyle = '#292D31';
       ctx.font = 'bold 19px -apple-system, sans-serif';
-      ctx.fillText(hidePosterAmount ? '****' : `¥${monthlyAverageExpenseFormatted}`, 424, 510);
+      ctx.fillText(hidePosterAmount ? '****' : `¥${monthlyAverageExpenseFormatted}`, 424, 526);
 
       ctx.fillStyle = '#C2C2BB';
-      ctx.fillText('·', 540, 510);
+      ctx.fillText('·', 540, 526);
 
       ctx.font = '19px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('连续', 560, 510);
+      ctx.fillText('连续', 560, 526);
       ctx.fillStyle = '#292D31';
       ctx.font = 'bold 19px -apple-system, sans-serif';
-      ctx.fillText(`${maxConsecutiveDays}天`, 602, 510);
+      ctx.fillText(`${maxConsecutiveDays}天`, 602, 526);
 
       // 7. 第一章：01 · 12 个月支出走势
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('01 · 月度支出走势', 48, 575);
+      ctx.fillText('02 · 月度支出走势', 48, 575);
 
       if (peakMonthNum > 0) {
         ctx.textAlign = 'right';
@@ -799,18 +896,43 @@ Page({
         ctx.textAlign = 'left';
       });
 
-      // 8. 第二章：02 · 支出分类排行 Top 5
+      // 02 的极值摘要与 03 年度洞察
+      ctx.font = '18px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText(`最高 ${peakMonthNum ? peakMonthNum + '月' : '—'} · ${hidePosterAmount ? '****' : '¥' + peakMonthExpenseFormatted}`, 48, 772);
+      ctx.textAlign = 'right';
+      ctx.fillText(`最低 ${lowestMonthNum ? lowestMonthNum + '月' : '—'} · ${hidePosterAmount ? '****' : '¥' + lowestMonthExpenseFormatted}`, 702, 772);
+      ctx.textAlign = 'left';
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('02 · 支出分类排行 Top 5', 48, 785);
+      ctx.fillText('03 · 年度洞察', 48, 820);
+      ctx.font = '20px -apple-system, sans-serif';
+      const insights = [
+        ['笔均支出', avgExpensePerRecordFormatted], ['日均支出', dailyAverageExpenseFormatted],
+        ['月均支出', monthlyAverageExpenseFormatted], ['月均收入', monthlyAverageIncomeFormatted],
+      ];
+      insights.forEach(([label, value], i) => {
+        const x = 48 + (i % 2) * 327, y = 855 + Math.floor(i / 2) * 42;
+        ctx.fillStyle = '#8C8D88'; ctx.fillText(label, x, y);
+        ctx.fillStyle = '#292D31';
+        const hidden = hidePosterAmount || (label === '月均收入' && hidePosterIncome);
+        ctx.fillText(hidden ? '****' : `¥${value}`, x + 100, y);
+      });
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText(`最活跃 ${hidePosterIncome || hidePosterAmount ? '****' : (busiestMonthNum ? busiestMonthNum + '月' : '—')} · 储蓄率 ${hidePosterIncome || hidePosterAmount ? '****' : savingsRate} · ${annualCategories.length} 个支出品类`, 48, 940);
+
+      // 04 · 支出分类排行
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('04 · 支出分类排行 Top 5', 48, 975);
 
       ctx.textAlign = 'right';
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText(`共 ${annualCategories.length} 个品类`, 702, 785);
+      ctx.fillText(`共 ${annualCategories.length} 个品类`, 702, 975);
       ctx.textAlign = 'left';
 
-      let catY = 825;
+      let catY = 1015;
       if (annualCategories.length === 0) {
         ctx.font = '20px -apple-system, sans-serif';
         ctx.fillStyle = '#8C8D88';
@@ -851,9 +973,9 @@ Page({
       // 9. 第三章：03 · 消费与收入瞬间 (Moments)
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('03 · 消费与收入瞬间', 48, 1120);
+      ctx.fillText('05 · 消费与收入瞬间', 48, 1120 + momentOffset);
 
-      let momentY = 1150;
+      let momentY = 1150 + momentOffset;
       const momentsList = [];
       if (largestExpenseRecord) {
         momentsList.push({
@@ -871,6 +993,7 @@ Page({
           amount: `+¥${largestIncomeRecord.amountFormatted}`,
           date: largestIncomeRecord.date,
           color: palette.incomeColor,
+          income: true,
         });
       }
       if (firstRecord) {
@@ -880,6 +1003,7 @@ Page({
           amount: `¥${firstRecord.amountFormatted}`,
           date: firstRecord.date,
           color: '#292D31',
+          income: firstRecord.type === 'income',
         });
       }
 
@@ -896,12 +1020,12 @@ Page({
 
         ctx.font = 'bold 20px -apple-system, sans-serif';
         ctx.fillStyle = '#292D31';
-        ctx.fillText(m.title, 68, momentY + 50);
+        ctx.fillText(m.title, 68, momentY + 50, 380);
 
         ctx.textAlign = 'right';
         ctx.font = 'bold 20px -apple-system, sans-serif';
         ctx.fillStyle = m.color;
-        ctx.fillText(hidePosterAmount ? '****' : m.amount, 682, momentY + 50);
+        ctx.fillText(hidePosterAmount || (hidePosterIncome && m.income) ? '****' : m.amount, 682, momentY + 50);
         ctx.textAlign = 'left';
 
         momentY += 76;
@@ -910,9 +1034,9 @@ Page({
       // 10. 第四章：04 · 记账成就 (Achievements)
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('04 · 年度成就', 48, 1405);
+      ctx.fillText('06 · 年度成就', 48, 1405 + achievementOffset);
 
-      drawRoundRect(ctx, 48, 1435, 654, 96, 14, '#F7F7F2', null);
+      drawRoundRect(ctx, 48, 1435 + achievementOffset, 654, 96, 14, '#F7F7F2', null);
 
       achievements.forEach((ach, aIdx) => {
         const colW = 654 / 3;
@@ -921,42 +1045,50 @@ Page({
         if (aIdx > 0) {
           ctx.strokeStyle = '#E8E7DD';
           ctx.beginPath();
-          ctx.moveTo(colX, 1450);
-          ctx.lineTo(colX, 1515);
+          ctx.moveTo(colX, 1450 + achievementOffset);
+          ctx.lineTo(colX, 1515 + achievementOffset);
           ctx.stroke();
         }
 
         ctx.textAlign = 'center';
         ctx.font = 'bold 20px -apple-system, sans-serif';
         ctx.fillStyle = '#292D31';
-        ctx.fillText(`${ach.icon} ${ach.title}`, colX + colW / 2, 1472);
+        ctx.fillText(`${ach.icon} ${ach.title}`, colX + colW / 2, 1472 + achievementOffset);
 
         ctx.font = '16px -apple-system, sans-serif';
-        ctx.fillStyle = ach.unlocked ? '#23896D' : '#8C8D88';
-        ctx.fillText(ach.unlocked ? '✓ 已解锁' : '未解锁', colX + colW / 2, 1505);
+        const sensitiveAchievement = ach.id === 'saver' && (hidePosterIncome || hidePosterAmount);
+        ctx.fillStyle = ach.unlocked && !sensitiveAchievement ? '#23896D' : '#8C8D88';
+        ctx.fillText(sensitiveAchievement ? '****' : (ach.unlocked ? '✓ 已解锁' : '未解锁'), colX + colW / 2, 1505 + achievementOffset);
         ctx.textAlign = 'left';
       });
 
-      // 11. 海报底栏与品牌标语 (BeePosterFooter)
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillStyle = '#292D31';
+      ctx.fillText('07 · 记录生活，记录美好', 48, 1570 + achievementOffset);
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillStyle = '#8C8D88';
+      ctx.fillText('这一年，每一笔收支都见证着认真生活的你。', 48, 1605 + achievementOffset);
+
+      // 海报底栏
       ctx.strokeStyle = '#E8E7DD';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(48, 1565);
-      ctx.lineTo(702, 1565);
+      ctx.moveTo(48, 1640 + achievementOffset);
+      ctx.lineTo(702, 1640 + achievementOffset);
       ctx.stroke();
 
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('悦记 · 每一笔都清晰', 48, 1612);
+      ctx.fillText('悦记 · 每一笔都清晰', 48, 1687 + achievementOffset);
 
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('简单温暖的个人与共享记账', 48, 1642);
+      ctx.fillText('简单温暖的个人与共享记账', 48, 1717 + achievementOffset);
 
       // 右下角小徽章
-      drawRoundRect(ctx, 646, 1595, 56, 56, 14, '#F7F7F2', '#E8E7DD');
+      drawRoundRect(ctx, 646, 1670 + achievementOffset, 56, 56, 14, '#F7F7F2', '#E8E7DD');
       if (logoImg) {
-        ctx.drawImage(logoImg, 658, 1607, 32, 32);
+        ctx.drawImage(logoImg, 658, 1682 + achievementOffset, 32, 32);
       }
 
       if (callback) callback();

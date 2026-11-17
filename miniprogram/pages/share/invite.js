@@ -13,7 +13,7 @@ Page({
   data: {
     loading: true, activeTab: "invite", ledgerId: "", ledgerName: "",
     isOwner: false, isShared: false, ledgerUnavailable: false,
-    generatedToken: "", formattedCode: "", expiresAtText: "", generatedMode: "",
+    generatedToken: "", formattedCode: "", expiresAtText: "", generatedMode: "", selectedMode: "member",
     isGenerating: false, inputCode: "", isPreviewing: false, previewData: null,
     isJoining: false, safeBottom: 0, appearance: {}, appearanceVisible: false, darkMode: false,
   },
@@ -74,16 +74,21 @@ Page({
     if (tab === this.data.activeTab || this.data.isGenerating || this.data.isPreviewing || this.data.isJoining) return;
     if (tab === "invite" || tab === "join") this.setData({ activeTab: tab });
   },
+  onSelectMode(e) {
+    const mode = e.currentTarget.dataset.mode;
+    if (!this.data.isShared || !this.data.isOwner || this.data.isGenerating || this.data.generatedToken) return;
+    if (mode === "member" || mode === "visitor") this.setData({ selectedMode: mode });
+  },
   async onGenerateInvite() {
-    const { ledgerId, isOwner, isShared, isGenerating } = this.data;
-    if (isGenerating) return;
+    const { ledgerId, isOwner, isShared, isGenerating, generatedToken, selectedMode } = this.data;
+    if (isGenerating || generatedToken) return;
     if (!ledgerId || !isOwner) {
       wx.showToast({ title: ledgerId ? "仅账本所有者可发起邀请" : "账本不可用", icon: "none" });
       return;
     }
     this.setData({ isGenerating: true });
     try {
-      const res = await callCloud("invite/create", { ledgerId, mode: isShared ? "member" : "visitor" }, { showError: false });
+      const res = await callCloud("invite/create", { ledgerId, mode: isShared ? selectedMode : "visitor" }, { showError: false });
       if (!validCode(res.token)) throw new Error("邀请码生成结果无效");
       const d = new Date(Number(res.expiresAt));
       const expiry = Number.isNaN(d.getTime()) ? "有效期限以服务端为准" : `有效期至 ${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
