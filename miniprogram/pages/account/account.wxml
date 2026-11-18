@@ -113,7 +113,7 @@
     <!-- 分组账户 -->
     <block wx:for="{{filteredAccountGroups}}" wx:for-item="group" wx:key="key">
       <view class="account-section bee-card">
-        
+
         <view class="section-header" bindtap="onToggleGroup" data-key="{{group.key}}">
           <view class="section-title-wrap">
             <image class="section-header-svg" src="{{group.icon}}" mode="aspectFit"></image>
@@ -130,7 +130,7 @@
         <view class="account-list" wx:if="{{!group.collapsed}}">
           <block wx:for="{{group.accounts}}" wx:key="id">
             <view class="account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
-              
+
               <!-- 账户品牌 SVG 图标 -->
               <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
                 <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
@@ -147,6 +147,19 @@
               <view class="account-balance-wrap">
                 <text class="balance-symbol {{item.isLiability ? 'text-expense' : ''}}">{{item.isLiability ? '-¥' : '¥'}}</text>
                 <text class="balance-num amount-font tabular-nums {{item.isLiability ? 'text-expense' : ''}}">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
+              </view>
+
+              <!-- 转账快捷操作 (走流水日常账户支持快捷转账对标 BeeCount) -->
+              <view
+                wx:if="{{item.category !== 'valuation'}}"
+                class="item-transfer-btn"
+                hover-class="touch-active"
+                catchtap="onAccountTransfer"
+                data-account="{{item}}"
+                role="button"
+                aria-label="转账"
+              >
+                <image class="transfer-svg-icon" src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
               </view>
 
               <!-- 编辑按钮 (齿轮) -->
@@ -200,6 +213,29 @@
       </view>
 
       <scroll-view class="modal-body" scroll-y catchtouchmove="stopModalScroll">
+        <!-- 账户大类分段选择 (日常账户 vs 估值账户) -->
+        <view class="form-item">
+          <text class="form-label">账户大类</text>
+          <view class="type-category-segments">
+            <view
+              class="type-category-pill {{modalCategory === 'daily' ? 'active' : ''}}"
+              hover-class="touch-active"
+              bindtap="onModalCategoryChange"
+              data-category="daily"
+            >
+              <text class="segment-text">日常账户 (走流水)</text>
+            </view>
+            <view
+              class="type-category-pill {{modalCategory === 'valuation' ? 'active' : ''}}"
+              hover-class="touch-active"
+              bindtap="onModalCategoryChange"
+              data-category="valuation"
+            >
+              <text class="segment-text">估值账户 (不走流水)</text>
+            </view>
+          </view>
+        </view>
+
         <!-- 账户类型选择 (切换为自定义 bee-action-sheet) -->
         <view class="form-item">
           <text class="form-label">账户分类</text>
@@ -207,6 +243,9 @@
             <view class="picker-left">
               <image class="picker-svg" src="{{accountTypeOptions[selectedTypeIndex].icon}}" mode="aspectFit"></image>
               <text class="picker-name">{{accountTypeOptions[selectedTypeIndex].label}}</text>
+              <text class="type-category-badge {{accountTypeOptions[selectedTypeIndex].category === 'valuation' ? 'valuation-badge' : 'daily-badge'}}">
+                {{accountTypeOptions[selectedTypeIndex].category === 'valuation' ? '估值账户' : '日常账户'}}
+              </text>
               <text wx:if="{{accountTypeOptions[selectedTypeIndex].isLiability}}" class="liability-badge">负债类</text>
             </view>
             <text class="picker-arrow">切换分类 ›</text>
@@ -228,7 +267,7 @@
 
         <!-- 当前余额 -->
         <view class="form-item">
-          <text class="form-label">{{accountTypeOptions[selectedTypeIndex].isLiability ? '当前待还金额 (¥)' : '当前可用余额 (¥)'}}</text>
+          <text class="form-label">{{accountTypeOptions[selectedTypeIndex].isLiability ? '当前待还金额 (¥)' : (accountTypeOptions[selectedTypeIndex].category === 'valuation' ? '当前估值市值 (¥)' : '当前可用余额 (¥)')}}</text>
           <input
             class="form-input amount-font tabular-nums"
             type="digit"
@@ -262,18 +301,20 @@
 
   <!-- 账户分类选择弹层 (bee-action-sheet) -->
   <bee-action-sheet
+    class="account-type-sheet"
     visible="{{showTypeSheet}}"
     title="选择账户分类"
-    subtitle="选择与该账户性质匹配的分类"
+    subtitle="日常账户走流水，估值账户不计流水只记当前价值"
     items="{{accountTypeSheetItems}}"
     selectedId="{{accountTypeOptions[selectedTypeIndex].key}}"
-    appearanceStyle="{{appearance.style}}"
+    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
     bind:select="onTypeSheetSelect"
     bind:cancel="onCloseTypeSheet"
   ></bee-action-sheet>
 
   <!-- 隐藏账户确认弹层 (bee-confirm) -->
   <bee-confirm
+    class="account-hide-confirm"
     visible="{{showHideConfirm}}"
     title="隐藏账户"
     content="隐藏账户「{{editingAccount.name}}」？隐藏后该账户不会展示在常规资产列表中，但账户余额和历史记账仍计入资产统计。"
@@ -281,7 +322,7 @@
     cancelText="取消"
     variant="danger"
     busy="{{hideBusy}}"
-    appearanceStyle="{{appearance.style}}"
+    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
     bind:confirm="onConfirmHideAccount"
     bind:cancel="onCancelHideConfirm"
   ></bee-confirm>

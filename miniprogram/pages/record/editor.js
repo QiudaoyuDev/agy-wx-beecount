@@ -466,6 +466,52 @@ Page({
     this.syncTabBarForStep();
   },
 
+  /**
+   * 记账界面返回/取消交互
+   */
+  handleBack() {
+    if (this.data.isSaving || this.data.saving) return;
+
+    const doLeave = () => {
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      if (pages.length > 1) {
+        wx.navigateBack();
+      } else {
+        const app = getApp();
+        const prevTab = (app && app.globalData && app.globalData.previousTabPath) || '/pages/index/index';
+        wx.switchTab({
+          url: prevTab,
+          fail: (err) => console.error('[Editor] switchTab back failed for url:', prevTab, err),
+        });
+      }
+    };
+
+    if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
+      if (typeof this.showAbandonConfirm === 'function') {
+        this.showAbandonConfirm(doLeave);
+      } else if (typeof wx !== 'undefined' && wx.showModal) {
+        wx.showModal({
+          title: '放弃本次记账？',
+          content: '当前输入尚未保存，返回后将丢失。',
+          confirmText: '放弃',
+          cancelText: '继续填写',
+          success: (res) => {
+            if (res && res.confirm) {
+              if (typeof this.resetForm === 'function') this.resetForm();
+              doLeave();
+            }
+          },
+        });
+      }
+      return;
+    }
+
+    if (typeof this.resetForm === 'function') {
+      this.resetForm();
+    }
+    doLeave();
+  },
+
   backToCategories() {
     if (this.data.recordType === 'transfer') return;
     if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {

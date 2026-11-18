@@ -147,6 +147,42 @@
   letter-spacing: -1rpx;
 }
 
+.hero-actions-bar {
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+}
+
+.hero-action-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  padding: 18rpx;
+  box-sizing: border-box;
+  transition: opacity var(--transition-fast);
+}
+
+.hero-action-record {
+  background: var(--honey-gold-light);
+}
+
+.hero-action-transfer {
+  background: #F3F4F6;
+}
+
+.hero-action-transfer .action-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 8rpx;
+  opacity: 0.8;
+}
+
+.hero-action-transfer .quick-text {
+  color: var(--text-primary);
+}
+
 .quick-record-bar {
   display: flex;
   align-items: center;

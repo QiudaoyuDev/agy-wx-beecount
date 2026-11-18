@@ -23,11 +23,42 @@
   z-index: 10;
 }
 
-/* 顶部类型分段器 (支出 / 收入 / 转账) */
+/* 顶部类型分段器 (支出 / 收入 / 转账) 与 返回按钮 */
 .segment-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
+  align-items: center;
   margin-bottom: 20rpx;
+  min-height: 72rpx;
+}
+
+.nav-back-btn {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 68rpx;
+  height: 68rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+}
+
+.nav-back-btn-hover {
+  background: rgba(0, 0, 0, 0.16);
+  transform: translateY(-50%) scale(0.92);
+}
+
+.nav-back-icon {
+  width: 38rpx;
+  height: 38rpx;
+  display: block;
 }
 
 .segment-pill {
@@ -705,6 +736,11 @@
   font-weight: 600;
 }
 
+.form-back-group {
+  display: inline-flex;
+  align-items: center;
+}
+
 .form-back {
   min-height: 58rpx;
   display: inline-flex;
@@ -718,10 +754,38 @@
   height: 30rpx;
 }
 
+.form-nav-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
 .form-type-label {
   font-size: 24rpx;
   font-weight: 500;
   opacity: 0.78;
+}
+
+.form-cancel-btn {
+  width: 48rpx;
+  height: 48rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.06);
+  transition: all 0.2s ease;
+}
+
+.form-cancel-btn-hover {
+  background: rgba(0, 0, 0, 0.14);
+  transform: scale(0.92);
+}
+
+.form-cancel-icon {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
 .category-heading {

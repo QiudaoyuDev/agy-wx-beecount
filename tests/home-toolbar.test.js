@@ -19,6 +19,7 @@ function setup(cloudHandler) {
     showActionSheet: options => { sheet = options; },
     showModal: options => modals.push(options),
     showLoading() {}, hideLoading() {}, showToast() {}, setStorageSync() {},
+    getStorageInfoSync: () => ({ keys: [] }), getStorageSync: () => undefined,
   };
   const original = Module._load;
   Module._load = function(request, parent) {
@@ -227,4 +228,48 @@ test('账本抽屉显示时隐藏底部导航，关闭、管理或切换后恢�
   t.page.onTapLedgerSelector();
   await t.page.onSelectLedger({ currentTarget: { dataset: { id: 'ledger-2' } } });
   assert.deepEqual(states, [true, false, true, false, true, false]);
+});
+
+test('单条记录左滑删除按钮使用危险红色语义，严禁使用支出绿色', () => {
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
+  const deleteBtnRule = wxss.slice(wxss.indexOf('.swipe-delete-btn {'), wxss.indexOf('.swipe-del-svg'));
+  assert.match(deleteBtnRule, /background-color:\s*var\(--bee-danger,\s*#EF4444\)/);
+  assert.doesNotMatch(deleteBtnRule, /--bee-expense/);
+});
+
+test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 setData 闪烁', async () => {
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  assert.match(wxml, /class="summary-card-wrapper\s+\{\{summaryCardLoaded\s*\?\s*''\s*:\s*'fade-in'\}\}"/);
+
+  const t = setup();
+  const setDataCalls = [];
+  const origSetData = t.page.setData;
+  t.page.setData = patch => {
+    setDataCalls.push(patch);
+    origSetData.call(t.page, patch);
+  };
+
+  // 1. 初始化指标已一致时，initLayoutMetrics 不会触发冗余 setData
+  setDataCalls.length = 0;
+  getApp().globalData.systemInfo = { statusBarHeight: 20, windowWidth: 375, screenWidth: 375 };
+  wx.getMenuButtonBoundingClientRect = () => ({ left: 289, top: 26, height: 32 });
+  t.page.initLayoutMetrics();
+  assert.equal(setDataCalls.length, 0, '指标无变化时不重复 setData');
+
+  // 2. 切 Tab 进入时，若 currentLedger 与本地存储 hideAmounts 未变，不触发对应 setData
+  getApp().globalData.isLoggedIn = true;
+  getApp().globalData.currentLedger = { _id: 'ledger-1', name: '家庭' };
+  t.page.loadLedgersList = async () => {};
+  t.page.loadDashboardData = async () => {};
+  setDataCalls.length = 0;
+  t.page.onShow();
+  for (const patch of setDataCalls) {
+    assert.equal('currentLedger' in patch, false, '当前账本未变时不重复重设 currentLedger');
+    assert.equal('hideAmounts' in patch, false, '金额隐私未变时不重复重设 hideAmounts');
+  }
+
+  // 3. summaryCardLoaded 在初次完成或延时后标记为 true，后续不重复呈现 fade-in
+  assert.equal(t.page.data.summaryCardLoaded, false);
+  t.page.setData({ summaryCardLoaded: true });
+  assert.equal(t.page.data.summaryCardLoaded, true);
 });

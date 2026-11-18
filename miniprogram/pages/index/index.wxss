@@ -668,7 +668,7 @@
 .swipe-delete-btn {
   width: 100%;
   height: 100%;
-  background-color: var(--bee-expense, #EF4444);
+  background-color: var(--bee-danger, #EF4444);
   display: flex;
   flex-direction: column;
   align-items: center;

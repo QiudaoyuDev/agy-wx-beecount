@@ -36,9 +36,9 @@
 
   <!-- 页面主体滚动内容 -->
   <scroll-view class="main-content" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}" bindtap="onPageTap">
-    
+
     <!-- 2. BeeSummaryCard -->
-    <view class="summary-card-wrapper fade-in">
+    <view class="summary-card-wrapper {{summaryCardLoaded ? '' : 'fade-in'}}">
       <view class="bee-summary-card">
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
@@ -124,7 +124,7 @@
         <text>更新失败 · 显示最近数据（{{dashboardCacheUpdatedAt}}）</text>
         <text class="dashboard-sync-retry" bindtap="retryDashboardLoad">重试</text>
       </view>
-      
+
       <!-- 加载中状态 -->
       <view class="loading-state" wx:if="{{loading && !refreshing}}">
         <dashboard-skeleton animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />

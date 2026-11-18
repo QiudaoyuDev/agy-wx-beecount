@@ -6,16 +6,47 @@ const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 
-// 预设账户类型定义 (包含四大分类映射及 SVG 图标)
+// 预设账户类型定义 (对标 BeeCount：日常账户走流水，估值账户只记市值/欠款不走流水)
 const ACCOUNT_TYPES = [
-  { key: "cash", label: "现金", group: "cash", icon: "/icons/account/cash.svg", color: "#52C41A", isLiability: false },
-  { key: "wechat", label: "微信支付", group: "cash", icon: "/icons/account/wechat.svg", color: "#07C160", isLiability: false },
-  { key: "alipay", label: "支付宝", group: "cash", icon: "/icons/account/alipay.svg", color: "#1677FF", isLiability: false },
-  { key: "debit", label: "储蓄卡", group: "bank", icon: "/icons/account/bank_card.svg", color: "#722ED1", isLiability: false },
-  { key: "credit", label: "信用卡", group: "liability", icon: "/icons/account/credit_card.svg", color: "#EF4444", isLiability: true },
-  { key: "investment", label: "投资理财", group: "investment", icon: "/icons/account/investment.svg", color: "#3B82F6", isLiability: false },
-  { key: "loan", label: "贷款负债", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true },
+  // 日常账户 (daily - 走流水)
+  { key: "cash", label: "现金", category: "daily", group: "cash", icon: "/icons/account/cash.svg", color: "#52C41A", isLiability: false, desc: "走流水 · 现金零钱" },
+  { key: "wechat", label: "微信支付", category: "daily", group: "cash", icon: "/icons/account/wechat.svg", color: "#07C160", isLiability: false, desc: "走流水 · 微信零钱/零钱通" },
+  { key: "alipay", label: "支付宝", category: "daily", group: "cash", icon: "/icons/account/alipay.svg", color: "#1677FF", isLiability: false, desc: "走流水 · 支付宝余额/余额宝" },
+  { key: "debit", label: "储蓄卡", category: "daily", group: "bank", icon: "/icons/account/bank_card.svg", color: "#722ED1", isLiability: false, desc: "走流水 · 银行借记卡/储蓄账户" },
+  { key: "credit", label: "信用卡", category: "daily", group: "liability", icon: "/icons/account/credit_card.svg", color: "#EF4444", isLiability: true, desc: "走流水 · 信用卡透支/还款" },
+  { key: "other", label: "其他账户", category: "daily", group: "cash", icon: "/icons/account/other_account.svg", color: "#8C8C8C", isLiability: false, desc: "走流水 · 购物卡/预付卡等" },
+
+  // 估值账户 (valuation - 不走流水)
+  { key: "real_estate", label: "房产", category: "valuation", group: "investment", icon: "/icons/account/real_estate.svg", color: "#795548", isLiability: false, desc: "不走流水 · 房产不动产估值" },
+  { key: "vehicle", label: "车辆", category: "valuation", group: "investment", icon: "/icons/account/vehicle.svg", color: "#009688", isLiability: false, desc: "不走流水 · 机动车当前估值" },
+  { key: "investment", label: "理财/基金股票", category: "valuation", group: "investment", icon: "/icons/account/investment.svg", color: "#3B82F6", isLiability: false, desc: "不走流水 · 证券理财及股票基金" },
+  { key: "insurance", label: "保险", category: "valuation", group: "investment", icon: "/icons/account/insurance.svg", color: "#10B981", isLiability: false, desc: "不走流水 · 储蓄/年金险现金价值" },
+  { key: "social_fund", label: "社保公积金", category: "valuation", group: "investment", icon: "/icons/account/social_fund.svg", color: "#6366F1", isLiability: false, desc: "不走流水 · 住房公积金与社保养老金" },
+  { key: "loan", label: "借入借出欠款", category: "valuation", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true, desc: "不走流水 · 个人借贷及各类借款欠款" },
 ];
+
+function buildAccountTypeSheetItems(activeCategory = "all") {
+  return ACCOUNT_TYPES
+    .filter((t) => activeCategory === "all" || t.category === activeCategory)
+    .map((t) => ({
+      id: t.key,
+      label: t.label,
+      icon: t.icon,
+      badge: t.isLiability
+        ? (t.category === "valuation" ? "估值 · 负债" : "日常 · 负债")
+        : (t.category === "valuation" ? "估值账户" : "日常账户"),
+      description: t.desc || "",
+    }));
+}
+
+// 内存级净资产走势缓存，避免跨 Tab / 切回资产页时折线/柱状图重新加载闪烁
+let _trendMemoryCache = {
+  ledgerId: "",
+  assetRevision: 0,
+  month: "",
+  points: [],
+  selectedTrendIndex: 0,
+};
 
 Page({
   data: {
@@ -46,17 +77,13 @@ Page({
     privacyHidden: false,
     collapsedGroups: {},
 
-    // 模态弹窗
+    // 模态弹窗与分类选择
     showModal: false,
     isEditing: false,
     editingAccount: null,
+    modalCategory: "daily", // 'daily' | 'valuation'
     accountTypeOptions: ACCOUNT_TYPES,
-    accountTypeSheetItems: ACCOUNT_TYPES.map((t) => ({
-      id: t.key,
-      label: t.label,
-      icon: t.icon,
-      badge: t.isLiability ? '负债类' : '',
-    })),
+    accountTypeSheetItems: buildAccountTypeSheetItems("all"),
     selectedTypeIndex: 0,
     showTypeSheet: false,
     showHideConfirm: false,
@@ -158,9 +185,33 @@ Page({
   },
 
   async loadNetWorthTrend() {
+    const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const { ledgerId, assetRevision } = this.data;
+
+    // 内存缓存命中：避免切回页面时反复重绘走势图闪烁
+    const cacheHit =
+      _trendMemoryCache.points &&
+      _trendMemoryCache.points.length > 0 &&
+      _trendMemoryCache.ledgerId === ledgerId &&
+      _trendMemoryCache.assetRevision === assetRevision &&
+      _trendMemoryCache.month === currentMonth;
+
+    if (cacheHit && (!this.data.trendPoints || !this.data.trendPoints.length)) {
+      this.setData({
+        trendPoints: _trendMemoryCache.points,
+        selectedTrendIndex: _trendMemoryCache.selectedTrendIndex,
+      });
+    }
+
     try {
       const result = await callCloud("asset/net-worth/trend", {}, { showError: false });
-      const source = (result.points || []).slice(-6);
+      const source = (result && result.points ? result.points : []).slice(-6);
+      if (!source.length) {
+        if (!cacheHit) {
+          this.setData({ trendPoints: [] });
+        }
+        return;
+      }
       const values = source.map((point) => point.netCents);
       const min = Math.min(0, ...values);
       const max = Math.max(0, ...values);
@@ -171,7 +222,15 @@ Page({
         height: max === min ? 50 : Math.round(12 + ((point.netCents - min) / (max - min)) * 78),
         isActive: index === source.length - 1,
       }));
-      this.setData({ trendPoints: points, selectedTrendIndex: points.length - 1 });
+      const selectedIndex = points.length - 1;
+      _trendMemoryCache = {
+        ledgerId,
+        assetRevision,
+        month: currentMonth,
+        points,
+        selectedTrendIndex: selectedIndex,
+      };
+      this.setData({ trendPoints: points, selectedTrendIndex: selectedIndex });
     } catch (error) {
       console.warn("[AccountPage] net worth trend unavailable:", error);
     }
@@ -192,7 +251,7 @@ Page({
 
     const formattedAccounts = accounts.map((acc) => {
       const shownBalance = Number(acc.balance) || 0;
-      const typeMeta = ACCOUNT_TYPES.find((t) => t.key === acc.typeKey) || {};
+      const typeMeta = ACCOUNT_TYPES.find((t) => t.key === acc.typeKey || t.key === acc.type) || {};
       const signedBalance = Number.isFinite(Number(acc.balanceSigned))
         ? Number(acc.balanceSigned)
         : (acc.isLiability || typeMeta.isLiability ? -Math.abs(shownBalance) : shownBalance);
@@ -200,6 +259,8 @@ Page({
       const isLiability = (acc.isLiability !== undefined ? acc.isLiability : (typeMeta.isLiability || false)) && !isCreditOverpayment;
       const group = isCreditOverpayment ? "bank" : (acc.group || typeMeta.group || (isLiability ? "liability" : "bank"));
       const icon = acc.icon || typeMeta.icon || (isLiability ? "/icons/account/credit_card.svg" : "/icons/account/bank_card.svg");
+      const category = acc.category || typeMeta.category || (typeMeta.group === "investment" ? "valuation" : (isLiability && (acc.typeKey === "loan" || acc.type === "loan") ? "valuation" : "daily"));
+      const typeName = acc.typeName || typeMeta.label || "其他账户";
 
       if (isLiability) {
         sumLiabilities += Math.abs(signedBalance);
@@ -211,8 +272,10 @@ Page({
         ...acc,
         isLiability,
         isCreditOverpayment,
+        category,
         group,
         icon,
+        typeName,
         color: acc.color || typeMeta.color || "#FACB16",
         balanceFormatted: formatAmount(Math.abs(signedBalance), { showSymbol: false }),
       };
@@ -268,9 +331,21 @@ Page({
       });
     }
 
-    // 当前账户数据没有历史净值快照，不能推算或伪造历史走势。
-    const trendPoints = [];
-    const selectedTrendIndex = 0;
+    // 优先复用有效缓存的走势点，无快照数据时不伪造
+    const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const canUseCachedTrend =
+      _trendMemoryCache.points &&
+      _trendMemoryCache.points.length > 0 &&
+      _trendMemoryCache.ledgerId === this.data.ledgerId &&
+      _trendMemoryCache.assetRevision === this.data.assetRevision &&
+      _trendMemoryCache.month === currentMonth;
+
+    const trendPoints = canUseCachedTrend
+      ? _trendMemoryCache.points
+      : (this.data.trendPoints && this.data.trendPoints.length > 0 ? this.data.trendPoints : []);
+    const selectedTrendIndex = canUseCachedTrend
+      ? _trendMemoryCache.selectedTrendIndex
+      : (trendPoints.length ? trendPoints.length - 1 : 0);
 
     this.setData({
       loading: false,
@@ -363,7 +438,9 @@ Page({
       showModal: true,
       isEditing: false,
       editingAccount: null,
+      modalCategory: "daily",
       selectedTypeIndex: 0,
+      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
       inputName: "",
       inputBalance: "",
     });
@@ -379,6 +456,24 @@ Page({
     });
   },
 
+  // 快捷转账操作 (对标 BeeCount，常规账户预填转出，信用卡预填还款转入)
+  onAccountTransfer(e) {
+    const acc = e.currentTarget.dataset.account;
+    if (!acc) return;
+    const isCredit = acc.isLiability || acc.typeKey === "credit" || acc.type === "credit_card";
+    const ledgerId = this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || "";
+    app.globalData.pendingRecordContext = {
+      type: "transfer",
+      ledgerId,
+      sourceAccountId: isCredit ? "" : acc.id,
+      targetAccountId: isCredit ? acc.id : "",
+      toAccountId: isCredit ? acc.id : "",
+      fromAccountId: isCredit ? "" : acc.id,
+      defaultAccountId: acc.id,
+    };
+    wx.switchTab({ url: "/pages/record/editor" });
+  },
+
   // 点击齿轮配置按钮打开编辑弹窗
   onEditAccountModal(e) {
     const acc = e.currentTarget.dataset.account;
@@ -386,20 +481,45 @@ Page({
 
     this.setModalTabBarHidden(true);
 
-    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey);
+    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey || t.key === acc.type);
+    const selectedIndex = typeIdx >= 0 ? typeIdx : 0;
+    const typeObj = ACCOUNT_TYPES[selectedIndex];
 
     this.setData({
       showModal: true,
       isEditing: true,
       editingAccount: acc,
-      selectedTypeIndex: typeIdx >= 0 ? typeIdx : 0,
+      modalCategory: typeObj.category || "daily",
+      selectedTypeIndex: selectedIndex,
+      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
       inputName: acc.name,
       inputBalance: String(acc.balance),
     });
   },
 
+  // 切换新建/编辑账户弹窗内大类 (日常账户 / 估值账户)
+  onModalCategoryChange(e) {
+    const category = e.currentTarget.dataset.category;
+    if (!category || category === this.data.modalCategory) return;
+
+    const currentType = ACCOUNT_TYPES[this.data.selectedTypeIndex];
+    let nextIndex = this.data.selectedTypeIndex;
+    if (!currentType || currentType.category !== category) {
+      nextIndex = ACCOUNT_TYPES.findIndex((t) => t.category === category);
+      if (nextIndex < 0) nextIndex = 0;
+    }
+
+    this.setData({
+      modalCategory: category,
+      selectedTypeIndex: nextIndex,
+    });
+  },
+
   openTypeSheet() {
-    this.setData({ showTypeSheet: true });
+    this.setData({
+      showTypeSheet: true,
+      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
+    });
   },
 
   onCloseTypeSheet() {
@@ -410,8 +530,10 @@ Page({
     const key = e.detail.id;
     const idx = ACCOUNT_TYPES.findIndex((t) => t.key === key);
     if (idx >= 0) {
+      const typeObj = ACCOUNT_TYPES[idx];
       this.setData({
         selectedTypeIndex: idx,
+        modalCategory: typeObj.category || "daily",
         showTypeSheet: false,
       });
     } else {
@@ -474,6 +596,7 @@ Page({
               name: trimmedName,
               typeKey: typeObj.key,
               typeName: typeObj.label,
+              category: typeObj.category,
               group: typeObj.group,
               icon: typeObj.icon,
               color: typeObj.color,
@@ -497,6 +620,7 @@ Page({
           name: trimmedName,
           typeKey: typeObj.key,
           typeName: typeObj.label,
+          category: typeObj.category,
           group: typeObj.group,
           icon: typeObj.icon,
           color: typeObj.color,

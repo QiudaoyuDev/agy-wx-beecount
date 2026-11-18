@@ -35,6 +35,7 @@ Page({
     dashboardError: false,
     hasDashboardSnapshot: false,
     dashboardCacheUpdatedAt: '',
+    summaryCardLoaded: false,
 
     // 月度统计
     monthExpense: "0.00",
@@ -90,6 +91,13 @@ Page({
       this.loadLedgersList();
       this.loadDashboardData();
     });
+
+    // 首次进入 300ms 后（初次 fade-in 动效结束）标记 summaryCardLoaded，避免后续切换 Tab 时重复播放闪烁动画
+    setTimeout(() => {
+      if (!this.data.summaryCardLoaded) {
+        this.setData({ summaryCardLoaded: true });
+      }
+    }, 300);
 
     // 启动静默登录失败时没有 ready 回调，需要把 loading 收敛为首次授权入口。
     if (app._loginPromise) {
@@ -173,14 +181,21 @@ Page({
 
   onShow() {
     this.applyTheme();
-    this.setData({ hideAmounts: !!readMigratedStorage("hideAmounts") });
+    const nextHideAmounts = !!readMigratedStorage("hideAmounts");
+    if (this.data.hideAmounts !== nextHideAmounts) {
+      this.setData({ hideAmounts: nextHideAmounts });
+    }
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0, modalHidden: this.data.showLedgerSheet });
     }
     // 每次前台展示，同步刷新最新流水与账本状态
     if (app.globalData.isLoggedIn) {
       if (app.globalData.currentLedger) {
-        this.setData({ currentLedger: app.globalData.currentLedger });
+        const cur = this.data.currentLedger;
+        const next = app.globalData.currentLedger;
+        if (!cur || cur._id !== next._id || cur.name !== next.name || cur.currency !== next.currency) {
+          this.setData({ currentLedger: next });
+        }
       }
       // 账本管理页可能刚创建或加入了账本；返回明细页时同步切换菜单数据。
       this.loadLedgersList();
@@ -276,11 +291,17 @@ Page({
     const navBarContentHeight = (capsule.top - statusBarHeight) * 2 + capsule.height;
     const capsuleRightOffset = screenWidth - capsule.left + 10;
 
-    this.setData({
-      statusBarHeight,
-      navBarContentHeight: Math.max(navBarContentHeight, 44),
-      capsuleRightOffset: Math.max(capsuleRightOffset, 96),
-    });
+    const finalNavBarHeight = Math.max(navBarContentHeight, 44);
+    const finalCapsuleOffset = Math.max(capsuleRightOffset, 96);
+
+    const patch = {};
+    if (this.data.statusBarHeight !== statusBarHeight) patch.statusBarHeight = statusBarHeight;
+    if (this.data.navBarContentHeight !== finalNavBarHeight) patch.navBarContentHeight = finalNavBarHeight;
+    if (this.data.capsuleRightOffset !== finalCapsuleOffset) patch.capsuleRightOffset = finalCapsuleOffset;
+
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
+    }
   },
 
   /**
@@ -322,15 +343,29 @@ Page({
   async loadLedgersList() {
     const requestId = (this._ledgerListRequestId || 0) + 1;
     this._ledgerListRequestId = requestId;
-    this.setData({ ledgerListLoading: true, ledgerListError: false });
+    // 仅在抽屉已展开或本地尚无账本列表时设置 loading，避免切 Tab 时无谓触发界面重绘
+    if (this.data.showLedgerSheet || !this.data.ledgers || !this.data.ledgers.length) {
+      if (!this.data.ledgerListLoading || this.data.ledgerListError) {
+        this.setData({ ledgerListLoading: true, ledgerListError: false });
+      }
+    }
     try {
       const res = await callCloud("ledger/list", {}, { showError: false });
       if (!res || !Array.isArray(res.ledgers)) throw new Error("Invalid ledger list");
       if (requestId !== this._ledgerListRequestId) return;
-      this.setData({ ledgers: res.ledgers, ledgerListLoading: false });
+      const curLedgers = this.data.ledgers || [];
+      const changed = curLedgers.length !== res.ledgers.length ||
+        curLedgers.some((l, idx) => !res.ledgers[idx] || l._id !== res.ledgers[idx]._id || l.name !== res.ledgers[idx].name);
+      const patch = {};
+      if (changed) patch.ledgers = res.ledgers;
+      if (this.data.ledgerListLoading) patch.ledgerListLoading = false;
+      if (this.data.ledgerListError) patch.ledgerListError = false;
       if (!this.data.currentLedger && res.ledgers.length > 0) {
-        this.setData({ currentLedger: res.ledgers[0] });
+        patch.currentLedger = res.ledgers[0];
         app.setCurrentLedger(res.ledgers[0]);
+      }
+      if (Object.keys(patch).length > 0) {
+        this.setData(patch);
       }
     } catch (err) {
       if (requestId !== this._ledgerListRequestId) return;
@@ -373,13 +408,16 @@ Page({
       } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
       if (cached && cached.snapshot) {
         this._dashboardDisplayCacheKey = viewKey;
-        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
+        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, summaryCardLoaded: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
       } else {
         this.setData({ loading: true, refreshing: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
       }
     } else {
-      if (this.data.hasDashboardSnapshot) this.setData({ refreshing: true, dashboardError: false });
-      else this.setData({ loading: true, refreshing: false, dashboardError: false });
+      if (this.data.hasDashboardSnapshot) {
+        if (this.data.dashboardError) this.setData({ dashboardError: false });
+      } else {
+        this.setData({ loading: true, refreshing: false, dashboardError: false });
+      }
     }
 
     const requestId = (this._dashboardRequestId || 0) + 1;
@@ -464,6 +502,7 @@ Page({
         refreshing: false,
         dashboardError: false,
         hasDashboardSnapshot: true,
+        summaryCardLoaded: true,
         monthExpense: totalExpense.toFixed(2),
         monthExpenseFormatted: formatAmount(totalExpense, { showSymbol: false }),
         monthIncome: totalIncome.toFixed(2),
@@ -486,7 +525,9 @@ Page({
       catch (err) { console.warn('[Dashboard] cache write failed:', err); }
       } catch (err) {
         console.error("loadDashboardData error:", err);
-        if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) this.setData({ loading: false, refreshing: false, dashboardError: true });
+        if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) {
+          this.setData({ loading: false, refreshing: false, dashboardError: true, summaryCardLoaded: true });
+        }
       } finally {
         if (this._dashboardInFlightKey === viewKey && requestId === this._dashboardRequestId) {
           this._dashboardInFlightKey = '';

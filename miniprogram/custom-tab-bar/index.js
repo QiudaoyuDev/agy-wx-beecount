@@ -102,19 +102,31 @@ Component({
       const { path, index } = e.currentTarget.dataset;
       if (!path) return;
 
-      const pages = getCurrentPages();
-      const current = pages[pages.length - 1];
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      const current = pages && pages.length ? pages[pages.length - 1] : null;
       const isEditor = current && current.route === 'pages/record/editor';
       const hasDraft = isEditor && current.hasUnsavedDraft && current.hasUnsavedDraft();
       const openTarget = () => {
         if (path === '/pages/record/editor') {
+          const app = getApp();
+          if (app && app.globalData) {
+            if (!isEditor) {
+              const currentRoute = current && current.route;
+              if (currentRoute) {
+                app.globalData.previousTabPath = currentRoute.startsWith('/') ? currentRoute : `/${currentRoute}`;
+              } else {
+                app.globalData.previousTabPath = '/pages/index/index';
+              }
+            }
+          }
           if (isEditor && current.startRecordContext) {
             current.startRecordContext({ type: 'expense' });
             this.setData({ selected: index });
             return;
           }
-          const app = getApp();
-          app.globalData.pendingRecordContext = { type: 'expense' };
+          if (app && app.globalData) {
+            app.globalData.pendingRecordContext = { type: 'expense' };
+          }
         }
         this.setData({ selected: index });
         wx.switchTab({ url: path, fail: (err) => console.error('[TabBar] switchTab failed for path:', path, err) });

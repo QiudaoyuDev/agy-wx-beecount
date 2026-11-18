@@ -537,6 +537,26 @@
   color: var(--bee-text-primary, #111827);
 }
 
+.item-transfer-btn {
+  width: 72rpx;
+  height: 72rpx;
+  min-width: 72rpx;
+  min-height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bee-soft, #F3F4F5);
+  margin-right: 6rpx;
+  box-sizing: border-box;
+}
+
+.transfer-svg-icon {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.75;
+}
+
 .item-edit-btn {
   width: 88rpx;
   height: 88rpx;
@@ -597,6 +617,13 @@
 /* =======================================================
    3. 账户新增 / 编辑模态弹窗 (Sheet)
    ======================================================= */
+
+/* 确保分类选择与确认弹窗层级置顶于添加账户弹窗之上 (A.2 弹窗遮挡问题修复) */
+.account-type-sheet,
+.account-hide-confirm {
+  position: relative;
+  z-index: 11000;
+}
 
 .modal-mask {
   position: fixed;
@@ -706,6 +733,57 @@
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
+}
+
+.type-category-segments {
+  display: flex;
+  background: var(--bee-soft, #F3F4F5);
+  border-radius: var(--bee-radius-control, 26rpx);
+  padding: 6rpx;
+  gap: 8rpx;
+}
+
+.type-category-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64rpx;
+  border-radius: calc(var(--bee-radius-control, 26rpx) - 4rpx);
+  transition: all 0.2s ease;
+}
+
+.type-category-pill.active {
+  background: #FFFFFF;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.segment-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.type-category-pill.active .segment-text {
+  color: var(--bee-text-primary, #111827);
+  font-weight: 700;
+}
+
+.type-category-badge {
+  font-size: 20rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  font-weight: 600;
+}
+
+.daily-badge {
+  color: #1677FF;
+  background: rgba(22, 119, 255, 0.12);
+}
+
+.valuation-badge {
+  color: #722ED1;
+  background: rgba(114, 46, 209, 0.12);
 }
 
 .liability-badge {

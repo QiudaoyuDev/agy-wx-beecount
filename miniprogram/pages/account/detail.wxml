@@ -37,10 +37,21 @@
         </view>
       </view>
 
-      <!-- 快速记账操作条 -->
-      <view class="quick-record-bar" bindtap="onAddTransaction">
-        <text class="quick-plus">＋</text>
-        <text class="quick-text">使用此账户记一笔</text>
+      <!-- 快捷操作条 (记一笔 + 转账，对标 BeeCount 账户操作) -->
+      <view class="hero-actions-bar">
+        <view class="hero-action-btn hero-action-record" hover-class="touch-active" bindtap="onAddTransaction">
+          <text class="quick-plus">＋</text>
+          <text class="quick-text">记一笔</text>
+        </view>
+        <view
+          wx:if="{{!account.isValuation}}"
+          class="hero-action-btn hero-action-transfer"
+          hover-class="touch-active"
+          bindtap="onTransferTransaction"
+        >
+          <image class="action-icon-svg" src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
+          <text class="quick-text">{{account.isLiability || account.typeKey === 'credit' ? '还款转入' : '快捷转账'}}</text>
+        </view>
       </view>
     </view>
 

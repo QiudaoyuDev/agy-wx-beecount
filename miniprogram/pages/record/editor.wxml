@@ -5,8 +5,11 @@
   </view>
   <!-- 顶部主色卡片：分类切换与金额大字展示 -->
   <view class="header-card {{entryStep === 'category' ? 'header-category' : 'header-form'}}">
-    <!-- 类型切换分段器：支出 / 收入 / 转账 -->
+    <!-- 类型切换分段器：支出 / 收入 / 转账 与 返回/取消按钮 -->
     <view class="segment-wrap" wx:if="{{entryStep === 'category'}}">
+      <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
+        <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
+      </view>
       <view class="segment-pill">
         <view
           class="segment-item {{recordType === 'expense' ? 'active' : ''}}"
@@ -34,12 +37,22 @@
 
     <!-- 金额展示区域 -->
     <view class="form-navigation" wx:if="{{entryStep === 'form'}}">
-      <view class="form-back" wx:if="{{recordType !== 'transfer'}}" bindtap="backToCategories">
-        <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-        <text>返回分类</text>
+      <view class="form-back-group">
+        <view class="form-back" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="backToCategories" aria-role="button" aria-label="返回分类">
+          <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
+          <text>返回分类</text>
+        </view>
+        <view class="form-back" wx:else bindtap="handleBack" aria-role="button" aria-label="返回">
+          <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
+          <text>返回</text>
+        </view>
       </view>
-      <text wx:else>转账</text>
-      <text class="form-type-label">{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '账户划拨' : '支出')}}</text>
+      <view class="form-nav-right">
+        <text class="form-type-label">{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '账户划拨' : '支出')}}</text>
+        <view class="form-cancel-btn" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="handleBack" aria-role="button" aria-label="取消记账" hover-class="form-cancel-btn-hover">
+          <image class="form-cancel-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
     </view>
 
     <view class="category-heading" wx:if="{{entryStep === 'category'}}">

@@ -119,6 +119,7 @@ Page({
     }
 
     acc.balanceFormatted = formatAmount(acc.balance, { showSymbol: false });
+    acc.isValuation = acc.category === "valuation" || ["real_estate", "vehicle", "investment", "insurance", "social_fund", "loan"].includes(acc.typeKey || acc.type);
 
     this.setData({
       account: acc,
@@ -282,6 +283,24 @@ Page({
     const { accountName, accountId, ledgerId } = this.data;
     app.globalData.pendingRecordContext = {
       type: 'expense', ledgerId, defaultAccountId: accountId, defaultAccount: accountName,
+      returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
+    };
+    wx.switchTab({ url: '/pages/record/editor' });
+  },
+
+  // 快速转账/还款操作 (对标 BeeCount，常规账户预填转出，信用卡预填还款转入)
+  onTransferTransaction() {
+    const { account, accountId, ledgerId, accountName } = this.data;
+    if (!accountId) return;
+    const isCredit = account && (account.isLiability || account.typeKey === 'credit' || account.type === 'credit_card');
+    app.globalData.pendingRecordContext = {
+      type: 'transfer',
+      ledgerId: ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
+      sourceAccountId: isCredit ? '' : accountId,
+      targetAccountId: isCredit ? accountId : '',
+      toAccountId: isCredit ? accountId : '',
+      fromAccountId: isCredit ? '' : accountId,
+      defaultAccountId: accountId,
       returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
     };
     wx.switchTab({ url: '/pages/record/editor' });
