@@ -180,7 +180,10 @@ Page({
   },
 
   onShow() {
-    this.applyTheme();
+    // 避免与 app.js 全局 Page 包装重复调用 applyTheme（正常运行时 app.js 在 onShow 中已通过 applyPageAppearance 调用过 applyTheme）
+    if (!this._appearanceUnsubscribe) {
+      this.applyTheme();
+    }
     const nextHideAmounts = !!readMigratedStorage("hideAmounts");
     if (this.data.hideAmounts !== nextHideAmounts) {
       this.setData({ hideAmounts: nextHideAmounts });
@@ -221,6 +224,25 @@ Page({
     if (this.data.reportSheetDark !== darkMode) this.setData({ reportSheetDark: darkMode });
     const currentAppearance = themeValue || (this.data && this.data.appearance) || (appearance && appearance.getResolvedAppearance ? appearance.getResolvedAppearance() : null);
     if (!currentAppearance) return;
+
+    const primaryColor = currentAppearance.primaryColor || '#F8C91C';
+    const onPrimary = currentAppearance.onPrimary || '#111827';
+    const skinId = currentAppearance.skinId || 'none';
+
+    // 检查当前系统深浅色以及 appearance 是否有实际变化，没有变化时严禁重复触发底层 wx 接口
+    const lastTheme = this._lastAppliedTheme;
+    const isUnchanged = (
+      lastTheme &&
+      lastTheme.darkMode === darkMode &&
+      lastTheme.primaryColor === primaryColor &&
+      lastTheme.onPrimary === onPrimary &&
+      lastTheme.skinId === skinId
+    );
+
+    if (isUnchanged && (themeValue || systemTheme || this._appearanceUnsubscribe)) {
+      return;
+    }
+    this._lastAppliedTheme = { darkMode, primaryColor, onPrimary, skinId };
 
     if (appearance && appearance.applyThemeBackgrounds) {
       appearance.applyThemeBackgrounds(currentAppearance, undefined, true);
@@ -519,6 +541,42 @@ Page({
         hasRecords: rawRecords.length > 0,
         groupedRecords: grouped,
       };
+      // 静默刷新返回数据时，比对核心字段与明细，数值未变时不执行冗余的整对象 setData，避免整个头部卡片重新排版渲染闪烁
+      if (!showLoading && this.data.hasDashboardSnapshot) {
+        const d = this.data;
+        const coreUnchanged = (
+          d.monthExpenseFormatted === snapshot.monthExpenseFormatted &&
+          d.balanceFormattedAbs === snapshot.balanceFormattedAbs &&
+          d.monthIncomeFormatted === snapshot.monthIncomeFormatted &&
+          d.dailyAverage === snapshot.dailyAverage &&
+          d.budget === snapshot.budget &&
+          d.budgetEnabled === snapshot.budgetEnabled &&
+          d.budgetRate === snapshot.budgetRate &&
+          d.budgetLeft === snapshot.budgetLeft &&
+          d.currencyLabel === snapshot.currencyLabel &&
+          d.recordCount === snapshot.recordCount
+        );
+        let recordsUnchanged = coreUnchanged;
+        if (recordsUnchanged && d.groupedRecords && snapshot.groupedRecords) {
+          if (JSON.stringify(d.groupedRecords) !== JSON.stringify(snapshot.groupedRecords)) {
+            recordsUnchanged = false;
+          }
+        }
+        if (recordsUnchanged) {
+          const patch = {};
+          if (d.loading) patch.loading = false;
+          if (d.refreshing) patch.refreshing = false;
+          if (d.dashboardError) patch.dashboardError = false;
+          if (Object.keys(patch).length > 0) {
+            this.setData(patch);
+          }
+          this._dashboardDisplayCacheKey = viewKey;
+          try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }
+          catch (err) { console.warn('[Dashboard] cache write failed:', err); }
+          return;
+        }
+      }
+
       this._dashboardDisplayCacheKey = viewKey;
       this.setData({ ...snapshot, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
       try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }

@@ -281,11 +281,21 @@ Page({
   // 快速记一笔并默认带入当前账户
   onAddTransaction() {
     const { accountName, accountId, ledgerId } = this.data;
+    if (app && app.globalData) {
+      app.globalData.previousTabPath = '/pages/account/account';
+    }
     app.globalData.pendingRecordContext = {
-      type: 'expense', ledgerId, defaultAccountId: accountId, defaultAccount: accountName,
+      type: 'expense',
+      ledgerId,
+      defaultAccountId: accountId,
+      defaultAccount: accountName,
       returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
     };
     wx.switchTab({ url: '/pages/record/editor' });
+  },
+
+  onAddRecordTap() {
+    return this.onAddTransaction();
   },
 
   // 快速转账/还款操作 (对标 BeeCount，常规账户预填转出，信用卡预填还款转入)
@@ -293,6 +303,9 @@ Page({
     const { account, accountId, ledgerId, accountName } = this.data;
     if (!accountId) return;
     const isCredit = account && (account.isLiability || account.typeKey === 'credit' || account.type === 'credit_card');
+    if (app && app.globalData) {
+      app.globalData.previousTabPath = '/pages/account/account';
+    }
     app.globalData.pendingRecordContext = {
       type: 'transfer',
       ledgerId: ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
@@ -304,5 +317,9 @@ Page({
       returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
     };
     wx.switchTab({ url: '/pages/record/editor' });
+  },
+
+  onTransferTap() {
+    return this.onTransferTransaction();
   },
 });

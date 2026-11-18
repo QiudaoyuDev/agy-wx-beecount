@@ -25,9 +25,28 @@ const ACCOUNT_TYPES = [
   { key: "loan", label: "借入借出欠款", category: "valuation", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true, desc: "不走流水 · 个人借贷及各类借款欠款" },
 ];
 
-function buildAccountTypeSheetItems(activeCategory = "all") {
-  return ACCOUNT_TYPES
-    .filter((t) => activeCategory === "all" || t.category === activeCategory)
+function buildAccountTypeSheetItems(activeCategory = "daily") {
+  if (activeCategory === "all") {
+    return ACCOUNT_TYPES.map((t) => ({
+      id: t.key,
+      label: t.label,
+      icon: t.icon,
+      badge: t.isLiability
+        ? (t.category === "valuation" ? "估值 · 负债" : "日常 · 负债")
+        : (t.category === "valuation" ? "估值账户" : "日常账户"),
+      description: t.desc || "",
+    }));
+  }
+  const isDaily = activeCategory === "daily";
+  const switchItem = {
+    id: isDaily ? "__switch_valuation__" : "__switch_daily__",
+    label: isDaily ? "一键切换：估值账户 (不走流水) ›" : "一键切换：日常账户 (走流水) ›",
+    icon: "/icons/category/arrow-left-right.svg",
+    badge: "切换分类",
+    description: isDaily ? "房产、车辆、投资理财、保险、公积金、借贷欠款等" : "现金、微信、支付宝、储蓄卡、信用卡、其他等",
+  };
+  const categoryItems = ACCOUNT_TYPES
+    .filter((t) => t.category === activeCategory)
     .map((t) => ({
       id: t.key,
       label: t.label,
@@ -37,6 +56,7 @@ function buildAccountTypeSheetItems(activeCategory = "all") {
         : (t.category === "valuation" ? "估值账户" : "日常账户"),
       description: t.desc || "",
     }));
+  return [switchItem, ...categoryItems];
 }
 
 // 内存级净资产走势缓存，避免跨 Tab / 切回资产页时折线/柱状图重新加载闪烁
@@ -66,8 +86,11 @@ Page({
     trendPoints: [],
     compositionList: [],
 
-    // 分组、筛选与账户管理状态
+    // 分类区块与分组 (日常账户 vs 估值账户 彻底分离，对标 BeeCount)
+    classificationSections: [],
+    filteredClassifications: [],
     accountGroups: [],
+    filteredAccountGroups: [],
     allAccounts: [],
     hiddenAccounts: [],
     assetFilter: "all",
@@ -75,6 +98,7 @@ Page({
     accountSearch: "",
     selectedTrendIndex: 5,
     privacyHidden: false,
+    collapsedClassifications: {},
     collapsedGroups: {},
 
     // 模态弹窗与分类选择
@@ -83,7 +107,9 @@ Page({
     editingAccount: null,
     modalCategory: "daily", // 'daily' | 'valuation'
     accountTypeOptions: ACCOUNT_TYPES,
-    accountTypeSheetItems: buildAccountTypeSheetItems("all"),
+    accountTypeSheetItems: buildAccountTypeSheetItems("daily"),
+    typeSheetTitle: "选择日常账户分类 (走流水)",
+    typeSheetSubtitle: "日常账户走流水，可随时点击顶部切换至估值账户",
     selectedTypeIndex: 0,
     showTypeSheet: false,
     showHideConfirm: false,
@@ -284,7 +310,46 @@ Page({
     const net = sumAssets - sumLiabilities;
     const isNegativeNet = net < 0;
 
-    // 四大经典分组定义
+    // 1. 日常账户与估值账户两大核心分类区块定义 (对标 BeeCount _buildClassificationSection)
+    const classificationDefinitions = [
+      {
+        key: "daily",
+        name: "日常账户",
+        badge: "走流水",
+        desc: "现金、微信、支付宝、储蓄卡、信用卡等",
+        icon: "/icons/account/cash.svg",
+      },
+      {
+        key: "valuation",
+        name: "估值账户",
+        badge: "不走流水",
+        desc: "房产、车辆、基金投资、公积金、欠款借贷等",
+        icon: "/icons/account/investment.svg",
+      },
+    ];
+
+    const classificationSections = classificationDefinitions.map((def) => {
+      const items = formattedAccounts.filter((a) => a.category === def.key);
+      const subtotalNum = items.reduce(
+        (sum, item) => sum + (item.isLiability ? -Math.abs(Number(item.balance) || 0) : (Number(item.balance) || 0)),
+        0
+      );
+      const isSecLiability = subtotalNum < 0;
+      return {
+        key: def.key,
+        name: def.name,
+        badge: def.badge,
+        desc: def.desc,
+        icon: def.icon,
+        isLiability: isSecLiability,
+        accounts: items,
+        count: items.length,
+        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
+        subtotalNum,
+      };
+    }).filter((s) => s.count > 0);
+
+    // 2. 四大经典分组定义 (向后兼容保留)
     const groupDefinitions = [
       { key: "cash", name: "现金与电子钱包", icon: "/icons/account/cash.svg", isLiability: false },
       { key: "bank", name: "储蓄卡与银行账户", icon: "/icons/account/bank_card.svg", isLiability: false },
@@ -347,10 +412,16 @@ Page({
       ? _trendMemoryCache.selectedTrendIndex
       : (trendPoints.length ? trendPoints.length - 1 : 0);
 
+    const filteredClassifications = this.buildVisibleClassifications(classificationSections);
+    const filteredAccountGroups = this.buildVisibleGroups(accountGroups);
+
     this.setData({
       loading: false,
       allAccounts: formattedAccounts,
+      classificationSections,
+      filteredClassifications,
       accountGroups,
+      filteredAccountGroups,
       hiddenAccounts: formattedAccounts.filter((account) => account.hidden),
       compositionList,
       trendPoints,
@@ -359,8 +430,38 @@ Page({
       netWorth: formatAmount(Math.abs(net), { showSymbol: false }),
       isNegativeNet,
       selectedTrendIndex,
-      filteredAccountGroups: this.buildVisibleGroups(accountGroups),
     });
+  },
+
+  buildVisibleClassifications(sections) {
+    const query = String(this.data.accountSearch || "").trim().toLowerCase();
+    const normalized = (value) => String(value || "").toLowerCase();
+    return (sections || []).map((section) => {
+      const accounts = section.accounts.filter((account) => {
+        if (account.hidden) return false;
+        const matchesType = this.data.assetFilter === "all" || (this.data.assetFilter === "liabilities" ? account.isLiability : !account.isLiability);
+        return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.typeName).includes(query));
+      });
+      accounts.sort((a, b) => {
+        const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
+        const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
+        return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
+      });
+      const subtotalNum = accounts.reduce(
+        (sum, account) => sum + (account.isLiability ? -Math.abs(Number(account.balance) || 0) : (Number(account.balance) || 0)),
+        0
+      );
+      const isSecLiability = subtotalNum < 0;
+      return {
+        ...section,
+        accounts,
+        collapsed: !!this.data.collapsedClassifications[section.key],
+        isLiability: isSecLiability,
+        count: accounts.length,
+        subtotalNum,
+        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
+      };
+    }).filter((section) => section.accounts.length > 0);
   },
 
   buildVisibleGroups(groups) {
@@ -390,8 +491,15 @@ Page({
     }).filter((group) => group.accounts.length > 0);
   },
 
+  refreshVisibleClassifications() {
+    this.setData({
+      filteredClassifications: this.buildVisibleClassifications(this.data.classificationSections),
+      filteredAccountGroups: this.buildVisibleGroups(this.data.accountGroups),
+    });
+  },
+
   refreshVisibleGroups() {
-    this.setData({ filteredAccountGroups: this.buildVisibleGroups(this.data.accountGroups) });
+    this.refreshVisibleClassifications();
   },
 
   onAssetFilterChange(e) {
@@ -399,11 +507,11 @@ Page({
     const sortDirection = assetFilter === this.data.assetFilter
       ? (this.data.sortDirection === "desc" ? "asc" : "desc")
       : this.data.sortDirection;
-    this.setData({ assetFilter, sortDirection }, () => this.refreshVisibleGroups());
+    this.setData({ assetFilter, sortDirection }, () => this.refreshVisibleClassifications());
   },
 
   onAccountSearch(e) {
-    this.setData({ accountSearch: e.detail.value }, () => this.refreshVisibleGroups());
+    this.setData({ accountSearch: e.detail.value }, () => this.refreshVisibleClassifications());
   },
 
   onTrendPointTap(e) {
@@ -416,6 +524,12 @@ Page({
     const privacyHidden = !this.data.privacyHidden;
     this.setData({ privacyHidden });
     wx.setStorageSync("yueji_hide_amounts", privacyHidden);
+  },
+
+  onToggleClassification(e) {
+    const key = e.currentTarget.dataset.key;
+    const collapsedClassifications = { ...this.data.collapsedClassifications, [key]: !this.data.collapsedClassifications[key] };
+    this.setData({ collapsedClassifications }, () => this.refreshVisibleClassifications());
   },
 
   onToggleGroup(e) {
@@ -440,7 +554,9 @@ Page({
       editingAccount: null,
       modalCategory: "daily",
       selectedTypeIndex: 0,
-      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
+      accountTypeSheetItems: buildAccountTypeSheetItems("daily"),
+      typeSheetTitle: "选择日常账户分类 (走流水)",
+      typeSheetSubtitle: "日常账户走流水，可随时点击顶部切换至估值账户",
       inputName: "",
       inputBalance: "",
     });
@@ -462,6 +578,9 @@ Page({
     if (!acc) return;
     const isCredit = acc.isLiability || acc.typeKey === "credit" || acc.type === "credit_card";
     const ledgerId = this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || "";
+    if (app && app.globalData) {
+      app.globalData.previousTabPath = "/pages/account/account";
+    }
     app.globalData.pendingRecordContext = {
       type: "transfer",
       ledgerId,
@@ -470,6 +589,7 @@ Page({
       toAccountId: isCredit ? acc.id : "",
       fromAccountId: isCredit ? "" : acc.id,
       defaultAccountId: acc.id,
+      returnUrl: "/pages/account/account",
     };
     wx.switchTab({ url: "/pages/record/editor" });
   },
@@ -484,14 +604,17 @@ Page({
     const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey || t.key === acc.type);
     const selectedIndex = typeIdx >= 0 ? typeIdx : 0;
     const typeObj = ACCOUNT_TYPES[selectedIndex];
+    const category = typeObj.category || acc.category || "daily";
 
     this.setData({
       showModal: true,
       isEditing: true,
       editingAccount: acc,
-      modalCategory: typeObj.category || "daily",
+      modalCategory: category,
       selectedTypeIndex: selectedIndex,
-      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
+      accountTypeSheetItems: buildAccountTypeSheetItems(category),
+      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
+      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
       inputName: acc.name,
       inputBalance: String(acc.balance),
     });
@@ -512,13 +635,19 @@ Page({
     this.setData({
       modalCategory: category,
       selectedTypeIndex: nextIndex,
+      accountTypeSheetItems: buildAccountTypeSheetItems(category),
+      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
+      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
     });
   },
 
   openTypeSheet() {
+    const category = this.data.modalCategory || "daily";
     this.setData({
       showTypeSheet: true,
-      accountTypeSheetItems: buildAccountTypeSheetItems("all"),
+      accountTypeSheetItems: buildAccountTypeSheetItems(category),
+      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
+      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
     });
   },
 
@@ -526,14 +655,43 @@ Page({
     this.setData({ showTypeSheet: false });
   },
 
+  switchTypeSheetCategory(category) {
+    const currentType = ACCOUNT_TYPES[this.data.selectedTypeIndex];
+    let nextIndex = this.data.selectedTypeIndex;
+    if (!currentType || currentType.category !== category) {
+      nextIndex = ACCOUNT_TYPES.findIndex((t) => t.category === category);
+      if (nextIndex < 0) nextIndex = 0;
+    }
+    this.setData({
+      modalCategory: category,
+      selectedTypeIndex: nextIndex,
+      accountTypeSheetItems: buildAccountTypeSheetItems(category),
+      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
+      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
+    });
+  },
+
   onTypeSheetSelect(e) {
     const key = e.detail.id;
+    if (key === "__switch_valuation__") {
+      this.switchTypeSheetCategory("valuation");
+      return;
+    }
+    if (key === "__switch_daily__") {
+      this.switchTypeSheetCategory("daily");
+      return;
+    }
+
     const idx = ACCOUNT_TYPES.findIndex((t) => t.key === key);
     if (idx >= 0) {
       const typeObj = ACCOUNT_TYPES[idx];
+      const category = typeObj.category || "daily";
       this.setData({
         selectedTypeIndex: idx,
-        modalCategory: typeObj.category || "daily",
+        modalCategory: category,
+        accountTypeSheetItems: buildAccountTypeSheetItems(category),
+        typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
+        typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
         showTypeSheet: false,
       });
     } else {

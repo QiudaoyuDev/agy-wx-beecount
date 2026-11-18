@@ -74,8 +74,16 @@ Page({
     accountOptions: [],
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     console.log('[Editor] onLoad with options:', options);
+
+    if (options && options.returnUrl) {
+      try {
+        this._recordReturnUrl = decodeURIComponent(options.returnUrl);
+      } catch (e) {
+        this._recordReturnUrl = options.returnUrl;
+      }
+    }
 
     // 1. 初始化日期
     const now = new Date();
@@ -467,23 +475,79 @@ Page({
   },
 
   /**
+   * 记账界面退出时的统一回跳逻辑
+   */
+  navigateAfterExit() {
+    let returnUrl = this._recordReturnUrl;
+    if (!returnUrl) {
+      const app = getApp();
+      if (app && app.globalData && app.globalData.pendingRecordContext && app.globalData.pendingRecordContext.returnUrl) {
+        returnUrl = app.globalData.pendingRecordContext.returnUrl;
+        if (!this._recordReturnState && app.globalData.pendingRecordContext.returnState) {
+          this._recordReturnState = app.globalData.pendingRecordContext.returnState;
+        }
+        app.globalData.pendingRecordContext = null;
+      }
+    }
+
+    this._recordReturnUrl = '';
+
+    if (returnUrl) {
+      if (this._recordReturnState) {
+        const app = getApp();
+        if (app && app.globalData) {
+          app.globalData.pendingRecordSearchState = this._recordReturnState;
+        }
+      }
+      this._recordReturnState = null;
+
+      const cleanPath = (returnUrl.split('?')[0] || '').trim();
+      const normalizedPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+      const tabBarPages = [
+        '/pages/index/index',
+        '/pages/analytics/analytics',
+        '/pages/account/account',
+        '/pages/mine/mine',
+        '/pages/record/editor',
+      ];
+      const isTab = tabBarPages.includes(normalizedPath);
+
+      if (isTab) {
+        wx.switchTab({
+          url: normalizedPath,
+          fail: (err) => console.error('[Editor] switchTab to returnUrl failed:', normalizedPath, err),
+        });
+      } else {
+        const targetUrl = returnUrl.startsWith('/') ? returnUrl : `/${returnUrl}`;
+        wx.navigateTo({
+          url: targetUrl,
+          fail: (err) => console.error('[Editor] navigateTo returnUrl failed:', targetUrl, err),
+        });
+      }
+      return;
+    }
+
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages.length > 1) {
+      wx.navigateBack();
+    } else {
+      const app = getApp();
+      const prevTab = (app && app.globalData && app.globalData.previousTabPath) || '/pages/index/index';
+      wx.switchTab({
+        url: prevTab,
+        fail: (err) => console.error('[Editor] switchTab back failed for url:', prevTab, err),
+      });
+    }
+  },
+
+  /**
    * 记账界面返回/取消交互
    */
   handleBack() {
     if (this.data.isSaving || this.data.saving) return;
 
     const doLeave = () => {
-      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
-      if (pages.length > 1) {
-        wx.navigateBack();
-      } else {
-        const app = getApp();
-        const prevTab = (app && app.globalData && app.globalData.previousTabPath) || '/pages/index/index';
-        wx.switchTab({
-          url: prevTab,
-          fail: (err) => console.error('[Editor] switchTab back failed for url:', prevTab, err),
-        });
-      }
+      this.navigateAfterExit();
     };
 
     if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
@@ -1038,20 +1102,7 @@ Page({
         wx.showToast({ title: '保存成功', icon: 'success' });
         this.resetForm();
         setTimeout(() => {
-          const returnUrl = this._recordReturnUrl;
-          this._recordReturnUrl = '';
-          if (returnUrl) {
-            if (this._recordReturnState) app.globalData.pendingRecordSearchState = this._recordReturnState;
-            this._recordReturnState = null;
-            wx.navigateTo({ url: returnUrl });
-            return;
-          }
-          const pages = getCurrentPages();
-          if (pages.length > 1) {
-            wx.navigateBack();
-          } else {
-            wx.switchTab({ url: '/pages/index/index' });
-          }
+          this.navigateAfterExit();
         }, 400);
       }
     } catch (err) {

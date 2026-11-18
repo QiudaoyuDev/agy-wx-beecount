@@ -261,3 +261,229 @@ test('记账页面 handleBack: 有草稿时弹出二次确认，取消保持页�
   delete global.getApp;
   delete global.wx;
 });
+
+// 4. 优先响应 returnUrl（深层非 Tab 页面 navigateTo，TabBar 页面 switchTab）
+test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深层非 Tab 页面使用 navigateTo，Tab 页面使用 switchTab)', () => {
+  const app = {
+    globalData: {
+      previousTabPath: '/pages/index/index',
+      pendingRecordSearchState: null,
+      pendingRecordContext: null,
+    },
+  };
+  const editorDef = loadEditorDefinition(app);
+
+  let navigatedToUrl = '';
+  let switchedTabUrl = '';
+  let navigatedBack = false;
+
+  const resetSpies = () => {
+    navigatedToUrl = '';
+    switchedTabUrl = '';
+    navigatedBack = false;
+  };
+
+  global.wx = {
+    navigateTo: ({ url }) => { navigatedToUrl = url; },
+    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateBack: () => { navigatedBack = true; },
+    getStorageSync: () => undefined,
+  };
+  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+
+  const createPage = (initialData = {}) => ({
+    ...editorDef,
+    data: {
+      ...editorDef.data,
+      amountStr: '0',
+      note: '',
+      isEdit: false,
+      isSaving: false,
+      ...initialData,
+    },
+    setData(patch) { Object.assign(this.data, patch); },
+  });
+
+  // 场景 A: 来源为账户明细 (非 TabBar 深层页面)，应当 navigateTo 返回并清空 _recordReturnUrl
+  const pageA = createPage();
+  pageA._recordReturnUrl = '/pages/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91';
+  pageA.handleBack();
+  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91', '深层非 Tab 页面应通过 navigateTo 返回');
+  assert.equal(switchedTabUrl, '', '深层非 Tab 页面不应调用 switchTab');
+  assert.equal(pageA._recordReturnUrl, '', '返回后应当清空 _recordReturnUrl');
+
+  // 场景 B: 来源为搜索页 (携带 returnState)，应当 navigateTo 并恢复 pendingRecordSearchState
+  resetSpies();
+  const pageB = createPage();
+  const searchState = { keyword: '晚餐', selectedType: 'expense', hasSearched: true };
+  pageB._recordReturnUrl = '/pages/record/search?ledgerId=ledger_01';
+  pageB._recordReturnState = searchState;
+  pageB.handleBack();
+  assert.equal(navigatedToUrl, '/pages/record/search?ledgerId=ledger_01');
+  assert.deepEqual(app.globalData.pendingRecordSearchState, searchState, '应当恢复搜索状态');
+  assert.equal(pageB._recordReturnState, null, '状态恢复后应清空');
+  assert.equal(pageB._recordReturnUrl, '');
+
+  // 场景 C: 来源为 TabBar 页面 (如 /pages/account/account)，应当 switchTab 避免 navigateTo 到 Tab 页失败
+  resetSpies();
+  const pageC = createPage();
+  pageC._recordReturnUrl = '/pages/account/account';
+  pageC.handleBack();
+  assert.equal(switchedTabUrl, '/pages/account/account', 'TabBar 页面必须通过 switchTab 返回');
+  assert.equal(navigatedToUrl, '', 'TabBar 页面不得调用 navigateTo');
+  assert.equal(pageC._recordReturnUrl, '');
+
+  // 场景 D: 来源为 TabBar 页面 /pages/mine/mine
+  resetSpies();
+  const pageD = createPage();
+  pageD._recordReturnUrl = '/pages/mine/mine';
+  pageD.handleBack();
+  assert.equal(switchedTabUrl, '/pages/mine/mine');
+  assert.equal(navigatedToUrl, '');
+
+  // 场景 E: context 传入 returnUrl（当 _recordReturnUrl 为空时兜底消费）
+  resetSpies();
+  const pageE = createPage();
+  app.globalData.pendingRecordContext = {
+    returnUrl: '/pages/calendar/calendar?date=2026-11-18',
+  };
+  pageE._recordReturnUrl = '';
+  pageE.handleBack();
+  assert.equal(navigatedToUrl, '/pages/calendar/calendar?date=2026-11-18');
+  assert.equal(app.globalData.pendingRecordContext, null, '消费后应清空 pendingRecordContext');
+
+  delete global.getCurrentPages;
+  delete global.getApp;
+  delete global.wx;
+});
+
+// 5. 存在草稿且有深层 returnUrl 时，放弃确认后正确 navigateTo 回跳深层页面
+test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃确认后正确 navigateTo 回跳深层页面', () => {
+  const app = {
+    globalData: {
+      previousTabPath: '/pages/index/index',
+    },
+  };
+  const editorDef = loadEditorDefinition(app);
+
+  let navigatedToUrl = '';
+  let switchedTabUrl = '';
+  global.wx = {
+    navigateTo: ({ url }) => { navigatedToUrl = url; },
+    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateBack: () => {},
+    getStorageSync: () => undefined,
+  };
+  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+
+  const page = {
+    ...editorDef,
+    data: {
+      ...editorDef.data,
+      amountStr: '299.00',
+      note: '购买设备',
+      isEdit: false,
+      isSaving: false,
+      showAbandonModal: false,
+    },
+    setData(patch) { Object.assign(this.data, patch); },
+  };
+  page._recordReturnUrl = '/pages/account/detail?id=acc_bank_01';
+
+  // 1. 触发 handleBack 应当打开确认弹窗，不立即跳转
+  page.handleBack();
+  assert.equal(page.data.showAbandonModal, true);
+  assert.equal(navigatedToUrl, '');
+  assert.equal(switchedTabUrl, '');
+
+  // 2. 取消放弃，依然保留页面与 returnUrl
+  page.onCancelAbandon();
+  assert.equal(page.data.showAbandonModal, false);
+  assert.equal(page._recordReturnUrl, '/pages/account/detail?id=acc_bank_01');
+
+  // 3. 再次触发 handleBack 并确认放弃，应重置表单并 navigateTo 回深层页面
+  page.handleBack();
+  assert.equal(page.data.showAbandonModal, true);
+  page.onConfirmAbandon();
+  assert.equal(page.data.showAbandonModal, false);
+  assert.equal(page.data.amountStr, '0');
+  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_bank_01', '放弃后应成功 navigateTo 返回深层页面');
+  assert.equal(page._recordReturnUrl, '');
+
+  delete global.getCurrentPages;
+  delete global.getApp;
+  delete global.wx;
+});
+
+// 6. 验证 navigateAfterExit 保证 saveRecord 与 handleBack 的退出回跳逻辑一致
+test('记账页面 navigateAfterExit: 统一支持 saveRecord 与 handleBack 平滑回跳', () => {
+  const app = {
+    globalData: {
+      previousTabPath: '/pages/account/account',
+      pendingRecordSearchState: null,
+    },
+  };
+  const editorDef = loadEditorDefinition(app);
+
+  let navigatedToUrl = '';
+  let switchedTabUrl = '';
+  let navigatedBack = false;
+
+  global.wx = {
+    navigateTo: ({ url }) => { navigatedToUrl = url; },
+    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateBack: () => { navigatedBack = true; },
+    getStorageSync: () => undefined,
+  };
+
+  const createPage = () => ({
+    ...editorDef,
+    data: {
+      ...editorDef.data,
+    },
+    setData(patch) { Object.assign(this.data, patch); },
+  });
+
+  // 分支 1: 保存成功后有非 Tab returnUrl（如从 record/detail 进入）
+  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+  const page1 = createPage();
+  page1._recordReturnUrl = '/pages/record/detail?id=rec_999&ledgerId=led_01';
+  page1.navigateAfterExit();
+  assert.equal(navigatedToUrl, '/pages/record/detail?id=rec_999&ledgerId=led_01');
+  assert.equal(switchedTabUrl, '');
+  assert.equal(page1._recordReturnUrl, '');
+
+  // 分支 2: 保存成功后有 TabBar returnUrl
+  navigatedToUrl = '';
+  switchedTabUrl = '';
+  const page2 = createPage();
+  page2._recordReturnUrl = '/pages/index/index';
+  page2.navigateAfterExit();
+  assert.equal(switchedTabUrl, '/pages/index/index');
+  assert.equal(navigatedToUrl, '');
+
+  // 分支 3: 保存成功后无 returnUrl 且页面栈为 1，回切到 previousTabPath
+  navigatedToUrl = '';
+  switchedTabUrl = '';
+  const page3 = createPage();
+  page3._recordReturnUrl = '';
+  page3.navigateAfterExit();
+  assert.equal(switchedTabUrl, '/pages/account/account');
+  assert.equal(navigatedToUrl, '');
+
+  // 分支 4: 保存成功后无 returnUrl 且页面栈 > 1，调用 navigateBack
+  navigatedToUrl = '';
+  switchedTabUrl = '';
+  navigatedBack = false;
+  global.getCurrentPages = () => [{ route: 'pages/index/index' }, { route: 'pages/record/editor' }];
+  const page4 = createPage();
+  page4._recordReturnUrl = '';
+  page4.navigateAfterExit();
+  assert.equal(navigatedBack, true);
+  assert.equal(switchedTabUrl, '');
+  assert.equal(navigatedToUrl, '');
+
+  delete global.getCurrentPages;
+  delete global.getApp;
+  delete global.wx;
+});

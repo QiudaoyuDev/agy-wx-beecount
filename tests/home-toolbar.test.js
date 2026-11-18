@@ -37,7 +37,7 @@ function setup(cloudHandler) {
     async loadDashboardData() {},
   };
   page.setData({ selectedMonth: '2024-03', currentLedger: { _id: 'ledger-1', name: '家庭' }, hideAmounts: false });
-  return { page, navigations, cloudCalls, switched, modals, sheet: () => sheet };
+  return { page, definition, navigations, cloudCalls, switched, modals, sheet: () => sheet };
 }
 
 function query(url) {
@@ -49,9 +49,10 @@ test('首页提供标题、账本、搜索、日历及报表入口，并保留�
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
   assert.match(header, /logo_216\.png/);
-  assert.match(header, />悦记<\/text>/);
+  assert.match(header, /wx:if="\{\{currentLedger\.name\}\}"/);
+  assert.match(header, /class="ledger-pill"/);
   assert.match(header, /(?:bindtap|catchtap)="onTapLedgerSelector"/);
-  assert.ok(header.indexOf('>悦记</text>') < header.indexOf('onTapLedgerSelector'), '标题先于业务入口');
+  assert.match(header, /wx:else\s+class="app-title">悦记<\/text>/);
 
   // 业务入口场景归位：报表在汇总卡片，搜索与日历在流水明细头部
   assert.match(wxml, /(?:bindtap|catchtap)="openHomeMoreMenu"/, '提供报表/工具入口');
@@ -272,4 +273,99 @@ test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 se
   assert.equal(t.page.data.summaryCardLoaded, false);
   t.page.setData({ summaryCardLoaded: true });
   assert.equal(t.page.data.summaryCardLoaded, true);
+});
+
+test('首页有账本名称时只展示账本名称选择器与Logo，无账本时退化展示悦记文本', () => {
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
+  // logo 始终展示
+  assert.match(header, /<image class="bee-logo"/);
+  // 当有 currentLedger.name 时只展示 ledger-pill
+  assert.match(header, /<view wx:if="\{\{currentLedger\.name\}\}" class="ledger-pill"/);
+  // 仅在无账本名称时退化展示“悦记”文本，两者通过 wx:if / wx:else 互斥
+  assert.match(header, /<text wx:else class="app-title">悦记<\/text>/);
+});
+
+test('顶部及工具栏基础选择器在静止状态无 transition，头部包含稳定回退背景色避免切 Tab 闪烁', () => {
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
+
+  // .custom-header 具有回退色 #FACB16
+  assert.match(wxss, /\.custom-header\s*\{[^}]*background-color:\s*var\(--bee-primary,\s*#FACB16\);/);
+
+  // 静止状态基础选择器不声明 transition
+  const getRule = selector => {
+    const start = wxss.indexOf(`${selector} {`);
+    assert.ok(start !== -1, `selector ${selector} should exist in index.wxss`);
+    const end = wxss.indexOf('}', start);
+    return wxss.slice(start, end + 1);
+  };
+
+  assert.doesNotMatch(getRule('.ledger-pill'), /transition:/);
+  assert.doesNotMatch(getRule('.month-picker-trigger'), /transition:/);
+  assert.doesNotMatch(getRule('.report-entry-btn'), /transition:/);
+  assert.doesNotMatch(getRule('.privacy-toggle-btn'), /transition:/);
+  assert.doesNotMatch(getRule('.heading-action-btn'), /transition:/);
+});
+
+test('applyTheme在主题无变化时不重复触发底层接口，onShow避免与app.js重复调用', () => {
+  const t = setup();
+  let bgCalls = 0;
+  wx.setBackgroundColor = () => { bgCalls++; };
+  wx.setBackgroundTextStyle = () => {};
+
+  // 1. 初次应用主题
+  t.page.applyTheme({ primaryColor: '#FACB16', onPrimary: '#111827', skinId: 'none' });
+  assert.equal(bgCalls, 1);
+
+  // 2. 相同主题与系统模式再次应用，严禁重复触发
+  t.page.applyTheme({ primaryColor: '#FACB16', onPrimary: '#111827', skinId: 'none' });
+  assert.equal(bgCalls, 1, '主题无变化时不重复调用 setBackgroundColor');
+
+  // 3. onShow 期间检测到 app.js 已包装 (_appearanceUnsubscribe 存在) 时，不重复调用 applyTheme
+  t.page._appearanceUnsubscribe = () => {};
+  t.page.onShow();
+  assert.equal(bgCalls, 1, 'onShow 不与 app.js 重复调用 applyTheme');
+});
+
+test('loadDashboardData(false) 静默刷新在数据未变时不触发冗余整对象 setData', async () => {
+  const mockSnapshotData = {
+    records: [
+      { _id: 'rec-1', type: 'expense', amount: '25.00', date: '2024-03-01' }
+    ]
+  };
+  const mockDashboardData = { budget: 1000, budgetEnabled: true };
+
+  const t = setup(async (route) => {
+    if (route === 'record/list') return mockSnapshotData;
+    if (route === 'ledger/dashboard/get') return mockDashboardData;
+    return {};
+  });
+
+  getApp().globalData.openid = 'test-openid';
+  getApp().getDashboardCacheRevision = () => 1;
+  t.page.loadDashboardData = t.definition.loadDashboardData;
+
+  // 首次加载数据
+  await t.page.loadDashboardData(true);
+  assert.equal(t.page.data.hasDashboardSnapshot, true);
+  assert.equal(t.page.data.recordCount, 1);
+
+  // 记录后续 setData 调用
+  const setDataCalls = [];
+  const origSetData = t.page.setData;
+  t.page.setData = patch => {
+    setDataCalls.push(patch);
+    origSetData.call(t.page, patch);
+  };
+
+  // 第二次静默刷新（模拟切 Tab 进入 onShow 执行 loadDashboardData(false)）
+  setDataCalls.length = 0;
+  await t.page.loadDashboardData(false);
+
+  // 数据未变时，不应有包含 monthExpenseFormatted、balanceFormattedAbs、groupedRecords 等全量快照的 setData
+  for (const patch of setDataCalls) {
+    assert.equal('monthExpenseFormatted' in patch, false, '未变时不重复设置 monthExpenseFormatted');
+    assert.equal('balanceFormattedAbs' in patch, false, '未变时不重复设置 balanceFormattedAbs');
+    assert.equal('groupedRecords' in patch, false, '未变时不重新渲染 groupedRecords');
+  }
 });

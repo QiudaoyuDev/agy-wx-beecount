@@ -26,10 +26,10 @@
     <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
       <view class="header-left">
         <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="app-title">悦记</text>
-        <view class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name || '默认账本'}}">
-          <text class="ledger-pill-name">{{currentLedger.name || '默认账本'}}</text>
+        <view wx:if="{{currentLedger.name}}" class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name}}">
+          <text class="ledger-pill-name">{{currentLedger.name}}</text>
         </view>
+        <text wx:else class="app-title">悦记</text>
       </view>
     </view>
   </view>

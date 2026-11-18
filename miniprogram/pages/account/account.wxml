@@ -110,25 +110,28 @@
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
     </view>
 
-    <!-- 分组账户 -->
-    <block wx:for="{{filteredAccountGroups}}" wx:for-item="group" wx:key="key">
-      <view class="account-section bee-card">
+    <!-- 账户分类区块：日常账户（走流水）与估值账户（不走流水）彻底分离，对标 BeeCount -->
+    <block wx:for="{{filteredClassifications}}" wx:for-item="section" wx:key="key">
+      <view class="account-section bee-card classification-section classification-{{section.key}}">
 
-        <view class="section-header" bindtap="onToggleGroup" data-key="{{group.key}}">
+        <view class="section-header classification-header" bindtap="onToggleClassification" data-key="{{section.key}}">
           <view class="section-title-wrap">
-            <image class="section-header-svg" src="{{group.icon}}" mode="aspectFit"></image>
-            <text class="section-title">{{group.name}}</text>
-            <text class="section-count">{{group.count}} 个</text>
+            <image class="section-header-svg" src="{{section.icon}}" mode="aspectFit"></image>
+            <view class="classification-title-box">
+              <text class="section-title">{{section.name}}</text>
+              <text class="classification-badge {{section.key === 'daily' ? 'badge-daily' : 'badge-valuation'}}">{{section.badge}}</text>
+            </view>
+            <text class="section-count">{{section.count}} 个</text>
           </view>
           <view class="section-subtotal-wrap">
             <text class="subtotal-label">小计</text>
-            <text class="subtotal-amount amount-font tabular-nums {{group.isLiability ? 'text-expense' : 'text-primary'}}">{{privacyHidden ? '••••' : (group.isLiability ? '-¥' : '¥') + group.subtotal}}</text>
-            <image class="group-chevron-svg {{group.collapsed ? '' : 'group-chevron-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            <text class="subtotal-amount amount-font tabular-nums {{section.isLiability ? 'text-expense' : 'text-primary'}}">{{privacyHidden ? '••••' : (section.isLiability ? '-¥' : '¥') + section.subtotal}}</text>
+            <image class="group-chevron-svg {{section.collapsed ? '' : 'group-chevron-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
         </view>
 
-        <view class="account-list" wx:if="{{!group.collapsed}}">
-          <block wx:for="{{group.accounts}}" wx:key="id">
+        <view class="account-list" wx:if="{{!section.collapsed}}">
+          <block wx:for="{{section.accounts}}" wx:key="id">
             <view class="account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
 
               <!-- 账户品牌 SVG 图标 -->
@@ -149,7 +152,7 @@
                 <text class="balance-num amount-font tabular-nums {{item.isLiability ? 'text-expense' : ''}}">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
               </view>
 
-              <!-- 转账快捷操作 (走流水日常账户支持快捷转账对标 BeeCount) -->
+              <!-- 转账快捷操作 (走流水日常账户支持快捷转账对标 BeeCount，估值账户不显示) -->
               <view
                 wx:if="{{item.category !== 'valuation'}}"
                 class="item-transfer-btn"
@@ -194,7 +197,7 @@
       </block>
     </view>
 
-    <view wx:if="{{filteredAccountGroups.length === 0 && hiddenAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
+    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
 
   </block>
 
@@ -303,8 +306,8 @@
   <bee-action-sheet
     class="account-type-sheet"
     visible="{{showTypeSheet}}"
-    title="选择账户分类"
-    subtitle="日常账户走流水，估值账户不计流水只记当前价值"
+    title="{{typeSheetTitle || '选择账户分类'}}"
+    subtitle="{{typeSheetSubtitle || '日常账户走流水，估值账户不计流水只记当前价值'}}"
     items="{{accountTypeSheetItems}}"
     selectedId="{{accountTypeOptions[selectedTypeIndex].key}}"
     appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"

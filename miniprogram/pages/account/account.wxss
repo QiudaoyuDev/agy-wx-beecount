@@ -437,6 +437,30 @@
   color: var(--bee-text-primary, #111827);
 }
 
+.classification-title-box {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.classification-badge {
+  font-size: 20rpx;
+  font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: 9999rpx;
+  line-height: 1.2;
+}
+
+.badge-daily {
+  background-color: rgba(34, 197, 94, 0.12);
+  color: #16A34A;
+}
+
+.badge-valuation {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: #2563EB;
+}
+
 .section-count {
   font-size: 22rpx;
   color: var(--bee-text-secondary, #6B7280);
