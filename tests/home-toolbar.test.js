@@ -240,7 +240,8 @@ test('单条记录左滑删除按钮使用危险红色语义，严禁使用支�
 
 test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 setData 闪烁', async () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
-  assert.match(wxml, /class="summary-card-wrapper\s+\{\{summaryCardLoaded\s*\?\s*''\s*:\s*'fade-in'\}\}"/);
+  assert.match(wxml, /class="summary-card-wrapper"/);
+  assert.match(wxml, /reduced-motion="\{\{!appearance.animationEnabled\}\}" paused="\{\{!appearanceVisible\}\}"/);
 
   const t = setup();
   const setDataCalls = [];
@@ -268,11 +269,6 @@ test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 se
     assert.equal('currentLedger' in patch, false, '当前账本未变时不重复重设 currentLedger');
     assert.equal('hideAmounts' in patch, false, '金额隐私未变时不重复重设 hideAmounts');
   }
-
-  // 3. summaryCardLoaded 在初次完成或延时后标记为 true，后续不重复呈现 fade-in
-  assert.equal(t.page.data.summaryCardLoaded, false);
-  t.page.setData({ summaryCardLoaded: true });
-  assert.equal(t.page.data.summaryCardLoaded, true);
 });
 
 test('首页有账本名称时只展示账本名称选择器与Logo，无账本时退化展示悦记文本', () => {
@@ -368,4 +364,10 @@ test('loadDashboardData(false) 静默刷新在数据未变时不触发冗余整�
     assert.equal('balanceFormattedAbs' in patch, false, '未变时不重复设置 balanceFormattedAbs');
     assert.equal('groupedRecords' in patch, false, '未变时不重新渲染 groupedRecords');
   }
+  // 仅备注变化时刷新明细列表，汇总字段留在原位置。
+  mockSnapshotData.records[0].note = '补记备注';
+  setDataCalls.length = 0;
+  await t.page.loadDashboardData(false);
+  assert.ok(setDataCalls.some(patch => 'groupedRecords' in patch));
+  assert.ok(setDataCalls.every(patch => !('monthExpenseFormatted' in patch)));
 });

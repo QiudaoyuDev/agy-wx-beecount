@@ -1,7 +1,7 @@
 <!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
 <view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{statusBarHeight}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{statusBarHeight}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
   <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
@@ -38,7 +38,7 @@
   <scroll-view class="main-content" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}" bindtap="onPageTap">
 
     <!-- 2. BeeSummaryCard -->
-    <view class="summary-card-wrapper {{summaryCardLoaded ? '' : 'fade-in'}}">
+    <view class="summary-card-wrapper">
       <view class="bee-summary-card">
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">

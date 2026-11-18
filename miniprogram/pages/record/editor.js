@@ -18,6 +18,14 @@ function getAccountIcon(name) {
   return icons[name] || '/icons/account/other_account.svg';
 }
 
+function accountFields(prefix, account) {
+  return {
+    [prefix]: account ? account.name : '',
+    [prefix + 'Id']: account ? account.id || '' : '',
+    [prefix + 'Icon']: account ? account.iconPath || getAccountIcon(account.name) : getAccountIcon(''),
+  };
+}
+
 Page({
   data: {
     // 页面模式与 ID
@@ -72,10 +80,16 @@ Page({
     pickingAccountTarget: 'normal', // 'normal' | 'from' | 'to'
     currentPickedAccountName: '',
     accountOptions: [],
+    transferAccountsState: 'ready',
+    returnLabel: '返回',
   },
 
   onLoad(options = {}) {
-    console.log('[Editor] onLoad with options:', options);
+    // 冷启动先用入口上下文初始化，首次展示直接呈现目标步骤。
+    if (this.consumePendingRecordContext()) {
+      this._entryStartedOnLoad = true;
+      return;
+    }
 
     if (options && options.returnUrl) {
       try {
@@ -110,22 +124,37 @@ Page({
     this.ensureLedgerAndLoad(options);
   },
 
+  consumePendingRecordContext() {
+    const context = app.globalData.pendingRecordContext;
+    if (!context) return false;
+    app.globalData.pendingRecordContext = null;
+    this.startRecordContext(context);
+    return true;
+  },
+
   onShow() {
-    const pendingContext = app.globalData.pendingRecordContext;
-    if (pendingContext) {
-      app.globalData.pendingRecordContext = null;
-      this.startRecordContext(pendingContext);
+    if (this.consumePendingRecordContext()) {
+      this._entryStartedOnLoad = false;
+      this._resetOnShow = false;
+      return;
+    }
+    if (this._entryStartedOnLoad) {
+      this._entryStartedOnLoad = false;
+      this.syncTabBarForStep();
+      return;
+    }
+    if (this._resetOnShow) {
+      this._resetOnShow = false;
+      this.startRecordContext();
+      return;
     }
     if (this._returningFromCategories && this.data.ledgerId) {
       this._returningFromCategories = false;
       this.fetchCustomCategories(this.data.ledgerId, this.data.recordType);
     }
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 2, modalHidden: this.data.entryStep === 'form' });
-    }
-    if (pendingContext) return;
+    this.syncTabBarForStep();
     // 作为一级 Tab 切换到记账页时，若非编辑模式，确保日期和账本是最新状态
-    if (!this.data.isEdit) {
+    if (!this.data.isEdit && !this._quickTransfer) {
       const now = new Date();
       const todayStr = formatDate(now, 'YYYY-MM-DD');
       const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
@@ -179,22 +208,34 @@ Page({
   },
 
   async startRecordContext(context = {}) {
-    const requestId = this._entryContextRequestId = (this._entryContextRequestId || 0) + 1;
+    this.invalidateEntryRequests();
+    const requestId = this._entryContextRequestId;
     this._recordReturnUrl = context.returnUrl || '';
     this._recordReturnState = context.returnState || null;
     this._draftDirty = false;
     const now = new Date();
-    const todayStr = formatDate(now, 'YYYY-MM-DD');
+    const date = context.date || formatDate(now, 'YYYY-MM-DD');
     const type = context.type || 'expense';
-    this.initCategories(type);
-    const date = context.date || todayStr;
+    const ledgerId = context.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    const fromId = context.fromAccountId || context.sourceAccountId;
+    const toId = context.toAccountId || context.targetAccountId;
+    const quickTransfer = type === 'transfer' && !context.id && (fromId || toId);
+    const accountHint = context.defaultAccount ? { name: context.defaultAccount, iconPath: context.defaultAccountIcon } : null;
+    this._quickTransfer = quickTransfer ? { ledgerId, fromId, toId } : null;
+
     this.setData({
-      isEdit: false,
-      recordId: '',
-      syncVersion: 1,
+      ...this.getInitialCategories(type),
+      ...accountFields('selectedAccount'),
+      ...accountFields('fromAccount', quickTransfer && fromId ? accountHint : null),
+      ...accountFields('toAccount', quickTransfer && toId ? accountHint : null),
+      accountOptions: [], accounts: [],
+      transferAccountsState: quickTransfer ? 'loading' : 'ready',
+      returnLabel: quickTransfer && context.returnUrl === '/pages/account/account' ? '返回资产' : '返回',
+      isEdit: false, recordId: '', syncVersion: 1, isSaving: false,
+      showAbandonModal: false, showAccountModal: false,
       recordType: type,
       entryStep: (context.id || type === 'transfer') ? 'form' : 'category',
-      ledgerId: context.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
+      ledgerId,
       amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
       note: '', receiptImage: '',
       date,
@@ -204,20 +245,49 @@ Page({
     });
     wx.setNavigationBarTitle({ title: context.id ? '编辑账单' : '记账' });
     this.syncTabBarForStep();
-    const ledgerId = context.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+
+    if (quickTransfer) {
+      await this.loadQuickTransferAccounts();
+      return;
+    }
     if (ledgerId) {
-      await this.fetchAssetAccounts(ledgerId);
+      await this.fetchAssetAccounts(ledgerId, context.defaultAccountId);
       if (requestId !== this._entryContextRequestId) return;
-      const account = this.data.accountOptions.find(item => item.id === context.defaultAccountId);
-      if (!context.id && context.defaultAccountId) this.setData(account
-        ? { selectedAccount: account.name, selectedAccountId: account.id, selectedAccountIcon: account.iconPath }
-        : { selectedAccount: '', selectedAccountId: '', selectedAccountIcon: '/icons/account/other_account.svg' });
     }
     if (context.id) {
       await this.loadRecordForEdit(context.id, requestId);
-    } else if (ledgerId) {
+    } else if (ledgerId && type !== 'transfer' && this.data.recordType === type) {
       this.fetchCustomCategories(ledgerId, type);
     }
+  },
+
+  async loadQuickTransferAccounts() {
+    const context = this._quickTransfer;
+    if (!context) return;
+    try {
+      if (!context.ledgerId) throw new Error('账本未就绪');
+      const options = await this.loadAssetAccountOptions(context.ledgerId, 10000);
+      if (this._quickTransfer !== context) return;
+      const from = options.find(account => account.id === context.fromId);
+      const to = options.find(account => account.id === context.toId);
+      this.setData({
+        ...accountFields('fromAccount', from),
+        ...accountFields('toAccount', to),
+        accountOptions: options,
+        accounts: options.map(account => account.name),
+        transferAccountsState: !from && !to ? 'unavailable' : 'ready',
+      });
+    } catch (error) {
+      if (this._quickTransfer !== context) return;
+      console.warn('[Editor] transfer accounts unavailable:', error);
+      this.setData({ transferAccountsState: 'error' });
+    }
+  },
+
+  retryQuickTransferAccounts() {
+    if (!this._quickTransfer || this.data.transferAccountsState !== 'error' || this._leaving) return;
+    this.setData({ transferAccountsState: 'loading' });
+    return this.loadQuickTransferAccounts();
   },
 
   /**
@@ -254,77 +324,72 @@ Page({
    * 确保用户登录与当前账本就绪
    */
   ensureLedgerAndLoad(options) {
-    app.whenLoginReady(async (loginData) => {
+    this._cancelLoginReady = app.whenLoginReady(async () => {
+      const requestId = this._entryContextRequestId;
       const currentLedger = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (currentLedger ? currentLedger._id : '');
-
       this.setData({ ledgerId });
 
-      if (ledgerId) await this.fetchAssetAccounts(ledgerId);
+      if (ledgerId) await this.fetchAssetAccounts(ledgerId, options.defaultAccountId);
+      if (requestId !== this._entryContextRequestId) return;
 
-      if (options.defaultAccountId) {
-        const selected = this.data.accountOptions.find((account) => account.id === options.defaultAccountId);
-        this.setData(selected ? {
-          selectedAccount: selected.name, selectedAccountId: selected.id,
-          selectedAccountIcon: selected.iconPath,
-        } : {
-          selectedAccount: '', selectedAccountId: '',
-          selectedAccountIcon: '/icons/account/other_account.svg',
-        });
-      }
-
-      // 若云端有自定义分类，异步拉取并合并
       if (ledgerId && !options.id) {
         this.fetchCustomCategories(ledgerId, this.data.recordType);
       }
-
-      // 如果是编辑模式
       if (options.id) {
         await this.loadRecordForEdit(options.id);
       }
     });
   },
 
-  async fetchAssetAccounts(ledgerId) {
-    try {
-      const result = await callCloud('asset/accounts/get', { ledgerId, scope: 'ledger', forTransactions: true }, { showError: false });
-      if (this.data.ledgerId !== ledgerId) return;
-      const options = (result.accounts || []).map((account) => ({
-        id: account.id, name: account.name, iconPath: account.icon || getAccountIcon(account.name),
-      }));
-      this.setData({
-        accountOptions: options,
-        accounts: options.map((item) => item.name),
-        selectedAccount: options.length ? options[0].name : '',
-        selectedAccountId: options.length ? options[0].id : '',
-        selectedAccountIcon: options.length ? options[0].iconPath : '/icons/account/other_account.svg',
-        fromAccount: options.length ? options[0].name : '',
-        fromAccountId: options.length ? options[0].id : '',
-        fromAccountIcon: options.length ? options[0].iconPath : '/icons/account/other_account.svg',
-        toAccount: options.length > 1 ? options[1].name : '',
-        toAccountId: options.length > 1 ? options[1].id : '',
-        toAccountIcon: options.length > 1 ? options[1].iconPath : '/icons/account/other_account.svg',
-      });
-    } catch (error) {
-      console.warn('[Editor] asset accounts unavailable:', error);
-      if (this.data.ledgerId === ledgerId) this.setData({
-        accountOptions: [], accounts: [], selectedAccount: '', selectedAccountId: '',
-        fromAccount: '', fromAccountId: '', toAccount: '', toAccountId: '',
-      });
-    }
+  onUnload() {
+    if (this._cancelLoginReady) this._cancelLoginReady();
+    this.invalidateEntryRequests();
   },
 
-  /**
-   * 初始化分类列表
-   */
-  initCategories(type) {
-    const list = type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
-    const defaultSelected = list[0] || { name: '餐饮', iconPath: '/icons/category/category-food.svg', color: '#FF7D00' };
+  invalidateEntryRequests() {
+    this._entryContextRequestId = (this._entryContextRequestId || 0) + 1;
+    this._accountRequestId = (this._accountRequestId || 0) + 1;
+    this._categoryRequestId = (this._categoryRequestId || 0) + 1;
+    this._quickTransfer = null;
+  },
 
+  async loadAssetAccountOptions(ledgerId, timeoutMs) {
+    const result = await callCloud('asset/accounts/get', { ledgerId, scope: 'ledger', forTransactions: true }, { showError: false, timeoutMs });
+    return (result.accounts || []).map((account) => ({
+      id: account.id, name: account.name, iconPath: account.icon || getAccountIcon(account.name),
+    }));
+  },
+
+  async fetchAssetAccounts(ledgerId, defaultAccountId) {
+    const requestId = this._accountRequestId = (this._accountRequestId || 0) + 1;
+    let options = [];
+    try {
+      options = await this.loadAssetAccountOptions(ledgerId);
+    } catch (error) {
+      console.warn('[Editor] asset accounts unavailable:', error);
+    }
+    if (this._accountRequestId !== requestId || this.data.ledgerId !== ledgerId) return;
+    const selected = defaultAccountId ? options.find(account => account.id === defaultAccountId) : options[0];
     this.setData({
-      categories: list,
-      selectedCategory: defaultSelected,
+      accountOptions: options,
+      accounts: options.map((item) => item.name),
+      ...accountFields('selectedAccount', selected),
+      ...accountFields('fromAccount', options[0]),
+      ...accountFields('toAccount', options[1]),
     });
+  },
+
+  getInitialCategories(type) {
+    const list = type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
+    return {
+      categories: list,
+      selectedCategory: list[0] || { name: '餐饮', iconPath: '/icons/category/category-food.svg', color: '#FF7D00' },
+    };
+  },
+
+  initCategories(type) {
+    this.setData(this.getInitialCategories(type));
   },
 
   /**
@@ -477,32 +542,44 @@ Page({
   /**
    * 记账界面退出时的统一回跳逻辑
    */
-  navigateAfterExit() {
-    let returnUrl = this._recordReturnUrl;
-    if (!returnUrl) {
-      const app = getApp();
-      if (app && app.globalData && app.globalData.pendingRecordContext && app.globalData.pendingRecordContext.returnUrl) {
-        returnUrl = app.globalData.pendingRecordContext.returnUrl;
-        if (!this._recordReturnState && app.globalData.pendingRecordContext.returnState) {
-          this._recordReturnState = app.globalData.pendingRecordContext.returnState;
-        }
-        app.globalData.pendingRecordContext = null;
-      }
-    }
+  navigateAfterExit(targetTab) {
+    if (this._leaving) return;
+    this._leaving = true;
+    const pending = app.globalData.pendingRecordContext;
+    const returnUrl = targetTab || this._recordReturnUrl || (pending && pending.returnUrl);
+    const returnState = !targetTab && (this._recordReturnState || (pending && pending.returnState));
+    const previousSearch = app.globalData.pendingRecordSearchState;
+    if (returnState) app.globalData.pendingRecordSearchState = returnState;
 
-    this._recordReturnUrl = '';
+    const callbacks = {
+      success: () => {
+        this._recordReturnUrl = '';
+        this._recordReturnState = null;
+        if (pending && pending.returnUrl && app.globalData.pendingRecordContext === pending) {
+          app.globalData.pendingRecordContext = null;
+        }
+        this._savedForExit = false;
+        this._resetOnShow = true;
+        this.invalidateEntryRequests();
+        this._leaving = false;
+      },
+      fail: (error) => {
+        this._leaving = false;
+        if (returnState && app.globalData.pendingRecordSearchState === returnState) {
+          app.globalData.pendingRecordSearchState = previousSearch;
+        }
+        if (this._savedForExit) {
+          this._savedForExit = false;
+          this.resetForm();
+        }
+        console.warn('[Editor] return navigation failed:', error);
+        wx.showToast({ title: '返回失败，请重试', icon: 'none' });
+      },
+    };
 
     if (returnUrl) {
-      if (this._recordReturnState) {
-        const app = getApp();
-        if (app && app.globalData) {
-          app.globalData.pendingRecordSearchState = this._recordReturnState;
-        }
-      }
-      this._recordReturnState = null;
-
-      const cleanPath = (returnUrl.split('?')[0] || '').trim();
-      const normalizedPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+      const target = returnUrl.startsWith('/') ? returnUrl : '/' + returnUrl;
+      const path = target.split('?')[0];
       const tabBarPages = [
         '/pages/index/index',
         '/pages/analytics/analytics',
@@ -510,33 +587,19 @@ Page({
         '/pages/mine/mine',
         '/pages/record/editor',
       ];
-      const isTab = tabBarPages.includes(normalizedPath);
-
-      if (isTab) {
-        wx.switchTab({
-          url: normalizedPath,
-          fail: (err) => console.error('[Editor] switchTab to returnUrl failed:', normalizedPath, err),
-        });
+      if (tabBarPages.includes(path)) {
+        wx.switchTab({ url: path, ...callbacks });
       } else {
-        const targetUrl = returnUrl.startsWith('/') ? returnUrl : `/${returnUrl}`;
-        wx.navigateTo({
-          url: targetUrl,
-          fail: (err) => console.error('[Editor] navigateTo returnUrl failed:', targetUrl, err),
-        });
+        wx.navigateTo({ url: target, ...callbacks });
       }
       return;
     }
 
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     if (pages.length > 1) {
-      wx.navigateBack();
+      wx.navigateBack(callbacks);
     } else {
-      const app = getApp();
-      const prevTab = (app && app.globalData && app.globalData.previousTabPath) || '/pages/index/index';
-      wx.switchTab({
-        url: prevTab,
-        fail: (err) => console.error('[Editor] switchTab back failed for url:', prevTab, err),
-      });
+      wx.switchTab({ url: app.globalData.previousTabPath || '/pages/index/index', ...callbacks });
     }
   },
 
@@ -544,44 +607,19 @@ Page({
    * 记账界面返回/取消交互
    */
   handleBack() {
-    if (this.data.isSaving || this.data.saving) return;
-
-    const doLeave = () => {
-      this.navigateAfterExit();
-    };
-
-    if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
-      if (typeof this.showAbandonConfirm === 'function') {
-        this.showAbandonConfirm(doLeave);
-      } else if (typeof wx !== 'undefined' && wx.showModal) {
-        wx.showModal({
-          title: '放弃本次记账？',
-          content: '当前输入尚未保存，返回后将丢失。',
-          confirmText: '放弃',
-          cancelText: '继续填写',
-          success: (res) => {
-            if (res && res.confirm) {
-              if (typeof this.resetForm === 'function') this.resetForm();
-              doLeave();
-            }
-          },
-        });
-      }
+    if (this.data.isSaving || this.data.saving || this._leaving) return;
+    if (this.hasUnsavedDraft()) {
+      this.showAbandonConfirm(() => this.navigateAfterExit());
       return;
     }
-
-    if (typeof this.resetForm === 'function') {
-      this.resetForm();
-    }
-    doLeave();
+    this.navigateAfterExit();
   },
 
   backToCategories() {
     if (this.data.recordType === 'transfer') return;
     if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
       this.showAbandonConfirm(() => {
-        this.setData({ entryStep: 'category' });
-        this.syncTabBarForStep();
+        this.resetForm();
       });
       return;
     }
@@ -611,7 +649,6 @@ Page({
   onConfirmAbandon() {
     const action = this._pendingAbandonAction;
     this._pendingAbandonAction = null;
-    this.resetForm();
     this.setData({ showAbandonModal: false });
     if (typeof action === 'function') {
       action();
@@ -867,6 +904,7 @@ Page({
    * 打开账户选择器弹窗
    */
   openAccountPicker(e) {
+    if (this.data.recordType === 'transfer' && ['loading', 'error'].includes(this.data.transferAccountsState)) return;
     const target = e.currentTarget.dataset.target || 'normal';
     let current = this.data.selectedAccount;
     if (target === 'from') current = this.data.fromAccount;
@@ -924,6 +962,7 @@ Page({
    * 互换转出与转入账户
    */
   swapTransferAccounts() {
+    if (this.data.transferAccountsState === 'loading' || this.data.transferAccountsState === 'error') return;
     this._draftDirty = true;
     const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon } = this.data;
     this.setData({
@@ -958,7 +997,8 @@ Page({
    * 核心保存逻辑
    */
   async saveRecord({ continueAdding = false } = {}) {
-    if (this.data.isSaving) return;
+    if (this.data.isSaving || this._leaving) return;
+    if (this.data.recordType === 'transfer' && ['loading', 'error'].includes(this.data.transferAccountsState)) return;
 
     // 1. 金额计算与校验
     let amount = parseFloat(this.data.amountStr);
@@ -1100,10 +1140,8 @@ Page({
         });
       } else {
         wx.showToast({ title: '保存成功', icon: 'success' });
-        this.resetForm();
-        setTimeout(() => {
-          this.navigateAfterExit();
-        }, 400);
+        this._savedForExit = true;
+        this.navigateAfterExit();
       }
     } catch (err) {
       wx.hideLoading();

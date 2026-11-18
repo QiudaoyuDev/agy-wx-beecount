@@ -1,4 +1,4 @@
-<view class="scene {{dark ? 'dark' : 'light'}} {{reducedMotion ? 'still' : ''}} {{preview ? 'preview' : 'page'}} {{skin}}" style="--primary: {{primary}};{{staticStyle}}" aria-hidden="true">
+<view class="scene {{dark ? 'dark' : 'light'}} {{reducedMotion ? 'still' : ''}} {{paused ? 'paused' : ''}} {{preview ? 'preview' : 'page'}} {{skin}}" style="--primary: {{primary}};{{staticStyle}}" aria-hidden="true">
   <block wx:if="{{skin === 'aurora'}}">
     <view class="aurora-art"><view class="aurora-glow glow-one"/><view class="aurora-glow glow-two"/><view class="aurora-glow glow-three"/></view>
   </block>

@@ -159,7 +159,10 @@ test('index.js applyTheme dynamically sets background colors matching current th
     assert.ok(themeChangeCb, 'theme change listener registered');
 
     pageInstance.onShow();
-    assert.ok(bgCalls.length >= 4);
+    assert.equal(bgCalls.length, 3, '主题不变时重新显示无需设置原生窗口背景');
+    themeChangeCb({ theme: 'dark' });
+    assert.equal(bgCalls.length, 4);
+    assert.equal(bgCalls.at(-1).backgroundColor, '#1D1D1D');
 
     // Test onUnload unregisters theme change listener
     pageInstance.onUnload();

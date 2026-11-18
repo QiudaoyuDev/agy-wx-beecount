@@ -357,6 +357,26 @@
   color: var(--bee-text-secondary);
   text-align: center;
   padding: 0 16rpx;
+  min-height: 48rpx;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.transfer-retry {
+  color: var(--bee-text-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 12rpx 8rpx;
+}
+
+.transfer-accounts-pending .arrow-down-svg,
+.transfer-accounts-pending .transfer-swap-btn,
+.transfer-accounts-pending .action-btn-secondary,
+.transfer-accounts-pending .action-btn-primary,
+.transfer-accounts-pending .key-btn-submit {
+  opacity: 0.4;
 }
 
 /* =======================================================
@@ -747,6 +767,10 @@
   align-items: center;
   gap: 8rpx;
   padding-right: 20rpx;
+}
+
+.form-back-hover {
+  opacity: 0.7;
 }
 
 .form-back image {

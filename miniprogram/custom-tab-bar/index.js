@@ -105,8 +105,13 @@ Component({
       const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
       const current = pages && pages.length ? pages[pages.length - 1] : null;
       const isEditor = current && current.route === 'pages/record/editor';
+      if (isEditor && (current.data?.isSaving || current._leaving)) return;
       const hasDraft = isEditor && current.hasUnsavedDraft && current.hasUnsavedDraft();
       const openTarget = () => {
+        if (isEditor && path !== '/pages/record/editor' && current.navigateAfterExit) {
+          current.navigateAfterExit(path);
+          return;
+        }
         if (path === '/pages/record/editor') {
           const app = getApp();
           if (app && app.globalData) {

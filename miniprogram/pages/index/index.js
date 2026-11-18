@@ -35,7 +35,6 @@ Page({
     dashboardError: false,
     hasDashboardSnapshot: false,
     dashboardCacheUpdatedAt: '',
-    summaryCardLoaded: false,
 
     // 月度统计
     monthExpense: "0.00",
@@ -91,13 +90,6 @@ Page({
       this.loadLedgersList();
       this.loadDashboardData();
     });
-
-    // 首次进入 300ms 后（初次 fade-in 动效结束）标记 summaryCardLoaded，避免后续切换 Tab 时重复播放闪烁动画
-    setTimeout(() => {
-      if (!this.data.summaryCardLoaded) {
-        this.setData({ summaryCardLoaded: true });
-      }
-    }, 300);
 
     // 启动静默登录失败时没有 ready 回调，需要把 loading 收敛为首次授权入口。
     if (app._loginPromise) {
@@ -227,7 +219,6 @@ Page({
 
     const primaryColor = currentAppearance.primaryColor || '#F8C91C';
     const onPrimary = currentAppearance.onPrimary || '#111827';
-    const skinId = currentAppearance.skinId || 'none';
 
     // 检查当前系统深浅色以及 appearance 是否有实际变化，没有变化时严禁重复触发底层 wx 接口
     const lastTheme = this._lastAppliedTheme;
@@ -235,17 +226,16 @@ Page({
       lastTheme &&
       lastTheme.darkMode === darkMode &&
       lastTheme.primaryColor === primaryColor &&
-      lastTheme.onPrimary === onPrimary &&
-      lastTheme.skinId === skinId
+      lastTheme.onPrimary === onPrimary
     );
 
-    if (isUnchanged && (themeValue || systemTheme || this._appearanceUnsubscribe)) {
+    if (isUnchanged) {
       return;
     }
-    this._lastAppliedTheme = { darkMode, primaryColor, onPrimary, skinId };
+    this._lastAppliedTheme = { darkMode, primaryColor, onPrimary };
 
     if (appearance && appearance.applyThemeBackgrounds) {
-      appearance.applyThemeBackgrounds(currentAppearance, undefined, true);
+      appearance.applyThemeBackgrounds(currentAppearance, darkMode, true);
     } else {
       const primaryColor = currentAppearance.primaryColor || '#F8C91C';
       let isDark = false;
@@ -430,7 +420,7 @@ Page({
       } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
       if (cached && cached.snapshot) {
         this._dashboardDisplayCacheKey = viewKey;
-        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, summaryCardLoaded: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
+        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
       } else {
         this.setData({ loading: true, refreshing: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
       }
@@ -524,7 +514,6 @@ Page({
         refreshing: false,
         dashboardError: false,
         hasDashboardSnapshot: true,
-        summaryCardLoaded: true,
         monthExpense: totalExpense.toFixed(2),
         monthExpenseFormatted: formatAmount(totalExpense, { showSymbol: false }),
         monthIncome: totalIncome.toFixed(2),
@@ -541,50 +530,24 @@ Page({
         hasRecords: rawRecords.length > 0,
         groupedRecords: grouped,
       };
-      // 静默刷新返回数据时，比对核心字段与明细，数值未变时不执行冗余的整对象 setData，避免整个头部卡片重新排版渲染闪烁
-      if (!showLoading && this.data.hasDashboardSnapshot) {
-        const d = this.data;
-        const coreUnchanged = (
-          d.monthExpenseFormatted === snapshot.monthExpenseFormatted &&
-          d.balanceFormattedAbs === snapshot.balanceFormattedAbs &&
-          d.monthIncomeFormatted === snapshot.monthIncomeFormatted &&
-          d.dailyAverage === snapshot.dailyAverage &&
-          d.budget === snapshot.budget &&
-          d.budgetEnabled === snapshot.budgetEnabled &&
-          d.budgetRate === snapshot.budgetRate &&
-          d.budgetLeft === snapshot.budgetLeft &&
-          d.currencyLabel === snapshot.currencyLabel &&
-          d.recordCount === snapshot.recordCount
-        );
-        let recordsUnchanged = coreUnchanged;
-        if (recordsUnchanged && d.groupedRecords && snapshot.groupedRecords) {
-          if (JSON.stringify(d.groupedRecords) !== JSON.stringify(snapshot.groupedRecords)) {
-            recordsUnchanged = false;
-          }
-        }
-        if (recordsUnchanged) {
-          const patch = {};
-          if (d.loading) patch.loading = false;
-          if (d.refreshing) patch.refreshing = false;
-          if (d.dashboardError) patch.dashboardError = false;
-          if (Object.keys(patch).length > 0) {
-            this.setData(patch);
-          }
-          this._dashboardDisplayCacheKey = viewKey;
-          try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }
-          catch (err) { console.warn('[Dashboard] cache write failed:', err); }
-          return;
-        }
-      }
-
       this._dashboardDisplayCacheKey = viewKey;
-      this.setData({ ...snapshot, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
+      // 仅提交有变化的字段，明细变化时保留相同的汇总卡片绑定。
+      const patch = {};
+      for (const [key, value] of Object.entries(snapshot)) {
+        const changed = key === 'groupedRecords'
+          ? JSON.stringify(this.data.groupedRecords) !== JSON.stringify(value)
+          : this.data[key] !== value;
+        if (changed) patch[key] = value;
+      }
+      if (Object.keys(patch).length) {
+        this.setData({ ...patch, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
+      }
       try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }
       catch (err) { console.warn('[Dashboard] cache write failed:', err); }
       } catch (err) {
         console.error("loadDashboardData error:", err);
         if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) {
-          this.setData({ loading: false, refreshing: false, dashboardError: true, summaryCardLoaded: true });
+          this.setData({ loading: false, refreshing: false, dashboardError: true });
         }
       } finally {
         if (this._dashboardInFlightKey === viewKey && requestId === this._dashboardRequestId) {

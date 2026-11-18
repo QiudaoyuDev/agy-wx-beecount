@@ -63,7 +63,7 @@
 - 首页缓存按 `openid + ledgerId` 隔离，每个键只存最近一次月份的数据，TTL 为 10 分钟；读缓存仍会后台刷新，不能把它当完整历史库。
 - 影响首页的写操作要核对 `app.invalidateDashboardCache(ledgerId)`。它不仅删除 storage，还增加 revision 并通知存活首页；只删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
-- 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，在 `onShow` 消费并清空；保留草稿检测和离开确认。
+- 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
 
 ### 统一云调用
 
@@ -106,7 +106,7 @@
 - 聚合优先沿用整数分运算；[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) 的 `initialCents/amountCents/netCents` 全为分，不能直接传元或格式化字符串。
 - 转账应改变两个账户而不增加收入/支出；分类排行、预算、趋势、海报分别核查，不能假定所有统计 helper 已统一过滤。
 - `accounts` 是用户级实体，不是账本支付方式字符串；文档 ID 使用 `sha256(ownerOpenid + ":" + accountId)`。共享账本交易关联账本所有者账户，个人账本关联当前用户账户。
-- 个人资产管理与记账选账户接口语义不同：后者传 `{ ledgerId, scope: "ledger", forTransactions: true }`，不要拿个人资产列表无条件替代交易账户列表。
+- 个人资产管理与记账选账户接口语义不同：后者传 `{ ledgerId, scope: "ledger", forTransactions: true }`。资产快捷转账可先展示入口账户名称，账户 ID 以当前账本的交易账户查询为准；普通账户预填转出，信用卡预填转入，另一侧由用户选择。
 - 余额由“期初余额 + 归属账本交易效果”派生，不是在每笔账单写入时直接修改一个最终余额。调整当前余额时需扣除历史交易效果再写期初，避免双算。
 - 负债内部按有符号余额处理；信用卡正溢缴可计入资产。显示绝对值与参与净资产运算的有符号值不能混用。
 - 估值型账户不累计交易；新选账户必须未隐藏、未归档且可交易，历史记录允许保留原账户 ID。删除账户目前为隐藏而非物理删除，不破坏历史引用，不初始化虚构资产账户。

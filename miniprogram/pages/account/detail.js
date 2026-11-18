@@ -301,12 +301,12 @@ Page({
   // 快速转账/还款操作 (对标 BeeCount，常规账户预填转出，信用卡预填还款转入)
   onTransferTransaction() {
     const { account, accountId, ledgerId, accountName } = this.data;
-    if (!accountId) return;
+    if (!accountId || this._openingTransfer) return;
     const isCredit = account && (account.isLiability || account.typeKey === 'credit' || account.type === 'credit_card');
     if (app && app.globalData) {
       app.globalData.previousTabPath = '/pages/account/account';
     }
-    app.globalData.pendingRecordContext = {
+    const context = {
       type: 'transfer',
       ledgerId: ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
       sourceAccountId: isCredit ? '' : accountId,
@@ -314,9 +314,20 @@ Page({
       toAccountId: isCredit ? accountId : '',
       fromAccountId: isCredit ? '' : accountId,
       defaultAccountId: accountId,
+      defaultAccount: accountName,
+      defaultAccountIcon: account && account.icon,
       returnUrl: `/pages/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
     };
-    wx.switchTab({ url: '/pages/record/editor' });
+    app.globalData.pendingRecordContext = context;
+    this._openingTransfer = true;
+    wx.switchTab({
+      url: '/pages/record/editor',
+      fail: () => {
+        if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
+        wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+      },
+      complete: () => { this._openingTransfer = false; },
+    });
   },
 
   onTransferTap() {

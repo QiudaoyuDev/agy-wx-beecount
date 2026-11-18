@@ -47,7 +47,7 @@ test('自定义 TabBar 切入 /pages/record/editor 时记录 previousTabPath，�
 
   let switchedUrl = '';
   global.wx = {
-    switchTab: ({ url }) => { switchedUrl = url; },
+    switchTab: ({ url, success }) => { switchedUrl = url; if (success) success(); },
     getStorageSync: () => undefined,
   };
 
@@ -120,7 +120,7 @@ test('记账页面 handleBack: 正在保存时忽略操作', () => {
   let switchedTabUrl = '';
   global.wx = {
     navigateBack: () => { navigatedBack = true; },
-    switchTab: ({ url }) => { switchedTabUrl = url; },
+    switchTab: ({ url, success }) => { switchedTabUrl = url; success(); },
     getStorageSync: () => undefined,
   };
   global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
@@ -155,7 +155,7 @@ test('记账页面 handleBack: 无草稿时切回 previousTabPath 或 navigateBa
   let switchedUrl = '';
   let navigatedBack = false;
   global.wx = {
-    switchTab: ({ url }) => { switchedUrl = url; },
+    switchTab: ({ url, success }) => { switchedUrl = url; if (success) success(); },
     navigateBack: () => { navigatedBack = true; },
     getStorageSync: () => undefined,
   };
@@ -220,7 +220,7 @@ test('记账页面 handleBack: 有草稿时弹出二次确认，取消保持页�
 
   let switchedUrl = '';
   global.wx = {
-    switchTab: ({ url }) => { switchedUrl = url; },
+    switchTab: ({ url, success }) => { switchedUrl = url; if (success) success(); },
     navigateBack: () => {},
     getStorageSync: () => undefined,
   };
@@ -254,7 +254,8 @@ test('记账页面 handleBack: 有草稿时弹出二次确认，取消保持页�
   assert.equal(page.data.showAbandonModal, true);
   page.onConfirmAbandon();
   assert.equal(page.data.showAbandonModal, false);
-  assert.equal(page.data.amountStr, '0', '确认放弃后表单重置');
+  assert.equal(page.data.amountStr, '68.5', '导航期间保持离开的表单');
+  assert.equal(page._resetOnShow, true);
   assert.equal(switchedUrl, '/pages/index/index', '确认放弃后执行切换回上一浏览页面');
 
   delete global.getCurrentPages;
@@ -284,8 +285,8 @@ test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深�
   };
 
   global.wx = {
-    navigateTo: ({ url }) => { navigatedToUrl = url; },
-    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateTo: ({ url, success }) => { navigatedToUrl = url; success(); },
+    switchTab: ({ url, success }) => { switchedTabUrl = url; success(); },
     navigateBack: () => { navigatedBack = true; },
     getStorageSync: () => undefined,
   };
@@ -369,8 +370,8 @@ test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃�
   let navigatedToUrl = '';
   let switchedTabUrl = '';
   global.wx = {
-    navigateTo: ({ url }) => { navigatedToUrl = url; },
-    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateTo: ({ url, success }) => { navigatedToUrl = url; success(); },
+    switchTab: ({ url, success }) => { switchedTabUrl = url; success(); },
     navigateBack: () => {},
     getStorageSync: () => undefined,
   };
@@ -406,7 +407,8 @@ test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃�
   assert.equal(page.data.showAbandonModal, true);
   page.onConfirmAbandon();
   assert.equal(page.data.showAbandonModal, false);
-  assert.equal(page.data.amountStr, '0');
+  assert.equal(page.data.amountStr, '299.00');
+  assert.equal(page._resetOnShow, true);
   assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_bank_01', '放弃后应成功 navigateTo 返回深层页面');
   assert.equal(page._recordReturnUrl, '');
 
@@ -430,8 +432,8 @@ test('记账页面 navigateAfterExit: 统一支持 saveRecord 与 handleBack 平
   let navigatedBack = false;
 
   global.wx = {
-    navigateTo: ({ url }) => { navigatedToUrl = url; },
-    switchTab: ({ url }) => { switchedTabUrl = url; },
+    navigateTo: ({ url, success }) => { navigatedToUrl = url; success(); },
+    switchTab: ({ url, success }) => { switchedTabUrl = url; success(); },
     navigateBack: () => { navigatedBack = true; },
     getStorageSync: () => undefined,
   };
@@ -486,4 +488,148 @@ test('记账页面 navigateAfterExit: 统一支持 saveRecord 与 handleBack 平
   delete global.getCurrentPages;
   delete global.getApp;
   delete global.wx;
+});
+
+test('记账退出等待导航成功，失败后仍可继续填写或重试', () => {
+  const app = { globalData: { previousTabPath: '/pages/index/index' } };
+  const definition = loadEditorDefinition(app);
+  const attempts = [];
+  global.wx = {
+    switchTab: options => attempts.push(options),
+    setNavigationBarTitle() {},
+    showToast() {},
+  };
+  global.getCurrentPages = () => [];
+  const page = {
+    ...definition,
+    data: { ...definition.data, entryStep: 'form', amountStr: '18.50' },
+    setData(patch) { Object.assign(this.data, patch); },
+  };
+
+  try {
+    page._recordReturnUrl = '/pages/account/account';
+    page.handleBack();
+    page.onConfirmAbandon();
+    assert.equal(page.data.entryStep, 'form');
+    assert.equal(page.data.amountStr, '18.50');
+    page.handleBack();
+    assert.equal(attempts.length, 1);
+    attempts[0].fail({ errMsg: 'navigation failed' });
+    assert.equal(page._recordReturnUrl, '/pages/account/account');
+    page.handleBack();
+    page.onConfirmAbandon();
+    assert.equal(attempts.length, 2);
+    attempts[1].success();
+    assert.equal(page.data.entryStep, 'form');
+    page.onShow();
+    assert.equal(page.data.entryStep, 'category');
+    assert.equal(page.data.amountStr, '0');
+  } finally {
+    delete global.getCurrentPages;
+    delete global.getApp;
+    delete global.wx;
+  }
+});
+
+test('快捷转账立即展示入口账户，查询完成后验证方向且不预填另一侧', async () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  let resolveAccounts;
+  const accounts = new Promise(resolve => { resolveAccounts = resolve; });
+  global.wx = { setNavigationBarTitle() {} };
+  const page = {
+    ...definition,
+    data: { ...definition.data, fromAccount: '上一笔账户', fromAccountId: 'old' },
+    setData(patch) { Object.assign(this.data, patch); },
+    loadAssetAccountOptions: async () => accounts,
+  };
+
+  try {
+    const loading = page.startRecordContext({
+      type: 'transfer', ledgerId: 'ledger-1', toAccountId: 'credit',
+      defaultAccount: '信用卡',
+    });
+    assert.equal(page.data.entryStep, 'form');
+    assert.equal(page.data.fromAccount, '');
+    assert.equal(page.data.toAccount, '信用卡');
+    assert.equal(page.data.toAccountId, '');
+    assert.equal(page.data.transferAccountsState, 'loading');
+    resolveAccounts([{ id: 'cash', name: '现金' }, { id: 'credit', name: '信用卡' }]);
+    await loading;
+    assert.equal(page.data.toAccountId, 'credit');
+    assert.equal(page.data.fromAccountId, '');
+    assert.equal(page.data.transferAccountsState, 'ready');
+  } finally {
+    delete global.wx;
+    delete global.getApp;
+  }
+});
+
+test('快捷转账冷启动只请求一次，加载失败可原地重试且可识别不可用账户', async () => {
+  const app = { globalData: { pendingRecordContext: {
+    type: 'transfer', ledgerId: 'ledger-1', fromAccountId: 'cash',
+    defaultAccount: '现金', returnUrl: '/pages/account/account',
+  } } };
+  const definition = loadEditorDefinition(app);
+  let requests = 0;
+  global.wx = { setNavigationBarTitle() {} };
+  const page = {
+    ...definition,
+    data: { ...definition.data },
+    setData(patch) { Object.assign(this.data, patch); },
+    async loadAssetAccountOptions() {
+      requests++;
+      if (requests === 1) throw new Error('offline');
+      return [{ id: 'bank', name: '银行卡' }];
+    },
+  };
+
+  try {
+    page.onLoad();
+    page.onShow();
+    await Promise.resolve();
+    assert.equal(requests, 1);
+    assert.equal(app.globalData.pendingRecordContext, null);
+    assert.equal(page.data.transferAccountsState, 'error');
+    assert.equal(page.data.fromAccount, '现金');
+    assert.equal(page.data.fromAccountId, '');
+    await page.retryQuickTransferAccounts();
+    assert.equal(page.data.transferAccountsState, 'unavailable');
+    assert.equal(page.data.fromAccount, '');
+    assert.equal(page.data.accountOptions[0].id, 'bank');
+  } finally {
+    delete global.wx;
+    delete global.getApp;
+  }
+});
+
+test('旧入口的账户响应不能覆盖同一账本的快捷转账', async () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  const requests = [];
+  global.wx = { setNavigationBarTitle() {} };
+  const page = {
+    ...definition,
+    data: { ...definition.data },
+    setData(patch) { Object.assign(this.data, patch); },
+    loadAssetAccountOptions() {
+      return new Promise(resolve => requests.push(resolve));
+    },
+  };
+
+  try {
+    const first = page.startRecordContext({ type: 'transfer', ledgerId: 'ledger-1' });
+    const quick = page.startRecordContext({
+      type: 'transfer', ledgerId: 'ledger-1', fromAccountId: 'cash', defaultAccount: '现金',
+    });
+    requests[0]([{ id: 'bank', name: '银行卡' }]);
+    await first;
+    assert.equal(page.data.fromAccount, '现金');
+    assert.equal(page.data.fromAccountId, '');
+    requests[1]([{ id: 'bank', name: '银行卡' }, { id: 'cash', name: '现金' }]);
+    await quick;
+    assert.equal(page.data.fromAccountId, 'cash');
+    assert.equal(page.data.toAccountId, '');
+  } finally {
+    delete global.wx;
+    delete global.getApp;
+  }
 });

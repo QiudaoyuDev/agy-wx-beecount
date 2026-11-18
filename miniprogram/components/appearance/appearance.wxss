@@ -305,3 +305,8 @@
 @keyframes cake-flicker { 0%,100% { transform:rotate(0) scale(1); } 25% { transform:rotate(6deg) scale(1.08,.95); } 75% { transform:rotate(-6deg) scale(.92,1.05); } } @keyframes cake-halo { 50% { opacity:.65; } } @keyframes cake-ribbon { 50% { transform:translateY(8rpx); } } @keyframes cake-rise { 0% { opacity:0; transform:translateY(0) rotate(0); } 12%,88% { opacity:.7; } 100% { opacity:0; transform:translateY(-700rpx) rotate(720deg); } }
 .still .star,.still .constellation,.still .bee-orbit,.still .meteor,.still .flame,.still .ribbon,.still .confetti { animation:none; }
 @keyframes twinkle { from { opacity:.25; } to { opacity:.95; } } @keyframes breathe { from { opacity:.65; } to { opacity:1; } } @keyframes orbit { to { transform:rotate(360deg); } } @keyframes flicker { from { transform:rotate(-12deg) scale(.9); } to { transform:rotate(12deg) scale(1.1); } } @keyframes shoot { 0%,70% { opacity:0; transform:translate(0,0) rotate(30deg); } 75% { opacity:.8; } 95%,100% { opacity:0; transform:translate(130rpx,75rpx) rotate(30deg); } } @keyframes rise { from { opacity:0; transform:translateY(0) rotate(0); } 20%,80% { opacity:.7; } to { opacity:0; transform:translateY(-150rpx) rotate(180deg); } }
+
+.scene.paused view,
+.scene.paused .anniv-line:after {
+  animation-play-state: paused;
+}

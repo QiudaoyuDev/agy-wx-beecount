@@ -172,6 +172,7 @@ test('A.3 账户卡片/明细新增转账快捷操作并预填对应账户及设
   assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
 
   // 2. 信用卡负债账户转账：预填为还款转入账户 toAccountId
+  global.wx._lastSwitchTab.complete();
   const creditAccount = { id: 'acc_credit_01', name: '招行信用卡', typeKey: 'credit', isLiability: true };
   p.onAccountTransfer({ currentTarget: { dataset: { account: creditAccount } } });
   assert.equal(mockApp.globalData.previousTabPath, '/pages/account/account');

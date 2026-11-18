@@ -575,13 +575,13 @@ Page({
   // 快捷转账操作 (对标 BeeCount，常规账户预填转出，信用卡预填还款转入)
   onAccountTransfer(e) {
     const acc = e.currentTarget.dataset.account;
-    if (!acc) return;
+    if (!acc || this._openingTransfer) return;
     const isCredit = acc.isLiability || acc.typeKey === "credit" || acc.type === "credit_card";
     const ledgerId = this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || "";
     if (app && app.globalData) {
       app.globalData.previousTabPath = "/pages/account/account";
     }
-    app.globalData.pendingRecordContext = {
+    const context = {
       type: "transfer",
       ledgerId,
       sourceAccountId: isCredit ? "" : acc.id,
@@ -589,9 +589,20 @@ Page({
       toAccountId: isCredit ? acc.id : "",
       fromAccountId: isCredit ? "" : acc.id,
       defaultAccountId: acc.id,
+      defaultAccount: acc.name,
+      defaultAccountIcon: acc.icon,
       returnUrl: "/pages/account/account",
     };
-    wx.switchTab({ url: "/pages/record/editor" });
+    app.globalData.pendingRecordContext = context;
+    this._openingTransfer = true;
+    wx.switchTab({
+      url: '/pages/record/editor',
+      fail: () => {
+        if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
+        wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+      },
+      complete: () => { this._openingTransfer = false; },
+    });
   },
 
   // 点击齿轮配置按钮打开编辑弹窗

@@ -1,7 +1,7 @@
 <!-- miniprogram/pages/record/editor.wxml -->
 <view class="editor-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{entryStep === 'category' ? 'category-step' : 'form-step'}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
   <!-- 顶部主色卡片：分类切换与金额大字展示 -->
   <view class="header-card {{entryStep === 'category' ? 'header-category' : 'header-form'}}">
@@ -38,13 +38,13 @@
     <!-- 金额展示区域 -->
     <view class="form-navigation" wx:if="{{entryStep === 'form'}}">
       <view class="form-back-group">
-        <view class="form-back" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="backToCategories" aria-role="button" aria-label="返回分类">
+        <view class="form-back" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="backToCategories" hover-class="form-back-hover" aria-role="button" aria-label="返回分类">
           <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
           <text>返回分类</text>
         </view>
-        <view class="form-back" wx:else bindtap="handleBack" aria-role="button" aria-label="返回">
+        <view class="form-back" wx:else bindtap="handleBack" hover-class="form-back-hover" aria-role="button" aria-label="{{returnLabel}}">
           <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-          <text>返回</text>
+          <text>{{returnLabel}}</text>
         </view>
       </view>
       <view class="form-nav-right">
@@ -115,7 +115,7 @@
 
     <!-- 转账表单卡片 -->
     <view class="transfer-card-section" wx:if="{{entryStep === 'form' && recordType === 'transfer'}}">
-      <view class="transfer-box bee-card">
+      <view class="transfer-box bee-card {{transferAccountsState === 'loading' || transferAccountsState === 'error' ? 'transfer-accounts-pending' : ''}}">
         <view class="transfer-account-item" bindtap="openAccountPicker" data-target="from">
           <text class="transfer-label">转出账户</text>
           <view class="transfer-account-value">
@@ -138,7 +138,15 @@
           </view>
         </view>
       </view>
-      <view class="transfer-tip">提示：转账记录将在账户间做资金划拨，不计入净收支</view>
+      <view class="transfer-tip" aria-live="polite">
+        <text wx:if="{{transferAccountsState === 'loading'}}">正在确认可用账户…</text>
+        <block wx:elif="{{transferAccountsState === 'error'}}">
+          <text>账户加载失败</text>
+          <text class="transfer-retry" bindtap="retryQuickTransferAccounts" role="button">重试</text>
+        </block>
+        <text wx:elif="{{transferAccountsState === 'unavailable'}}">原账户不可用于当前账本，请重新选择</text>
+        <text wx:else>转账只划拨账户资金，不计入收支</text>
+      </view>
     </view>
 
     <!-- 辅助工具栏：账户、日期、凭证、备注、精选快捷便签 -->
@@ -225,7 +233,7 @@
   </scroll-view>
 
   <!-- 底部定制数字键盘 (4x4 坚固网格) -->
-  <view class="keypad-container" wx:if="{{entryStep === 'form'}}">
+  <view class="keypad-container {{recordType === 'transfer' && (transferAccountsState === 'loading' || transferAccountsState === 'error') ? 'transfer-accounts-pending' : ''}}" wx:if="{{entryStep === 'form'}}">
     <!-- 键盘上方的快捷操作条 -->
     <view class="keypad-action-bar">
       <view class="action-btn-secondary" bindtap="saveAndContinue" hover-class="btn-hover">

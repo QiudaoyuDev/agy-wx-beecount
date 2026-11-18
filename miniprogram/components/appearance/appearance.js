@@ -87,6 +87,7 @@ Component({
     primary: { type: String, value: '#FACB16' },
     dark: { type: Boolean, value: false },
     reducedMotion: { type: Boolean, value: false },
+    paused: { type: Boolean, value: false },
     preview: { type: Boolean, value: false },
     topInset: { type: Number, value: 0 }
   },

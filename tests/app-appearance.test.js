@@ -243,3 +243,23 @@ test('未登录仅允许首页生命周期，其他页面重定向并清理外�
   page.onUnload.call(instance);
   assert.equal(env.listeners.size, 0);
 });
+
+test('明细页重新显示时复用已应用的外观和原生导航条颜色', t => {
+  const env = setup(t);
+  const page = env.register({});
+  const patches = [];
+  const instance = {
+    route: 'pages/index/index',
+    data: { ...page.data },
+    setData(patch) { patches.push(patch); Object.assign(this.data, patch); },
+  };
+  page.onShow.call(instance);
+  const nativeCalls = env.navigation.length;
+  page.onHide.call(instance);
+  patches.length = 0;
+  page.onShow.call(instance);
+  assert.equal(env.navigation.length, nativeCalls);
+  assert.deepEqual(patches, [{ appearanceVisible: true }]);
+  env.emit({ primaryColor: '#FFFFFF' });
+  assert.equal(env.navigation.at(-1).backgroundColor, '#FFFFFF');
+});

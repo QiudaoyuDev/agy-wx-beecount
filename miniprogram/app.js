@@ -6,16 +6,30 @@ const appearance = require("./utils/appearance");
 
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
-  page.setData({ appearance: value });
+  const current = page.data.appearance;
+  if (!current || Object.keys(value).some(key => current[key] !== value[key])) {
+    page.setData({ appearance: value });
+  }
   const color = value.primaryColor;
   const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
   const white = value.onPrimary ? value.onPrimary.toUpperCase() === '#FFFFFF' : (r * 299 + g * 587 + b * 114) / 1000 < 150;
-  if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: white ? '#ffffff' : '#000000', backgroundColor: color, fail() {} });
+  const frontColor = white ? '#ffffff' : '#000000';
+  const isHome = page.route === 'pages/index/index';
+  const navigationColors = `${frontColor}:${color}`;
+  if (wx.setNavigationBarColor && (!isHome || page._navigationColors !== navigationColors)) {
+    page._navigationColors = navigationColors;
+    wx.setNavigationBarColor({
+      frontColor,
+      backgroundColor: color,
+      fail() {
+        if (page._navigationColors === navigationColors) page._navigationColors = '';
+      },
+    });
+  }
   if (typeof page.applyTheme === 'function') {
     page.applyTheme(value);
   } else if (appearance.applyThemeBackgrounds) {
-    const isCustom = page.route === 'pages/index/index';
-    appearance.applyThemeBackgrounds(value, undefined, isCustom);
+    appearance.applyThemeBackgrounds(value, undefined, isHome);
   }
 }
 const registerPage = Page;
