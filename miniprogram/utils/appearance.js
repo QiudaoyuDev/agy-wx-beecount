@@ -246,7 +246,7 @@ function isDarkMode() {
   return false;
 }
 
-function getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = true) {
+function getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = true, usePrimaryBackground = false) {
   const resolved = customAppearance || getResolvedAppearance();
   const primary = (resolved && resolved.primaryColor) || DEFAULTS.userChosenPrimary;
   const dark = typeof customIsDark === 'boolean' ? customIsDark : isDarkMode();
@@ -254,15 +254,15 @@ function getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = tr
   const onPrimaryWhite = resolved && resolved.onPrimary ? resolved.onPrimary.toUpperCase() === '#FFFFFF' : (light + 0.05) / (luminance('#111827') + 0.05) < 1.05 / (light + 0.05);
 
   return {
-    backgroundColor: dark ? '#1D1D1D' : '#F7F8FA',
+    backgroundColor: usePrimaryBackground ? primary : (dark ? '#1D1D1D' : '#F7F8FA'),
     backgroundColorTop: isCustomHeader !== false ? primary : (dark ? '#1D1D1D' : '#F7F8FA'),
     backgroundColorBottom: dark ? '#1D1D1D' : '#F5F6F7',
     textStyle: onPrimaryWhite ? 'light' : 'dark'
   };
 }
 
-function applyThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = true) {
-  const bg = getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader);
+function applyThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = true, usePrimaryBackground = false) {
+  const bg = getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader, usePrimaryBackground);
   if (typeof wx !== 'undefined') {
     if (wx.setBackgroundColor) {
       wx.setBackgroundColor({

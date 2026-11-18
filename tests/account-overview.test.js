@@ -29,15 +29,15 @@ const accounts = [
   { id: '3', name: '信用卡', typeKey: 'credit', balance: 40 },
 ];
 
-test('资产筛选、搜索和小计使用数值计算', () => {
+test('账户筛选和搜索按具体子类过滤，构成汇总仍使用账户余额', () => {
   const p = page();
   p.calculateAndSetAccounts(accounts);
   assert.equal(p.data.accountGroups.find((g) => g.key === 'cash').subtotalNum, 120);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'liabilities' } } });
-  assert.equal(p.data.filteredAccountGroups.length, 1);
-  assert.equal(p.data.filteredAccountGroups[0].accounts[0].name, '信用卡');
+  assert.deepEqual(p.data.filteredClassifications.map(section => section.key), ['credit']);
+  assert.equal(p.data.filteredClassifications[0].accounts[0].name, '信用卡');
   p.onAccountSearch({ detail: { value: '不存在' } });
-  assert.equal(p.data.filteredAccountGroups.length, 0);
+  assert.equal(p.data.filteredClassifications.length, 0);
 });
 
 test('隐私设置使用首页共享的持久化键', () => {
@@ -75,14 +75,14 @@ test('首次进入不创建模拟资产账户', async () => {
 test('重复点击当前分类切换组内余额正序倒序，切换分类保留筛选', () => {
   const p = page();
   p.calculateAndSetAccounts(accounts);
-  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['1', '2']);
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
-  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['2', '1']);
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
-  assert.equal(p.data.filteredAccountGroups.length, 1);
-  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['2', '1']);
+  assert.equal(p.data.filteredClassifications.length, 1);
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
-  assert.deepEqual(p.data.filteredAccountGroups[0].accounts.map((a) => a.id), ['1', '2']);
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
 });
 
 test('新增与编辑弹窗显示时隐藏导航，关闭后恢复', () => {
@@ -101,59 +101,18 @@ test('新增与编辑弹窗显示时隐藏导航，关闭后恢复', () => {
   assert.equal(bar.data.modalHidden, false);
 });
 
-test('A.1 账户分类对齐 BeeCount 支持日常账户与估值账户大类及分类选择', () => {
+test('账户类型网格切换分类时保留选中项，点击类型后更新选择', () => {
   const p = page();
-  // 校验包含日常账户与估值账户两大类
-  const dailyKeys = p.data.accountTypeOptions.filter(t => t.category === 'daily').map(t => t.key);
-  const valuationKeys = p.data.accountTypeOptions.filter(t => t.category === 'valuation').map(t => t.key);
-  assert.deepEqual(dailyKeys, ['cash', 'wechat', 'alipay', 'debit', 'credit', 'other']);
-  assert.deepEqual(valuationKeys, ['real_estate', 'vehicle', 'investment', 'insurance', 'social_fund', 'loan']);
-
-  // 新增弹窗初始为 daily，弹窗选项严格只展示日常账户类型与切换选项，不包含估值账户
   p.onOpenAddAccountModal();
-  assert.equal(p.data.modalCategory, 'daily');
-  const dailySheetIds = p.data.accountTypeSheetItems.map(item => item.id);
-  assert.ok(dailySheetIds.includes('cash'));
-  assert.ok(dailySheetIds.includes('credit'));
-  assert.ok(!dailySheetIds.includes('real_estate'));
-  assert.ok(!dailySheetIds.includes('vehicle'));
-  assert.ok(dailySheetIds.includes('__switch_valuation__'));
-
-  // 切换为 valuation 大类
+  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'cash');
   p.onModalCategoryChange({ currentTarget: { dataset: { category: 'valuation' } } });
   assert.equal(p.data.modalCategory, 'valuation');
-  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].category, 'valuation');
-  const valuationSheetIds = p.data.accountTypeSheetItems.map(item => item.id);
-  assert.ok(valuationSheetIds.includes('real_estate'));
-  assert.ok(valuationSheetIds.includes('loan'));
-  assert.ok(!valuationSheetIds.includes('cash'));
-  assert.ok(!valuationSheetIds.includes('credit'));
-  assert.ok(valuationSheetIds.includes('__switch_daily__'));
-
-  // 在弹窗中点击顶部一键切换选项切回 daily
-  p.onTypeSheetSelect({ detail: { id: '__switch_daily__' } });
-  assert.equal(p.data.modalCategory, 'daily');
-  assert.ok(p.data.accountTypeSheetItems.map(item => item.id).includes('cash'));
-
-  // 在弹窗中选中具体分类并自动联动所属大类
-  p.onTypeSheetSelect({ detail: { id: 'alipay' } });
-  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'alipay');
-  assert.equal(p.data.modalCategory, 'daily');
-});
-
-test('A.2 弹窗层级协调确保分类选择弹窗置顶于账户编辑弹窗之上', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/account/account.wxml'), 'utf8');
-  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/account/account.wxss'), 'utf8');
-
-  // 账户新建/编辑弹窗遮罩为 z-index: 10000
-  assert.match(wxss, /\.modal-mask\s*\{[^}]*z-index:\s*10000/);
-
-  // bee-action-sheet 及其容器类样式设置层级高于 10000 (11000)
-  assert.match(wxss, /\.account-type-sheet[^{]*\{[^}]*z-index:\s*11000/);
-  assert.match(wxml, /class="account-type-sheet"/);
-  assert.match(wxml, /appearanceStyle="\{\{appearance\.style \? appearance\.style \+ ';' : ''\}\}z-index:\s*11000 !important;"/);
+  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'cash');
+  const houseIndex = p.data.accountTypeOptions.findIndex(item => item.key === 'real_estate');
+  p.onSelectAccountType({ currentTarget: { dataset: { index: houseIndex } } });
+  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'real_estate');
+  p.onModalCategoryChange({ currentTarget: { dataset: { category: 'daily' } } });
+  assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'real_estate');
 });
 
 test('A.3 账户卡片/明细新增转账快捷操作并预填对应账户及设置全链路返回 URL', () => {
@@ -183,55 +142,27 @@ test('A.3 账户卡片/明细新增转账快捷操作并预填对应账户及设
   assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
 });
 
-test('日常账户与估值账户主列表彻底分离并独立小计统计 (对标 BeeCount)', () => {
+test('账户列表按具体类型分组，筛选、搜索、折叠和历史类型兼容', () => {
   const p = page();
-  const mixedAccounts = [
-    { id: 'acc_cash', name: '现金钱包', typeKey: 'cash', balance: 100 },
-    { id: 'acc_bank', name: '工资借记卡', typeKey: 'debit', balance: 500 },
-    { id: 'acc_credit', name: '信用卡待还', typeKey: 'credit', balance: 200 },
-    { id: 'acc_house', name: '房产估值', typeKey: 'real_estate', balance: 1200000 },
-    { id: 'acc_loan', name: '亲友借款欠款', typeKey: 'loan', balance: 50000 },
-  ];
-
-  p.calculateAndSetAccounts(mixedAccounts);
-
-  // 校验主界面呈现两个独立分类区块
-  assert.equal(p.data.filteredClassifications.length, 2);
-
-  // 区块1: 日常账户 (走流水)
-  const dailySection = p.data.filteredClassifications.find(s => s.key === 'daily');
-  assert.ok(dailySection);
-  assert.equal(dailySection.name, '日常账户');
-  assert.equal(dailySection.badge, '走流水');
-  assert.equal(dailySection.count, 3);
-  assert.deepEqual(dailySection.accounts.map(a => a.id), ['acc_bank', 'acc_credit', 'acc_cash']);
-  // 小计: 100 + 500 - 200 = 400
-  assert.equal(dailySection.subtotalNum, 400);
-  assert.equal(dailySection.subtotal, '400.00');
-
-  // 区块2: 估值账户 (不走流水)
-  const valuationSection = p.data.filteredClassifications.find(s => s.key === 'valuation');
-  assert.ok(valuationSection);
-  assert.equal(valuationSection.name, '估值账户');
-  assert.equal(valuationSection.badge, '不走流水');
-  assert.equal(valuationSection.count, 2);
-  assert.deepEqual(valuationSection.accounts.map(a => a.id), ['acc_house', 'acc_loan']);
-  // 小计: 1200000 - 50000 = 1150000
-  assert.equal(valuationSection.subtotalNum, 1150000);
-  assert.equal(valuationSection.subtotal, '1,150,000.00');
-
-  // 筛选负债时，日常负债(信用卡)与估值负债(欠款)分别归于各自区块
+  p.calculateAndSetAccounts([
+    { id: 'cash-1', name: '现金', typeKey: 'cash', balance: 100 },
+    { id: 'cash-2', name: '备用现金', typeKey: 'cash', balance: 20 },
+    { id: 'bank', name: '银行卡', type: 'bank_card', balance: 500 },
+    { id: 'credit', name: '信用卡', type: 'credit_card', balance: 200 },
+    { id: 'house', name: '房产', typeKey: 'real_estate', balance: 1200000 },
+    { id: 'unknown', name: '旧账户', type: 'old_type', typeName: '旧类型', balance: 1 },
+    { id: 'hidden', name: '隐藏现金', typeKey: 'cash', balance: 3, hidden: true },
+  ]);
+  assert.deepEqual(p.data.filteredClassifications.map(section => section.key), ['cash', 'debit', 'real_estate', 'credit', 'old_type']);
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map(account => account.id), ['cash-1', 'cash-2']);
+  assert.equal(p.data.hiddenAccounts.length, 1);
+  p.onToggleClassification({ currentTarget: { dataset: { key: 'cash' } } });
+  assert.equal(p.data.filteredClassifications[0].collapsed, true);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'liabilities' } } });
-  assert.equal(p.data.filteredClassifications.length, 2);
-  assert.equal(p.data.filteredClassifications.find(s => s.key === 'daily').accounts[0].name, '信用卡待还');
-  assert.equal(p.data.filteredClassifications.find(s => s.key === 'valuation').accounts[0].name, '亲友借款欠款');
-
-  // 重置筛选为全部并搜索特定账户时，只展示命中该账户的区块
+  assert.deepEqual(p.data.filteredClassifications.map(section => section.key), ['credit']);
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
   p.onAccountSearch({ detail: { value: '房产' } });
-  assert.equal(p.data.filteredClassifications.length, 1);
-  assert.equal(p.data.filteredClassifications[0].key, 'valuation');
-  assert.equal(p.data.filteredClassifications[0].accounts[0].name, '房产估值');
+  assert.deepEqual(p.data.filteredClassifications.map(section => section.key), ['real_estate']);
 });
 
 test('全链路返回 URL 闭环配合：detail.js onTransferTap 与 onAddRecordTap 准确设置 returnUrl', () => {
@@ -297,4 +228,62 @@ test('A.4 资产趋势图缓存优化避免重复切入时图表重绘闪烁', a
   p.calculateAndSetAccounts(accounts);
   assert.equal(p.data.trendPoints.length, 2);
   assert.equal(p.data.trendPoints[1].label, '02-01');
+});
+
+test('删除账户后刷新失败时缓存和当前汇总不再包含已删除账户', async () => {
+  const p = page();
+  mockApp.globalData.openid = 'synthetic-owner';
+  p.data.assetRevision = 1;
+  p.calculateAndSetAccounts(accounts);
+  p.data.accountStateTarget = p.data.allAccounts[0];
+  p.data.showModal = true;
+  const originalCloud = global.wx.cloud;
+  global.wx.cloud = {
+    callFunction(options) {
+      if (options.data.route === 'asset/accounts/delete') {
+        options.success({ result: { success: true, data: { revision: 2 } } });
+      } else {
+        options.fail(new Error('offline'));
+      }
+    },
+  };
+  try {
+    await p.onConfirmDeleteAccount();
+    assert.equal(p.data.allAccounts.some(account => account.id === '1'), false);
+    assert.equal(storage.get('bee_account_list_synthetic-owner').some(account => account.id === '1'), false);
+    assert.equal(p.data.accountStateBusy, false);
+  } finally {
+    global.wx.cloud = originalCloud;
+    delete mockApp.globalData.openid;
+  }
+});
+
+
+test('编辑账户选择新类型后，提交的标准类型和界面类型一致', async () => {
+  const p = page();
+  const originalCloud = global.wx.cloud;
+  let submitted;
+  global.wx.cloud = {
+    callFunction(options) {
+      submitted = options.data.payload;
+      options.success({ result: { success: true, data: { revision: 2 } } });
+    },
+  };
+  p.loadAccounts = async () => {};
+  p.calculateAndSetAccounts([{ id: 'bank-1', name: '工资卡', type: 'bank_card', typeKey: 'debit', balance: 100, balanceSigned: 100 }]);
+  p.onEditAccountModal({ currentTarget: { dataset: { account: p.data.allAccounts[0] } } });
+  const cashIndex = p.data.accountTypeOptions.findIndex(item => item.key === 'cash');
+  p.onSelectAccountType({ currentTarget: { dataset: { index: cashIndex } } });
+  try {
+    await p.onSaveAccount();
+    assert.equal(submitted.accounts[0].type, 'cash');
+    assert.equal(submitted.accounts[0].typeKey, 'cash');
+    assert.equal(submitted.accounts[0].balanceAdjusted, true);
+    p.onEditAccountModal({ currentTarget: { dataset: { account: p.data.allAccounts[0] } } });
+    await p.onSaveAccount();
+    assert.equal(submitted.accounts[0].type, 'bank_card');
+    assert.equal(submitted.accounts[0].balanceAdjusted, false);
+  } finally {
+    global.wx.cloud = originalCloud;
+  }
 });

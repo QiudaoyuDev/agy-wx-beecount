@@ -29,6 +29,12 @@ const { assertRecordPayload, isValidRecordDate } = require("../validators/schema
 const { assertLedgerActive } = require("../shared/ledger-state");
 const { getAccountForLedger, accountCanBeUsed } = require("../shared/asset-accounts");
 
+function unavailableAccountError() {
+  const error = new Error("账户已不可用，请重新选择");
+  error.code = "ASSET_ACCOUNT_NOT_FOUND";
+  return error;
+}
+
 // --- 校验与展示辅助 ---
 
 function attachRecordOwner(record = {}, ownerMap = {}, currentOpenid = "") {
@@ -192,7 +198,7 @@ async function createRecord(openid, data = {}) {
     const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, data.accountId);
     const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, data.toAccountId);
     if ((data.accountId && !accountCanBeUsed(sourceAccount)) ||
-        (data.toAccountId && !accountCanBeUsed(targetAccount))) throw new Error("ASSET_ACCOUNT_NOT_FOUND");
+        (data.toAccountId && !accountCanBeUsed(targetAccount))) throw unavailableAccountError();
     const currentCategory = await resolveRecordCategory(
       ledger._id,
       data.type,
@@ -613,7 +619,7 @@ async function updateRecord(openid, data = {}) {
     const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.toAccountId);
     if ((patch.accountId && !accountCanBeUsed(sourceAccount, currentRecord.accountId)) ||
         (patch.toAccountId && !accountCanBeUsed(targetAccount, currentRecord.toAccountId)))
-      throw new Error("ASSET_ACCOUNT_NOT_FOUND");
+      throw unavailableAccountError();
     const resolvedPatch = {
       ...patch,
       account: sourceAccount ? sourceAccount.name : patch.account,
@@ -1345,7 +1351,7 @@ async function importRecords(openid, data = {}) {
     ? await db.collection("accounts").where({ ownerOpenid: accountOwnerOpenid, name: _.in(accountNames) }).limit(100).get()
     : { data: [] };
   const importAccountsByName = new Map((importedAccounts.data || [])
-    .filter((account) => !account.hidden && !account.archived)
+    .filter((account) => !account.hidden && !account.archived && !account.deleted)
     .map((account) => [account.name, account]));
   const accountOwner = importAccountsByName.size ? await getUser(accountOwnerOpenid) : null;
   if (prepared.fileHash !== batch.fileHash) throw new Error("IMPORT_FILE_CHANGED");

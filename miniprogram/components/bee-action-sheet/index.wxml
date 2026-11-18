@@ -48,7 +48,7 @@
         <view class="sheet-item-info">
           <view class="sheet-item-label-row">
             <text class="sheet-item-label">{{item.label}}</text>
-            <text wx:if="{{item.badge}}" class="sheet-item-badge">{{item.badge}}</text>
+            <view wx:if="{{item.badge}}" class="sheet-item-badge"><text>{{item.badge}}</text></view>
           </view>
           <text wx:if="{{item.description}}" class="sheet-item-desc">{{item.description}}</text>
         </view>

@@ -66,6 +66,7 @@ function toClientAccount(account, balance) {
     isCreditOverpayment: creditOverpayment,
     hidden: account.hidden === true,
     archived: account.archived === true,
+    deleted: account.deleted === true,
     sortOrder: Number(account.sortOrder || 0),
     creditLimit: account.creditLimit == null ? null : Number(account.creditLimit),
     billingDay: account.billingDay == null ? null : Number(account.billingDay),
@@ -93,7 +94,7 @@ async function getAccountForLedger(transaction, ledger, openid, accountId) {
 }
 
 function accountCanBeUsed(account, previousId = "") {
-  return Boolean(account && (account.id === previousId || (!account.hidden && !account.archived && isTradable(account.type))));
+  return Boolean(account && (account.id === previousId || (!account.hidden && !account.archived && !account.deleted && isTradable(account.type))));
 }
 
 module.exports = {

@@ -18,6 +18,7 @@ function dailyNetWorth(accounts, records, startDate, endDate) {
       cents: account.initialCents,
       valuationOnly: account.valuationOnly === true,
       createdDate: account.createdDate || "0000-00-00",
+      statusChanges: account.statusChanges || [],
     });
   }
   const ordered = records.map((record) => {
@@ -47,6 +48,8 @@ function dailyNetWorth(accounts, records, startDate, endDate) {
     let liabilitiesCents = 0;
     for (const balance of balances.values()) {
       if (date < balance.createdDate) continue;
+      const status = balance.statusChanges.filter(change => change.date <= date).slice(-1)[0];
+      if (status && status.deleted) continue;
       if (balance.kind === 'asset' || (balance.kind === 'credit' && balance.cents > 0)) assetsCents += balance.cents;
       else liabilitiesCents += balance.cents;
     }

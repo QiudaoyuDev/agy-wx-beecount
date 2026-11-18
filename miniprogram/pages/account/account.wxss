@@ -642,13 +642,6 @@
    3. 账户新增 / 编辑模态弹窗 (Sheet)
    ======================================================= */
 
-/* 确保分类选择与确认弹窗层级置顶于添加账户弹窗之上 (A.2 弹窗遮挡问题修复) */
-.account-type-sheet,
-.account-hide-confirm {
-  position: relative;
-  z-index: 11000;
-}
-
 .modal-mask {
   position: fixed;
   top: 0;
@@ -732,33 +725,6 @@
   display: block;
 }
 
-.picker-display {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background-color: var(--bee-soft, #F3F4F5);
-  border-radius: var(--bee-radius-control, 26rpx);
-  padding: 20rpx 24rpx;
-  min-height: 88rpx;
-}
-
-.picker-left {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.picker-svg {
-  width: 40rpx;
-  height: 40rpx;
-}
-
-.picker-name {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: var(--bee-text-primary, #111827);
-}
-
 .type-category-segments {
   display: flex;
   background: var(--bee-soft, #F3F4F5);
@@ -791,36 +757,6 @@
 .type-category-pill.active .segment-text {
   color: var(--bee-text-primary, #111827);
   font-weight: 700;
-}
-
-.type-category-badge {
-  font-size: 20rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 8rpx;
-  font-weight: 600;
-}
-
-.daily-badge {
-  color: #1677FF;
-  background: rgba(22, 119, 255, 0.12);
-}
-
-.valuation-badge {
-  color: #722ED1;
-  background: rgba(114, 46, 209, 0.12);
-}
-
-.liability-badge {
-  font-size: 20rpx;
-  color: #EF4444;
-  background: rgba(239, 68, 68, 0.12);
-  padding: 2rpx 10rpx;
-  border-radius: 8rpx;
-}
-
-.picker-arrow {
-  font-size: 24rpx;
-  color: var(--bee-text-secondary, #6B7280);
 }
 
 .form-input {
@@ -896,4 +832,180 @@
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
+
+.account-remove-button {
+  flex: 1;
+}
+
+.account-restore-button {
+  padding: 20rpx;
+}
+
+/* 账户子类列表 */
+.type-group {
+  padding: 0 28rpx 10rpx;
+  margin-bottom: 20rpx;
+}
+
+.type-group-header {
+  min-height: 76rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.type-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bee-text-secondary, #6B7280);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.type-group-chevron {
+  width: 28rpx;
+  height: 28rpx;
+  flex: none;
+  opacity: 0.55;
+  transform: rotate(0deg);
+}
+
+.type-group-expanded {
+  transform: rotate(90deg);
+}
+
+.type-account-item {
+  gap: 0;
+  padding: 12rpx 0 20rpx;
+  min-height: 112rpx;
+}
+
+.type-account-item .account-icon-wrap {
+  margin-right: 20rpx;
+}
+
+.type-account-right {
+  flex: none;
+  max-width: 68%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.type-account-amount {
+  white-space: nowrap;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.type-account-amount.text-expense {
+  color: var(--bee-expense, #22C55E);
+}
+
+.type-account-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.type-account-action {
+  width: 88rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.type-account-action image {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+/* 全屏账户编辑视图 */
+.modal-mask {
+  background: var(--bee-canvas, #F5F6F7);
+  align-items: stretch;
+}
+
+.modal-sheet {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: var(--bee-canvas, #F5F6F7);
+  animation: none;
+}
+
+.modal-header {
+  margin-bottom: 20rpx;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.account-type-card,
+.account-form-card {
+  padding: 32rpx;
+  margin-bottom: 24rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
+  background: var(--bee-surface, #FFFFFF);
+}
+
+.account-form-card .form-item:last-child {
+  margin-bottom: 0;
+}
+
+.account-type-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 22rpx -6rpx -6rpx;
+}
+
+.account-type-choice {
+  width: calc(100% / 3);
+  min-width: 0;
+  min-height: 148rpx;
+  padding: 12rpx 6rpx;
+  border: 2rpx solid transparent;
+  border-radius: 26rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.account-type-selected {
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  border-color: var(--bee-primary, #F8C91C);
+}
+
+.account-type-icon {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-type-icon image {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.account-type-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 22rpx;
+  color: var(--bee-text-primary, #111827);
+}
+
+.type-category-pill.active {
+  background: var(--bee-surface, #FFFFFF);
 }

@@ -2,7 +2,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
-  "backgroundColor": "#F7F8FA",
+  "backgroundColor": "#F8C91C",
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
     "auth-restore-state": "/components/auth-restore-state/index",

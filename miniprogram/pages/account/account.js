@@ -25,42 +25,27 @@ const ACCOUNT_TYPES = [
   { key: "loan", label: "借入借出欠款", category: "valuation", group: "liability", icon: "/icons/account/loan.svg", color: "#F59E0B", isLiability: true, desc: "不走流水 · 个人借贷及各类借款欠款" },
 ];
 
-function buildAccountTypeSheetItems(activeCategory = "daily") {
-  if (activeCategory === "all") {
-    return ACCOUNT_TYPES.map((t) => ({
-      id: t.key,
-      label: t.label,
-      icon: t.icon,
-      badge: t.isLiability
-        ? (t.category === "valuation" ? "估值 · 负债" : "日常 · 负债")
-        : (t.category === "valuation" ? "估值账户" : "日常账户"),
-      description: t.desc || "",
-    }));
-  }
-  const isDaily = activeCategory === "daily";
-  const switchItem = {
-    id: isDaily ? "__switch_valuation__" : "__switch_daily__",
-    label: isDaily ? "一键切换：估值账户 (不走流水) ›" : "一键切换：日常账户 (走流水) ›",
-    icon: "/icons/category/arrow-left-right.svg",
-    badge: "切换分类",
-    description: isDaily ? "房产、车辆、投资理财、保险、公积金、借贷欠款等" : "现金、微信、支付宝、储蓄卡、信用卡、其他等",
-  };
-  const categoryItems = ACCOUNT_TYPES
-    .filter((t) => t.category === activeCategory)
-    .map((t) => ({
-      id: t.key,
-      label: t.label,
-      icon: t.icon,
-      badge: t.isLiability
-        ? (t.category === "valuation" ? "估值 · 负债" : "日常 · 负债")
-        : (t.category === "valuation" ? "估值账户" : "日常账户"),
-      description: t.desc || "",
-    }));
-  return [switchItem, ...categoryItems];
+const ACCOUNT_TYPE_ORDER = [
+  "cash", "debit", "alipay", "wechat", "other",
+  "real_estate", "vehicle", "investment", "insurance", "social_fund",
+  "credit", "loan",
+];
+
+function accountTypeKey(account) {
+  const type = account.typeKey || account.type || "other";
+  if (type === "bank_card") return "debit";
+  if (type === "credit_card") return "credit";
+  return type;
+}
+
+function accountTypeChoices(category) {
+  return ACCOUNT_TYPES.map((type, index) => ({ ...type, index }))
+    .filter((type) => type.category === category);
 }
 
 // 内存级净资产走势缓存，避免跨 Tab / 切回资产页时折线/柱状图重新加载闪烁
 let _trendMemoryCache = {
+  openid: "",
   ledgerId: "",
   assetRevision: 0,
   month: "",
@@ -90,16 +75,19 @@ Page({
     classificationSections: [],
     filteredClassifications: [],
     accountGroups: [],
-    filteredAccountGroups: [],
     allAccounts: [],
     hiddenAccounts: [],
+    deletedAccounts: [],
+    showAccountDeleteConfirm: false,
+    showAccountRestoreConfirm: false,
+    accountStateBusy: false,
+    accountStateTarget: null,
     assetFilter: "all",
     sortDirection: "desc",
     accountSearch: "",
     selectedTrendIndex: 5,
     privacyHidden: false,
     collapsedClassifications: {},
-    collapsedGroups: {},
 
     // 模态弹窗与分类选择
     showModal: false,
@@ -107,11 +95,8 @@ Page({
     editingAccount: null,
     modalCategory: "daily", // 'daily' | 'valuation'
     accountTypeOptions: ACCOUNT_TYPES,
-    accountTypeSheetItems: buildAccountTypeSheetItems("daily"),
-    typeSheetTitle: "选择日常账户分类 (走流水)",
-    typeSheetSubtitle: "日常账户走流水，可随时点击顶部切换至估值账户",
+    accountTypeChoices: accountTypeChoices("daily"),
     selectedTypeIndex: 0,
-    showTypeSheet: false,
     showHideConfirm: false,
     hideBusy: false,
     inputName: "",
@@ -183,6 +168,12 @@ Page({
 
   async loadAccounts(showLoading = false) {
     const ledgerId = this.data.ledgerId;
+    const requestId = this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
+    const openid = app.globalData.openid;
+    if (this._localDeletionOwner !== openid) {
+      this._localDeletionOwner = openid;
+      this._locallyDeletedAccountIds = new Set();
+    }
     const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
 
     if (showLoading) {
@@ -190,9 +181,11 @@ Page({
     }
 
     try {
-      const response = await callCloud("asset/accounts/get", {}, { showError: false });
+      const response = await callCloud("asset/accounts/get", { includeDeleted: true }, { showError: false });
+      if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid || ledgerId !== this.data.ledgerId) return;
       let localAccounts = response.accounts || [];
-      this.setData({ assetRevision: Number(response.revision || 0) });
+      this._locallyDeletedAccountIds = new Set();
+      this.setData({ assetRevision: Number(response.revision || 0), deletedAccounts: response.deletedAccounts || [] });
       wx.setStorageSync(accountStorageKey, localAccounts);
 
       const savedOrder = wx.getStorageSync(`bee_account_order_${app.globalData.openid || "anonymous"}`);
@@ -202,22 +195,29 @@ Page({
       }
       this.calculateAndSetAccounts(localAccounts);
       this.loadNetWorthTrend();
+      return true;
     } catch (err) {
+      if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid || ledgerId !== this.data.ledgerId) return;
       console.error("[AccountPage] loadAccounts error:", err);
       const cached = wx.getStorageSync(accountStorageKey);
-      this.calculateAndSetAccounts(Array.isArray(cached) ? cached : []);
+      const locallyDeleted = this._locallyDeletedAccountIds || new Set();
+      this.calculateAndSetAccounts(Array.isArray(cached) ? cached.filter(account => !locallyDeleted.has(account.id)) : []);
       if (wx.showToast) wx.showToast({ title: "云端账户加载失败，显示本地缓存", icon: "none" });
+      return false;
     }
   },
 
   async loadNetWorthTrend() {
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
     const { ledgerId, assetRevision } = this.data;
+    const openid = app.globalData.openid;
+    const requestId = this._trendRequestId = (this._trendRequestId || 0) + 1;
 
     // 内存缓存命中：避免切回页面时反复重绘走势图闪烁
     const cacheHit =
       _trendMemoryCache.points &&
       _trendMemoryCache.points.length > 0 &&
+      _trendMemoryCache.openid === openid &&
       _trendMemoryCache.ledgerId === ledgerId &&
       _trendMemoryCache.assetRevision === assetRevision &&
       _trendMemoryCache.month === currentMonth;
@@ -231,6 +231,8 @@ Page({
 
     try {
       const result = await callCloud("asset/net-worth/trend", {}, { showError: false });
+      if (requestId !== this._trendRequestId || openid !== app.globalData.openid ||
+          ledgerId !== this.data.ledgerId || assetRevision !== this.data.assetRevision) return;
       const source = (result && result.points ? result.points : []).slice(-6);
       if (!source.length) {
         if (!cacheHit) {
@@ -250,6 +252,7 @@ Page({
       }));
       const selectedIndex = points.length - 1;
       _trendMemoryCache = {
+        openid,
         ledgerId,
         assetRevision,
         month: currentMonth,
@@ -277,7 +280,8 @@ Page({
 
     const formattedAccounts = accounts.map((acc) => {
       const shownBalance = Number(acc.balance) || 0;
-      const typeMeta = ACCOUNT_TYPES.find((t) => t.key === acc.typeKey || t.key === acc.type) || {};
+      const typeKey = accountTypeKey(acc);
+      const typeMeta = ACCOUNT_TYPES.find((t) => t.key === typeKey) || {};
       const signedBalance = Number.isFinite(Number(acc.balanceSigned))
         ? Number(acc.balanceSigned)
         : (acc.isLiability || typeMeta.isLiability ? -Math.abs(shownBalance) : shownBalance);
@@ -296,6 +300,8 @@ Page({
 
       return {
         ...acc,
+        displayTypeKey: typeKey,
+        displayTypeName: typeMeta.label || acc.typeName || "其他账户",
         isLiability,
         isCreditOverpayment,
         category,
@@ -310,44 +316,19 @@ Page({
     const net = sumAssets - sumLiabilities;
     const isNegativeNet = net < 0;
 
-    // 1. 日常账户与估值账户两大核心分类区块定义 (对标 BeeCount _buildClassificationSection)
-    const classificationDefinitions = [
-      {
-        key: "daily",
-        name: "日常账户",
-        badge: "走流水",
-        desc: "现金、微信、支付宝、储蓄卡、信用卡等",
-        icon: "/icons/account/cash.svg",
-      },
-      {
-        key: "valuation",
-        name: "估值账户",
-        badge: "不走流水",
-        desc: "房产、车辆、基金投资、公积金、欠款借贷等",
-        icon: "/icons/account/investment.svg",
-      },
+    // 按具体账户类型分组，旧数据中的未知类型独立保留。
+    const groupedByType = new Map();
+    for (const account of formattedAccounts) {
+      const key = account.displayTypeKey;
+      if (!groupedByType.has(key)) {
+        groupedByType.set(key, { key, name: account.displayTypeName, accounts: [] });
+      }
+      groupedByType.get(key).accounts.push(account);
+    }
+    const classificationSections = [
+      ...ACCOUNT_TYPE_ORDER.filter(key => groupedByType.has(key)).map(key => groupedByType.get(key)),
+      ...Array.from(groupedByType.values()).filter(section => !ACCOUNT_TYPE_ORDER.includes(section.key)),
     ];
-
-    const classificationSections = classificationDefinitions.map((def) => {
-      const items = formattedAccounts.filter((a) => a.category === def.key);
-      const subtotalNum = items.reduce(
-        (sum, item) => sum + (item.isLiability ? -Math.abs(Number(item.balance) || 0) : (Number(item.balance) || 0)),
-        0
-      );
-      const isSecLiability = subtotalNum < 0;
-      return {
-        key: def.key,
-        name: def.name,
-        badge: def.badge,
-        desc: def.desc,
-        icon: def.icon,
-        isLiability: isSecLiability,
-        accounts: items,
-        count: items.length,
-        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
-        subtotalNum,
-      };
-    }).filter((s) => s.count > 0);
 
     // 2. 四大经典分组定义 (向后兼容保留)
     const groupDefinitions = [
@@ -401,6 +382,7 @@ Page({
     const canUseCachedTrend =
       _trendMemoryCache.points &&
       _trendMemoryCache.points.length > 0 &&
+      _trendMemoryCache.openid === app.globalData.openid &&
       _trendMemoryCache.ledgerId === this.data.ledgerId &&
       _trendMemoryCache.assetRevision === this.data.assetRevision &&
       _trendMemoryCache.month === currentMonth;
@@ -413,7 +395,6 @@ Page({
       : (trendPoints.length ? trendPoints.length - 1 : 0);
 
     const filteredClassifications = this.buildVisibleClassifications(classificationSections);
-    const filteredAccountGroups = this.buildVisibleGroups(accountGroups);
 
     this.setData({
       loading: false,
@@ -421,7 +402,6 @@ Page({
       classificationSections,
       filteredClassifications,
       accountGroups,
-      filteredAccountGroups,
       hiddenAccounts: formattedAccounts.filter((account) => account.hidden),
       compositionList,
       trendPoints,
@@ -440,66 +420,25 @@ Page({
       const accounts = section.accounts.filter((account) => {
         if (account.hidden) return false;
         const matchesType = this.data.assetFilter === "all" || (this.data.assetFilter === "liabilities" ? account.isLiability : !account.isLiability);
-        return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.typeName).includes(query));
+        return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.displayTypeName).includes(query));
       });
       accounts.sort((a, b) => {
         const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
         const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
         return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
       });
-      const subtotalNum = accounts.reduce(
-        (sum, account) => sum + (account.isLiability ? -Math.abs(Number(account.balance) || 0) : (Number(account.balance) || 0)),
-        0
-      );
-      const isSecLiability = subtotalNum < 0;
       return {
         ...section,
         accounts,
         collapsed: !!this.data.collapsedClassifications[section.key],
-        isLiability: isSecLiability,
-        count: accounts.length,
-        subtotalNum,
-        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
       };
     }).filter((section) => section.accounts.length > 0);
-  },
-
-  buildVisibleGroups(groups) {
-    const query = String(this.data.accountSearch || "").trim().toLowerCase();
-    const normalized = (value) => String(value || "").toLowerCase();
-    return (groups || []).map((group) => {
-      const accounts = group.accounts.filter((account) => {
-        if (account.hidden) return false;
-        const matchesType = this.data.assetFilter === "all" || (this.data.assetFilter === "liabilities" ? account.isLiability : !account.isLiability);
-        return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.typeName).includes(query));
-      });
-      accounts.sort((a, b) => {
-        const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
-        const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
-        return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
-      });
-      const subtotalNum = accounts.reduce((sum, account) => sum + (account.isLiability ? Math.abs(Number(account.balance) || 0) : (Number(account.balance) || 0)), 0);
-      return {
-        ...group,
-        accounts,
-        collapsed: !!this.data.collapsedGroups[group.key],
-        isLiability: accounts.every((account) => account.isLiability),
-        count: accounts.length,
-        subtotalNum,
-        subtotal: formatAmount(Math.abs(subtotalNum), { showSymbol: false }),
-      };
-    }).filter((group) => group.accounts.length > 0);
   },
 
   refreshVisibleClassifications() {
     this.setData({
       filteredClassifications: this.buildVisibleClassifications(this.data.classificationSections),
-      filteredAccountGroups: this.buildVisibleGroups(this.data.accountGroups),
     });
-  },
-
-  refreshVisibleGroups() {
-    this.refreshVisibleClassifications();
   },
 
   onAssetFilterChange(e) {
@@ -532,12 +471,6 @@ Page({
     this.setData({ collapsedClassifications }, () => this.refreshVisibleClassifications());
   },
 
-  onToggleGroup(e) {
-    const key = e.currentTarget.dataset.key;
-    const collapsedGroups = { ...this.data.collapsedGroups, [key]: !this.data.collapsedGroups[key] };
-    this.setData({ collapsedGroups }, () => this.refreshVisibleGroups());
-  },
-
   // 打开添加账户弹窗
   stopModalTap() {},
   stopModalScroll() {},
@@ -548,15 +481,14 @@ Page({
 
   onOpenAddAccountModal() {
     this.setModalTabBarHidden(true);
+    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "新增账户" });
     this.setData({
       showModal: true,
       isEditing: false,
       editingAccount: null,
       modalCategory: "daily",
       selectedTypeIndex: 0,
-      accountTypeSheetItems: buildAccountTypeSheetItems("daily"),
-      typeSheetTitle: "选择日常账户分类 (走流水)",
-      typeSheetSubtitle: "日常账户走流水，可随时点击顶部切换至估值账户",
+      accountTypeChoices: accountTypeChoices("daily"),
       inputName: "",
       inputBalance: "",
     });
@@ -611,8 +543,9 @@ Page({
     if (!acc) return;
 
     this.setModalTabBarHidden(true);
+    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "编辑账户" });
 
-    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === acc.typeKey || t.key === acc.type);
+    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === accountTypeKey(acc));
     const selectedIndex = typeIdx >= 0 ? typeIdx : 0;
     const typeObj = ACCOUNT_TYPES[selectedIndex];
     const category = typeObj.category || acc.category || "daily";
@@ -623,95 +556,23 @@ Page({
       editingAccount: acc,
       modalCategory: category,
       selectedTypeIndex: selectedIndex,
-      accountTypeSheetItems: buildAccountTypeSheetItems(category),
-      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
-      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
+      accountTypeChoices: accountTypeChoices(category),
       inputName: acc.name,
       inputBalance: String(acc.balance),
     });
   },
 
-  // 切换新建/编辑账户弹窗内大类 (日常账户 / 估值账户)
   onModalCategoryChange(e) {
     const category = e.currentTarget.dataset.category;
-    if (!category || category === this.data.modalCategory) return;
-
-    const currentType = ACCOUNT_TYPES[this.data.selectedTypeIndex];
-    let nextIndex = this.data.selectedTypeIndex;
-    if (!currentType || currentType.category !== category) {
-      nextIndex = ACCOUNT_TYPES.findIndex((t) => t.category === category);
-      if (nextIndex < 0) nextIndex = 0;
-    }
-
-    this.setData({
-      modalCategory: category,
-      selectedTypeIndex: nextIndex,
-      accountTypeSheetItems: buildAccountTypeSheetItems(category),
-      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
-      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
-    });
+    if ((category !== "daily" && category !== "valuation") || category === this.data.modalCategory) return;
+    this.setData({ modalCategory: category, accountTypeChoices: accountTypeChoices(category) });
   },
 
-  openTypeSheet() {
-    const category = this.data.modalCategory || "daily";
-    this.setData({
-      showTypeSheet: true,
-      accountTypeSheetItems: buildAccountTypeSheetItems(category),
-      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
-      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
-    });
-  },
-
-  onCloseTypeSheet() {
-    this.setData({ showTypeSheet: false });
-  },
-
-  switchTypeSheetCategory(category) {
-    const currentType = ACCOUNT_TYPES[this.data.selectedTypeIndex];
-    let nextIndex = this.data.selectedTypeIndex;
-    if (!currentType || currentType.category !== category) {
-      nextIndex = ACCOUNT_TYPES.findIndex((t) => t.category === category);
-      if (nextIndex < 0) nextIndex = 0;
-    }
-    this.setData({
-      modalCategory: category,
-      selectedTypeIndex: nextIndex,
-      accountTypeSheetItems: buildAccountTypeSheetItems(category),
-      typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
-      typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
-    });
-  },
-
-  onTypeSheetSelect(e) {
-    const key = e.detail.id;
-    if (key === "__switch_valuation__") {
-      this.switchTypeSheetCategory("valuation");
-      return;
-    }
-    if (key === "__switch_daily__") {
-      this.switchTypeSheetCategory("daily");
-      return;
-    }
-
-    const idx = ACCOUNT_TYPES.findIndex((t) => t.key === key);
-    if (idx >= 0) {
-      const typeObj = ACCOUNT_TYPES[idx];
-      const category = typeObj.category || "daily";
-      this.setData({
-        selectedTypeIndex: idx,
-        modalCategory: category,
-        accountTypeSheetItems: buildAccountTypeSheetItems(category),
-        typeSheetTitle: category === "valuation" ? "选择估值账户分类 (不走流水)" : "选择日常账户分类 (走流水)",
-        typeSheetSubtitle: category === "valuation" ? "估值账户不走流水，可随时点击顶部切换至日常账户" : "日常账户走流水，可随时点击顶部切换至估值账户",
-        showTypeSheet: false,
-      });
-    } else {
-      this.setData({ showTypeSheet: false });
-    }
-  },
-
-  onTypeChange(e) {
-    this.setData({ selectedTypeIndex: Number(e.detail.value) });
+  onSelectAccountType(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const type = ACCOUNT_TYPES[index];
+    if (!type || type.category !== this.data.modalCategory) return;
+    this.setData({ selectedTypeIndex: index });
   },
 
   onNameInput(e) {
@@ -724,6 +585,7 @@ Page({
 
   onCloseModal() {
     this.setModalTabBarHidden(false);
+    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "资产" });
     this.setData({
       showModal: false,
       editingAccount: null,
@@ -763,6 +625,7 @@ Page({
             return {
               ...a,
               name: trimmedName,
+              type: typeObj.key === accountTypeKey(a) ? (a.type || typeObj.key) : typeObj.key,
               typeKey: typeObj.key,
               typeName: typeObj.label,
               category: typeObj.category,
@@ -771,7 +634,7 @@ Page({
               color: typeObj.color,
               isLiability: typeObj.isLiability,
               balance: balanceNum,
-              balanceAdjusted: Math.abs(balanceNum - Number(a.balance || 0)) > 0.000001 || typeObj.key !== a.typeKey,
+              balanceAdjusted: Math.abs(balanceNum - Number(a.balance || 0)) > 0.000001 || typeObj.key !== accountTypeKey(a),
               hidden: false,
             };
           }
@@ -814,6 +677,111 @@ Page({
       console.error("[AccountPage] onSaveAccount error:", err);
       wx.showToast({ title: err.message || "保存失败", icon: "none" });
     }
+  },
+
+  onOpenDeleteAccount() {
+    if (!this.data.editingAccount || this.data.accountStateBusy) return;
+    this.setData({ accountStateTarget: this.data.editingAccount, showAccountDeleteConfirm: true });
+  },
+
+  onCancelDeleteAccount() {
+    if (!this.data.accountStateBusy) this.setData({ showAccountDeleteConfirm: false });
+  },
+
+  onOpenRestoreAccount(e) {
+    if (this.data.accountStateBusy) return;
+    const account = e.currentTarget.dataset.account;
+    if (!account) return;
+    this.setModalTabBarHidden(true);
+    this.setData({ accountStateTarget: account, showAccountRestoreConfirm: true });
+  },
+
+  onCancelRestoreAccount() {
+    if (this.data.accountStateBusy) return;
+    this.setData({ showAccountRestoreConfirm: false });
+    this.setModalTabBarHidden(false);
+  },
+
+  async onConfirmAccountStateChange(deleted) {
+    const target = this.data.accountStateTarget;
+    if (!target || this.data.accountStateBusy) return;
+    this.setData({ accountStateBusy: true });
+    const openid = app.globalData.openid;
+    const route = deleted ? "asset/accounts/delete" : "asset/accounts/restore";
+    try {
+      let result;
+      try {
+        result = await callCloud(route, {
+          accountId: target.id,
+          expectedRevision: this.data.assetRevision,
+        }, { showError: false, timeoutMs: 10000 });
+      } catch (error) {
+        if (error.code && error.code !== "CLOUD_TIMEOUT") throw error;
+        let state;
+        try {
+          state = await callCloud("asset/accounts/get", { includeDeleted: true }, { showError: false, timeoutMs: 10000 });
+        } catch (_) {
+          const uncertain = new Error("操作结果尚未确认，请刷新后查看");
+          uncertain.code = "ASSET_ACCOUNT_RESULT_UNKNOWN";
+          throw uncertain;
+        }
+        const isDeleted = (state.deletedAccounts || []).some(account => account.id === target.id);
+        const isActive = (state.accounts || []).some(account => account.id === target.id);
+        if ((deleted && !isDeleted) || (!deleted && !isActive)) {
+          const uncertain = new Error("操作结果尚未确认，请刷新后查看");
+          uncertain.code = "ASSET_ACCOUNT_RESULT_UNKNOWN";
+          throw uncertain;
+        }
+        result = { revision: state.revision };
+      }
+      if (openid !== app.globalData.openid) return;
+      this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
+      this._trendRequestId = (this._trendRequestId || 0) + 1;
+      _trendMemoryCache = { openid: "", ledgerId: "", assetRevision: 0, month: "", points: [], selectedTrendIndex: 0 };
+      this.setData({
+        assetRevision: Number(result.revision || 0),
+        trendPoints: [],
+        showAccountDeleteConfirm: false,
+        showAccountRestoreConfirm: false,
+        accountStateTarget: null,
+        accountStateBusy: false,
+      });
+      if (deleted) {
+        if (!this._locallyDeletedAccountIds) this._locallyDeletedAccountIds = new Set();
+        this._locallyDeletedAccountIds.add(target.id);
+        const remaining = this.data.allAccounts.filter(account => account.id !== target.id);
+        try {
+          wx.setStorageSync(`bee_account_list_${openid || "anonymous"}`, remaining);
+        } catch (error) {
+          console.warn("[AccountPage] account cache update failed:", error);
+        }
+        this.calculateAndSetAccounts(remaining);
+        this.onCloseModal();
+      } else {
+        if (this._locallyDeletedAccountIds) this._locallyDeletedAccountIds.delete(target.id);
+        this.setModalTabBarHidden(false);
+      }
+      const refreshed = await this.loadAccounts(false);
+      if (refreshed) wx.showToast({ title: deleted ? "账户已删除" : "账户已恢复", icon: "success" });
+    } catch (error) {
+      if (openid !== app.globalData.openid) return;
+      this.setData({ accountStateBusy: false });
+      wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
+      if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_RESULT_UNKNOWN") {
+        this.setData({ showAccountDeleteConfirm: false, showAccountRestoreConfirm: false });
+        if (deleted) this.onCloseModal();
+        else this.setModalTabBarHidden(false);
+        this.loadAccounts(false);
+      }
+    }
+  },
+
+  onConfirmDeleteAccount() {
+    return this.onConfirmAccountStateChange(true);
+  },
+
+  onConfirmRestoreAccount() {
+    return this.onConfirmAccountStateChange(false);
   },
 
   // 隐藏账户 (统一使用 bee-confirm 并纠偏文案)

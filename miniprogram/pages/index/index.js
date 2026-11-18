@@ -235,7 +235,7 @@ Page({
     this._lastAppliedTheme = { darkMode, primaryColor, onPrimary };
 
     if (appearance && appearance.applyThemeBackgrounds) {
-      appearance.applyThemeBackgrounds(currentAppearance, darkMode, true);
+      appearance.applyThemeBackgrounds(currentAppearance, darkMode, true, true);
     } else {
       const primaryColor = currentAppearance.primaryColor || '#F8C91C';
       let isDark = false;
@@ -244,7 +244,7 @@ Page({
         if (sys && sys.theme === 'dark') isDark = true;
       } catch (_) {}
 
-      const backgroundColor = isDark ? '#1D1D1D' : '#F7F8FA';
+      const backgroundColor = primaryColor;
       const backgroundColorTop = primaryColor;
       const backgroundColorBottom = isDark ? '#1D1D1D' : '#F5F6F7';
 

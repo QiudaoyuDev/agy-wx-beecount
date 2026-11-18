@@ -47,8 +47,7 @@ test('P1 - 5. List items and menus use ChevronRight.svg instead of Unicode ›',
   const personalizeWxml = read('miniprogram/pages/settings/personalize.wxml');
   const editorWxml = read('miniprogram/pages/record/editor.wxml');
 
-  assert.match(accountWxml, /class="item-arrow-svg"\s+src="\/icons\/ui\/ChevronRight\.svg"/);
-  assert.match(accountWxml, /class="group-chevron-svg[^"]*"\s+src="\/icons\/ui\/ChevronRight\.svg"/);
+  assert.match(accountWxml, /class="type-group-chevron[^"]*"\s+src="\/icons\/ui\/ChevronRight\.svg"/);
   assert.match(accountWxml, /class="item-restore-tag">编辑恢复<\/text>/);
 
   assert.match(analyticsWxml, /class="comp-cell-arrow-svg"\s+src="\/icons\/ui\/ChevronRight\.svg"/);

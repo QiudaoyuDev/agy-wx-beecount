@@ -33,11 +33,10 @@ test('index.wxss and app.wxss hide scrollbars across webview and native styles',
   assert.match(appWxss, /scroll-view\s*\{[^}]*scrollbar-width:\s*none;/s);
 });
 
-test('index.json static backgroundColor is neutral and does not hardcode yellow #F8C91C', () => {
+test('index.json uses theme fallback for the native window', () => {
   const jsonContent = read('miniprogram/pages/index/index.json');
   const config = JSON.parse(jsonContent);
-  assert.notEqual(config.backgroundColor, '#F8C91C', 'index.json should not hardcode yellow #F8C91C');
-  assert.equal(config.backgroundColor, '#F7F8FA', 'index.json uses standard neutral background');
+  assert.equal(config.backgroundColor, '#F8C91C', 'index.json uses the default primary color');
   assert.equal(config.enablePullDownRefresh, true, 'retains pull down refresh');
 });
 
@@ -143,7 +142,7 @@ test('index.js applyTheme dynamically sets background colors matching current th
     assert.equal(bgCalls.length, 1);
     assert.equal(bgCalls[0].backgroundColorTop, '#2196F3');
     assert.equal(bgCalls[0].backgroundColorBottom, '#F5F6F7');
-    assert.equal(bgCalls[0].backgroundColor, '#F7F8FA');
+    assert.equal(bgCalls[0].backgroundColor, '#2196F3');
     assert.notEqual(bgCalls[0].backgroundColorTop, '#F8C91C');
     assert.notEqual(bgCalls[0].backgroundColorBottom, '#F8C91C');
 
@@ -162,7 +161,7 @@ test('index.js applyTheme dynamically sets background colors matching current th
     assert.equal(bgCalls.length, 3, '主题不变时重新显示无需设置原生窗口背景');
     themeChangeCb({ theme: 'dark' });
     assert.equal(bgCalls.length, 4);
-    assert.equal(bgCalls.at(-1).backgroundColor, '#1D1D1D');
+    assert.equal(bgCalls.at(-1).backgroundColor, bgCalls.at(-1).backgroundColorTop);
 
     // Test onUnload unregisters theme change listener
     pageInstance.onUnload();
@@ -172,5 +171,20 @@ test('index.js applyTheme dynamically sets background colors matching current th
     global.Page = prevPage;
     global.App = prevApp;
     delete require.cache[indexPath];
+  }
+});
+
+test('明细页面底色随主题色变化，覆盖渲染前的原生窗口和页面背景', () => {
+  const config = JSON.parse(read('miniprogram/pages/index/index.json'));
+  const wxml = read('miniprogram/pages/index/index.wxml');
+  const wxss = read('miniprogram/pages/index/index.wxss');
+  const appearance = require('../miniprogram/utils/appearance');
+  assert.equal(config.backgroundColor, '#F8C91C');
+  assert.match(wxss, /page\s*\{[^}]*background-color:\s*#F8C91C/s);
+  assert.match(wxml, /<page-meta\s+page-style="background-color:\s*\{\{appearance\.primaryColor\}\};?"/);
+  for (const color of ['#F8C91C', '#2196F3']) {
+    const bg = appearance.getThemeBackgrounds({ primaryColor: color, onPrimary: '#111827' }, false, true, true);
+    assert.equal(bg.backgroundColor, color);
+    assert.equal(bg.backgroundColorTop, color);
   }
 });

@@ -108,27 +108,19 @@ test('账本管理操作使用稳定动作 ID 并呼出 bee-action-sheet 与 bee
   assert.equal(p.data.confirmModalTitle, '删除账本确认');
 });
 
-test('账户页面分类改为自定义 Sheet 且删除文案纠偏为隐藏账户', () => {
+test('账户页面使用类型网格，隐藏账户保留确认', () => {
   let definition;
-  global.Page = (val) => { definition = val; };
+  global.Page = value => { definition = value; };
   require('../miniprogram/pages/account/account.js');
-
   const p = {
     ...definition,
     data: structuredClone(definition.data),
     setData(patch) { Object.assign(this.data, patch); },
   };
-
-  // 分类选择
-  p.openTypeSheet();
-  assert.equal(p.data.showTypeSheet, true);
-  assert.ok(p.data.accountTypeSheetItems.length > 0);
-  p.onTypeSheetSelect({ detail: { id: 'credit' } });
-  assert.equal(p.data.showTypeSheet, false);
+  const index = p.data.accountTypeOptions.findIndex(item => item.key === 'credit');
+  p.onSelectAccountType({ currentTarget: { dataset: { index } } });
   assert.equal(p.data.accountTypeOptions[p.data.selectedTypeIndex].key, 'credit');
-
-  // 删除纠偏为隐藏
-  p.data.editingAccount = { id: 'acc-1', name: '微信零钱' };
+  p.data.editingAccount = { id: 'acc-1', name: '测试' };
   p.onDeleteAccount();
   assert.equal(p.data.showHideConfirm, true);
   p.onCancelHideConfirm();

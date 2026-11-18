@@ -110,71 +110,40 @@
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
     </view>
 
-    <!-- 账户分类区块：日常账户（走流水）与估值账户（不走流水）彻底分离，对标 BeeCount -->
+    <!-- 按账户具体类型分组 -->
     <block wx:for="{{filteredClassifications}}" wx:for-item="section" wx:key="key">
-      <view class="account-section bee-card classification-section classification-{{section.key}}">
-
-        <view class="section-header classification-header" bindtap="onToggleClassification" data-key="{{section.key}}">
-          <view class="section-title-wrap">
-            <image class="section-header-svg" src="{{section.icon}}" mode="aspectFit"></image>
-            <view class="classification-title-box">
-              <text class="section-title">{{section.name}}</text>
-              <text class="classification-badge {{section.key === 'daily' ? 'badge-daily' : 'badge-valuation'}}">{{section.badge}}</text>
-            </view>
-            <text class="section-count">{{section.count}} 个</text>
-          </view>
-          <view class="section-subtotal-wrap">
-            <text class="subtotal-label">小计</text>
-            <text class="subtotal-amount amount-font tabular-nums {{section.isLiability ? 'text-expense' : 'text-primary'}}">{{privacyHidden ? '••••' : (section.isLiability ? '-¥' : '¥') + section.subtotal}}</text>
-            <image class="group-chevron-svg {{section.collapsed ? '' : 'group-chevron-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-          </view>
+      <view class="account-section bee-card type-group">
+        <view class="type-group-header" bindtap="onToggleClassification" data-key="{{section.key}}" role="button" aria-label="{{section.name}}{{section.collapsed ? '，展开' : '，收起'}}">
+          <text class="type-group-title">{{section.name}}</text>
+          <image class="type-group-chevron {{section.collapsed ? '' : 'type-group-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
-
         <view class="account-list" wx:if="{{!section.collapsed}}">
           <block wx:for="{{section.accounts}}" wx:key="id">
-            <view class="account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
-
-              <!-- 账户品牌 SVG 图标 -->
+            <view class="account-item type-account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
               <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
                 <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
               </view>
-
-              <!-- 账户名称与类型 -->
               <view class="account-info">
                 <text class="account-name">{{item.name}}</text>
-                <text class="account-type-tag {{item.isLiability ? 'text-expense' : ''}}">{{item.typeName}}{{item.isLiability ? ' · 待还' : (item.isCreditOverpayment ? ' · 溢缴款' : '')}}</text>
-                <text wx:if="{{item.hidden}}" class="account-type-tag">已隐藏</text>
+                <text class="account-type-tag" wx:if="{{item.isLiability || item.isCreditOverpayment}}">{{item.isLiability ? '待还' : '溢缴款'}}</text>
               </view>
-
-              <!-- 账户余额 (Tabular Figures) -->
-              <view class="account-balance-wrap">
-                <text class="balance-symbol {{item.isLiability ? 'text-expense' : ''}}">{{item.isLiability ? '-¥' : '¥'}}</text>
-                <text class="balance-num amount-font tabular-nums {{item.isLiability ? 'text-expense' : ''}}">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
+              <view class="type-account-right">
+                <view class="type-account-amount {{item.isLiability ? 'text-expense' : ''}}">
+                  <text wx:if="{{!privacyHidden}}">{{item.isLiability ? '-¥ ' : '¥ '}}</text>
+                  <text class="tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
+                </view>
+                <view class="type-account-actions">
+                  <view wx:if="{{item.category !== 'valuation'}}" class="type-account-action" hover-class="touch-active" catchtap="onAccountTransfer" data-account="{{item}}" role="button" aria-label="转账">
+                    <image src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
+                  </view>
+                  <view class="type-account-action" hover-class="touch-active" catchtap="onEditAccountModal" data-account="{{item}}" role="button" aria-label="编辑账户">
+                    <image src="/icons/ui/Settings2.svg" mode="aspectFit"></image>
+                  </view>
+                </view>
               </view>
-
-              <!-- 转账快捷操作 (走流水日常账户支持快捷转账对标 BeeCount，估值账户不显示) -->
-              <view
-                wx:if="{{item.category !== 'valuation'}}"
-                class="item-transfer-btn"
-                hover-class="touch-active"
-                catchtap="onAccountTransfer"
-                data-account="{{item}}"
-                role="button"
-                aria-label="转账"
-              >
-                <image class="transfer-svg-icon" src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
-              </view>
-
-              <!-- 编辑按钮 (齿轮) -->
-              <view class="item-edit-btn" hover-class="touch-active" catchtap="onEditAccountModal" data-account="{{item}}">
-                <image class="edit-svg-icon" src="/icons/ui/Settings2.svg" mode="aspectFit"></image>
-              </view>
-
-              <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
           </block>
         </view>
-
       </view>
     </block>
 
@@ -197,7 +166,20 @@
       </block>
     </view>
 
-    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
+    <view wx:if="{{deletedAccounts.length}}" class="hidden-accounts-section bee-card">
+      <text class="hidden-accounts-title">已删除账户</text>
+      <block wx:for="{{deletedAccounts}}" wx:key="id">
+        <view class="account-item">
+          <view class="account-info">
+            <text class="account-name">{{item.name}}</text>
+            <text class="account-type-tag">已删除</text>
+          </view>
+          <view class="item-restore-tag account-restore-button" bindtap="onOpenRestoreAccount" data-account="{{item}}" role="button" aria-label="恢复账户{{item.name}}">恢复</view>
+        </view>
+      </block>
+    </view>
+
+    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
 
   </block>
 
@@ -209,52 +191,33 @@
   <view wx:if="{{showModal}}" class="modal-mask appearance-root" style="{{appearance.style}}" bindtap="onCloseModal" catchtouchmove="stopModalScroll">
     <view class="modal-sheet" catchtap="stopModalTap">
       <view class="modal-header">
-        <text class="modal-title">{{isEditing ? '编辑账户' : '添加新账户'}}</text>
         <view class="modal-close" hover-class="touch-active" bindtap="onCloseModal">
           <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>
 
       <scroll-view class="modal-body" scroll-y catchtouchmove="stopModalScroll">
-        <!-- 账户大类分段选择 (日常账户 vs 估值账户) -->
-        <view class="form-item">
-          <text class="form-label">账户大类</text>
+        <view class="account-type-card">
+          <text class="form-label">账户类型</text>
           <view class="type-category-segments">
-            <view
-              class="type-category-pill {{modalCategory === 'daily' ? 'active' : ''}}"
-              hover-class="touch-active"
-              bindtap="onModalCategoryChange"
-              data-category="daily"
-            >
-              <text class="segment-text">日常账户 (走流水)</text>
+            <view class="type-category-pill {{modalCategory === 'daily' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModalCategoryChange" data-category="daily" role="button" aria-label="日常账户">
+              <text class="segment-text">日常账户</text>
             </view>
-            <view
-              class="type-category-pill {{modalCategory === 'valuation' ? 'active' : ''}}"
-              hover-class="touch-active"
-              bindtap="onModalCategoryChange"
-              data-category="valuation"
-            >
-              <text class="segment-text">估值账户 (不走流水)</text>
+            <view class="type-category-pill {{modalCategory === 'valuation' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModalCategoryChange" data-category="valuation" role="button" aria-label="估值账户">
+              <text class="segment-text">估值账户</text>
+            </view>
+          </view>
+          <view class="account-type-grid">
+            <view wx:for="{{accountTypeChoices}}" wx:key="key" class="account-type-choice {{selectedTypeIndex === item.index ? 'account-type-selected' : ''}}" hover-class="touch-active" bindtap="onSelectAccountType" data-index="{{item.index}}" role="button" aria-label="{{item.label}}">
+              <view class="account-type-icon" style="background-color: {{item.color}}18;">
+                <image src="{{item.icon}}" mode="aspectFit"></image>
+              </view>
+              <text class="account-type-name">{{item.label}}</text>
             </view>
           </view>
         </view>
 
-        <!-- 账户类型选择 (切换为自定义 bee-action-sheet) -->
-        <view class="form-item">
-          <text class="form-label">账户分类</text>
-          <view class="picker-display" hover-class="touch-active" bindtap="openTypeSheet">
-            <view class="picker-left">
-              <image class="picker-svg" src="{{accountTypeOptions[selectedTypeIndex].icon}}" mode="aspectFit"></image>
-              <text class="picker-name">{{accountTypeOptions[selectedTypeIndex].label}}</text>
-              <text class="type-category-badge {{accountTypeOptions[selectedTypeIndex].category === 'valuation' ? 'valuation-badge' : 'daily-badge'}}">
-                {{accountTypeOptions[selectedTypeIndex].category === 'valuation' ? '估值账户' : '日常账户'}}
-              </text>
-              <text wx:if="{{accountTypeOptions[selectedTypeIndex].isLiability}}" class="liability-badge">负债类</text>
-            </view>
-            <text class="picker-arrow">切换分类 ›</text>
-          </view>
-        </view>
-
+        <view class="account-form-card">
         <!-- 账户名称 -->
         <view class="form-item">
           <text class="form-label">账户名称</text>
@@ -280,6 +243,7 @@
             bindinput="onBalanceInput"
           />
         </view>
+        </view>
       </scroll-view>
 
       <view class="modal-footer">
@@ -292,6 +256,12 @@
           隐藏账户
         </button>
         <button
+          wx:if="{{isEditing}}"
+          class="btn-delete account-remove-button"
+          hover-class="touch-active"
+          bindtap="onOpenDeleteAccount"
+        >删除账户</button>
+        <button
           class="btn-save"
           hover-class="touch-active"
           bindtap="onSaveAccount"
@@ -301,19 +271,6 @@
       </view>
     </view>
   </view>
-
-  <!-- 账户分类选择弹层 (bee-action-sheet) -->
-  <bee-action-sheet
-    class="account-type-sheet"
-    visible="{{showTypeSheet}}"
-    title="{{typeSheetTitle || '选择账户分类'}}"
-    subtitle="{{typeSheetSubtitle || '日常账户走流水，估值账户不计流水只记当前价值'}}"
-    items="{{accountTypeSheetItems}}"
-    selectedId="{{accountTypeOptions[selectedTypeIndex].key}}"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
-    bind:select="onTypeSheetSelect"
-    bind:cancel="onCloseTypeSheet"
-  ></bee-action-sheet>
 
   <!-- 隐藏账户确认弹层 (bee-confirm) -->
   <bee-confirm
@@ -328,4 +285,29 @@
     appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
     bind:confirm="onConfirmHideAccount"
     bind:cancel="onCancelHideConfirm"
+  ></bee-confirm>
+
+  <bee-confirm
+    class="account-hide-confirm"
+    visible="{{showAccountDeleteConfirm}}"
+    title="删除账户"
+    content="删除账户「{{accountStateTarget.name}}」？删除后不再计入当前资产，历史账单和删除前的趋势仍会保留。"
+    confirmText="确认删除"
+    variant="danger"
+    busy="{{accountStateBusy}}"
+    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    bind:confirm="onConfirmDeleteAccount"
+    bind:cancel="onCancelDeleteAccount"
+  ></bee-confirm>
+
+  <bee-confirm
+    class="account-hide-confirm"
+    visible="{{showAccountRestoreConfirm}}"
+    title="恢复账户"
+    content="恢复账户「{{accountStateTarget.name}}」？恢复后账户余额将重新计入当前资产。"
+    confirmText="确认恢复"
+    busy="{{accountStateBusy}}"
+    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    bind:confirm="onConfirmRestoreAccount"
+    bind:cancel="onCancelRestoreAccount"
   ></bee-confirm>

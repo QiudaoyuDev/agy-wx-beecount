@@ -50,6 +50,27 @@ async function readRecords(ledgerIds, { endDate, accountIds } = {}) {
   return rows.filter((record) => requested.has(record.accountId) || requested.has(record.toAccountId));
 }
 
+async function readOwnerAccounts(ownerOpenid) {
+  const accounts = [];
+  for (let offset = 0; ; offset += 100) {
+    const result = await db.collection("accounts").where({ ownerOpenid })
+      .orderBy("_id", "asc").skip(offset).limit(100).get();
+    const page = result.data || [];
+    accounts.push(...page);
+    if (page.length < 100) return accounts;
+  }
+}
+
+function assetError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+function businessDate() {
+  return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 async function accountOwnerAndScope(openid, data = {}) {
   if (data.scope === "ledger") {
     const ledger = await getLedgerForUser(openid, data.ledgerId);
@@ -107,11 +128,10 @@ async function getAccounts(openid, data = {}) {
   const { ownerOpenid, ledgers } = await accountOwnerAndScope(openid, data);
   const ownerUser = await getUser(ownerOpenid);
   if (!ownerUser) throw new Error("USER_NOT_FOUND");
-  const result = await db.collection("accounts").where({ ownerOpenid }).limit(100).get();
-  const all = result.data || [];
+  const all = await readOwnerAccounts(ownerOpenid);
   const selected = data.accountId ? all.filter((account) => account.id === String(data.accountId)) : all;
   if (data.accountId && !selected.length) throw new Error("ACCOUNT_NOT_FOUND");
-  const active = selected.filter((account) => !account.archived);
+  const active = selected.filter((account) => !account.archived && !account.deleted);
   const records = await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: active.map((account) => account.id) });
   const balances = currentBalanceMap(active, records);
   const forTransactions = data.forTransactions === true || data.scope === "ledger";
@@ -119,7 +139,13 @@ async function getAccounts(openid, data = {}) {
     .filter((account) => !forTransactions || (!account.hidden && isTradable(account.type)))
     .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0) || String(a.name).localeCompare(String(b.name), "zh-CN"))
     .map((account) => toClientAccount(account, balances.get(account.id) ?? Number(account.initialBalance || 0)));
-  return ok({ configured: true, revision: Number(ownerUser.assetRevision || 0), accounts });
+  const deletedAccounts = data.includeDeleted === true && data.scope !== "ledger"
+    ? selected.filter(account => account.deleted && !account.archived).map(account => ({
+      id: account.id, name: account.name, type: account.type,
+      typeKey: account.typeKey, icon: account.icon || "", color: account.color || "",
+    }))
+    : undefined;
+  return ok({ configured: true, revision: Number(ownerUser.assetRevision || 0), accounts, ...(deletedAccounts ? { deletedAccounts } : {}) });
 }
 
 async function updateAccounts(openid, data = {}) {
@@ -133,11 +159,10 @@ async function updateAccounts(openid, data = {}) {
   }
   const user = await getUser(openid);
   if (!user) throw new Error("USER_NOT_FOUND");
-  const existingResult = await db.collection("accounts").where({ ownerOpenid: openid }).limit(100).get();
-  const existing = existingResult.data || [];
+  const existing = await readOwnerAccounts(openid);
   const existingById = new Map(existing.map((account) => [account.id, account]));
   const duplicateName = incoming.find((account) => existing.some((other) => other.id !== account.id &&
-    other.name === account.name && !other.archived));
+    other.name === account.name && !other.archived && !other.deleted));
   if (duplicateName) throw new Error("DUPLICATE_ACCOUNT_NAME");
   const needsBalanceRead = incoming.some((account) => account.balanceAdjusted);
   const ledgers = ownerLedgers(await listLedgersForUser(openid), openid);
@@ -154,14 +179,20 @@ async function updateAccounts(openid, data = {}) {
     const userRef = transaction.collection("users").doc(user._id);
     const currentUser = (await userRef.get()).data;
     const revision = Number(currentUser.assetRevision || 0);
-    if (data.expectedRevision !== undefined && Number(data.expectedRevision) !== revision) {
+    if (Number(user.assetRevision || 0) !== revision ||
+        (data.expectedRevision !== undefined && Number(data.expectedRevision) !== revision)) {
       const error = new Error("账户列表已在其他设备更新，请刷新后重试");
       error.code = "ASSET_ACCOUNT_CONFLICT";
       throw error;
     }
     const incomingIds = new Set(incoming.map((account) => account.id));
     for (const account of incoming) {
-      const previous = existingById.get(account.id);
+      const accountRef = transaction.collection("accounts").doc(accountDocId(openid, account.id));
+      const previousSnapshot = existingById.get(account.id);
+      const previous = previousSnapshot ? (await accountRef.get()).data : null;
+      if (previous && previous.deleted) {
+        throw assetError("ASSET_ACCOUNT_DELETED", "账户已删除，请刷新后重试");
+      }
       let initialBalance;
       if (!previous) {
         initialBalance = signedAccountBalance(account, account.balance);
@@ -172,19 +203,20 @@ async function updateAccounts(openid, data = {}) {
       } else {
         initialBalance = signedAccountBalance(account, Math.abs(Number(previous.initialBalance || 0)));
       }
-      const accountRef = transaction.collection("accounts").doc(accountDocId(openid, account.id));
       await accountRef.set({ data: {
         ...account,
         initialBalance,
         ownerOpenid: openid,
         hidden: account.hidden,
         archived: account.archived,
+        deleted: false,
+        statusChanges: previous && previous.statusChanges || [],
         createdAt: previous ? previous.createdAt : now(),
         updatedAt: now(),
       } });
     }
     for (const oldAccount of existing) {
-      if (incomingIds.has(oldAccount.id) || oldAccount.archived) continue;
+      if (incomingIds.has(oldAccount.id) || oldAccount.archived || oldAccount.deleted) continue;
       await transaction.collection("accounts").doc(oldAccount._id).update({
         data: { hidden: true, updatedAt: now() },
       });
@@ -195,18 +227,60 @@ async function updateAccounts(openid, data = {}) {
   return ok({ revision: updated });
 }
 
+async function changeAccountDeletion(openid, data, deleted) {
+  const accountId = String(data.accountId || "").trim();
+  if (!accountId || data.expectedRevision === undefined) {
+    throw assetError("INVALID_ASSET_ACCOUNT", "账户信息不完整，请刷新后重试");
+  }
+  const user = await getUser(openid);
+  if (!user) throw assetError("USER_NOT_FOUND", "用户不存在");
+  const accounts = await readOwnerAccounts(openid);
+  const result = await db.runTransaction(async transaction => {
+    const userRef = transaction.collection("users").doc(user._id);
+    const userData = (await userRef.get()).data;
+    const revision = Number(userData.assetRevision || 0);
+    const accountRef = transaction.collection("accounts").doc(accountDocId(openid, accountId));
+    const account = (await accountRef.get()).data;
+    if (!account || account.ownerOpenid !== openid || account.archived) {
+      throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在");
+    }
+    if (Boolean(account.deleted) === deleted) return { revision, deleted };
+    if (Number(data.expectedRevision) !== revision) {
+      throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已更新，请刷新后重试");
+    }
+    if (!deleted && accounts.some(item => item.id !== accountId && !item.deleted && !item.archived && item.name === account.name)) {
+      throw assetError("DUPLICATE_ACCOUNT_NAME", "已有同名账户，请先修改账户名称");
+    }
+    const statusChanges = Array.isArray(account.statusChanges) ? account.statusChanges.slice() : [];
+    statusChanges.push({ date: businessDate(), deleted });
+    await accountRef.update({ data: { deleted, statusChanges, updatedAt: now() } });
+    await userRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    return { revision: revision + 1, deleted };
+  });
+  return ok(result);
+}
+
+async function deleteAccount(openid, data = {}) {
+  return changeAccountDeletion(openid, data, true);
+}
+
+async function restoreAccount(openid, data = {}) {
+  return changeAccountDeletion(openid, data, false);
+}
+
 async function getNetWorthTrend(openid, data = {}) {
   const endDate = data.endDate || dateValue(new Date());
   const startDate = data.startDate || shiftDate(endDate, -179);
   assertDateRange(startDate, endDate);
   const ledgers = ownerLedgers(await listLedgersForUser(openid), openid);
-  const accountResult = await db.collection("accounts").where({ ownerOpenid: openid }).limit(100).get();
-  const accounts = (accountResult.data || []).filter((account) => !account.archived).map((account) => ({
+  const accountResult = await readOwnerAccounts(openid);
+  const accounts = accountResult.filter((account) => !account.archived).map((account) => ({
     id: account.id,
     kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
     initialCents: Math.round(Number(account.initialBalance || 0) * 100),
     valuationOnly: isValuationOnly(account.type),
     createdDate: account.createdAt ? dateValue(account.createdAt) : startDate,
+    statusChanges: account.statusChanges || [],
   }));
   if (!accounts.length) return ok({ startDate, endDate, points: [] });
   const records = (await readRecords(ledgers.map((ledger) => ledger._id), { endDate, accountIds: accounts.map((account) => account.id) }))
@@ -241,4 +315,4 @@ async function listAccountRecords(openid, data = {}) {
   return ok({ records });
 }
 
-module.exports = { getAccounts, updateAccounts, getNetWorthTrend, listAccountRecords };
+module.exports = { getAccounts, updateAccounts, deleteAccount, restoreAccount, getNetWorthTrend, listAccountRecords };

@@ -4,6 +4,10 @@
  * 零外边框纯色卡片、48px(96rpx)缩进分割线、等宽数字排版
  */
 
+page {
+  background-color: #F8C91C;
+}
+
 .page-container {
   display: flex;
   flex-direction: column;

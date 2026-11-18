@@ -165,6 +165,8 @@
 }
 
 .sheet-item-label {
+  min-width: 0;
+  flex-shrink: 1;
   font-size: 30rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
@@ -174,8 +176,14 @@
 }
 
 .sheet-item-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   font-size: 20rpx;
-  padding: 2rpx 12rpx;
+  line-height: 1.4;
+  white-space: nowrap;
+  padding: 4rpx 12rpx;
   border-radius: 10rpx;
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);

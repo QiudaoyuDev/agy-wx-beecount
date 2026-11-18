@@ -43,3 +43,29 @@ test('估值账户使用当前估值，不累计交易', () => {
   const records = [{ date: '2026-01-01', type: 'expense', accountId: 'i', amountCents: 1000 }];
   assert.equal(dailyNetWorth(accounts, records, '2026-01-01', '2026-01-01')[0].netCents, 20000);
 });
+
+test('账户删除和恢复按日期影响趋势，转账双方始终参与余额回放', () => {
+  const accounts = [
+    { id: 'a', initialCents: 10000, kind: 'asset', statusChanges: [
+      { date: '2026-01-02', deleted: true },
+      { date: '2026-01-04', deleted: false },
+    ] },
+    { id: 'b', initialCents: 0, kind: 'asset' },
+  ];
+  const records = [{ date: '2026-01-01', type: 'transfer', accountId: 'a', toAccountId: 'b', amountCents: 3000 }];
+  const points = dailyNetWorth(accounts, records, '2026-01-01', '2026-01-04');
+  assert.deepEqual(points.map(point => point.netCents), [10000, 3000, 3000, 10000]);
+});
+
+test('连续删除恢复同一天时采用最后一次状态，负债和溢缴按原有符号计入', () => {
+  const accounts = [
+    { id: 'credit', initialCents: 500, kind: 'credit', statusChanges: [
+      { date: '2026-01-02', deleted: true },
+      { date: '2026-01-02', deleted: false },
+      { date: '2026-01-03', deleted: true },
+    ] },
+    { id: 'loan', initialCents: -2000, kind: 'liability' },
+  ];
+  const points = dailyNetWorth(accounts, [], '2026-01-01', '2026-01-03');
+  assert.deepEqual(points.map(point => point.netCents), [-1500, -1500, -2000]);
+});

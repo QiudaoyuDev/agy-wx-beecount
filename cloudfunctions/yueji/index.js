@@ -60,6 +60,8 @@ const routes = {
   "ledger/accounts/update": wrap(settingsHandler.updateAccounts),
   "asset/accounts/get": wrap(accountHandler.getAccounts),
   "asset/accounts/update": wrap(accountHandler.updateAccounts),
+  "asset/accounts/delete": wrap(accountHandler.deleteAccount),
+  "asset/accounts/restore": wrap(accountHandler.restoreAccount),
   "asset/net-worth/trend": wrap(accountHandler.getNetWorthTrend),
   "asset/records/list": wrap(accountHandler.listAccountRecords),
   "record/create": wrap(recordHandler.createRecord),
