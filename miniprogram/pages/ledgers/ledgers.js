@@ -28,6 +28,21 @@ Page({
     appearance: {},
     appearanceVisible: false,
     darkMode: false,
+
+    // 账本更多操作弹层
+    showActionMenu: false,
+    actionMenuItems: [],
+    activeLedgerItem: null,
+
+    // 统一二次确认弹层 (bee-confirm)
+    showConfirmModal: false,
+    confirmModalTitle: '',
+    confirmModalContent: '',
+    confirmModalConfirmText: '确认',
+    confirmModalVariant: 'danger',
+    confirmModalAction: '',
+    confirmModalItem: null,
+    confirmBusy: false,
   },
 
   onLoad() {
@@ -169,62 +184,106 @@ Page({
   },
 
   /**
-   * 账本卡片更多操作菜单
+   * 账本卡片更多操作菜单 (切换为自定义 bee-action-sheet)
    */
   onLedgerActionMenu(e) {
     const item = e.currentTarget.dataset.ledger;
     if (!item) return;
 
-    const actionList = [];
+    const actionItems = [];
     const isOwner = item.role === "owner";
 
     // 1. 编辑账本信息
     if (isOwner) {
-      actionList.push("编辑账本信息");
+      actionItems.push({
+        id: "edit",
+        label: "编辑账本信息",
+        icon: "/icons/ui/PencilLine.svg",
+      });
     }
 
-    // 邀请页按账本 ID 加载目标账本，不改变当前账本。
+    // 2. 邀请访问账本
     if (isOwner) {
-      actionList.push("邀请访问账本");
+      actionItems.push({
+        id: "invite",
+        label: "邀请访问账本",
+        icon: "/icons/ui/UserPlus.svg",
+      });
     }
 
     // 3. 设为当前使用
     if (!item.isActive) {
-      actionList.push("设为当前账本");
+      actionItems.push({
+        id: "activate",
+        label: "设为当前账本",
+        icon: "/icons/ui/Check.svg",
+      });
     }
 
-    // 5. 退出共享账本
+    // 4. 退出共享账本
     if (item.role === "member" || item.role === "readonly") {
-      actionList.push("退出账本");
+      actionItems.push({
+        id: "leave",
+        label: "退出账本",
+        icon: "/icons/ui/LogOut.svg",
+        danger: true,
+      });
     }
 
-    // 6. 删除账本
+    // 5. 删除账本
     if (isOwner && this.data.ledgers.length > 1) {
-      actionList.push("删除账本");
+      actionItems.push({
+        id: "delete",
+        label: "删除账本",
+        icon: "/icons/ui/Trash2.svg",
+        danger: true,
+      });
     }
 
-    if (actionList.length === 0) return;
+    if (actionItems.length === 0) return;
 
-    wx.showActionSheet({
-      itemList: actionList,
-      itemColor: "#1F1F1F",
-      success: async (res) => {
-        const picked = actionList[res.tapIndex];
-        if (picked.includes("编辑账本")) {
-          this.openEditDialog(item);
-        } else if (picked.includes("邀请访问账本")) {
-          wx.navigateTo({
-            url: `/pages/share/invite?ledgerId=${item._id}&ledgerName=${encodeURIComponent(item.name)}`,
-          });
-        } else if (picked.includes("设为当前账本")) {
-          this.onSelectLedger(e);
-        } else if (picked.includes("退出账本")) {
-          this.confirmLeaveLedger(item);
-        } else if (picked.includes("删除账本")) {
-          this.confirmDeleteLedger(item);
-        }
-      },
+    this.setData({
+      showActionMenu: true,
+      actionMenuItems: actionItems,
+      activeLedgerItem: item,
     });
+  },
+
+  onCloseActionMenu() {
+    this.setData({
+      showActionMenu: false,
+      activeLedgerItem: null,
+    });
+  },
+
+  onActionMenuSelect(e) {
+    const actionId = e.detail.id;
+    const item = this.data.activeLedgerItem;
+    this.setData({
+      showActionMenu: false,
+      activeLedgerItem: null,
+    });
+    if (!item) return;
+
+    switch (actionId) {
+      case "edit":
+        this.openEditDialog(item);
+        break;
+      case "invite":
+        wx.navigateTo({
+          url: `/pages/share/invite?ledgerId=${item._id}&ledgerName=${encodeURIComponent(item.name)}`,
+        });
+        break;
+      case "activate":
+        this.onSelectLedger({ currentTarget: { dataset: { ledger: item } } });
+        break;
+      case "leave":
+        this.confirmLeaveLedger(item);
+        break;
+      case "delete":
+        this.confirmDeleteLedger(item);
+        break;
+    }
   },
 
   /**
@@ -293,69 +352,91 @@ Page({
   },
 
   /**
-   * 退出共享账本二次确认
+   * 退出共享账本二次确认 (使用统一自定义 bee-confirm 弹窗)
    */
   confirmLeaveLedger(item) {
-    wx.showModal({
-      title: "退出账本确认",
-      content: `确定要退出账本「${item.name}」吗？退出后您将无法查看此账本数据。`,
-      confirmColor: "#F5222D",
-      confirmText: "确认退出",
-      success: async (mRes) => {
-        if (mRes.confirm) {
-          try {
-            wx.showLoading({ title: "正在退出...", mask: true });
-            await callCloud("ledger/members/leave", { ledgerId: item._id });
-            wx.hideLoading();
-            wx.showToast({ title: "已退出账本", icon: "success" });
-
-            // 若退出的是当前账本，重新切换到第一本
-            if (item.isActive) {
-              const res = await callCloud("ledger/list", {}, { showError: false });
-              if (res && res.ledgers && res.ledgers.length > 0) {
-                app.setCurrentLedger(res.ledgers[0]);
-                await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
-              }
-            }
-            this.loadLedgers(false);
-          } catch (err) {
-            wx.hideLoading();
-          }
-        }
-      },
+    if (!item) return;
+    this.setData({
+      showConfirmModal: true,
+      confirmModalTitle: "退出账本确认",
+      confirmModalContent: `确定要退出账本「${item.name}」吗？退出后您将无法查看此账本数据。`,
+      confirmModalConfirmText: "确认退出",
+      confirmModalVariant: "danger",
+      confirmModalAction: "leave",
+      confirmModalItem: item,
+      confirmBusy: false,
     });
   },
 
   /**
-   * 删除账本二次确认
+   * 删除账本二次确认 (使用统一自定义 bee-confirm 弹窗)
    */
   confirmDeleteLedger(item) {
-    wx.showModal({
-      title: "删除账本确认",
-      content: `确定要删除账本「${item.name}」吗？删除后该账本下的所有流水和统计将无法找回。`,
-      confirmColor: "#F5222D",
-      confirmText: "确定删除",
-      success: async (mRes) => {
-        if (mRes.confirm) {
-          try {
-            wx.showLoading({ title: "正在删除...", mask: true });
-            await callCloud("ledger/delete", { ledgerId: item._id });
-            wx.hideLoading();
-            wx.showToast({ title: "已删除", icon: "success" });
+    if (!item) return;
+    this.setData({
+      showConfirmModal: true,
+      confirmModalTitle: "删除账本确认",
+      confirmModalContent: `确定要删除账本「${item.name}」吗？删除后该账本下的所有流水和统计将无法找回。`,
+      confirmModalConfirmText: "确定删除",
+      confirmModalVariant: "danger",
+      confirmModalAction: "delete",
+      confirmModalItem: item,
+      confirmBusy: false,
+    });
+  },
 
-            // 若删除的是当前账本，重新拉取并自动激活第一本
-            const res = await callCloud("ledger/list", {}, { showError: false });
-            if (item.isActive && res && res.ledgers && res.ledgers.length > 0) {
-              await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
-              app.setCurrentLedger(res.ledgers[0]);
-            }
-            this.loadLedgers(false);
-          } catch (err) {
-            wx.hideLoading();
+  onCancelConfirmModal() {
+    if (this.data.confirmBusy) return;
+    this.setData({
+      showConfirmModal: false,
+      confirmModalItem: null,
+    });
+  },
+
+  async onConfirmModal() {
+    const { confirmModalAction, confirmModalItem, confirmBusy } = this.data;
+    if (confirmBusy || !confirmModalItem) return;
+
+    this.setData({ confirmBusy: true });
+    try {
+      if (confirmModalAction === "leave") {
+        await callCloud("ledger/members/leave", { ledgerId: confirmModalItem._id });
+        wx.showToast({ title: "已退出账本", icon: "success" });
+
+        // 若退出的是当前账本，重新切换到第一本
+        if (confirmModalItem.isActive) {
+          const res = await callCloud("ledger/list", {}, { showError: false });
+          if (res && res.ledgers && res.ledgers.length > 0) {
+            app.setCurrentLedger(res.ledgers[0]);
+            await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
           }
         }
-      },
-    });
+      } else if (confirmModalAction === "delete") {
+        await callCloud("ledger/delete", { ledgerId: confirmModalItem._id });
+        wx.showToast({ title: "已删除", icon: "success" });
+
+        // 若删除的是当前账本，重新拉取并自动激活第一本
+        const res = await callCloud("ledger/list", {}, { showError: false });
+        if (confirmModalItem.isActive && res && res.ledgers && res.ledgers.length > 0) {
+          await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
+          app.setCurrentLedger(res.ledgers[0]);
+        }
+      }
+
+      this.setData({
+        showConfirmModal: false,
+        confirmModalItem: null,
+        confirmBusy: false,
+      });
+      this.loadLedgers(false);
+    } catch (err) {
+      console.error("[Ledgers] confirm action error:", err);
+      this.setData({ confirmBusy: false });
+      wx.showToast({
+        title: (err && err.message) || "操作失败，请重试",
+        icon: "none",
+      });
+    }
   },
 
   /**
@@ -418,7 +499,6 @@ Page({
 
     this.setData({ creating: true });
     try {
-      wx.showLoading({ title: "正在创建...", mask: true });
       const created = await callCloud("ledger/create", {
         name: trimmed,
         remark: (newLedgerRemark || "").trim(),
@@ -430,13 +510,9 @@ Page({
         app.setCurrentLedger(created.ledger);
       }
 
-      wx.hideLoading();
-      wx.showToast({ title: "创建成功", icon: "success" });
-
       this.setData({ showCreateDialog: false, creating: false });
       this.loadLedgers(false);
     } catch (err) {
-      wx.hideLoading();
       this.setData({ creating: false });
     }
   },

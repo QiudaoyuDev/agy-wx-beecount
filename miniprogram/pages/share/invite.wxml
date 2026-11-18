@@ -195,4 +195,16 @@
   </block>
 
   <view class="safe-bottom-holder"></view>
+
+  <!-- 加入成功提示 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showJoinSuccessModal}}"
+    title="{{joinSuccessTitle}}"
+    content="{{joinSuccessContent}}"
+    confirmText="进入账本"
+    showCancel="{{false}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onCloseJoinSuccessModal"
+    bind:cancel="onCloseJoinSuccessModal"
+  ></bee-confirm>
 </view>

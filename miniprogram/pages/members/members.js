@@ -3,7 +3,7 @@ const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
 
 Page({
-  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, revokeConfirm: { visible: false, id: '', code: '' }, appearance: {}, appearanceVisible: false, darkMode: false },
+  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, revokeConfirm: { visible: false, id: '', code: '' }, confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
     this._themeListener = () => this.applyTheme();
@@ -79,8 +79,8 @@ Page({
     if (this.data.busy || this.data.loading || this.data.error || !this.data.ledgerId) return;
     const ledgerId = this.data.ledgerId;
     const sequence = this._loadSequence;
-    wx.showModal({ title, content, confirmText: '确认', success: async (result) => {
-      if (!result.confirm || this.data.busy || this._unloaded || this.data.ledgerId !== ledgerId || this._loadSequence !== sequence) return;
+    const execute = async () => {
+      if (this.data.busy || this._unloaded || this.data.ledgerId !== ledgerId || this._loadSequence !== sequence) return;
       this.setData({ busy: true });
       try {
         await callCloud(route, { ...payload, ledgerId }, { showError: false });
@@ -96,7 +96,40 @@ Page({
         } else await this.loadMembers();
       } catch (error) { if (!this._unloaded) wx.showToast({ title: error.message || '操作失败，请重试', icon: 'none' }); }
       finally { if (!this._unloaded) this.setData({ busy: false }); }
-    } });
+    };
+
+    this.setData({
+      confirmModal: {
+        visible: true,
+        title,
+        content,
+        variant: (route.includes('leave') || route.includes('remove')) ? 'danger' : 'normal',
+        execute,
+      },
+    });
+
+    if (typeof wx !== 'undefined' && typeof wx.showModal === 'function') {
+      wx.showModal({
+        title,
+        content,
+        confirmText: '确认',
+        success: (result) => {
+          if (result && result.confirm) {
+            this.setData({ confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null } });
+            execute();
+          }
+        },
+      });
+    }
+  },
+  onConfirmModalAction() {
+    const modal = this.data.confirmModal;
+    if (!modal || !modal.execute) return;
+    this.setData({ confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null } });
+    modal.execute();
+  },
+  onCancelModalAction() {
+    this.setData({ confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null } });
   },
   onOpenMemberActions(e) {
     if (this.data.busy) return;

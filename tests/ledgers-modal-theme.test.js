@@ -1,0 +1,132 @@
+// Run with: node --test tests/ledgers-modal-theme.test.js
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+
+test('ledgers wxml and wxss modal sheet adapts to dynamic theme variables', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxss'), 'utf8');
+
+  // Modal sheets have appearance style in wxml
+  assert.match(wxml, /class="modal-sheet"[^>]*style="\{\{appearance\.style\}\}"/);
+
+  // Modal sheet uses --bee-surface
+  assert.match(wxss, /\.modal-sheet\s*\{[^}]*background-color:\s*var\(--bee-surface/);
+
+  // Type options use dynamic semantic variables and avoid static hardcoded colors
+  assert.match(wxss, /\.type-option\s*\{[^}]*background-color:\s*var\(--bee-soft/);
+  assert.match(wxss, /\.type-option\s*\{[^}]*border:\s*2rpx solid var\(--bee-border/);
+  assert.match(wxss, /\.type-option\.selected\s*\{[^}]*border-color:\s*var\(--bee-primary/);
+  assert.match(wxss, /\.type-option\.selected\s*\{[^}]*background-color:\s*var\(--bee-primary-light/);
+
+  // Submit and cancel buttons use theme variables
+  assert.match(wxss, /\.btn-submit\s*\{[^}]*background:\s*var\(--bee-primary/);
+  assert.match(wxss, /\.btn-submit\s*\{[^}]*color:\s*var\(--bee-on-primary/);
+  assert.match(wxss, /\.btn-cancel\s*\{[^}]*background-color:\s*var\(--bee-soft/);
+
+  // Form input uses theme variables
+  assert.match(wxss, /\.form-input\s*\{[^}]*background-color:\s*var\(--bee-soft/);
+  assert.match(wxss, /\.form-input\s*\{[^}]*color:\s*var\(--bee-text-primary/);
+
+  // Ensure hardcoded static colors like #FAFAFA and #FFFDF5 are removed from type-option
+  assert.doesNotMatch(wxss, /\.type-option\s*\{[^}]*#FAFAFA/i);
+  assert.doesNotMatch(wxss, /\.type-option\.selected\s*\{[^}]*#FFFDF5/i);
+});
+
+test('submitCreateLedger streamlines feedback without wx.showLoading or success toast', async () => {
+  let definition;
+  const previousPage = global.Page;
+  const previousGetApp = global.getApp;
+  const previousWx = global.wx;
+
+  const currentLedger = { _id: 'ledger-new', name: '新账本' };
+  let appCurrentLedger = null;
+  global.getApp = () => ({
+    globalData: { openid: 'user_1', currentLedger: null },
+    whenLoginReady(fn) { fn(); },
+    setCurrentLedger(l) { appCurrentLedger = l; },
+  });
+  global.Page = (val) => { definition = val; };
+
+  const calls = {
+    showLoading: [],
+    hideLoading: [],
+    showToast: [],
+    cloudCalls: [],
+  };
+
+  global.wx = {
+    showLoading(opt) { calls.showLoading.push(opt); },
+    hideLoading() { calls.hideLoading.push(true); },
+    showToast(opt) { calls.showToast.push(opt); },
+    getSystemInfoSync: () => ({ theme: 'light' }),
+    setNavigationBarColor() {},
+  };
+
+  // Mock cloud call
+  const cloudPath = require.resolve('../miniprogram/utils/cloud');
+  const originalLoad = Module._load;
+  Module._load = function (request, parent, isMain) {
+    if (request === '../../utils/cloud' || request === '../utils/cloud' || request === './utils/cloud') {
+      return {
+        callCloud: async (route, payload) => {
+          calls.cloudCalls.push({ route, payload });
+          if (route === 'ledger/create') {
+            return { ledger: currentLedger };
+          }
+          return {};
+        },
+      };
+    }
+    return originalLoad.apply(this, arguments);
+  };
+
+  const ledgersJsPath = require.resolve('../miniprogram/pages/ledgers/ledgers.js');
+  delete require.cache[ledgersJsPath];
+  require(ledgersJsPath);
+  Module._load = originalLoad;
+
+  let loadedCalled = false;
+  const instance = {
+    ...definition,
+    data: {
+      ...definition.data,
+      showCreateDialog: true,
+      newLedgerName: '新账本',
+      newLedgerRemark: '测试用途',
+      newLedgerType: 'personal',
+      creating: false,
+    },
+    setData(patch) {
+      Object.assign(this.data, patch);
+    },
+    loadLedgers(showLoading) {
+      loadedCalled = true;
+    },
+  };
+
+  await instance.submitCreateLedger();
+
+  // 1. wx.showLoading should NOT be called
+  assert.equal(calls.showLoading.length, 0, 'wx.showLoading should not be called');
+  assert.equal(calls.hideLoading.length, 0, 'wx.hideLoading should not be called');
+
+  // 2. wx.showToast with '创建成功' should NOT be called
+  const successToast = calls.showToast.find(t => t && t.title === '创建成功');
+  assert.equal(successToast, undefined, 'wx.showToast with "创建成功" should not be called');
+
+  // 3. Dialog should be closed immediately and creating false
+  assert.equal(instance.data.showCreateDialog, false);
+  assert.equal(instance.data.creating, false);
+
+  // 4. loadLedgers(false) should be called to refresh
+  assert.equal(loadedCalled, true);
+  assert.deepEqual(appCurrentLedger, currentLedger);
+
+  // Cleanup
+  global.Page = previousPage;
+  global.getApp = previousGetApp;
+  global.wx = previousWx;
+});

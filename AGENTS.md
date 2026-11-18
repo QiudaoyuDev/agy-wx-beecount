@@ -1,0 +1,182 @@
+# AGENTS.md — 悦记项目协作指南
+
+适用于本仓库内的代码分析、开发、测试与文档维护。本文依据当前源码、配置及本地测试梳理；描述“现状”的内容不代表已经完成真机、云端或生产验证。修改相关实现时同步维护本文，避免把历史问题永久当成约定。
+
+## 1. 先遵守这些边界
+
+- **这是原生微信小程序 + 微信云开发项目**，不是 React/Vue/Web 应用。不要引入 DOM、Web 路由、浏览器存储或新的前端构建体系来解决原生页面问题。
+- 开始前查看 `git status --short` 与相关 diff。工作区可能已有用户或其他代理的修改、删除和未跟踪文件；不得覆盖、回滚、清理、格式化无关变更，不擅自暂存或提交。
+- 先读实现和测试，再改代码；不要把 README、设计稿、实施方案或代码注释当成已实现的证据。发现差异时区分“当前事实 / 目标规则 / 待验证风险”。
+- 默认做最小范围变更。涉及账本权限、金额算法、账户归属、导入状态机或云端数据结构时，先说明联动范围与兼容方案；不要顺手重写大型 handler。
+- 云函数部署、线上数据修复、集合/索引/安全规则调整、批量迁移、云文件删除属于高影响操作，必须取得明确授权。能本地运行不等于允许部署。
+- 不复制实际 AppID、云环境 ID、OpenID、邀请码、用户资料、账单或凭证到文档、测试样本及日志。使用合成数据与占位符。
+
+## 2. 技术栈与启动方式
+
+### 项目事实
+
+- 客户端采用 JavaScript/CommonJS、WXML、WXSS、JSON，页面使用 `Page`，组件使用 `Component`。
+- [project.config.json](<project.config.json>) 指定 `miniprogramRoot: miniprogram/`、`cloudfunctionRoot: cloudfunctions/`、`compileType: miniprogram`，记录的基础库版本为 `3.3.4`。这不是所有真机均兼容的证明。
+- [根 package.json](<package.json>) 没有应用依赖，只提供 `test` 脚本；没有现成的 `dev`、`build`、`lint`、`typecheck` 脚本，不要虚构命令。
+- 后端只有一个统一云函数 `yueji`。[云函数 package.json](<cloudfunctions/yueji/package.json>) 依赖 `wx-server-sdk ~2.4.0` 与 `xlsx ^0.18.5`，依赖安装与根目录测试是两回事。
+
+### 本地开发
+
+1. 用微信开发者工具导入仓库根目录，使用具备权限的小程序身份和云环境，核对项目配置及云开发绑定。
+2. 客户端 `wx.cloud.init` 没有硬编码环境；后端使用 `cloud.DYNAMIC_CURRENT_ENV`。排查环境问题时核对实际绑定，不要随意把生产环境写入源码。
+3. 需要验证云端时，在授权环境安装云函数依赖并部署，再进行联调；纯 Node 测试无需先安装云函数依赖。
+4. [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 依赖 `installPath/envId/projectPath` 等外部变量，不是开箱即用的本地启动脚本，不要直接执行。
+5. [云函数 config.json](<cloudfunctions/yueji/config.json>) 当前 `timeout: 20`；[README.md](<README.md>) 中的 10 秒描述已落后于配置。前端登录的 `timeoutMs: 10000` 是另一层超时，不能混为一谈。
+
+## 3. 代码地图与任务入口
+
+| 任务 | 优先阅读 | 联动关注 |
+| --- | --- | --- |
+| 启动、授权、登录、全局状态 | [app.js](<miniprogram/app.js>)、[首页逻辑](<miniprogram/pages/index/index.js>) | 全局 Page 包装、默认账本确认、登录等待者、Tab 刷新 |
+| 路由、页面注册、一级导航 | [app.json](<miniprogram/app.json>)、[custom-tab-bar/index.js](<miniprogram/custom-tab-bar/index.js>) | 五个 Tab 的路径和顺序有重复声明；草稿离开保护 |
+| 首页、缓存、月度明细 | [首页逻辑](<miniprogram/pages/index/index.js>)、[dashboard.handler.js](<cloudfunctions/yueji/handlers/dashboard.handler.js>) | 当前账本/月、revision、旧响应、缓存失效 |
+| 记账、编辑、详情、搜索 | [editor.js](<miniprogram/pages/record/editor.js>)、[detail.js](<miniprogram/pages/record/detail.js>)、[search.js](<miniprogram/pages/record/search.js>)、[record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>) | 账户引用、版本冲突、权限、首页与资产联动 |
+| 资产账户、净资产 | [资产页](<miniprogram/pages/account/account.js>)、[account.handler.js](<cloudfunctions/yueji/handlers/account.handler.js>)、[asset-accounts.js](<cloudfunctions/yueji/shared/asset-accounts.js>)、[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) | 用户级归属、负债符号、历史记录、估值型账户 |
+| 账本、成员、邀请 | [账本页](<miniprogram/pages/ledgers/ledgers.js>)、[成员页](<miniprogram/pages/members/members.js>)、[邀请页](<miniprogram/pages/share/invite.js>)、[ledger.handler.js](<cloudfunctions/yueji/handlers/ledger.handler.js>) | owner/member/readonly、ownerEpoch、当前账本、可恢复删除 |
+| 分类、预算、洞察 | [category.handler.js](<cloudfunctions/yueji/handlers/category.handler.js>)、[budget.handler.js](<cloudfunctions/yueji/handlers/budget.handler.js>)、[analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>)、[analysis.helpers.js](<cloudfunctions/yueji/analysis.helpers.js>) | 分类迁移、转账过滤、金额单位、统计分页 |
+| 月报、年报、金额隐私 | [share_card.js](<miniprogram/pages/report/share_card.js>)、[annual_report.js](<miniprogram/pages/report/annual_report.js>)、[日历页](<miniprogram/pages/calendar/calendar.js>) | 账本/月上下文、完整分页、Canvas 导出、旧图片失效 |
+| 主题、皮肤、动效 | [appearance.js](<miniprogram/utils/appearance.js>)、[app.wxss](<miniprogram/app.wxss>)、[appearance.handler.js](<cloudfunctions/yueji/handlers/appearance.handler.js>) | 账号隔离、云同步白名单、收支语义色、组件样式隔离 |
+| 导入、导出 | [record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>)、[import-source.js](<cloudfunctions/yueji/import-source.js>)、[export.js](<miniprogram/pages/data/export.js>) | 后端有导入路由，但当前页面配置未注册导入页；不要宣称端到端可用 |
+| 云调用、响应与日志 | [cloud.js](<miniprogram/utils/cloud.js>)、[云函数入口](<cloudfunctions/yueji/index.js>)、[helpers.js](<cloudfunctions/yueji/shared/helpers.js>) | 错误码、响应层次、OPENID、超时不等于取消 |
+
+其他公共领域逻辑包括 [dashboard.helpers.js](<cloudfunctions/yueji/dashboard.helpers.js>)、[family.helpers.js](<cloudfunctions/yueji/family.helpers.js>)、[invite-code.js](<cloudfunctions/yueji/invite-code.js>)。新增算法前先检查是否已有可复用实现。
+
+## 4. 客户端必须保留的契约
+
+### 登录与生命周期
+
+- [app.js](<miniprogram/app.js>) 包装全局 `Page`：注入 `appearance/appearanceVisible`、管理外观订阅、对非首页执行登录守卫。修改生命周期必须保留原函数的 `this`、参数、返回值和清理逻辑，不要绕开包装另建一套登录状态。
+- 首次启动不能在用户授权前发起业务登录；有历史授权/会话时才尝试恢复。缓存用户信息不是认证结果，登录失败不能伪造离线用户。
+- `app.login(profile)` 使用 `_loginPromise` 去重；云响应同时确认 `openid`、`user`、`currentLedger._id` 后才算登录成功。默认账本缺失时不得开放业务页。
+- `app.whenLoginReady(callback)` 返回取消订阅函数；新增等待与事件监听要在适当生命周期解除。
+- 未登录访问非首页时原始 `onLoad/onShow` 不会继续执行。授权/分享任务必须验证邀请深链的冷启动与回跳，不只测试已登录用户。
+
+### 账本上下文、缓存与异步
+
+- `app.setCurrentLedger(ledger)` 只改本地全局状态。切换当前账本应先完成 `ledger/current/set`，成功后更新本地并刷新；失败不能显示成已经切换。
+- 成员页等局部查看账本不等于改变全局当前账本。请求和确认弹窗要绑定发起时的账本、记录及操作目标，切换后丢弃旧响应/旧确认结果。
+- 首页缓存按 `openid + ledgerId` 隔离，每个键只存最近一次月份的数据，TTL 为 10 分钟；读缓存仍会后台刷新，不能把它当完整历史库。
+- 影响首页的写操作要核对 `app.invalidateDashboardCache(ledgerId)`。它不仅删除 storage，还增加 revision 并通知存活首页；只删 storage 无法拦截旧在途响应。
+- 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
+- 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，在 `onShow` 消费并清空；保留草稿检测和离开确认。
+
+### 统一云调用
+
+`callCloud(route, payload = {}, options = {})` 位于 [cloud.js](<miniprogram/utils/cloud.js>)；统一发送到 `yueji`，请求体为 `{ route, payload, requestId }`。成功解析 `success === true` 或 `ok === true` 并返回 `data`；失败抛出带 `code` 的 Error。
+
+- 可用选项为 `showError`、`loadingText`、`timeoutMs`，默认不设置客户端超时。页面自行提示时避免和封装重复 toast。
+- `timeoutMs` 使用 `Promise.race`，**不会取消云端操作**。写入超时后先核对真实结果和幂等性，不自动盲重试删除、转移、导入或创建。
+
+## 5. 后端边界、授权与数据一致性
+
+### 路由与错误
+
+- [云函数入口](<cloudfunctions/yueji/index.js>) 是路由真相来源。大部分 handler 为 `(openid, data = {})`，由 `wrap` 适配；[feedback action](<cloudfunctions/yueji/actions/feedback.js>) 直接接收 `(context, payload)`，不要混用。
+- 身份只取 `cloud.getWXContext().OPENID`，不能信任 payload 中的用户身份。新增路由既要注册，也要实现服务端鉴权与字段校验。
+- 内部 `helpers.ok(data)` 返回 `{ success: true, data }`；最终响应由 [response.js](<cloudfunctions/yueji/shared/response.js>) 统一为兼容 `ok/success` 的结构。注意内部 `fail(message, code)` 与外层 `failure(code, message)` 参数顺序相反。
+- 新错误需显式设置 `error.code` 或返回 `fail(message, code)`；单纯 `throw new Error("SOME_CODE")` 通常会被包装为 `INTERNAL_ERROR`，不能假设 message 自动成为 code。
+- 错误日志已有 requestId、route、ledgerId、耗时和启发式字段脱敏。它不能保证备注、导入内容等所有隐私都被隐藏，不增加原始 payload 的无界日志。
+
+### 权限与集合
+
+- 实际权限主要位于 [helpers.js](<cloudfunctions/yueji/shared/helpers.js>) 及各 handler；[ledger-access.js](<cloudfunctions/yueji/policies/ledger-access.js>) 虽定义策略函数，目前不是统一强制调用的授权层。字段校验也不能替代授权。
+- `ledgers.ownerOpenid/memberOpenids/viewerOpenids` 是角色依据，对应 `owner/member/readonly`；展示成员数组要与身份数组同步维护。
+- owner/member/readonly 可读，owner/member 可写；普通成员修改/删除账单还受“本人创建”限制。分类创建允许 owner/member，编辑/删除为 owner 专属，系统“其他”分类不可改删。不要把通用写权限扩大到所有资源操作。
+- 更新/删除记录要根据记录真实 `ledgerId` 取得账本，不能用客户端传入的其他账本绕过权限。关键写入在事务内重新读取并复核角色、关联对象和状态，不能只信任事务外快照。
+- 核心集合：`users/ledgers/accounts/records/categories/ledgerInvites/ledgerOperations/errorLogs/feedbacks`。自动尝试建集合不代表线上安全规则、索引已就绪。
+- `ledgerOperations` 同时承载删除、迁移、导入、上传票据、引用计数和去重等状态，不是可整体清空的临时日志。
+
+### 并发、分页与可恢复操作
+
+- 更新账单需保留 `syncVersion` 并在事务内比较；删除现有实现只在传入版本为真值时校验，不能声称删除始终有强版本锁。
+- 账单写入联动 `ledger.syncRevision`；涉及账户的写入联动账户所有者 `users.assetRevision`。不要漏增版本导致分页、缓存或资产冲突控制失效。
+- `record/list` 单页最多 **50** 条，排序为 `date DESC, createdAt DESC, _id DESC`，游标为 `{ date, id }`；跨页传递 `expectedRevision`。日期区间使用 `start <= date < end`。
+- 完整统计要检查分页结束、游标缺失/重复、revision 变化及权限变化。不能请求大 pageSize 就当取全，也不能把失败前的部分数据呈现成完整报表。
+- 保留 `deletionState === "deleting"`、`categoryDeletionId`、`categoryRepairState` 等 fence。账本删除按 `records → categories → invites → ledger → complete` 恢复推进；分类删除先迁移记录到同类型“其他”，增加记录版本后再清理，不改成无状态批量删除。
+- 邀请权限由服务端确定：个人账本仅访客，共享账本可成员/访客；邀请验证包含有效期、领取状态、所有者及 `ownerEpoch`。所有权转移走 request/accept/cancel，不能直接改 owner 字段绕过失效与权限处理。
+
+## 6. 金额与资产领域规则
+
+- 账单类型为 `income/expense/transfer`；金额单位为**元**，必须有限、正数、不超过 `99999999`、最多两位小数，日期必须真实有效。转账源/目标账户不可相同。
+- 聚合优先沿用整数分运算；[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) 的 `initialCents/amountCents/netCents` 全为分，不能直接传元或格式化字符串。
+- 转账应改变两个账户而不增加收入/支出；分类排行、预算、趋势、海报分别核查，不能假定所有统计 helper 已统一过滤。
+- `accounts` 是用户级实体，不是账本支付方式字符串；文档 ID 使用 `sha256(ownerOpenid + ":" + accountId)`。共享账本交易关联账本所有者账户，个人账本关联当前用户账户。
+- 个人资产管理与记账选账户接口语义不同：后者传 `{ ledgerId, scope: "ledger", forTransactions: true }`，不要拿个人资产列表无条件替代交易账户列表。
+- 余额由“期初余额 + 归属账本交易效果”派生，不是在每笔账单写入时直接修改一个最终余额。调整当前余额时需扣除历史交易效果再写期初，避免双算。
+- 负债内部按有符号余额处理；信用卡正溢缴可计入资产。显示绝对值与参与净资产运算的有符号值不能混用。
+- 估值型账户不累计交易；新选账户必须未隐藏、未归档且可交易，历史记录允许保留原账户 ID。删除账户目前为隐藏而非物理删除，不破坏历史引用，不初始化虚构资产账户。
+- 整组账户更新应携带 `expectedRevision`，处理 `ASSET_ACCOUNT_CONFLICT`；服务端当前只支持 CNY，单次提交的账户列表最多 64 项。服务端版本参数是可选的，不要把客户端应传描述成所有调用都已强制锁定。
+- 记录创建者、家庭付款/消费归属、`incomeOwnerOpenid` 是不同含义；保留历史离开成员的归属，不把导入者自动推定为交易付款人。
+
+## 7. 导入修改必须覆盖完整状态机
+
+[record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>) 同时实现上传票据、预览、确认、取消、清理与查询；来源识别在 [import-source.js](<cloudfunctions/yueji/import-source.js>)。不能只修改 `importRecords`。
+
+- 文件限 xls/xlsx/csv、5 MiB、200 行；上传路径、票据、用户和账本必须绑定。
+- 预览保存批次、fileHash 与文件引用；首次或继续确认时重新验证文件 hash，已完成批次的幂等重试直接返回保存结果。已固化的 selectedRows、类型和分类选择不能在重试时悄悄改变。
+- 每事务最多推进 10 条 pending；完成重试返回已保存结果，避免重复入账。
+- 可靠来源去重身份使用 `ledgerId/source/sourceKind/sourceTransactionId`，与记录同事务落库；相同日期/金额只能作为警告，不能直接当同一笔交易。
+- 退款、还款、转账等特殊来源交易要保留人工 review，失败/关闭交易不能当正常收支导入。
+- 只有未开始的预览可取消；文件引用归零后才删除，删除失败保留 pending/重试状态，不能回滚已完成记账或伪报清理成功。
+
+## 8. 页面、主题、组件与隐私
+
+- 新增页面核对 JS/JSON/WXML/WXSS、[app.json](<miniprogram/app.json>) 注册及入口导航；新组件需页面 JSON 注册。遵循现有 CommonJS、命名和局部格式，不全仓格式化。
+- 外观单一状态源是 [appearance.js](<miniprogram/utils/appearance.js>)。云同步字段仅 `userChosenPrimary/skinId/animationEnabled/incomeIsRed`；`materialOpacity/materialBlur` 仅本机。新增字段要联动客户端白名单、服务端校验/存储与测试。
+- 保留账号隔离、dirty 版本、operationId、epoch 和有界重试，不能用“远端整对象覆盖本地”替代并发同步。绑定皮肤锁定展示主题色时也不能丢失用户原选择。
+- 页面沿用 `appearance-root` 和 `style="{{appearance.style}}"`。组件隔离样式需显式传递 `appearanceStyle`；背景动效遵守 `animationEnabled/appearanceVisible`，隐藏页面不持续运行无意义动效。
+- 样式复用 [app.wxss](<miniprogram/app.wxss>) 的 `--bee-*` 语义变量。默认收入红、支出绿且允许反转；使用 `--bee-income/--bee-expense`，不要根据旧别名名称或主色推断金额颜色。
+- 保留 750rpx 布局、安全区/胶囊避让、最小触控区域和无障碍标签；原生授权、日期、文件、分享、保存权限流程不以外观统一为由随意替换。
+- [bee-action-sheet](<miniprogram/components/bee-action-sheet/index.js>)、[bee-confirm](<miniprogram/components/bee-confirm/index.js>) 负责表现与事件，不调用业务接口。页面负责权限、目标 ID、busy、提交和刷新；选项用稳定 ID，不用中文标签分支；busy 时防重复提交与误关闭。
+- [UI 交互实施方案](<悦记_UI交互统一代码实施方案.md>) 是方案与迁移参考，不代表所有页面已统一完成；按当前组件和调用方判断迁移状态，不批量替换所有原生弹窗。
+- 全局金额隐藏要覆盖页面、复制文本、Canvas、导出图片、预览、保存和分享。海报“隐藏收入”不能解除全局隐藏，入口缺省/伪造参数不能绕过本地隐私设置。
+- 账本、月份、数据、主题、隐私变化后立即失效不匹配的预览和异步导出；只有当前快照生成的图片可以保存/分享。不能只遮住页面数字却保留旧明文图片或复制内容。
+- [storage-migration.js](<miniprogram/utils/storage-migration.js>) 迁移设置时以 key 是否存在判断，`false` 是有效值；新值写成功后才删旧值，失败保留旧数据。
+
+## 9. 验证方法与交付标准
+
+在仓库根目录执行：
+
+```powershell
+# 全量测试：唯一现成 npm 脚本
+npm test
+
+# 按任务选择聚焦测试（示例）
+node --test tests/app-appearance.test.js tests/tab-bar-auth-race.test.js
+node --test tests/appearance.test.js tests/appearance-static.test.js tests/theme-coverage.test.js
+node --test tests/net-worth-domain.test.js tests/account-overview.test.js
+node --test tests/monthly-race.test.js tests/monthly-poster.test.js tests/annual-privacy.test.js tests/poster.test.js
+node --test tests/members-page.test.js tests/invite-ui.test.js
+
+# 仅语法/局部模板检查，不能代替运行与微信编译
+node --check miniprogram/pages/record/editor.js
+node --check cloudfunctions/yueji/handlers/record.handler.js
+node tools/account-assets-template-parse.mjs miniprogram/pages/account/account.wxml
+
+git diff --check
+```
+
+- [模板检查工具](<tools/account-assets-template-parse.mjs>) 只用正则检测重复属性，不是完整 WXML parser 或编译器。
+- 测试采用 `node:test`、`assert` 和 `wx/Page/Component` mock；部分通过源码字符串断言验证结构。使用 `Module._load` 注入依赖时，先 mock 再 require，被测后恢复加载器/全局并清理 require cache。
+- 前端测试成功不证明真实 SDK、云数据库事务、权限规则、索引和设备视觉正确；现有后端直接测试主要覆盖外观 handler 与净资产纯域，不要宣称全后端已集成验证。
+- 修改 JS 先做针对性行为测试，再运行全量；修改 WXML/WXSS/JSON 还需开发者工具编译与实际交互检查。日志中有故障注入产生的预期错误时，以测试断言和最终退出码判断，不因出现 error 字样就误判失败。
+- UI/导航/分享任务至少核对：首次未授权、恢复登录、弱网/失败/重复点击、快速切账本/月、深浅色与皮肤、金额隐藏、返回页面、弹层和 Tab 显隐；真机权限与图片分享应单独验证。
+- 后端改动补测权限矩阵、跨账本访问、事务前撤权/转移、版本冲突、失败重试与恢复；资产/导入改动补测金额边界、历史引用及幂等。
+- 完成时审阅最终 diff：只包含本任务文件；明确列出改动、执行命令/结果、未验证项及剩余风险。没有工具/环境就说明未验证，不伪造通过。
+
+## 10. 已知边界：相关任务开始时重新核查
+
+以下是源码审阅发现的风险入口，不是本指南已修复的问题，也不是要求每次任务顺手修复的清单。
+
+1. **读取条数与完整性**：首页、搜索当前只请求一页 50 条；搜索部分筛选在本地完成。[CSV 导出](<miniprogram/pages/data/export.js>) 每次申请 100 条、最多循环 10 次，但服务端仍最多返回 50 条。涉及“全部记录”时重新核查上限和停止条件，不承诺完整导出。
+2. **搜索删除与首页缓存联动**：[搜索页](<miniprogram/pages/record/search.js>) 当前删除路径未像详情删除一样调用首页缓存失效；相关写路径变更需核对，不推广为正确模板。
+3. **未登录邀请回跳**：全局守卫在非首页原始生命周期前重定向，未统一保存邀请深链参数。不能把已登录邀请成功当成首次授权邀请可用的证明。
+4. **转账统计口径**：[analysis.helpers.js](<cloudfunctions/yueji/analysis.helpers.js>) 部分趋势使用 `record.type === "income" ? "income" : "expense"`，非收入可能落入支出；需要结合调用方数据过滤验证，不能宣称整个后端均已排除转账。
+5. **跨页读取快照**：记录列表有 revision 检查，但 dashboard/资产普通分页读取不能自动视为稳定快照；并发写入期间的完整性需要专门验证。
+6. **所有权转移与资产归属**：转移改变 owner/epoch，但交易账户又按当前 owner 解析，旧记录的账户引用不会由转移流程自动迁移。改共享账本转移时必须明确资产语义，不能擅自搬迁个人资产或假定已经自动完成。
+7. **本地资料边界**：忽略目录中的技能/个人配置是可选工具资产，不是应用运行依赖；不要要求每个协作者具备相同本机路径。部署环境、云端集合权限/索引、真实多成员并发和真机兼容性仍需授权环境证据。

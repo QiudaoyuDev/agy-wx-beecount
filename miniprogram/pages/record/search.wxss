@@ -527,3 +527,99 @@
 }
 
 .record-icon-box { background: var(--bee-soft, #f3f4f5); }
+
+/* 自定义确认弹窗内账单卡片摘要 */
+.search-confirm-card {
+  width: 100%;
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: var(--bee-radius-control, 26rpx);
+  padding: 20rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+  box-sizing: border-box;
+}
+
+.search-confirm-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-confirm-icon {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background: var(--bee-surface, #FFFFFF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+  flex-shrink: 0;
+}
+
+.search-confirm-svg {
+  width: 38rpx;
+  height: 38rpx;
+}
+
+.search-confirm-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-confirm-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.search-confirm-cat {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.search-confirm-tag {
+  font-size: 20rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  background-color: rgba(0, 0, 0, 0.04);
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+}
+
+.search-confirm-sub {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  margin-top: 4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-confirm-amount {
+  font-size: 32rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+@media (prefers-color-scheme: dark) {
+  .search-confirm-card {
+    background-color: #242932;
+  }
+  .search-confirm-icon {
+    background: #181B20;
+  }
+  .search-confirm-cat {
+    color: #F1F3F5;
+  }
+  .search-confirm-tag {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #B3BAC5;
+  }
+}

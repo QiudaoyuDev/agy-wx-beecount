@@ -1,0 +1,61 @@
+<view
+  wx:if="{{visible}}"
+  class="bee-confirm-overlay {{innerShow ? 'confirm-show' : ''}}"
+  catchtouchmove="preventTouchMove"
+  bindtap="onTapOverlay"
+  style="{{appearanceStyle}}"
+>
+  <view
+    class="bee-confirm-card {{variant === 'danger' ? 'variant-danger' : 'variant-normal'}}"
+    catchtap="preventBubble"
+    role="dialog"
+    aria-modal="true"
+    aria-label="{{title}}"
+  >
+    <!-- 顶部徽标 -->
+    <view class="confirm-badge-wrapper">
+      <view class="confirm-badge-outer">
+        <view class="confirm-badge-inner">
+          <image
+            class="confirm-badge-icon"
+            src="{{icon ? icon : (variant === 'danger' ? '/icons/ui/Trash2.svg' : '/icons/ui/TriangleAlert.svg')}}"
+            mode="aspectFit"
+          ></image>
+        </view>
+      </view>
+    </view>
+
+    <!-- 标题与说明文案 -->
+    <view class="confirm-text-content">
+      <text class="confirm-title">{{title}}</text>
+      <text wx:if="{{content}}" class="confirm-desc">{{content}}</text>
+    </view>
+
+    <!-- 自定义插槽内容 (例如账单卡片摘要) -->
+    <view class="confirm-body-slot">
+      <slot></slot>
+    </view>
+
+    <!-- 底部按钮组 -->
+    <view class="confirm-btn-group">
+      <button
+        wx:if="{{showCancel}}"
+        class="confirm-btn btn-cancel"
+        hover-class="btn-hover"
+        bindtap="onCancel"
+        disabled="{{busy}}"
+      >
+        {{cancelText}}
+      </button>
+      <button
+        class="confirm-btn {{variant === 'danger' ? 'btn-danger' : 'btn-primary'}}"
+        hover-class="btn-hover"
+        bindtap="onConfirm"
+        loading="{{busy}}"
+        disabled="{{busy}}"
+      >
+        {{confirmText}}
+      </button>
+    </view>
+  </view>
+</view>

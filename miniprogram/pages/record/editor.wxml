@@ -94,7 +94,10 @@
           <text class="category-label">{{item.name}}</text>
         </view>
       </view>
-      <view class="manage-categories" bindtap="openCategoryManagement" hover-class="manage-categories-hover">管理分类 ›</view>
+      <view class="manage-categories" bindtap="openCategoryManagement" hover-class="manage-categories-hover">
+        <text>管理分类</text>
+        <image class="manage-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
     </view>
 
     <!-- 转账表单卡片 -->

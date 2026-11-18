@@ -4,45 +4,46 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部控制面板 -->
+  <!-- 顶部控制面板 (紧凑双行布局: 周期与模式并列 + 收支类型分段) -->
   <view class="control-header">
-    
-    <!-- 1. 时间粒度分段器 (月 / 年 / 全部) -->
-    <view class="segmented-control mode-segment">
-      <view class="segment-item {{mode === 'month' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="month">
-        <text class="segment-text">月度</text>
+    <view class="control-top-row">
+      <!-- 周期切换指示器 (‹ 2026年11月 ›) -->
+      <view class="period-navigator" wx:if="{{mode !== 'all'}}">
+        <view class="nav-arrow" hover-class="touch-active" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
+          <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
+        </view>
+        <text class="current-period-text">{{displayPeriod}}</text>
+        <view class="nav-arrow" hover-class="touch-active" bindtap="onNextPeriod" role="button" aria-label="下一周期">
+          <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
       </view>
-      <view class="segment-item {{mode === 'year' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="year">
-        <text class="segment-text">年度</text>
+      <view class="period-navigator" wx:else>
+        <text class="current-period-text">全部历史流水</text>
       </view>
-      <view class="segment-item {{mode === 'all' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="all">
-        <text class="segment-text">全部</text>
+
+      <!-- 时间粒度分段器 (月 / 年 / 全) -->
+      <view class="segmented-control mode-segment">
+        <view class="segment-item {{mode === 'month' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="month" role="button" aria-label="月度">
+          <text class="segment-text">月</text>
+        </view>
+        <view class="segment-item {{mode === 'year' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="year" role="button" aria-label="年度">
+          <text class="segment-text">年</text>
+        </view>
+        <view class="segment-item {{mode === 'all' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModeChange" data-mode="all" role="button" aria-label="全部">
+          <text class="segment-text">全</text>
+        </view>
       </view>
     </view>
 
-    <!-- 2. 周期切换指示器 (< 2026年11月 >) -->
-    <view class="period-navigator" wx:if="{{mode !== 'all'}}">
-      <view class="nav-arrow" hover-class="touch-active" bindtap="onPrevPeriod">
-        <text class="arrow-text">‹</text>
-      </view>
-      <text class="current-period-text">{{displayPeriod}}</text>
-      <view class="nav-arrow" hover-class="touch-active" bindtap="onNextPeriod">
-        <text class="arrow-text">›</text>
-      </view>
-    </view>
-    <view class="period-navigator" wx:else>
-      <text class="current-period-text">全部记账流水历史</text>
-    </view>
-
-    <!-- 3. 三项切换分段器 (支出 / 收入 / 结余) -->
+    <!-- 三项切换分段器 (支出 / 收入 / 结余) -->
     <view class="type-toggle-wrapper">
-      <view class="type-pill {{type === 'expense' ? 'active-expense' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="expense">
+      <view class="type-pill {{type === 'expense' ? 'active-expense' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="expense" role="button" aria-label="支出分析">
         <text class="type-text">支出</text>
       </view>
-      <view class="type-pill {{type === 'income' ? 'active-income' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="income">
+      <view class="type-pill {{type === 'income' ? 'active-income' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="income" role="button" aria-label="收入分析">
         <text class="type-text">收入</text>
       </view>
-      <view class="type-pill {{type === 'balance' ? 'active-balance' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="balance">
+      <view class="type-pill {{type === 'balance' ? 'active-balance' : ''}}" hover-class="touch-active" bindtap="onTypeChange" data-type="balance" role="button" aria-label="结余分析">
         <text class="type-text">结余</text>
       </view>
     </view>
@@ -115,7 +116,7 @@
           <view class="comp-cell income-cell" hover-class="touch-active" bindtap="onSelectIncome">
             <view class="comp-cell-header">
               <text class="comp-cell-label">收入</text>
-              <text class="comp-cell-arrow">›</text>
+              <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
             <text class="comp-cell-amount amount-font tabular-nums text-income">¥{{incomeTotal}}</text>
           </view>
@@ -124,7 +125,7 @@
           <view class="comp-cell expense-cell" hover-class="touch-active" bindtap="onSelectExpense">
             <view class="comp-cell-header">
               <text class="comp-cell-label">支出</text>
-              <text class="comp-cell-arrow">›</text>
+              <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
             <text class="comp-cell-amount amount-font tabular-nums text-expense">¥{{expenseTotal}}</text>
           </view>

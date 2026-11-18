@@ -46,6 +46,16 @@
 }
 
 /* Assets parity controls */
+.asset-overview-section {
+  margin-bottom: 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.asset-overview-section .net-worth-card,
+.asset-overview-section .asset-chart-card {
+  margin-bottom: 0;
+}
 .summary-heading { display:flex; align-items:center; gap:14rpx; }
 .privacy-toggle { width:72rpx; height:72rpx; display:flex; align-items:center; justify-content:center; }
 .privacy-icon { width:34rpx; height:34rpx; }
@@ -528,27 +538,55 @@
 }
 
 .item-edit-btn {
-  width: 64rpx;
-  height: 64rpx;
-  min-width: 64rpx;
-  min-height: 64rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  margin-right: 6rpx;
+  margin-right: -8rpx;
+  margin-left: 4rpx;
+  box-sizing: border-box;
 }
 
 .edit-svg-icon {
-  width: 32rpx;
-  height: 32rpx;
+  width: 34rpx;
+  height: 34rpx;
   opacity: 0.6;
 }
 
-.item-arrow {
-  font-size: 32rpx;
-  color: #CBD5E1;
-  margin-left: 4rpx;
+.item-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.35;
+  margin-left: 8rpx;
+  flex-shrink: 0;
+  display: block;
+}
+
+.group-chevron-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.45;
+  margin-left: 12rpx;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: block;
+}
+
+.group-chevron-expanded {
+  transform: rotate(90deg);
+}
+
+.item-restore-tag {
+  font-size: 22rpx;
+  color: var(--bee-text-primary, #111827);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.2));
+  padding: 6rpx 16rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  font-weight: 600;
+  margin-left: 8rpx;
 }
 
 /* 底部防遮挡留白 */

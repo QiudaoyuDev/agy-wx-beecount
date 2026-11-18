@@ -10,83 +10,85 @@
   </view>
 
   <block wx:else>
-    <!-- 1. 净资产汇总与趋势/构成切换卡片 -->
-    <view class="net-worth-card bee-card">
-      <view class="net-worth-header">
-        <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
+    <!-- 1. 净资产汇总与趋势/构成概览区 (视觉统一分区) -->
+    <view class="asset-overview-section">
+      <view class="net-worth-card bee-card">
+        <view class="net-worth-header">
+          <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
+        </view>
+
+        <view class="net-worth-main">
+          <text class="currency-symbol" wx:if="{{!privacyHidden}}">¥</text>
+          <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : (isNegativeNet ? '-' : '') + netWorth}}</text>
+        </view>
+
+        <view class="net-worth-stats-row">
+          <view class="stat-col">
+            <text class="stat-label">总资产</text>
+            <text class="stat-val text-income amount-font tabular-nums">{{privacyHidden ? '••••' : ('+¥' + totalAssets)}}</text>
+          </view>
+          <view class="stat-sep"></view>
+          <view class="stat-col text-right">
+            <text class="stat-label">总负债</text>
+            <text class="stat-val text-expense amount-font tabular-nums">{{privacyHidden ? '••••' : ('-¥' + totalLiabilities)}}</text>
+          </view>
+        </view>
+
       </view>
 
-      <view class="net-worth-main">
-        <text class="currency-symbol" wx:if="{{!privacyHidden}}">¥</text>
-        <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : (isNegativeNet ? '-' : '') + netWorth}}</text>
-      </view>
-
-      <view class="net-worth-stats-row">
-        <view class="stat-col">
-          <text class="stat-label">总资产</text>
-          <text class="stat-val text-income amount-font tabular-nums">{{privacyHidden ? '••••' : ('+¥' + totalAssets)}}</text>
+      <view class="asset-chart-card bee-card">
+        <view class="chart-header"><text class="chart-title">{{cardTab === 'trend' ? '净资产趋势' : '资产构成'}}</text></view>
+        <!-- 趋势 vs 构成 分段切换 -->
+        <view class="net-worth-tab-row">
+          <view class="card-segment-pill {{cardTab === 'trend' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="trend">
+            <text class="tab-pill-text">走势</text>
+          </view>
+          <view class="card-segment-pill {{cardTab === 'composition' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="composition">
+            <text class="tab-pill-text">资产构成</text>
+          </view>
         </view>
-        <view class="stat-sep"></view>
-        <view class="stat-col text-right">
-          <text class="stat-label">总负债</text>
-          <text class="stat-val text-expense amount-font tabular-nums">{{privacyHidden ? '••••' : ('-¥' + totalLiabilities)}}</text>
-        </view>
-      </view>
 
-    </view>
-
-    <view class="asset-chart-card bee-card">
-      <view class="chart-header"><text class="chart-title">{{cardTab === 'trend' ? '净资产趋势' : '资产构成'}}</text></view>
-      <!-- 趋势 vs 构成 分段切换 -->
-      <view class="net-worth-tab-row">
-        <view class="card-segment-pill {{cardTab === 'trend' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="trend">
-          <text class="tab-pill-text">走势</text>
+        <!-- 走势视图 (Trend Chart) -->
+        <view class="card-view-trend" wx:if="{{cardTab === 'trend'}}">
+          <view class="trend-chart-mini" wx:if="{{trendPoints.length}}">
+            <block wx:for="{{trendPoints}}" wx:key="label">
+              <view class="trend-col-mini">
+                <view class="trend-bar-track">
+                  <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;" bindtap="onTrendPointTap" data-index="{{index}}">
+                    <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+                  </view>
+                </view>
+                <text class="trend-month-label {{item.isActive ? 'active-month' : ''}}">{{item.label}}</text>
+              </view>
+            </block>
+          </view>
+          <view class="trend-footer-hint" wx:if="{{!trendPoints.length}}">
+            <text>暂无净资产历史数据</text>
+          </view>
         </view>
-        <view class="card-segment-pill {{cardTab === 'composition' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="composition">
-          <text class="tab-pill-text">资产构成</text>
-        </view>
-      </view>
 
-      <!-- 走势视图 (Trend Chart) -->
-      <view class="card-view-trend" wx:if="{{cardTab === 'trend'}}">
-        <view class="trend-chart-mini" wx:if="{{trendPoints.length}}">
-          <block wx:for="{{trendPoints}}" wx:key="label">
-            <view class="trend-col-mini">
-              <view class="trend-bar-track">
-                <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;" bindtap="onTrendPointTap" data-index="{{index}}">
-                  <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+        <!-- 构成视图 (Composition Breakdown) -->
+        <view class="card-view-composition" wx:else>
+          <block wx:for="{{compositionList}}" wx:key="name">
+            <view class="composition-row">
+              <view class="comp-info-top">
+                <view class="comp-name-group">
+                  <image class="comp-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                  <text class="comp-group-name">{{item.name}}</text>
+                </view>
+                <view class="comp-values">
+                  <text class="comp-amt amount-font tabular-nums">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+                  <text class="comp-percent amount-font tabular-nums">{{privacyHidden ? '••••' : item.percent}}</text>
                 </view>
               </view>
-              <text class="trend-month-label {{item.isActive ? 'active-month' : ''}}">{{item.label}}</text>
+              <view class="comp-progress-track">
+                <view class="comp-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
+              </view>
             </view>
           </block>
         </view>
-        <view class="trend-footer-hint" wx:if="{{!trendPoints.length}}">
-          <text>暂无净资产历史数据</text>
-        </view>
-      </view>
 
-      <!-- 构成视图 (Composition Breakdown) -->
-      <view class="card-view-composition" wx:else>
-        <block wx:for="{{compositionList}}" wx:key="name">
-          <view class="composition-row">
-            <view class="comp-info-top">
-              <view class="comp-name-group">
-                <image class="comp-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                <text class="comp-group-name">{{item.name}}</text>
-              </view>
-              <view class="comp-values">
-                <text class="comp-amt amount-font tabular-nums">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
-                <text class="comp-percent amount-font tabular-nums">{{privacyHidden ? '••••' : item.percent}}</text>
-              </view>
-            </view>
-            <view class="comp-progress-track">
-              <view class="comp-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
-            </view>
-          </view>
-        </block>
       </view>
-
     </view>
 
     <!-- 顶部操作栏: 账户新增 -->
@@ -121,7 +123,7 @@
           <view class="section-subtotal-wrap">
             <text class="subtotal-label">小计</text>
             <text class="subtotal-amount amount-font tabular-nums {{group.isLiability ? 'text-expense' : 'text-primary'}}">{{privacyHidden ? '••••' : (group.isLiability ? '-¥' : '¥') + group.subtotal}}</text>
-            <text class="group-chevron">{{group.collapsed ? '›' : '⌄'}}</text>
+            <image class="group-chevron-svg {{group.collapsed ? '' : 'group-chevron-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
         </view>
 
@@ -152,7 +154,7 @@
                 <image class="edit-svg-icon" src="/icons/ui/Settings2.svg" mode="aspectFit"></image>
               </view>
 
-              <text class="item-arrow">›</text>
+              <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
           </block>
         </view>
@@ -174,7 +176,7 @@
           <view class="account-balance-wrap">
             <text class="balance-num amount-font tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
           </view>
-          <text class="item-arrow">编辑恢复</text>
+          <text class="item-restore-tag">编辑恢复</text>
         </view>
       </block>
     </view>
@@ -198,24 +200,17 @@
       </view>
 
       <scroll-view class="modal-body" scroll-y catchtouchmove="stopModalScroll">
-        <!-- 账户类型选择 -->
+        <!-- 账户类型选择 (切换为自定义 bee-action-sheet) -->
         <view class="form-item">
           <text class="form-label">账户分类</text>
-          <picker
-            range="{{accountTypeOptions}}"
-            range-key="label"
-            value="{{selectedTypeIndex}}"
-            bindchange="onTypeChange"
-          >
-            <view class="picker-display">
-              <view class="picker-left">
-                <image class="picker-svg" src="{{accountTypeOptions[selectedTypeIndex].icon}}" mode="aspectFit"></image>
-                <text class="picker-name">{{accountTypeOptions[selectedTypeIndex].label}}</text>
-                <text wx:if="{{accountTypeOptions[selectedTypeIndex].isLiability}}" class="liability-badge">负债类</text>
-              </view>
-              <text class="picker-arrow">切换分类 ›</text>
+          <view class="picker-display" hover-class="touch-active" bindtap="openTypeSheet">
+            <view class="picker-left">
+              <image class="picker-svg" src="{{accountTypeOptions[selectedTypeIndex].icon}}" mode="aspectFit"></image>
+              <text class="picker-name">{{accountTypeOptions[selectedTypeIndex].label}}</text>
+              <text wx:if="{{accountTypeOptions[selectedTypeIndex].isLiability}}" class="liability-badge">负债类</text>
             </view>
-          </picker>
+            <text class="picker-arrow">切换分类 ›</text>
+          </view>
         </view>
 
         <!-- 账户名称 -->
@@ -252,7 +247,7 @@
           hover-class="touch-active"
           bindtap="onDeleteAccount"
         >
-          删除账户
+          隐藏账户
         </button>
         <button
           class="btn-save"
@@ -264,3 +259,29 @@
       </view>
     </view>
   </view>
+
+  <!-- 账户分类选择弹层 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showTypeSheet}}"
+    title="选择账户分类"
+    subtitle="选择与该账户性质匹配的分类"
+    items="{{accountTypeSheetItems}}"
+    selectedId="{{accountTypeOptions[selectedTypeIndex].key}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onTypeSheetSelect"
+    bind:cancel="onCloseTypeSheet"
+  ></bee-action-sheet>
+
+  <!-- 隐藏账户确认弹层 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showHideConfirm}}"
+    title="隐藏账户"
+    content="隐藏账户「{{editingAccount.name}}」？隐藏后该账户不会展示在常规资产列表中，但账户余额和历史记账仍计入资产统计。"
+    confirmText="确认隐藏"
+    cancelText="取消"
+    variant="danger"
+    busy="{{hideBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmHideAccount"
+    bind:cancel="onCancelHideConfirm"
+  ></bee-confirm>

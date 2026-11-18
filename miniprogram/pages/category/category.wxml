@@ -112,4 +112,18 @@
     </view>
   </view>
 
+  <!-- 删除分类确认弹层 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showDeleteConfirm}}"
+    title="确认删除分类"
+    content="确定删除分类「{{editingCategory.name}}」吗？关联的记账记录将归入「其他」分类。"
+    confirmText="确定删除"
+    cancelText="取消"
+    variant="danger"
+    busy="{{deleteBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmDeleteCategory"
+    bind:cancel="onCancelDeleteConfirm"
+  ></bee-confirm>
+
 </view>

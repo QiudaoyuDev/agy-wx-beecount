@@ -4,14 +4,19 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部账本身份主卡片 (全新优化：名称集成下拉小箭头 + 属性标签单行紧凑化) -->
+  <!-- 顶部账本身份主卡片 (方向A：直接点击账本名触发切换，微触感交互，无多余箭头) -->
   <view class="ledger-hero-card">
-    <view class="ledger-selector-row" hover-class="touch-active" bindtap="onOpenLedgerPicker" disabled="{{busy}}">
-      <view class="ledger-title-wrap">
-        <text class="ledger-hero-name">{{ledger.name || '选择账本'}}</text>
-        <view class="ledger-dropdown-icon">
-          <text class="dropdown-arrow">▾</text>
-        </view>
+    <view class="ledger-hero-header">
+      <view
+        class="ledger-title-touch"
+        hover-class="title-touch-active"
+        hover-stay-time="120"
+        bindtap="onOpenLedgerPicker"
+        role="button"
+        aria-label="当前账本：{{ledger.name || '选择账本'}}，点击切换管理账本"
+      >
+        <text class="ledger-hero-name">{{ledger.name || '当前账本'}}</text>
+        <text class="ledger-switch-hint">⇄</text>
       </view>
       <view class="ledger-badges-row">
         <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '多人协同' : '个人专属'}}</text>
@@ -259,5 +264,17 @@
       </scroll-view>
     </view>
   </view>
+
+  <!-- 统一成员操作确认弹层 (bee-confirm) -->
+  <bee-confirm
+    visible="{{confirmModal.visible}}"
+    title="{{confirmModal.title}}"
+    content="{{confirmModal.content}}"
+    variant="{{confirmModal.variant}}"
+    busy="{{busy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmModalAction"
+    bind:cancel="onCancelModalAction"
+  ></bee-confirm>
 
 </view>

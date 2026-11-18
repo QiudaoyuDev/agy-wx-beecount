@@ -159,18 +159,17 @@
       </view>
 
       <view class="modal-body">
-        <!-- 分类选择器 (分类预算模式) -->
+        <!-- 分类选择器 (分类预算模式，切换为自定义 bee-action-sheet) -->
         <view wx:if="{{modalType === 'category'}}" class="form-item">
           <text class="form-label">选择分类</text>
-          <picker range="{{availableCategories}}" range-key="name" value="{{selectedCategoryIndex}}" bindchange="onCategoryChange">
-            <view class="picker-display">
-              <view class="picker-left">
-                <text class="picker-emoji">{{availableCategories[selectedCategoryIndex].emoji}}</text>
-                <text class="picker-name">{{availableCategories[selectedCategoryIndex].name}}</text>
-              </view>
-              <text class="picker-arrow">切换分类 ›</text>
+          <view class="picker-display" hover-class="touch-active" bindtap="openCategorySheet">
+            <view class="picker-left">
+              <text class="picker-emoji" wx:if="{{availableCategories[selectedCategoryIndex].emoji}}">{{availableCategories[selectedCategoryIndex].emoji}}</text>
+              <image class="picker-svg" wx:elif="{{availableCategories[selectedCategoryIndex].iconPath}}" src="{{availableCategories[selectedCategoryIndex].iconPath}}" mode="aspectFit"></image>
+              <text class="picker-name">{{availableCategories[selectedCategoryIndex].name || '请选择分类'}}</text>
             </view>
-          </picker>
+            <text class="picker-arrow">切换分类 ›</text>
+          </view>
         </view>
 
         <!-- 金额输入 -->
@@ -203,5 +202,31 @@
       </view>
     </view>
   </view>
+
+  <!-- 分类预算选择分类弹层 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showCategorySheet}}"
+    title="选择预算分类"
+    subtitle="选择需要设置月度预算的分类"
+    items="{{categorySheetItems}}"
+    selectedId="{{availableCategories[selectedCategoryIndex]._id || availableCategories[selectedCategoryIndex].id || availableCategories[selectedCategoryIndex].name}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onCategorySheetSelect"
+    bind:cancel="onCloseCategorySheet"
+  ></bee-action-sheet>
+
+  <!-- 删除预算确认弹层 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showDeleteConfirm}}"
+    title="确认删除"
+    content="{{deleteConfirmContent}}"
+    confirmText="确定删除"
+    cancelText="取消"
+    variant="danger"
+    busy="{{deleteBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmDeleteBudget"
+    bind:cancel="onCancelDeleteBudget"
+  ></bee-confirm>
 
 </view>

@@ -908,6 +908,14 @@
   color: var(--bee-text-primary);
 }
 
+.manage-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.45;
+  margin-left: 6rpx;
+  display: block;
+}
+
 .manage-categories-hover {
   opacity: 0.65;
 }

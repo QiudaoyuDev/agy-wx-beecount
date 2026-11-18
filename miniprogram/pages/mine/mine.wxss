@@ -62,8 +62,18 @@
 .profile-setting-icon { width: 30rpx; height: 30rpx; }
 
 .greeting-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
   margin-bottom: 6rpx;
   line-height: 1.4;
+}
+
+.greeting-icon-svg {
+  width: 26rpx;
+  height: 26rpx;
+  display: block;
+  opacity: 0.75;
 }
 
 .greeting-text {

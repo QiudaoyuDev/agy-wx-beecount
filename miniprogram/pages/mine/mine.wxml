@@ -27,7 +27,8 @@
           
           <view class="user-info-col">
             <view class="greeting-banner">
-              <text class="greeting-text">{{greeting.text}} {{greeting.icon}}</text>
+              <image class="greeting-icon-svg" src="{{greeting.icon || '/icons/ui/Sun.svg'}}" mode="aspectFit"></image>
+              <text class="greeting-text">{{greeting.text}}</text>
             </view>
             <!-- 点击昵称可编辑资料 -->
             <view class="nickname-row" hover-class="touch-active" bindtap="openProfileEdit">

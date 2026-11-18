@@ -33,6 +33,27 @@
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
 
+/* 双行控制面板 */
+.control-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.control-top-row .period-navigator {
+  display: flex;
+  align-items: center;
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.control-top-row .mode-segment {
+  width: 230rpx;
+  flex-shrink: 0;
+}
+
 /* 粒度分段器 */
 .segmented-control {
   display: flex;
@@ -46,8 +67,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 64rpx;
-  min-height: 64rpx;
+  height: 60rpx;
+  min-height: 60rpx;
   border-radius: var(--bee-radius-control, 26rpx);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   line-height: 1;
@@ -75,16 +96,15 @@
 .period-navigator {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 18rpx;
+  justify-content: flex-start;
   line-height: 1;
 }
 
 .nav-arrow {
-  width: 72rpx;
-  height: 72rpx;
-  min-width: 72rpx;
-  min-height: 72rpx;
+  width: 60rpx;
+  height: 60rpx;
+  min-width: 60rpx;
+  min-height: 60rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -94,18 +114,21 @@
   transition: opacity 0.15s ease;
 }
 
-.arrow-text {
-  font-size: 38rpx;
-  font-weight: 400;
-  color: var(--bee-text-primary, #111827);
-  line-height: 1;
+.nav-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.7;
+  display: block;
 }
 
 .current-period-text {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: var(--bee-text-primary, #111827);
-  margin: 0 24rpx;
+  margin: 0 16rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1;
 }
 
@@ -114,7 +137,7 @@
   display: flex;
   justify-content: center;
   gap: 16rpx;
-  margin-top: 20rpx;
+  margin-top: 16rpx;
 }
 
 .type-pill {
@@ -317,6 +340,13 @@
 .comp-cell-arrow {
   font-size: 24rpx;
   color: var(--bee-text-secondary, #6B7280);
+}
+
+.comp-cell-arrow-svg {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.45;
+  display: block;
 }
 
 .comp-cell-amount {

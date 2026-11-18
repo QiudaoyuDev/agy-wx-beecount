@@ -28,6 +28,10 @@ Page({
     selectedIconPath: "/icons/category/Shapes.svg",
     presetIcons: PRESET_ICONS,
 
+    // 删除确认弹层
+    showDeleteConfirm: false,
+    deleteBusy: false,
+
     // 安全区域
     safeBottom: 0,
   },
@@ -260,9 +264,9 @@ Page({
     }
   },
 
-  // 删除分类
+  // 删除分类 (使用统一 bee-confirm 弹窗)
   onDeleteCategory() {
-    const { ledgerId, editingCategory } = this.data;
+    const { editingCategory } = this.data;
     if (!editingCategory) return;
 
     if (editingCategory._id.startsWith("def_") || editingCategory.isOther) {
@@ -270,29 +274,35 @@ Page({
       return;
     }
 
-    wx.showModal({
-      title: "确认删除分类",
-      content: `确定删除分类「${editingCategory.name}」吗？关联的记账记录将归入「其他」分类。`,
-      confirmColor: "#F5222D",
-      success: async (res) => {
-        if (!res.confirm) return;
-
-        wx.showLoading({ title: "正在删除...", mask: true });
-        try {
-          await callCloud("category/delete", {
-            ledgerId,
-            categoryId: editingCategory._id,
-          });
-
-          wx.hideLoading();
-          wx.showToast({ title: "已删除", icon: "success" });
-          this.onCloseModal();
-          this.loadCategories(false);
-        } catch (err) {
-          wx.hideLoading();
-          wx.showToast({ title: err.message || "删除失败", icon: "none" });
-        }
-      },
+    this.setData({
+      showDeleteConfirm: true,
+      deleteBusy: false,
     });
+  },
+
+  onCancelDeleteConfirm() {
+    if (this.data.deleteBusy) return;
+    this.setData({ showDeleteConfirm: false });
+  },
+
+  async onConfirmDeleteCategory() {
+    const { ledgerId, editingCategory, deleteBusy } = this.data;
+    if (!editingCategory || deleteBusy) return;
+
+    this.setData({ deleteBusy: true });
+    try {
+      await callCloud("category/delete", {
+        ledgerId,
+        categoryId: editingCategory._id,
+      });
+
+      wx.showToast({ title: "已删除", icon: "success" });
+      this.setData({ showDeleteConfirm: false, deleteBusy: false });
+      this.onCloseModal();
+      this.loadCategories(false);
+    } catch (err) {
+      this.setData({ deleteBusy: false });
+      wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
+    }
   },
 });

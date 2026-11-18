@@ -39,6 +39,13 @@ Page({
     selectedCategoryIndex: 0,
     editingCategoryBudget: null,
 
+    // 自定义分类选择与删除确认弹层
+    showCategorySheet: false,
+    categorySheetItems: [],
+    showDeleteConfirm: false,
+    deleteConfirmContent: "",
+    deleteBusy: false,
+
     // 安全区域
     navHeight: 64,
     safeBottom: 0,
@@ -272,6 +279,33 @@ Page({
     this.setData({ inputAmount: e.detail.value });
   },
 
+  openCategorySheet() {
+    const items = (this.data.availableCategories || []).map((c) => ({
+      id: c._id || c.id || c.name,
+      label: c.name,
+      icon: c.iconPath,
+    }));
+    this.setData({
+      showCategorySheet: true,
+      categorySheetItems: items,
+    });
+  },
+
+  onCloseCategorySheet() {
+    this.setData({ showCategorySheet: false });
+  },
+
+  onCategorySheetSelect(e) {
+    const chosenId = e.detail.id;
+    const idx = (this.data.availableCategories || []).findIndex(
+      (c) => c._id === chosenId || c.id === chosenId || c.name === chosenId
+    );
+    this.setData({
+      selectedCategoryIndex: idx >= 0 ? idx : 0,
+      showCategorySheet: false,
+    });
+  },
+
   onCategoryChange(e) {
     this.setData({ selectedCategoryIndex: Number(e.detail.value) });
   },
@@ -369,39 +403,53 @@ Page({
     }
   },
 
-  // 删除当前预算
+  // 删除当前预算 (使用统一 bee-confirm 弹窗)
   onDeleteCurrentBudget() {
-    const { modalType, editingCategoryBudget, categoryBudgets, ledgerId } = this.data;
+    const { modalType, editingCategoryBudget } = this.data;
+    const content =
+      modalType === "total"
+        ? "确定停用并清空月度总预算吗？"
+        : `确定删除「${editingCategoryBudget ? editingCategoryBudget.categoryName : "该分类"}」的预算吗？`;
 
-    wx.showModal({
-      title: "确认删除",
-      content: modalType === "total" ? "确定停用并清空月度总预算吗？" : `确定删除「${editingCategoryBudget ? editingCategoryBudget.categoryName : "该分类"}」的预算吗？`,
-      confirmColor: "#F5222D",
-      success: async (res) => {
-        if (!res.confirm) return;
-
-        wx.showLoading({ title: "删除中...", mask: true });
-        try {
-          if (modalType === "total") {
-            await callCloud("ledger/budget/update", {
-              ledgerId,
-              budgetEnabled: false,
-              monthlyBudget: 0,
-            });
-          } else if (editingCategoryBudget) {
-            const updatedList = categoryBudgets.filter(item => item.categoryId !== editingCategoryBudget.categoryId);
-            wx.setStorageSync(`bee_category_budgets_${ledgerId}`, updatedList);
-          }
-
-          wx.hideLoading();
-          wx.showToast({ title: "已删除", icon: "success" });
-          this.onCloseModal();
-          this.loadBudgetData(false);
-        } catch (err) {
-          wx.hideLoading();
-          wx.showToast({ title: err.message || "删除失败", icon: "none" });
-        }
-      },
+    this.setData({
+      showDeleteConfirm: true,
+      deleteConfirmContent: content,
+      deleteBusy: false,
     });
+  },
+
+  onCancelDeleteBudget() {
+    if (this.data.deleteBusy) return;
+    this.setData({ showDeleteConfirm: false });
+  },
+
+  async onConfirmDeleteBudget() {
+    const { modalType, editingCategoryBudget, categoryBudgets, ledgerId, deleteBusy } = this.data;
+    if (deleteBusy) return;
+
+    this.setData({ deleteBusy: true });
+    try {
+      if (modalType === "total") {
+        await callCloud("ledger/budget/update", {
+          ledgerId,
+          budgetEnabled: false,
+          monthlyBudget: 0,
+        });
+      } else if (editingCategoryBudget) {
+        const updatedList = categoryBudgets.filter((item) => item.categoryId !== editingCategoryBudget.categoryId);
+        wx.setStorageSync(`bee_category_budgets_${ledgerId}`, updatedList);
+      }
+
+      wx.showToast({ title: "已删除", icon: "success" });
+      this.setData({
+        showDeleteConfirm: false,
+        deleteBusy: false,
+      });
+      this.onCloseModal();
+      this.loadBudgetData(false);
+    } catch (err) {
+      this.setData({ deleteBusy: false });
+      wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
+    }
   },
 });

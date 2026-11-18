@@ -51,7 +51,16 @@ Page({
     isEditing: false,
     editingAccount: null,
     accountTypeOptions: ACCOUNT_TYPES,
+    accountTypeSheetItems: ACCOUNT_TYPES.map((t) => ({
+      id: t.key,
+      label: t.label,
+      icon: t.icon,
+      badge: t.isLiability ? '负债类' : '',
+    })),
     selectedTypeIndex: 0,
+    showTypeSheet: false,
+    showHideConfirm: false,
+    hideBusy: false,
     inputName: "",
     inputBalance: "",
 
@@ -389,6 +398,27 @@ Page({
     });
   },
 
+  openTypeSheet() {
+    this.setData({ showTypeSheet: true });
+  },
+
+  onCloseTypeSheet() {
+    this.setData({ showTypeSheet: false });
+  },
+
+  onTypeSheetSelect(e) {
+    const key = e.detail.id;
+    const idx = ACCOUNT_TYPES.findIndex((t) => t.key === key);
+    if (idx >= 0) {
+      this.setData({
+        selectedTypeIndex: idx,
+        showTypeSheet: false,
+      });
+    } else {
+      this.setData({ showTypeSheet: false });
+    }
+  },
+
   onTypeChange(e) {
     this.setData({ selectedTypeIndex: Number(e.detail.value) });
   },
@@ -493,36 +523,47 @@ Page({
     }
   },
 
-  // 删除账户
+  // 隐藏账户 (统一使用 bee-confirm 并纠偏文案)
   onDeleteAccount() {
-    const { editingAccount, allAccounts } = this.data;
+    const { editingAccount } = this.data;
     if (!editingAccount) return;
 
-    wx.showModal({
-      title: "确认删除账户",
-      content: `隐藏账户「${editingAccount.name}」？账户余额和历史记账仍计入资产统计。`,
-      confirmColor: "#EF4444",
-      success: async (res) => {
-        if (!res.confirm) return;
-
-        wx.showLoading({ title: "删除中...", mask: true });
-        try {
-          const updatedList = allAccounts.map((a) => a.id === editingAccount.id ? { ...a, hidden: true } : a);
-
-          const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: this.data.assetRevision });
-          this.setData({ assetRevision: saved.revision });
-
-          wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
-          await this.loadAccounts(false);
-
-          wx.hideLoading();
-          wx.showToast({ title: "已隐藏", icon: "success" });
-          this.onCloseModal();
-        } catch (err) {
-          wx.hideLoading();
-          wx.showToast({ title: err.message || "删除失败", icon: "none" });
-        }
-      },
+    this.setData({
+      showHideConfirm: true,
+      hideBusy: false,
     });
+  },
+
+  onCancelHideConfirm() {
+    if (this.data.hideBusy) return;
+    this.setData({
+      showHideConfirm: false,
+    });
+  },
+
+  async onConfirmHideAccount() {
+    const { editingAccount, allAccounts, hideBusy } = this.data;
+    if (!editingAccount || hideBusy) return;
+
+    this.setData({ hideBusy: true });
+    try {
+      const updatedList = allAccounts.map((a) => (a.id === editingAccount.id ? { ...a, hidden: true } : a));
+
+      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: this.data.assetRevision });
+      this.setData({ assetRevision: saved.revision });
+
+      wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
+      await this.loadAccounts(false);
+
+      wx.showToast({ title: "已隐藏", icon: "success" });
+      this.setData({
+        showHideConfirm: false,
+        hideBusy: false,
+      });
+      this.onCloseModal();
+    } catch (err) {
+      this.setData({ hideBusy: false });
+      wx.showToast({ title: (err && err.message) || "隐藏失败", icon: "none" });
+    }
   },
 });

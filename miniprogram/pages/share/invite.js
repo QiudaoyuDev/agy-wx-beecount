@@ -16,6 +16,7 @@ Page({
     generatedToken: "", formattedCode: "", expiresAtText: "", generatedMode: "", selectedMode: "member",
     isGenerating: false, inputCode: "", isPreviewing: false, previewData: null,
     isJoining: false, safeBottom: 0, appearance: {}, appearanceVisible: false, darkMode: false,
+    showJoinSuccessModal: false, joinSuccessTitle: "", joinSuccessContent: "",
   },
 
   onLoad(options = {}) {
@@ -145,16 +146,19 @@ Page({
     this.setData({ isJoining: true });
     try {
       const result = await callCloud("invite/join-token", { inviteToken: inputCode }, { showError: false });
-      this.setData({ previewData: { ...previewData, already: true } });
-      wx.showModal({
-        title: result.already ? "已加入账本" : "加入成功",
-        content: `你已加入「${previewData.ledgerName || "共享账本"}」。可在账本管理中切换使用。`,
-        showCancel: false, confirmColor: "#F8C91C",
-        success: () => wx.switchTab({ url: "/pages/index/index" }),
+      this.setData({
+        previewData: { ...previewData, already: true },
+        showJoinSuccessModal: true,
+        joinSuccessTitle: result.already ? "已加入账本" : "加入成功",
+        joinSuccessContent: `你已加入「${previewData.ledgerName || "共享账本"}」。可在账本管理中切换使用。`,
       });
     } catch (err) {
       wx.showToast({ title: err.message || "加入失败，请重试", icon: "none" });
     } finally { if (!this._unloaded) this.setData({ isJoining: false }); }
+  },
+  onCloseJoinSuccessModal() {
+    this.setData({ showJoinSuccessModal: false });
+    wx.switchTab({ url: "/pages/index/index" });
   },
   onShareAppMessage() {
     const { ledgerName, generatedToken } = this.data;

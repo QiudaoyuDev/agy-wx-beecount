@@ -5,12 +5,34 @@
   <view wx:if="{{section === 'overview'}}" class="overview">
     <view class="overview-caption">自定义应用的外观与显示方式</view>
     <view class="menu-group">
-      <view class="menu-row" data-section="theme" bindtap="openSection"><text class="menu-icon">◉</text><view class="row-copy"><text class="row-title">主题色设置</text><text class="row-subtitle">选择喜欢的主题颜色</text></view><text class="arrow">›</text></view>
-      <view class="menu-row" data-section="skin" bindtap="openSection"><text class="menu-icon">▧</text><view class="row-copy"><text class="row-title">皮肤</text><text class="row-subtitle">{{skinName}}</text></view><text class="arrow">›</text></view>
-      <view class="menu-row" bindtap="openMaterial"><text class="menu-icon">▱</text><view class="row-copy"><text class="row-title">皮肤卡片材质</text><text class="row-subtitle">透明度 {{transparency}}% · 模糊 {{settings.materialBlur}}</text></view><text class="arrow">›</text></view>
-      <view class="menu-row"><text class="menu-icon">✧</text><view class="row-copy"><text class="row-title">皮肤动效</text><text class="row-subtitle">关闭后以静态画面显示皮肤</text></view><switch checked="{{settings.animationEnabled}}" color="{{resolved.primaryColor}}" bindchange="onMotion" /></view>
+      <view class="menu-row" data-section="theme" bindtap="openSection">
+        <image class="menu-icon-svg" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">主题色设置</text><text class="row-subtitle">选择喜欢的主题颜色</text></view>
+        <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+      <view class="menu-row" data-section="skin" bindtap="openSection">
+        <image class="menu-icon-svg" src="/icons/ui/Layers.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">皮肤</text><text class="row-subtitle">{{skinName}}</text></view>
+        <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+      <view class="menu-row" bindtap="openMaterial">
+        <image class="menu-icon-svg" src="/icons/ui/Sparkles.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">皮肤卡片材质</text><text class="row-subtitle">透明度 {{transparency}}% · 模糊 {{settings.materialBlur}}</text></view>
+        <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+      <view class="menu-row">
+        <image class="menu-icon-svg" src="/icons/ui/Zap.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">皮肤动效</text><text class="row-subtitle">关闭后以静态画面显示皮肤</text></view>
+        <switch checked="{{settings.animationEnabled}}" color="{{resolved.primaryColor}}" bindchange="onMotion" />
+      </view>
     </view>
-    <view class="menu-group"><view class="menu-row" bindtap="openScheme"><text class="menu-icon">◐</text><view class="row-copy"><text class="row-title">收支颜色方案</text><text class="row-subtitle">{{settings.incomeIsRed ? '收入红 · 支出绿' : '收入绿 · 支出红'}}</text></view><text class="arrow">›</text></view></view>
+    <view class="menu-group">
+      <view class="menu-row" bindtap="openScheme">
+        <image class="menu-icon-svg" src="/icons/ui/SlidersHorizontal.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">收支颜色方案</text><text class="row-subtitle">{{settings.incomeIsRed ? '收入红 · 支出绿' : '收入绿 · 支出红'}}</text></view>
+        <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+    </view>
   </view>
   <block wx:if="{{section === 'theme'}}">
 
@@ -23,7 +45,9 @@
     </view>
   </view>
   <view class="custom-row card {{locked ? 'disabled' : ''}}" bindtap="openColor" role="button" aria-label="选择自定义颜色">
-    <view class="custom-icon">◉</view><view class="row-copy"><text class="row-title">选择自定义颜色</text><text class="row-subtitle">{{resolved.primaryColor}}</text></view><text class="arrow">›</text>
+    <image class="custom-icon-svg" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
+    <view class="row-copy"><text class="row-title">选择自定义颜色</text><text class="row-subtitle">{{resolved.primaryColor}}</text></view>
+    <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
   </view>
 
 </block><block wx:if="{{section === 'skin'}}"><view class="overview-caption">选择喜欢的皮肤，装点记账空间</view>

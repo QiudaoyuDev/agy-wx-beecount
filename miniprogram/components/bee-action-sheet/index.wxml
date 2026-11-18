@@ -1,0 +1,73 @@
+<view
+  wx:if="{{visible}}"
+  class="bee-sheet-mask {{innerShow ? 'sheet-show' : ''}}"
+  catchtouchmove="preventTouchMove"
+  bindtap="onTapOverlay"
+  style="{{appearanceStyle}}"
+>
+  <view
+    class="bee-sheet-panel"
+    catchtap="preventBubble"
+    role="dialog"
+    aria-modal="true"
+    aria-label="{{title || '操作菜单'}}"
+  >
+    <!-- 顶部拉手条 -->
+    <view class="sheet-handle-bar"></view>
+
+    <!-- 标题与关闭按钮 -->
+    <view class="sheet-header" wx:if="{{title || subtitle}}">
+      <view class="sheet-title-group">
+        <text class="sheet-title" wx:if="{{title}}">{{title}}</text>
+        <text class="sheet-subtitle" wx:if="{{subtitle}}">{{subtitle}}</text>
+      </view>
+      <view class="sheet-close-btn" bindtap="onCancel" role="button" aria-label="关闭">
+        <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+      </view>
+    </view>
+
+    <!-- 列表区 -->
+    <scroll-view class="sheet-list" scroll-y enhanced show-scrollbar="{{false}}">
+      <view
+        wx:for="{{items}}"
+        wx:key="id"
+        class="sheet-item {{selectedId === item.id ? 'sheet-item-active' : ''}} {{item.danger ? 'sheet-item-danger' : ''}} {{item.disabled ? 'sheet-item-disabled' : ''}}"
+        hover-class="{{item.disabled ? '' : 'sheet-item-hover'}}"
+        data-id="{{item.id}}"
+        data-index="{{index}}"
+        bindtap="onSelectItem"
+        role="button"
+        aria-label="{{item.label}}"
+      >
+        <!-- 可选左侧图标 -->
+        <view class="sheet-item-icon-wrap" wx:if="{{item.icon}}">
+          <image class="sheet-item-icon" src="{{item.icon}}" mode="aspectFit"></image>
+        </view>
+
+        <!-- 文字与副标题 -->
+        <view class="sheet-item-info">
+          <view class="sheet-item-label-row">
+            <text class="sheet-item-label">{{item.label}}</text>
+            <text wx:if="{{item.badge}}" class="sheet-item-badge">{{item.badge}}</text>
+          </view>
+          <text wx:if="{{item.description}}" class="sheet-item-desc">{{item.description}}</text>
+        </view>
+
+        <!-- 选中标记或箭头 -->
+        <view wx:if="{{selectedId !== ''}}" class="sheet-item-check {{selectedId === item.id ? 'checked' : ''}}">
+          <text wx:if="{{selectedId === item.id}}">✓</text>
+        </view>
+        <view wx:elif="{{item.showArrow}}" class="sheet-item-arrow">
+          <image class="sheet-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 底部取消按钮 -->
+    <view wx:if="{{showCancel}}" class="sheet-footer">
+      <button class="sheet-cancel-btn" hover-class="btn-hover" bindtap="onCancel" disabled="{{busy}}">
+        {{cancelText}}
+      </button>
+    </view>
+  </view>
+</view>

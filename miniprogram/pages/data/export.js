@@ -29,6 +29,14 @@ Page({
     csvPreviewLines: [],
     savedFilePath: "",
 
+    // 自定义弹窗
+    showExportSheet: false,
+    exportSheetItems: [
+      { id: "open", label: "查看/发送文件", icon: "/icons/ui/ReceiptText.svg" },
+      { id: "copyPath", label: "复制文件系统路径", icon: "/icons/ui/Copy.svg" },
+    ],
+    showCopyModal: false,
+
     // 安全区域
     safeBottom: 0,
   },
@@ -244,17 +252,16 @@ Page({
     wx.setClipboardData({
       data: csvContent,
       success: () => {
-        wx.showModal({
-          title: "复制成功",
-          content: "CSV 文本已复制到手机剪贴板！您可以直接粘贴至微信电脑端、备忘录或 Excel 表格中使用。",
-          showCancel: false,
-          confirmColor: "#F8C91C",
-        });
+        this.setData({ showCopyModal: true });
       },
     });
   },
 
-  // 保存为本地 CSV 文件
+  onCloseCopyModal() {
+    this.setData({ showCopyModal: false });
+  },
+
+  // 保存为本地 CSV 文件 (使用自定义 bee-action-sheet)
   onSaveFile() {
     const { csvContent, ledgerName } = this.data;
     if (!csvContent) return;
@@ -270,25 +277,9 @@ Page({
         data: csvContent,
         encoding: "utf8",
         success: () => {
-          this.setData({ savedFilePath: filePath });
-          wx.showActionSheet({
-            itemList: ["查看/发送文件", "复制文件系统路径"],
-            success: (sheetRes) => {
-              if (sheetRes.tapIndex === 0) {
-                wx.openDocument({
-                  filePath,
-                  fileType: "csv",
-                  showMenu: true,
-                  success: () => console.log("Open document success"),
-                  fail: (openErr) => {
-                    console.warn("openDocument fail:", openErr);
-                    wx.showToast({ title: "已保存至本地环境", icon: "success" });
-                  },
-                });
-              } else if (sheetRes.tapIndex === 1) {
-                wx.setClipboardData({ data: filePath });
-              }
-            },
+          this.setData({
+            savedFilePath: filePath,
+            showExportSheet: true,
           });
         },
         fail: (writeErr) => {
@@ -299,6 +290,31 @@ Page({
     } catch (e) {
       console.error("Save file error:", e);
       wx.showToast({ title: "环境不支持文件落地", icon: "none" });
+    }
+  },
+
+  onCloseExportSheet() {
+    this.setData({ showExportSheet: false });
+  },
+
+  onExportSheetSelect(e) {
+    const actionId = e.detail.id;
+    const filePath = this.data.savedFilePath;
+    this.setData({ showExportSheet: false });
+
+    if (actionId === "open") {
+      wx.openDocument({
+        filePath,
+        fileType: "csv",
+        showMenu: true,
+        success: () => console.log("Open document success"),
+        fail: (openErr) => {
+          console.warn("openDocument fail:", openErr);
+          wx.showToast({ title: "已保存至本地环境", icon: "success" });
+        },
+      });
+    } else if (actionId === "copyPath") {
+      wx.setClipboardData({ data: filePath });
     }
   },
 });

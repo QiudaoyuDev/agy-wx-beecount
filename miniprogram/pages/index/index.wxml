@@ -228,7 +228,7 @@
         </block>
 
         <view class="list-bottom-tips">
-          <text>— 悦记 · 每一笔都清晰 —</text>
+          <text class="swipe-hint-text">左滑账单可快捷删除 · 每一笔都清晰</text>
         </view>
       </view>
     </view>
@@ -238,7 +238,8 @@
   </scroll-view>
 
   <!-- 4. 悦记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
-  <view class="bee-modal-overlay {{showDeleteModal ? 'modal-show' : ''}}"
+  <view class="bee-modal-overlay appearance-root {{showDeleteModal ? 'modal-show' : ''}}"
+        style="{{appearance.style}}"
         wx:if="{{showDeleteModal}}"
         catchtouchmove="preventTouchMove"
         bindtap="closeDeleteModal">
@@ -290,12 +291,14 @@
   </view>
 
   <!-- 首页账本选择抽屉 -->
-  <view wx:if="{{showLedgerSheet}}" class="ledger-sheet-mask {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
+  <view wx:if="{{showLedgerSheet}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
     <view class="ledger-sheet-panel" role="dialog" aria-label="切换账本" catchtap="preventBubble">
       <view class="ledger-sheet-handle"></view>
       <view class="ledger-sheet-heading">
         <view><view class="ledger-sheet-title">切换账本</view><view class="ledger-sheet-subtitle">选择一个账本查看收支明细</view></view>
-        <view class="ledger-sheet-close" role="button" aria-label="关闭" bindtap="closeLedgerSheet">×</view>
+        <view class="ledger-sheet-close" role="button" aria-label="关闭" bindtap="closeLedgerSheet">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
       <view wx:if="{{ledgerListLoading && !ledgers.length}}" class="ledger-sheet-state">正在加载账本列表…</view>
       <view wx:elif="{{ledgerListError && !ledgers.length}}" class="ledger-sheet-state">账本列表加载失败 <text class="ledger-sheet-retry" bindtap="loadLedgersList">重新加载</text></view>
@@ -303,17 +306,21 @@
       <scroll-view wx:else class="ledger-sheet-list" scroll-y enhanced show-scrollbar="{{false}}" catchtouchmove="preventBubble">
         <view wx:if="{{ledgerListError}}" class="ledger-sheet-error" bindtap="loadLedgersList">账本列表更新失败，点击重试</view>
         <view wx:for="{{ledgers}}" wx:key="_id" class="ledger-sheet-choice {{item._id === currentLedger._id ? 'ledger-sheet-choice-active' : ''}}" data-id="{{item._id}}" bindtap="onSelectLedger" hover-class="touch-active" role="button" aria-label="{{item.name}}{{item._id === currentLedger._id ? '，当前账本' : ''}}">
-          <view class="ledger-choice-icon"><view class="ledger-choice-icon-image" style="-webkit-mask-image:url('/icons/ui/BookOpen.svg');mask-image:url('/icons/ui/BookOpen.svg');"></view></view>
+          <view class="ledger-choice-icon"><image class="ledger-choice-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" /></view>
           <view class="ledger-choice-info"><text class="ledger-choice-name">{{item.name}}</text><text wx:if="{{switchingLedgerId === item._id}}" class="ledger-choice-current">切换中…</text><text wx:elif="{{item._id === currentLedger._id}}" class="ledger-choice-current">当前账本</text></view>
           <view class="ledger-choice-check {{item._id === currentLedger._id ? 'ledger-choice-checked' : ''}}">{{item._id === currentLedger._id ? '✓' : ''}}</view>
         </view>
       </scroll-view>
-      <view class="ledger-sheet-manage" bindtap="goToLedgerManagement" hover-class="touch-active" role="button"><text>管理 / 新建账本</text><text>›</text></view>
+      <view class="ledger-sheet-manage" bindtap="goToLedgerManagement" hover-class="touch-active" role="button">
+        <text>管理 / 新建账本</text>
+        <image class="ledger-manage-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
     </view>
   </view>
 
   <!-- 账单工具与报告 -->
-  <view class="report-sheet-mask {{reportSheetDark ? 'report-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'report-sheet-still'}}"
+  <view class="report-sheet-mask appearance-root {{reportSheetDark ? 'report-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'report-sheet-still'}}"
+        style="{{appearance.style}}"
         wx:if="{{showReportSheet}}"
         catchtouchmove="preventTouchMove"
         bindtap="closeHomeMoreMenu">
@@ -324,23 +331,25 @@
           <text class="report-sheet-title">账单工具与报告</text>
           <text class="report-sheet-subtitle">回顾收支，管理你的账本</text>
         </view>
-        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button" aria-label="关闭">×</view>
+        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button" aria-label="关闭">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
       <view class="report-action-cards">
         <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="monthly" role="button" aria-label="月度海报分享">
-          <view class="report-icon-box box-monthly"><view class="report-card-svg" style="-webkit-mask-image:url('/icons/ui/Share2.svg');mask-image:url('/icons/ui/Share2.svg');"></view></view>
+          <view class="report-icon-box box-monthly"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/Share2.svg" /></view>
           <view class="report-card-info"><text class="report-card-title">月度海报分享</text><text class="report-card-desc">生成本月收支海报，保存或分享</text></view>
-          <view class="report-card-arrow"></view>
+          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </view>
         <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="annual" role="button" aria-label="年度账单回顾">
-          <view class="report-icon-box box-annual"><view class="report-card-svg" style="-webkit-mask-image:url('/icons/ui/ChartNoAxesCombined.svg');mask-image:url('/icons/ui/ChartNoAxesCombined.svg');"></view></view>
+          <view class="report-icon-box box-annual"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/ChartNoAxesCombined.svg" /></view>
           <view class="report-card-info"><text class="report-card-title">年度账单回顾</text><text class="report-card-desc">查看全年收支与消费趋势</text></view>
-          <view class="report-card-arrow"></view>
+          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </view>
         <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="ledger" role="button" aria-label="账本管理">
-          <view class="report-icon-box box-ledger"><view class="report-card-svg" style="-webkit-mask-image:url('/icons/ui/BookOpen.svg');mask-image:url('/icons/ui/BookOpen.svg');"></view></view>
+          <view class="report-icon-box box-ledger"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/BookOpen.svg" /></view>
           <view class="report-card-info"><text class="report-card-title">账本管理</text><text class="report-card-desc">管理与切换个人或共享账本</text></view>
-          <view class="report-card-arrow"></view>
+          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </view>
       </view>
       <view class="report-sheet-cancel-btn" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button">取消</view>

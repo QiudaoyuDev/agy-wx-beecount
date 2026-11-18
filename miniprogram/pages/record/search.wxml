@@ -51,30 +51,22 @@
       </view>
 
       <!-- 账户筛选下拉 -->
-      <picker
-        mode="selector"
-        range="{{accountOptions}}"
-        value="{{accountIndex}}"
-        bindchange="onAccountChange"
+      <view
+        class="filter-dropdown-chip {{selectedAccount !== '全部账户' ? 'chip-active' : ''}}"
+        bindtap="openAccountSheet"
       >
-        <view class="filter-dropdown-chip {{selectedAccount !== '全部账户' ? 'chip-active' : ''}}">
-          <text class="chip-text">{{selectedAccount}}</text>
-          <text class="chip-arrow">▼</text>
-        </view>
-      </picker>
+        <text class="chip-text">{{selectedAccount}}</text>
+        <text class="chip-arrow">▼</text>
+      </view>
 
       <!-- 日期范围筛选下拉 -->
-      <picker
-        mode="selector"
-        range="{{dateRangeOptions}}"
-        value="{{dateRangeIndex}}"
-        bindchange="onDateRangeChange"
+      <view
+        class="filter-dropdown-chip {{selectedDateRange !== '全部时间' ? 'chip-active' : ''}}"
+        bindtap="openDateRangeSheet"
       >
-        <view class="filter-dropdown-chip {{selectedDateRange !== '全部时间' ? 'chip-active' : ''}}">
-          <text class="chip-text">{{selectedDateRange}}</text>
-          <text class="chip-arrow">▼</text>
-        </view>
-      </picker>
+        <text class="chip-text">{{selectedDateRange}}</text>
+        <text class="chip-arrow">▼</text>
+      </view>
 
       <!-- 重置筛选按钮 -->
       <view class="reset-filter-btn" wx:if="{{isFiltered}}" bindtap="resetFilters">
@@ -210,4 +202,60 @@
       <view class="sheet-cancel-btn" bindtap="closeActionSheet">取消</view>
     </view>
   </view>
+
+  <!-- 自定义删除确认弹窗 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showDeleteConfirm}}"
+    title="确认删除这笔账单？"
+    content="删除后该笔账单记录将无法恢复，相关月度统计与账户结余将同步更新。"
+    confirmText="确认删除"
+    cancelText="取消"
+    variant="danger"
+    busy="{{deleteBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="confirmDeleteRecord"
+    bind:cancel="cancelDeleteRecord"
+  >
+    <view class="search-confirm-card" wx:if="{{pendingDeleteRecord}}">
+      <view class="search-confirm-left">
+        <view class="search-confirm-icon">
+          <image class="search-confirm-svg" src="{{pendingDeleteRecord.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
+        </view>
+        <view class="search-confirm-info">
+          <view class="search-confirm-title-row">
+            <text class="search-confirm-cat">{{pendingDeleteRecord.categoryName || '日常记账'}}</text>
+            <text class="search-confirm-tag">{{pendingDeleteRecord.account || '默认账户'}}</text>
+          </view>
+          <text class="search-confirm-sub">{{pendingDeleteRecord.date || ''}} {{pendingDeleteRecord.note ? '· ' + pendingDeleteRecord.note : ''}}</text>
+        </view>
+      </view>
+      <view class="search-confirm-amount tabular-nums {{pendingDeleteRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
+        {{pendingDeleteRecord.type === 'income' ? '+' : '-'}}¥{{pendingDeleteRecord.amountFormatted}}
+      </view>
+    </view>
+  </bee-confirm>
+
+  <!-- 账户筛选自定义底部弹层 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showAccountSheet}}"
+    title="筛选账户"
+    subtitle="选择要筛选的资产账户"
+    items="{{accountSheetItems}}"
+    selectedId="{{selectedAccount}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onAccountSheetSelect"
+    bind:cancel="onCloseAccountSheet"
+  ></bee-action-sheet>
+
+  <!-- 日期范围筛选自定义底部弹层 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showDateRangeSheet}}"
+    title="筛选时间范围"
+    subtitle="选择预设账单时间区间"
+    items="{{dateRangeSheetItems}}"
+    selectedId="{{selectedDateRange}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onDateRangeSheetSelect"
+    bind:cancel="onCloseDateRangeSheet"
+  ></bee-action-sheet>
 </view>

@@ -38,6 +38,17 @@ Page({
     // 选中的记录操作弹窗
     showActionSheet: false,
     activeRecord: {},
+
+    // 自定义删除确认弹窗
+    showDeleteConfirm: false,
+    pendingDeleteRecord: null,
+    deleteBusy: false,
+
+    // 自定义账户和时间范围筛选弹层
+    showAccountSheet: false,
+    accountSheetItems: ACCOUNT_OPTIONS.map((name) => ({ id: name, label: name })),
+    showDateRangeSheet: false,
+    dateRangeSheetItems: DATE_RANGE_OPTIONS.map((item) => ({ id: item, label: item })),
   },
 
   searchTimer: null,
@@ -66,10 +77,21 @@ Page({
       const selectedAccount = accountOptions.includes(this.data.selectedAccount)
         ? this.data.selectedAccount
         : '全部账户';
-      this.setData({ accountOptions, selectedAccount, accountIndex: accountOptions.indexOf(selectedAccount) });
+      const accountSheetItems = accountOptions.map((name) => ({ id: name, label: name }));
+      this.setData({
+        accountOptions,
+        accountSheetItems,
+        selectedAccount,
+        accountIndex: accountOptions.indexOf(selectedAccount),
+      });
     } catch (error) {
       console.warn('[Search] asset accounts unavailable:', error);
-      this.setData({ accountOptions: ['全部账户'], accountIndex: 0, selectedAccount: '全部账户' });
+      this.setData({
+        accountOptions: ['全部账户'],
+        accountSheetItems: [{ id: '全部账户', label: '全部账户' }],
+        accountIndex: 0,
+        selectedAccount: '全部账户',
+      });
     }
   },
 
@@ -293,6 +315,29 @@ Page({
   /**
    * 切换账户筛选
    */
+  openAccountSheet() {
+    const items = (this.data.accountOptions || []).map((name) => ({ id: name, label: name }));
+    this.setData({
+      showAccountSheet: true,
+      accountSheetItems: items,
+    });
+  },
+
+  onCloseAccountSheet() {
+    this.setData({ showAccountSheet: false });
+  },
+
+  onAccountSheetSelect(e) {
+    const chosen = e.detail.id;
+    const idx = this.data.accountOptions.indexOf(chosen);
+    this.setData({
+      showAccountSheet: false,
+      accountIndex: idx >= 0 ? idx : 0,
+      selectedAccount: chosen,
+    });
+    this.applyFilterAndSearch();
+  },
+
   onAccountChange(e) {
     const idx = Number(e.detail.value);
     const chosen = this.data.accountOptions[idx];
@@ -306,6 +351,29 @@ Page({
   /**
    * 切换时间范围筛选
    */
+  openDateRangeSheet() {
+    const items = (this.data.dateRangeOptions || []).map((item) => ({ id: item, label: item }));
+    this.setData({
+      showDateRangeSheet: true,
+      dateRangeSheetItems: items,
+    });
+  },
+
+  onCloseDateRangeSheet() {
+    this.setData({ showDateRangeSheet: false });
+  },
+
+  onDateRangeSheetSelect(e) {
+    const chosen = e.detail.id;
+    const idx = this.data.dateRangeOptions.indexOf(chosen);
+    this.setData({
+      showDateRangeSheet: false,
+      dateRangeIndex: idx >= 0 ? idx : 0,
+      selectedDateRange: chosen,
+    });
+    this.fetchRecords();
+  },
+
   onDateRangeChange(e) {
     const idx = Number(e.detail.value);
     const chosen = this.data.dateRangeOptions[idx];
@@ -415,39 +483,52 @@ Page({
    */
   deleteActiveRecord() {
     const record = this.data.activeRecord;
+    if (!record) return;
     this.closeActionSheet();
 
-    wx.showModal({
-      title: '删除确认',
-      content: `确定要删除这笔 ¥${record.amountFormatted} 的记录吗？删除后不可恢复。`,
-      confirmText: '删除',
-      confirmColor: '#F5222D',
-      success: async (res) => {
-        if (!res.confirm) return;
-
-        wx.showLoading({ title: '正在删除...', mask: true });
-        try {
-          await callCloud('record/delete', {
-            recordId: record.id,
-            syncVersion: record.syncVersion,
-          });
-
-          wx.hideLoading();
-          wx.showToast({ title: '已删除', icon: 'success' });
-
-          // 从本地列表中移除
-          const updatedRaw = this.data.rawRecords.filter((r) => (r._id || r.id) !== record.id);
-          this.setData({ rawRecords: updatedRaw });
-          this.applyFilterAndSearch();
-        } catch (err) {
-          wx.hideLoading();
-          console.error('[Search] delete record error:', err);
-          wx.showToast({
-            title: err.message || '删除失败，请重试',
-            icon: 'none',
-          });
-        }
-      },
+    this.setData({
+      showDeleteConfirm: true,
+      pendingDeleteRecord: record,
     });
+  },
+
+  cancelDeleteRecord() {
+    if (this.data.deleteBusy) return;
+    this.setData({
+      showDeleteConfirm: false,
+      pendingDeleteRecord: null,
+    });
+  },
+
+  async confirmDeleteRecord() {
+    const record = this.data.pendingDeleteRecord;
+    if (!record || this.data.deleteBusy) return;
+
+    this.setData({ deleteBusy: true });
+    try {
+      await callCloud('record/delete', {
+        recordId: record.id,
+        syncVersion: record.syncVersion,
+      });
+
+      wx.showToast({ title: '已删除', icon: 'success' });
+
+      // 从本地列表中移除
+      const updatedRaw = this.data.rawRecords.filter((r) => (r._id || r.id) !== record.id);
+      this.setData({
+        rawRecords: updatedRaw,
+        showDeleteConfirm: false,
+        pendingDeleteRecord: null,
+        deleteBusy: false,
+      });
+      this.applyFilterAndSearch();
+    } catch (err) {
+      console.error('[Search] delete record error:', err);
+      wx.showToast({
+        title: err.message || '删除失败，请重试',
+        icon: 'none',
+      });
+      this.setData({ deleteBusy: false });
+    }
   },
 });

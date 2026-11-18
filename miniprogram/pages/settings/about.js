@@ -23,6 +23,8 @@ Page({
 
     // 安全区域
     safeBottom: 0,
+    showStoryModal: false,
+    showFeedbackSuccessModal: false,
   },
 
   onLoad() {
@@ -38,13 +40,11 @@ Page({
 
   // 开发者故事弹窗
   onShowDeveloperStory() {
-    wx.showModal({
-      title: "关于悦记",
-      content: "悦记诞生于对极简生活与家庭协作的美好追求。我们希望用最轻快纯粹的体验，帮助每个人和小家清晰打理财务，在每一次记录中积累点滴幸福。\n\n项目完全开源，感谢所有陪伴悦记成长的贡献者与用户！",
-      showCancel: false,
-      confirmText: "温暖前行",
-      confirmColor: "#F8C91C",
-    });
+    this.setData({ showStoryModal: true });
+  },
+
+  onCloseStoryModal() {
+    this.setData({ showStoryModal: false });
   },
 
   // 选择反馈类型
@@ -139,13 +139,7 @@ Page({
         feedbackContent: "",
         uploadedImages: [],
         cloudImageIds: [],
-      });
-
-      wx.showModal({
-        title: "感谢反馈",
-        content: "我们已收到您的宝贵意见，悦记团队会认真阅读并持续打磨产品体验！",
-        showCancel: false,
-        confirmColor: "#F8C91C",
+        showFeedbackSuccessModal: true,
       });
     } catch (err) {
       this.setData({ isSubmitting: false });
@@ -153,5 +147,9 @@ Page({
       console.error("[AboutPage] onSubmitFeedback error:", err);
       wx.showToast({ title: err.message || "提交失败，请重试", icon: "none" });
     }
+  },
+
+  onCloseFeedbackSuccessModal() {
+    this.setData({ showFeedbackSuccessModal: false });
   },
 });

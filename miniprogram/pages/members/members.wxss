@@ -57,6 +57,7 @@ button::after {
   overflow: hidden;
 }
 
+.ledger-hero-header,
 .ledger-selector-row {
   display: flex;
   justify-content: space-between;
@@ -65,12 +66,21 @@ button::after {
   padding: 2rpx 0;
 }
 
-.ledger-title-wrap {
+.ledger-title-touch {
   display: inline-flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
+  padding: 6rpx 14rpx 6rpx 8rpx;
+  margin-left: -8rpx;
+  border-radius: 16rpx;
   min-width: 0;
   flex: 1;
+  transition: all 0.12s ease;
+}
+
+.title-touch-active {
+  background: rgba(248, 201, 28, 0.15);
+  transform: scale(0.975);
 }
 
 .ledger-hero-name {
@@ -84,23 +94,20 @@ button::after {
   text-overflow: ellipsis;
 }
 
-.ledger-dropdown-icon {
-  width: 42rpx;
-  height: 42rpx;
-  border-radius: 50%;
-  background: var(--bee-soft, #F3F4F5);
-  border: 1rpx solid var(--bee-divider, #E8EAED);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ledger-switch-hint {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary, #5F6672);
+  opacity: 0.5;
+  line-height: 1;
   flex-shrink: 0;
+  margin-top: -2rpx;
+  transition: all 0.15s ease;
 }
 
-.dropdown-arrow {
-  font-size: 22rpx;
-  color: var(--bee-text-secondary, #5F6672);
-  line-height: 1;
-  margin-top: -2rpx;
+.title-touch-active .ledger-switch-hint {
+  opacity: 0.95;
+  color: #8C6200;
 }
 
 .ledger-badges-row {
@@ -1018,14 +1025,18 @@ button::after {
   border-color: rgba(248, 201, 28, 0.3);
 }
 
-.theme-dark .ledger-dropdown-icon {
-  background: #21252D;
-  border-color: #262B35;
+.theme-dark .title-touch-active {
+  background: rgba(248, 201, 28, 0.2);
 }
 
-.theme-dark .dropdown-arrow {
+.theme-dark .ledger-switch-hint {
   color: #9DA5B4;
 }
+
+.theme-dark .title-touch-active .ledger-switch-hint {
+  color: #F8C91C;
+}
+
 
 .theme-dark .transfer-banner {
   background: #242217;

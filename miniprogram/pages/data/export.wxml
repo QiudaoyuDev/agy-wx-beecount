@@ -150,4 +150,27 @@
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
 
+  <!-- 导出后操作菜单 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showExportSheet}}"
+    title="文件已生成"
+    subtitle="CSV 账单已成功保存至手机沙箱目录"
+    items="{{exportSheetItems}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onExportSheetSelect"
+    bind:cancel="onCloseExportSheet"
+  ></bee-action-sheet>
+
+  <!-- 复制成功提示 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showCopyModal}}"
+    title="复制成功"
+    content="CSV 文本已复制到手机剪贴板！您可以直接粘贴至微信电脑端、备忘录或 Excel 表格中使用。"
+    confirmText="知道了"
+    showCancel="{{false}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onCloseCopyModal"
+    bind:cancel="onCloseCopyModal"
+  ></bee-confirm>
+
 </view>

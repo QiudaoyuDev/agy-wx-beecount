@@ -11,7 +11,7 @@ Page({
     currentLedger: null,
     greeting: {
       text: "早安",
-      icon: "🌅",
+      icon: "/icons/ui/Sun.svg",
     },
     stats: {
       recordDays: 1,
@@ -68,23 +68,23 @@ Page({
   updateGreeting() {
     const h = new Date().getHours();
     let text = "早安";
-    let icon = "🌅";
+    let icon = "/icons/ui/Sun.svg";
 
     if (h >= 5 && h < 11) {
       text = "早安";
-      icon = "🌅";
+      icon = "/icons/ui/Sun.svg";
     } else if (h >= 11 && h < 13) {
       text = "午安";
-      icon = "☀️";
+      icon = "/icons/ui/Sun.svg";
     } else if (h >= 13 && h < 18) {
       text = "下午好";
-      icon = "☀️";
+      icon = "/icons/ui/Sun.svg";
     } else if (h >= 18 && h < 23) {
       text = "晚上好";
-      icon = "🌙";
+      icon = "/icons/ui/Moon.svg";
     } else {
       text = "晚安";
-      icon = "🌙";
+      icon = "/icons/ui/Moon.svg";
     }
 
     this.setData({

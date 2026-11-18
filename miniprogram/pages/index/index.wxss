@@ -34,7 +34,7 @@
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
   flex: 1;
   min-width: 0;
 }
@@ -84,23 +84,6 @@
   line-height: 1;
 }
 
-.primary-mask {
-  background-color: var(--bee-on-primary, #111827);
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-}
-
-.capsule-arrow-icon {
-  width: 20rpx;
-  height: 20rpx;
-  margin-left: 6rpx;
-  flex-shrink: 0;
-  opacity: 0.65;
-}
 
 /* =======================================================
    2. BeeSummaryCard
@@ -338,7 +321,7 @@
 }
 
 .deficit-color {
-  color: #EF4444;
+  color: var(--bee-expense, #EF4444);
 }
 
 /* 预算进度条 */
@@ -380,7 +363,7 @@
 }
 
 .budget-remaining.budget-overflow {
-  color: #EF4444;
+  color: var(--bee-expense, #EF4444);
 }
 
 .budget-bar-track {
@@ -399,7 +382,7 @@
 }
 
 .budget-bar-fill.overflow {
-  background: linear-gradient(90deg, #F87171, #EF4444);
+  background: var(--bee-expense, #EF4444);
 }
 
 /* =======================================================
@@ -685,7 +668,7 @@
 .swipe-delete-btn {
   width: 100%;
   height: 100%;
-  background-color: #EF4444;
+  background-color: var(--bee-expense, #EF4444);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1141,11 +1124,11 @@
 .box-monthly { background: rgba(236, 72, 153, 0.12); }
 .box-annual { background: rgba(245, 158, 11, 0.12); }
 .box-ledger { background: rgba(250, 203, 22, 0.16); }
-.report-card-svg { width: 40rpx; height: 40rpx; background: #262829; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.report-card-icon-img { width: 40rpx; height: 40rpx; display: block; flex-shrink: 0; }
 .report-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
 .report-card-title { font-size: 28rpx; font-weight: 600; color: var(--bee-text-primary, #111827); }
 .report-card-desc { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); line-height: 1.45; }
-.report-card-arrow { width: 28rpx; height: 28rpx; flex-shrink: 0; background: #9CA3AF; -webkit-mask: url('/icons/ui/ChevronRight.svg') center / contain no-repeat; mask: url('/icons/ui/ChevronRight.svg') center / contain no-repeat; }
+.report-card-arrow-img { width: 28rpx; height: 28rpx; flex-shrink: 0; opacity: 0.45; }
 .report-sheet-cancel-btn { margin-top: 24rpx; width: 100%; height: 92rpx; border-radius: 28rpx; background: var(--bee-soft, #F3F4F5); color: #374151; font-size: 28rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .report-sheet-dark .report-sheet-panel { background: #181B20; }
 .report-sheet-dark .sheet-handle-bar { background: #414750; }
@@ -1154,7 +1137,8 @@
 .report-sheet-dark .report-action-cards, .report-sheet-dark .report-sheet-cancel-btn, .report-sheet-dark .report-sheet-close { background: #242932; color: #E2E6EB; }
 .report-sheet-dark .report-card-item + .report-card-item { border-color: #383F49; }
 .report-sheet-dark .report-card-active { background: rgba(255, 255, 255, 0.07); }
-.report-sheet-dark .report-card-svg { background: #F1F3F5; }
+.report-sheet-dark .report-card-icon-img { filter: brightness(0) invert(1); opacity: 0.9; }
+.report-sheet-dark .report-card-arrow-img { filter: brightness(0) invert(1); opacity: 0.45; }
 
 
 /* 首页账本选择：弹层使用不透明表面，主题强调色继承外观令牌。 */
@@ -1172,8 +1156,9 @@
 .ledger-sheet-choice-active { background: var(--bee-primary-light, rgba(100,100,100,.12)); border-color: var(--ledger-sheet-outline); }
 .ledger-choice-icon { width: 80rpx; height: 80rpx; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 26rpx; background: var(--ledger-sheet-soft); }
 .ledger-sheet-choice-active .ledger-choice-icon { background: var(--bee-primary, #f8c91c); box-shadow: 0 0 0 1rpx var(--ledger-sheet-outline); }
-.ledger-choice-icon-image { width: 40rpx; height: 40rpx; background: var(--ledger-sheet-secondary); mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
-.ledger-sheet-choice-active .ledger-choice-icon-image { background: var(--bee-on-primary, #111827); }
+.ledger-choice-svg { width: 40rpx; height: 40rpx; display: block; }
+.ledger-sheet-dark .ledger-choice-svg { filter: brightness(0) invert(1); opacity: 0.85; }
+.ledger-sheet-dark .ledger-sheet-choice-active .ledger-choice-svg { filter: none; opacity: 1; }
 .ledger-choice-info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .ledger-choice-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 28rpx; font-weight: 700; color: var(--ledger-sheet-text); }
 .ledger-choice-current { margin-top: 6rpx; color: var(--ledger-sheet-secondary); font-size: 22rpx; }
@@ -1183,3 +1168,11 @@
 .ledger-sheet-retry, .ledger-sheet-error { color: var(--ledger-sheet-text); text-decoration: underline; }
 .ledger-sheet-error { padding: 16rpx; font-size: 24rpx; }
 .ledger-sheet-manage { flex: none; display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; margin-top: 16rpx; padding: 18rpx 8rpx 0; border-top: 1rpx solid var(--ledger-sheet-divider); box-sizing: border-box; color: var(--ledger-sheet-text); font-size: 28rpx; font-weight: 600; }
+.ledger-manage-arrow-svg { width: 32rpx; height: 32rpx; display: block; opacity: 0.45; }
+.ledger-sheet-dark .ledger-manage-arrow-svg { filter: brightness(0) invert(1); }
+
+.sheet-close-svg { width: 32rpx; height: 32rpx; display: block; }
+.report-sheet-dark .sheet-close-svg,
+.ledger-sheet-dark .sheet-close-svg { filter: brightness(0) invert(1); opacity: 0.85; }
+
+.swipe-hint-text { font-size: 22rpx; color: var(--bee-text-muted, #9CA3AF); letter-spacing: 0.5rpx; }
