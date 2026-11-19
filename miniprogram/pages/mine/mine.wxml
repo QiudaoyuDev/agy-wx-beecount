@@ -1,4 +1,4 @@
-<!-- 悦记 - 我的/个人中心 (pages/mine/mine.wxml) -->
+<!-- 蜜记 - 我的/个人中心 (pages/mine/mine.wxml) -->
 <view class="mine-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -32,7 +32,7 @@
             </view>
             <!-- 点击昵称可编辑资料 -->
             <view class="nickname-row" hover-class="touch-active" bindtap="openProfileEdit">
-              <text class="user-nickname">{{user.nickName || '小家成员'}}</text>
+              <text class="user-nickname">{{user.nickName || '勤劳蜜友'}}</text>
             </view>
 
             <!-- 用户编号与账本角标 -->
@@ -83,7 +83,7 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">账本管理</text>
-            <text class="menu-subtitle">管理与切换个人或小家协同账本</text>
+            <text class="menu-subtitle">管理与切换个人或蜜巢协同账本</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -104,14 +104,14 @@
 
         <view class="menu-divider"></view>
 
-        <!-- 分类管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/category/category">
+        <!-- 数据管理 -->
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/data-management/data-management">
           <view class="menu-icon-box icon-category">
             <image class="menu-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
           </view>
           <view class="menu-content">
-            <text class="menu-title">分类管理</text>
-            <text class="menu-subtitle">自定义支出与收入图标与分类结构</text>
+            <text class="menu-title">数据管理</text>
+            <text class="menu-subtitle">管理分类、分类迁移与标签</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -169,7 +169,7 @@
     <!-- 底部品牌标语 -->
     <view class="app-branding-footer">
       <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-      <text class="footer-slogan">悦记 · 简单温暖的个人与共享记账</text>
+      <text class="footer-slogan">蜜记 · 点滴积累，酿造甜蜜生活</text>
     </view>
 
     <view class="bottom-padding safe-bottom"></view>
@@ -184,7 +184,7 @@
       </view>
       <view class="dialog-body">
         <input class="dialog-input" placeholder="输入新的昵称" placeholder-class="input-placeholder" maxlength="16" value="{{editingNickName}}" bindinput="onNickInput" />
-        <text class="dialog-tip">小家成员将在协同账本中看到您的新昵称</text>
+        <text class="dialog-tip">蜜巢成员将在协同账本中看到您的新昵称</text>
       </view>
       <view class="dialog-actions">
         <button class="dialog-btn-cancel" hover-class="touch-active" bindtap="closeEditNickModal">取消</button>

@@ -1,5 +1,5 @@
 /**
- * 悦记 - 明细首页 (pages/index/index.js)
+ * 蜜记 - 明细首页 (pages/index/index.js)
  * 支持单条流水直接跳转详情页 + 右滑/左滑快捷删除
  */
 const app = getApp();
@@ -155,14 +155,14 @@ Page({
     try {
       const result = await new Promise((resolve, reject) => {
         wx.getUserProfile({
-          desc: '用于设置悦记账号昵称',
+          desc: '用于设置蜜记账号昵称',
           success: resolve,
           fail: reject,
         });
       });
       const nickName = String(result && result.userInfo && result.userInfo.nickName || '').trim();
       if (!nickName) throw new Error('没有获取到微信昵称，请授权后重试。');
-      if (nickName.length > 20) throw new Error('微信昵称超过悦记允许的长度，请调整昵称后重试。');
+      if (nickName.length > 20) throw new Error('微信昵称超过蜜记允许的长度，请调整昵称后重试。');
       const loginResult = await app.login({ nickName });
       if (loginResult && loginResult.success) {
         if (!app.globalData.isLoggedIn) this.setData({ loginLoading: false, loginRequired: false, ledgerRequired: true, pendingInviteCode: app.globalData.pendingInviteCode || '' });
@@ -883,7 +883,7 @@ Page({
   },
 
   /**
-   * 滑动快捷删除：唤起悦记主题风自定义二次确认弹窗
+   * 滑动快捷删除：唤起蜜记主题风自定义二次确认弹窗
    */
   onDeleteRecord(e) {
     const item = e.currentTarget.dataset.item;

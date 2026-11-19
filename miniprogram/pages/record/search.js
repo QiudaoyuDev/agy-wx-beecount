@@ -7,6 +7,42 @@ const { getCategoryMeta } = require('../../utils/icons');
 const ACCOUNT_OPTIONS = ['全部账户'];
 const DATE_RANGE_OPTIONS = ['全部时间', '今天', '本周', '本月', '上月', '今年'];
 
+function getAccountIcon(name = '') {
+  if (name === '全部账户') return '/icons/account/other_account.svg';
+  if (name.includes('微信')) return '/icons/account/wechat.svg';
+  if (name.includes('支付宝')) return '/icons/account/alipay.svg';
+  if (name.includes('信用卡') || name.includes('花呗')) return '/icons/account/credit_card.svg';
+  if (name.includes('现金') || name.includes('钱包')) return '/icons/account/cash.svg';
+  if (name.includes('投资') || name.includes('理财') || name.includes('证券')) return '/icons/account/investment.svg';
+  if (name.includes('银行') || name.includes('卡')) return '/icons/account/bank_card.svg';
+  return '/icons/account/other_account.svg';
+}
+
+function getAccountTag(name = '') {
+  if (name === '全部账户') return '查看全部';
+  if (name.includes('微信') || name.includes('支付宝')) return '电子钱包';
+  if (name.includes('信用卡') || name.includes('花呗')) return '信用账户';
+  if (name.includes('现金') || name.includes('钱包')) return '日常现金';
+  if (name.includes('银行') || name.includes('卡')) return '储蓄/借记卡';
+  if (name.includes('投资') || name.includes('证券')) return '投资账户';
+  return '资金账户';
+}
+
+function getTodayString() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function checkResetBtnVisible(type, account, dateRange) {
+  const typeChanged = type !== 'all';
+  const accountChanged = account !== '全部账户';
+  const timeChanged = dateRange !== '全部时间';
+  return Boolean(typeChanged && accountChanged && timeChanged);
+}
+
 Page({
   data: {
     ledgerId: '',
@@ -21,6 +57,8 @@ Page({
     dateRangeIndex: 0,
     selectedDateRange: '全部时间',
     isFiltered: false,
+    showResetBtn: false,
+    todayDate: getTodayString(),
 
     // 记录列表与统计
     records: [],
@@ -34,8 +72,9 @@ Page({
     isLoading: false,
     isRefreshing: false,
     hasSearched: false,
+    openedRecordId: '',
 
-    // 选中的记录操作弹窗
+    // 兼容历史字段
     showActionSheet: false,
     activeRecord: {},
 
@@ -44,10 +83,13 @@ Page({
     pendingDeleteRecord: null,
     deleteBusy: false,
 
-    // 自定义账户和时间范围筛选弹层
+    // 自定义账户和时间范围筛选弹层 (方向 A)
     showAccountSheet: false,
+    accountSheetAnim: false,
     accountSheetItems: ACCOUNT_OPTIONS.map((name) => ({ id: name, label: name })),
+    accountSheetCards: [{ name: '全部账户', iconPath: getAccountIcon('全部账户'), tag: '查看全部' }],
     showDateRangeSheet: false,
+    dateRangeSheetAnim: false,
     dateRangeSheetItems: DATE_RANGE_OPTIONS.map((item) => ({ id: item, label: item })),
     categoryName: '',
     customStart: '',
@@ -112,9 +154,15 @@ Page({
         ? this.data.selectedAccount
         : '全部账户';
       const accountSheetItems = accountOptions.map((name) => ({ id: name, label: name }));
+      const accountSheetCards = accountOptions.map((name) => ({
+        name,
+        iconPath: getAccountIcon(name),
+        tag: getAccountTag(name),
+      }));
       this.setData({
         accountOptions,
         accountSheetItems,
+        accountSheetCards,
         selectedAccount,
         accountIndex: accountOptions.indexOf(selectedAccount),
       });
@@ -123,6 +171,7 @@ Page({
       this.setData({
         accountOptions: ['全部账户'],
         accountSheetItems: [{ id: '全部账户', label: '全部账户' }],
+        accountSheetCards: [{ name: '全部账户', iconPath: getAccountIcon('全部账户'), tag: '查看全部' }],
         accountIndex: 0,
         selectedAccount: '全部账户',
       });
@@ -314,6 +363,8 @@ Page({
       selectedAccount !== '全部账户' ||
       this.data.selectedDateRange !== '全部时间';
 
+    const showResetBtn = checkResetBtnVisible(selectedType, selectedAccount, this.data.selectedDateRange);
+
     this.setData({
       records: mappedRecords,
       totalExpense: expenseSum,
@@ -321,6 +372,7 @@ Page({
       totalExpenseFormatted: formatAmount(expenseSum),
       totalIncomeFormatted: formatAmount(incomeSum),
       isFiltered,
+      showResetBtn,
     });
   },
 
@@ -356,32 +408,52 @@ Page({
   onTypeChange(e) {
     const type = e.currentTarget.dataset.type;
     if (type === this.data.selectedType) return;
-    this.setData({ selectedType: type });
+    const showResetBtn = checkResetBtnVisible(type, this.data.selectedAccount, this.data.selectedDateRange);
+    this.setData({ selectedType: type, showResetBtn });
     this.fetchRecords();
   },
 
   /**
-   * 切换账户筛选
+   * 切换账户筛选 (方向 A 双列网格)
    */
   openAccountSheet() {
     const items = (this.data.accountOptions || []).map((name) => ({ id: name, label: name }));
+    const cards = (this.data.accountOptions || []).map((name) => ({
+      name,
+      iconPath: getAccountIcon(name),
+      tag: getAccountTag(name),
+    }));
     this.setData({
       showAccountSheet: true,
+      accountSheetAnim: true,
       accountSheetItems: items,
+      accountSheetCards: cards,
     });
   },
 
   onCloseAccountSheet() {
-    this.setData({ showAccountSheet: false });
+    this.setData({
+      showAccountSheet: false,
+      accountSheetAnim: false,
+    });
+  },
+
+  onSelectAccountCard(e) {
+    const name = e.currentTarget.dataset.name;
+    if (!name) return;
+    this.onAccountSheetSelect({ detail: { id: name } });
   },
 
   onAccountSheetSelect(e) {
     const chosen = e.detail.id;
     const idx = this.data.accountOptions.indexOf(chosen);
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, chosen, this.data.selectedDateRange);
     this.setData({
       showAccountSheet: false,
+      accountSheetAnim: false,
       accountIndex: idx >= 0 ? idx : 0,
       selectedAccount: chosen,
+      showResetBtn,
     });
     this.applyFilterAndSearch();
   },
@@ -389,37 +461,86 @@ Page({
   onAccountChange(e) {
     const idx = Number(e.detail.value);
     const chosen = this.data.accountOptions[idx];
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, chosen, this.data.selectedDateRange);
     this.setData({
       accountIndex: idx,
       selectedAccount: chosen,
+      showResetBtn,
     });
     this.applyFilterAndSearch();
   },
 
   /**
-   * 切换时间范围筛选
+   * 切换时间范围筛选 (方向 A 3x2网格 + 自定义日期)
    */
   openDateRangeSheet() {
     const items = (this.data.dateRangeOptions || []).map((item) => ({ id: item, label: item }));
     this.setData({
       showDateRangeSheet: true,
+      dateRangeSheetAnim: true,
       dateRangeSheetItems: items,
     });
   },
 
   onCloseDateRangeSheet() {
-    this.setData({ showDateRangeSheet: false });
+    this.setData({
+      showDateRangeSheet: false,
+      dateRangeSheetAnim: false,
+    });
+  },
+
+  onSelectDateRangePill(e) {
+    const range = e.currentTarget.dataset.range;
+    if (!range) return;
+    this.onDateRangeSheetSelect({ detail: { id: range } });
   },
 
   onDateRangeSheetSelect(e) {
     const chosen = e.detail.id;
     const idx = this.data.dateRangeOptions.indexOf(chosen);
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, this.data.selectedAccount, chosen);
     this.setData({
       showDateRangeSheet: false,
+      dateRangeSheetAnim: false,
       dateRangeIndex: idx >= 0 ? idx : 0,
       selectedDateRange: chosen,
       customStart: '',
       customEnd: '',
+      showResetBtn,
+    });
+    this.fetchRecords();
+  },
+
+  onCustomStartDateChange(e) {
+    const val = e.detail.value;
+    this.setData({ customStart: val });
+    if (this.data.customEnd) {
+      this.applyCustomDateRange();
+    }
+  },
+
+  onCustomEndDateChange(e) {
+    const val = e.detail.value;
+    this.setData({ customEnd: val });
+    if (this.data.customStart) {
+      this.applyCustomDateRange();
+    }
+  },
+
+  applyCustomDateRange() {
+    const { customStart, customEnd } = this.data;
+    if (!customStart || !customEnd) return;
+    if (customStart > customEnd) {
+      wx.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' });
+      return;
+    }
+    const rangeText = `${customStart} 至 ${customEnd}`;
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, this.data.selectedAccount, rangeText);
+    this.setData({
+      selectedDateRange: rangeText,
+      showDateRangeSheet: false,
+      dateRangeSheetAnim: false,
+      showResetBtn,
     });
     this.fetchRecords();
   },
@@ -427,14 +548,19 @@ Page({
   onDateRangeChange(e) {
     const idx = Number(e.detail.value);
     const chosen = this.data.dateRangeOptions[idx];
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, this.data.selectedAccount, chosen);
     this.setData({
       dateRangeIndex: idx,
       selectedDateRange: chosen,
       customStart: '',
       customEnd: '',
+      showResetBtn,
     });
     this.fetchRecords();
   },
+
+  preventTouchMove() {},
+  preventBubble() {},
 
   /**
    * 重置全部筛选条件
@@ -451,6 +577,8 @@ Page({
       dateRangeIndex: 0,
       selectedDateRange: '全部时间',
       isFiltered: false,
+      showResetBtn: false,
+      openedRecordId: '',
     });
     this.fetchRecords();
   },
@@ -459,91 +587,129 @@ Page({
    * 下拉刷新
    */
   onRefresh() {
-    this.setData({ isRefreshing: true });
+    this.setData({ isRefreshing: true, openedRecordId: '' });
     this.fetchRecords({ silent: true });
   },
 
   /**
-   * 点击单条记录触发操作菜单
+   * 手势触摸开始
+   */
+  onTouchStart(e) {
+    const touch = e.touches[0];
+    const id = e.currentTarget.dataset.id;
+
+    // 若此前已有展开项且不是当前项，自动收起
+    if (this.data.openedRecordId && this.data.openedRecordId !== id) {
+      this.setData({ openedRecordId: '' });
+    }
+
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
+    this.touchCurrentId = id;
+    this.touchStartTime = Date.now();
+  },
+
+  /**
+   * 手势触摸移动
+   */
+  onTouchMove(e) {
+    // 静默监听，计算在 touchend 中统一判定
+  },
+
+  /**
+   * 手势触摸结束
+   * 严格规范：仅支持从右往左滑动（deltaX < -35）展示删除；从左往右滑动（deltaX > 35）仅收起当前已展开项，彻底避免误触
+   */
+  onTouchEnd(e) {
+    if (!this.touchStartX || !this.touchStartY) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - this.touchStartX;
+    const deltaY = touch.clientY - this.touchStartY;
+    const id = e.currentTarget.dataset.id;
+    const deltaTime = Date.now() - (this.touchStartTime || 0);
+
+    this.touchStartX = 0;
+    this.touchStartY = 0;
+
+    // 垂直位移显著大于水平位移时，视为垂直滚动页面，忽略手势
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
+      return;
+    }
+
+    // 从右往左滑动（手指向左移动，位移为负）展示删除操作
+    if (deltaX < -35) {
+      this.setData({ openedRecordId: id });
+    } else if (deltaX > 35) {
+      // 从左往右滑动（手指向右移动）：若该项处于展开状态则将其平滑收起；若未展开则绝不响应任何动作（杜绝误触）
+      if (this.data.openedRecordId === id) {
+        this.setData({ openedRecordId: '' });
+      }
+    } else if (deltaTime < 250 && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
+      // 轻点已展开项：收起
+      if (this.data.openedRecordId === id) {
+        this.setData({ openedRecordId: '' });
+      }
+    }
+  },
+
+  /**
+   * 点击页面空白区域时自动收起已展开的删除项
+   */
+  onPageTap() {
+    if (this.data.openedRecordId) {
+      this.setData({ openedRecordId: '' });
+    }
+  },
+
+  /**
+   * 点击单条记录：直接跳转至明细详情页
+   * 若当前已有展开的删除项，则优先收起展开项
    */
   onRecordTap(e) {
-    const record = e.currentTarget.dataset.record;
-    this.setData({
-      activeRecord: record,
-      showActionSheet: true,
-    });
-  },
+    const item = e.currentTarget.dataset.item || e.currentTarget.dataset.record;
+    if (!item) return;
 
-  onRecordLongPress(e) {
-    this.onRecordTap(e);
-  },
+    // 若当前项处于滑开状态，点击收起而不跳转
+    if (this.data.openedRecordId === item.id) {
+      this.setData({ openedRecordId: '' });
+      return;
+    }
+    // 若其他项处于滑开状态，点击任意项先收起
+    if (this.data.openedRecordId) {
+      this.setData({ openedRecordId: '' });
+      return;
+    }
 
-  closeActionSheet() {
-    this.setData({ showActionSheet: false });
-  },
-
-  stopPropagation() {
-    // 阻止点击穿透
-  },
-
-  /**
-   * 查看账单详情
-   */
-  viewActiveDetail() {
-    const record = this.data.activeRecord;
-    this.closeActionSheet();
+    // 直接跳转至明细详情页
     wx.navigateTo({
-      url: `/pages/record/detail?id=${record.id}&ledgerId=${this.data.ledgerId}`,
+      url: `/pages/record/detail?id=${item.id}&ledgerId=${this.data.ledgerId || item.ledgerId || ''}`,
     });
   },
 
   /**
-   * 前往编辑
+   * 滑动快捷删除：唤起主题风自定义二次确认弹窗
    */
-  editActiveRecord() {
-    const record = this.data.activeRecord;
-    this.closeActionSheet();
-    app.globalData.pendingRecordContext = {
-      id: record.id, ledgerId: this.data.ledgerId,
-      returnUrl: `/pages/record/search?ledgerId=${encodeURIComponent(this.data.ledgerId)}`,
-      returnState: {
-        keyword: this.data.keyword,
-        selectedType: this.data.selectedType,
-        accountIndex: this.data.accountIndex,
-        selectedAccount: this.data.selectedAccount,
-        dateRangeIndex: this.data.dateRangeIndex,
-        selectedDateRange: this.data.selectedDateRange,
-        isFiltered: this.data.isFiltered,
-        hasSearched: this.data.hasSearched,
-      },
-    };
-    wx.switchTab({ url: '/pages/record/editor' });
-  },
-
-  /**
-   * 查看凭证原图
-   */
-  viewActiveReceipt() {
-    const record = this.data.activeRecord;
-    if (!record.attachmentUrl) return;
-    this.closeActionSheet();
-    wx.previewImage({
-      current: record.attachmentUrl,
-      urls: [record.attachmentUrl],
-    });
-  },
-
-  /**
-   * 删除账单
-   */
-  deleteActiveRecord() {
-    const record = this.data.activeRecord;
-    if (!record) return;
-    this.closeActionSheet();
+  onDeleteRecord(e) {
+    const item = e.currentTarget.dataset.item || e.currentTarget.dataset.record;
+    if (!item) return;
 
     this.setData({
       showDeleteConfirm: true,
-      pendingDeleteRecord: record,
+      pendingDeleteRecord: item,
+      deleteBusy: false,
+    });
+  },
+
+  /**
+   * 兼容旧接口/测试调用的删除触发
+   */
+  deleteActiveRecord(record) {
+    const target = record || this.data.activeRecord || this.data.pendingDeleteRecord;
+    if (!target) return;
+    this.setData({
+      showDeleteConfirm: true,
+      pendingDeleteRecord: target,
+      deleteBusy: false,
     });
   },
 
@@ -568,13 +734,14 @@ Page({
 
       wx.showToast({ title: '已删除', icon: 'success' });
 
-      // 从本地列表中移除
+      // 从本地列表中移除并重置展开状态
       const updatedRaw = this.data.rawRecords.filter((r) => (r._id || r.id) !== record.id);
       this.setData({
         rawRecords: updatedRaw,
         showDeleteConfirm: false,
         pendingDeleteRecord: null,
         deleteBusy: false,
+        openedRecordId: '',
       });
       this.applyFilterAndSearch();
     } catch (err) {

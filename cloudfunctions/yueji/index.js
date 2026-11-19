@@ -6,6 +6,7 @@ const authHandler = require("./handlers/auth.handler");
 const ledgerHandler = require("./handlers/ledger.handler");
 const recordHandler = require("./handlers/record.handler");
 const categoryHandler = require("./handlers/category.handler");
+const tagHandler = require("./handlers/tag.handler");
 const dashboardHandler = require("./handlers/dashboard.handler");
 const analysisHandler = require("./handlers/analysis.handler");
 const budgetHandler = require("./handlers/budget.handler");
@@ -81,8 +82,16 @@ const routes = {
   "record/import/previews": wrap(recordHandler.listImportPreviews),
   "record/import/template": wrap(recordHandler.getImportTemplate),
   "category/list": wrap(categoryHandler.listCategories),
+  "category/reorder": wrap(categoryHandler.reorderCategories),
+  "category/migrate": wrap(categoryHandler.migrateCategory),
   "category/save": wrap(categoryHandler.saveCategory),
   "category/delete": wrap(categoryHandler.removeCategory),
+  "tag/list": wrap(tagHandler.listTags),
+  "tag/save": wrap(tagHandler.saveTag),
+  "tag/delete": wrap(tagHandler.deleteTag),
+  "tag/reorder": wrap(tagHandler.reorderTags),
+  "tag/generate-default": wrap(tagHandler.generateDefaultTags),
+  "tag/clear-unused": wrap(tagHandler.clearUnusedTags),
   "invite/create": wrap(ledgerHandler.createLedgerInviteToken),
   "invite/list": wrap(ledgerHandler.listLedgerInvites),
   "invite/revoke": wrap(ledgerHandler.revokeLedgerInvite),

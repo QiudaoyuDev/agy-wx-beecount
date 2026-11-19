@@ -149,6 +149,18 @@ function assertNoCategoryMigration(ledger) {
   throw error;
 }
 
+async function resolveRecordTags(ledgerId, tagIds, read = (id) => db.collection("tags").doc(id).get()) {
+  const ids = [...new Set(Array.isArray(tagIds) ? tagIds.filter((id) => typeof id === "string" && id).slice(0, 8) : [])];
+  if (!ids.length) return { tagIds: [], tags: [] };
+  const rows = [];
+  for (const id of ids) {
+    const row = (await read(id)).data;
+    if (!row || row.ledgerId !== ledgerId || row.status !== "active") throw new Error("INVALID_RECORD_TAG");
+    rows.push(row);
+  }
+  return { tagIds: ids, tags: rows.map((row) => row.name) };
+}
+
 async function createRecord(openid, data = {}) {
   assertRecordPayload(data);
   const ledger = await getLedgerForUser(openid, data.ledgerId);
@@ -163,6 +175,7 @@ async function createRecord(openid, data = {}) {
     input: data.familyAttribution,
   });
 
+  const recordTags = await resolveRecordTags(ledger._id, data.tagIds);
   const record = {
     ledgerId: ledger._id,
     ownerOpenid: openid,
@@ -182,7 +195,8 @@ async function createRecord(openid, data = {}) {
     parentIcon: data.parentIcon || "",
     ...(category || {}),
     note: data.note || "",
-    tags: Array.isArray(data.tags) ? data.tags.slice(0, 8) : [],
+    tags: recordTags.tags,
+    tagIds: recordTags.tagIds,
     account: data.account || "",
     accountId: data.accountId || "",
     toAccount: data.toAccount || "",
@@ -210,6 +224,7 @@ async function createRecord(openid, data = {}) {
       data.categoryId,
       async (id) => (await transaction.collection("categories").doc(id).get()).data
     );
+    const currentTags = await resolveRecordTags(currentLedger._id, data.tagIds, async (id) => transaction.collection("tags").doc(id).get());
     const currentRecord = {
       ...record,
       account: sourceAccount ? sourceAccount.name : record.account,
@@ -220,6 +235,8 @@ async function createRecord(openid, data = {}) {
         input: data.incomeOwnerOpenid,
       }),
       ...(currentCategory || {}),
+      tags: currentTags.tags,
+      tagIds: currentTags.tagIds,
       familyAttribution: normalizeFamilyAttribution({
         ledger: currentLedger,
         openid,
@@ -571,6 +588,7 @@ async function updateRecord(openid, data = {}) {
     throw error;
   }
 
+  const nextTags = await resolveRecordTags(ledger._id, data.tagIds !== undefined ? data.tagIds : record.tagIds || []);
   const patch = {
     amount: Number(data.amount),
     type: data.type,
@@ -590,7 +608,8 @@ async function updateRecord(openid, data = {}) {
     parentIcon: data.parentIcon || record.parentIcon || "",
     ...(category || {}),
     note: data.note || "",
-    tags: Array.isArray(data.tags) ? data.tags.slice(0, 8) : record.tags || [],
+    tags: nextTags.tags,
+    tagIds: nextTags.tagIds,
     account: data.account !== undefined ? data.account : record.account || "",
     accountId: data.accountId !== undefined ? data.accountId : record.accountId || "",
     toAccount: data.toAccount !== undefined ? data.toAccount : record.toAccount || "",
@@ -643,10 +662,13 @@ async function updateRecord(openid, data = {}) {
       existing: currentRecord.familyAttribution,
       isImport: true,
     });
+    const currentTags = await resolveRecordTags(currentLedger._id, data.tagIds !== undefined ? data.tagIds : currentRecord.tagIds || [], async (id) => transaction.collection("tags").doc(id).get());
     await recordRef.update({
       data: {
         ...resolvedPatch,
         ...(currentCategory || {}),
+        tags: currentTags.tags,
+        tagIds: currentTags.tagIds,
         familyAttribution: currentFamily,
         incomeOwnerOpenid: normalizeIncomeOwner({
           ledger: currentLedger,

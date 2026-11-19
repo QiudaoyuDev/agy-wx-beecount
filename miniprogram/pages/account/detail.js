@@ -1,5 +1,5 @@
 /**
- * 悦记 - 账户流水详情页面 (account/detail.js)
+ * 蜜记 - 账户流水详情页面 (account/detail.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

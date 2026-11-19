@@ -135,11 +135,17 @@
       </view>
     </view>
 
-    <!-- 当天无记录的空状态：只展示提示文字，不重复设置入口按钮（由 FAB 承担） -->
-    <view class="day-empty-state" wx:else>
-      <text class="empty-icon">🍃</text>
-      <text class="empty-text">这天还没有记账</text>
-      <text class="empty-hint">点击右下角 + 记一笔</text>
+    <!-- 当天无记录的空状态：品牌小蜜蜂图标 + 温暖文案 + 快捷记账胶囊 -->
+    <view class="day-empty-state" wx:else bindtap="addRecordForSelectedDate" hover-class="empty-touch-active" role="button" aria-label="这天还没采到蜜呢，点击随手记一笔">
+      <view class="day-empty-icon-wrap">
+        <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+      </view>
+      <text class="empty-title">这天还没采到蜜呢</text>
+      <text class="empty-desc">随手记一笔，把日常的微甜存进蜜罐</text>
+      <view class="empty-action-pill">
+        <text class="action-plus">＋</text>
+        <text>随手记一笔</text>
+      </view>
     </view>
   </view>
 

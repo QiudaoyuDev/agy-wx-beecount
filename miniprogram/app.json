@@ -12,6 +12,9 @@
     "pages/record/detail",
     "pages/budget/budget",
     "pages/category/category",
+    "pages/data-management/data-management",
+    "pages/category-migration/category-migration",
+    "pages/tag-management/tag-management",
     "pages/account/detail",
     "pages/account/edit",
     "pages/share/invite",
@@ -28,7 +31,7 @@
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#F8C91C",
-    "navigationBarTitleText": "悦记",
+    "navigationBarTitleText": "蜜记账本",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F7F8FA"
   },

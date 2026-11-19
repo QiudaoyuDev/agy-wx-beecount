@@ -1,0 +1,181 @@
+<!-- 蜜记账本 - 标签管理 (pages/tag-management/tag-management.wxml) -->
+<view class="tag-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}}">
+
+  <!-- 顶部操作栏：三键协同布局 (无重复大标题与多余数量文字) -->
+  <view class="tag-toolbar" wx:if="{{!loading && tags.length > 0}}">
+    <view class="toolbar-left">
+      <view class="toolbar-btn btn-preset" bindtap="promptGenerateDefaults" hover-class="btn-hover" aria-label="生成预设标签">
+        <image class="btn-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
+        <text>生成默认</text>
+      </view>
+      <view class="toolbar-btn btn-cleanup" wx:if="{{isOwner}}" bindtap="confirmClearUnused" hover-class="btn-hover" aria-label="清理未用标签">
+        <image class="btn-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" />
+        <text>清理未用</text>
+      </view>
+    </view>
+    <view class="toolbar-right">
+      <view class="toolbar-btn btn-add" bindtap="openAdd" hover-class="btn-hover" aria-label="新建标签">
+        <image class="btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit" />
+        <text>新建标签</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 骨架/加载状态 -->
+  <view wx:if="{{loading}}" class="state-container">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载标签…</text>
+  </view>
+
+  <!-- 空状态 -->
+  <view wx:elif="{{!tags.length}}" class="empty-state">
+    <view class="empty-illustration-wrap">
+      <image class="empty-illustration" src="/images/logo_216.png" mode="aspectFit" />
+    </view>
+    <text class="empty-title">还没有标签</text>
+    <text class="empty-desc">一键生成涵盖商家、场景与记账方式的 24 个预设标签</text>
+    <view class="empty-action-btn" bindtap="generateDefaults" hover-class="btn-hover">
+      <image class="btn-icon-empty" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
+      <text>生成 24 个预设标签</text>
+    </view>
+  </view>
+
+  <!-- 标签卡片网格列表 -->
+  <view wx:else class="tags-grid">
+    <view
+      wx:for="{{tags}}"
+      wx:key="_id"
+      class="tag-card"
+      bindtap="openEdit"
+      data-item="{{item}}"
+      hover-class="card-hover"
+    >
+      <view class="tag-card-main">
+        <view class="tag-color-indicator" style="background-color: {{item.color || '#FF9800'}}"></view>
+        <view class="tag-info">
+          <text class="tag-name">{{item.name}}</text>
+          <view class="tag-badge {{item.transactionCount > 0 ? 'badge-active' : 'badge-zero'}}">
+            <text>{{item.transactionCount || 0}} 笔</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="tag-card-actions" catchtap="noop">
+        <view
+          class="delete-btn"
+          hover-class="delete-hover"
+          catchtap="remove"
+          data-item="{{item}}"
+        >
+          <image class="delete-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 新建/编辑标签抽屉模态框 (Bottom Sheet) -->
+  <view
+    class="modal-backdrop {{showModal ? 'modal-show' : ''}}"
+    wx:if="{{showModal}}"
+    bindtap="closeModal"
+    catchtouchmove="noop"
+  >
+    <view class="modal-sheet" catchtap="noop">
+      <view class="modal-header">
+        <text class="modal-title">{{editing ? '编辑标签' : '新建标签'}}</text>
+        <view class="modal-close" bindtap="closeModal">
+          <image class="close-icon" src="/icons/ui/X.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 实时预览胶囊 (位于“效果预览”右侧同行展示) -->
+      <view class="preview-row">
+        <text class="preview-label">效果预览</text>
+        <view class="preview-capsule" style="border-color: {{color}}; background-color: {{color}}18">
+          <view class="capsule-dot" style="background-color: {{color}}"></view>
+          <text class="capsule-text" style="color: {{color}}">{{name ? name : '标签名称'}}</text>
+        </view>
+      </view>
+
+      <!-- 名称输入 -->
+      <view class="form-item">
+        <text class="section-label">标签名称</text>
+        <input
+          class="form-input"
+          value="{{name}}"
+          maxlength="20"
+          placeholder="输入标签名称（1-20字）"
+          placeholder-class="input-placeholder"
+          bindinput="inputName"
+        />
+      </view>
+
+      <!-- 20色预设调色板 -->
+      <view class="form-item">
+        <text class="section-label">选择颜色</text>
+        <view class="palette-grid">
+          <view
+            wx:for="{{presetColors}}"
+            wx:key="*this"
+            class="color-swatch-wrap"
+            bindtap="selectColor"
+            data-color="{{item}}"
+          >
+            <view class="color-swatch {{color === item ? 'swatch-selected' : ''}}" style="background-color: {{item}}">
+              <image wx:if="{{color === item}}" class="swatch-check" src="/icons/ui/Check.svg" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 操作按钮 -->
+      <view class="modal-buttons">
+        <view class="modal-btn btn-cancel" bindtap="closeModal" hover-class="btn-hover">取消</view>
+        <view class="modal-btn btn-save" bindtap="save" hover-class="btn-hover">保存</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 二次确认弹窗组件: 删除单个标签 -->
+  <bee-confirm
+    visible="{{confirmDeleteVisible}}"
+    title="删除标签"
+    content="{{confirmDeleteContent}}"
+    confirmText="删除"
+    cancelText="取消"
+    variant="danger"
+    busy="{{actionBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmDelete"
+    bind:cancel="onCancelDelete"
+  />
+
+  <!-- 二次确认弹窗组件: 清理未用标签 -->
+  <bee-confirm
+    visible="{{confirmClearVisible}}"
+    title="清理未用标签"
+    content="将批量删除所有未关联任何账单记录的标签，已关联的标签会安全保留。确定清理吗？"
+    confirmText="确认清理"
+    cancelText="取消"
+    variant="danger"
+    busy="{{actionBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmClearUnused"
+    bind:cancel="onCancelClearUnused"
+  />
+
+  <!-- 二次确认弹窗组件: 生成默认标签 -->
+  <bee-confirm
+    visible="{{confirmGenerateVisible}}"
+    title="生成预设标签"
+    content="将补充生成 24 个常用预设标签（如美团、出差、报销等），已有同名标签不会被重复创建。确定生成吗？"
+    confirmText="确认生成"
+    cancelText="取消"
+    variant="primary"
+    busy="{{actionBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmGenerateDefaults"
+    bind:cancel="onCancelGenerateDefaults"
+  />
+
+</view>

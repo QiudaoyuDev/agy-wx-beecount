@@ -163,7 +163,7 @@ Page({
   onShareAppMessage() {
     const { ledgerName, generatedToken } = this.data;
     return {
-      title: generatedToken ? `邀请你加入账本「${ledgerName || "小家账本"}」` : "悦记账本",
+      title: generatedToken ? `邀请你加入账本「${ledgerName || "蜜巢账本"}」` : "蜜记账本",
       path: generatedToken ? `/pages/share/invite?inviteCode=${encodeURIComponent(generatedToken)}` : "/pages/index/index",
       imageUrl: "/images/launcher_legacy.png",
     };

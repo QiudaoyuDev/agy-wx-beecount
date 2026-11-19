@@ -1,5 +1,5 @@
 /**
- * 悦记 - 分类管理页面 (category.js)
+ * 蜜记 - 分类管理页面 (category.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -32,8 +32,10 @@ Page({
     showDeleteConfirm: false,
     deleteBusy: false,
 
-    // 安全区域
+    // 安全区域与长按拖拽
     safeBottom: 0,
+    isDragging: false,
+    draggingIndex: -1,
   },
 
   onLoad(options = {}) {
@@ -45,6 +47,20 @@ Page({
   onShow() {
     if (this.data.ledgerId) {
       this.loadCategories(false);
+    }
+  },
+
+  onHide() {
+    if (this.data.reorderMode && this._hasReordered) {
+      this._hasReordered = false;
+      this.saveReorder();
+    }
+  },
+
+  onUnload() {
+    if (this.data.reorderMode && this._hasReordered) {
+      this._hasReordered = false;
+      this.saveReorder();
     }
   },
 
@@ -154,6 +170,8 @@ Page({
 
       expenseList = expenseList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
       incomeList = incomeList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
+      expenseList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+      incomeList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
       const activeTab = this.data.activeTab;
       this.setData({
         loading: false,
@@ -168,9 +186,14 @@ Page({
   },
 
   // 切换支出/收入 Tab
-  onSwitchTab(e) {
+  async onSwitchTab(e) {
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.activeTab) return;
+
+    if (this.data.reorderMode && this._hasReordered) {
+      this._hasReordered = false;
+      await this.saveReorder();
+    }
 
     this.setData({
       activeTab: tab,
@@ -192,6 +215,7 @@ Page({
 
   // 点击分类卡片进行编辑
   onCategoryTap(e) {
+    if (this._isDragging || this._justDragged) return;
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
@@ -203,6 +227,126 @@ Page({
       selectedIcon: item.icon || "Shapes",
       selectedIconPath: item.iconPath || getCategoryMeta(item.icon).iconPath,
     });
+  },
+
+  // 直接长按触发拖拽
+  onCategoryLongPress(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const list = this.data.activeTab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
+    if (index < 0 || index >= list.length) return;
+
+    this._isDragging = true;
+    this._currentDragIndex = index;
+    this._dragStartIndex = index;
+    this._hasOrderChanged = false;
+
+    // 轻微触觉振动反馈
+    try {
+      wx.vibrateShort({ type: "medium" });
+    } catch (_) {}
+
+    // 缓存所有分类卡片的位置
+    const query = wx.createSelectorQuery().in(this);
+    query.selectAll(".category-card").boundingClientRect((rects) => {
+      this._cardRects = rects || [];
+    }).exec();
+
+    this.setData({
+      isDragging: true,
+      draggingIndex: index,
+    });
+  },
+
+  onTouchStart(e) {
+    this._touchStartX = e.touches && e.touches[0] ? e.touches[0].clientX : 0;
+    this._touchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
+  },
+
+  onTouchMove(e) {
+    if (!this._isDragging || !e.touches || !e.touches[0]) return;
+    const touchX = e.touches[0].clientX;
+    const touchY = e.touches[0].clientY;
+
+    if (!this._cardRects || !this._cardRects.length) return;
+
+    let targetIndex = -1;
+    for (let i = 0; i < this._cardRects.length; i++) {
+      const r = this._cardRects[i];
+      if (touchX >= r.left && touchX <= r.right && touchY >= r.top && touchY <= r.bottom) {
+        targetIndex = i;
+        break;
+      }
+    }
+
+    const maxIdx = this.data.displayList.length - 1;
+    if (targetIndex >= 0 && targetIndex <= maxIdx && targetIndex !== this._currentDragIndex) {
+      const isExpense = this.data.activeTab === "expense";
+      const list = isExpense ? [...this.data.expenseCategories] : [...this.data.incomeCategories];
+      const moved = list.splice(this._currentDragIndex, 1)[0];
+      list.splice(targetIndex, 0, moved);
+
+      this._hasOrderChanged = true;
+      this._currentDragIndex = targetIndex;
+
+      const patch = isExpense
+        ? { expenseCategories: list, displayList: list, draggingIndex: targetIndex }
+        : { incomeCategories: list, displayList: list, draggingIndex: targetIndex };
+      this.setData(patch);
+
+      try {
+        wx.vibrateShort({ type: "light" });
+      } catch (_) {}
+
+      // 更新卡片位置信息
+      const q = wx.createSelectorQuery().in(this);
+      q.selectAll(".category-card").boundingClientRect((rects) => {
+        this._cardRects = rects || [];
+      }).exec();
+    }
+  },
+
+  onTouchEnd() {
+    if (!this._isDragging) return;
+    this._isDragging = false;
+    this._justDragged = true;
+    setTimeout(() => {
+      this._justDragged = false;
+    }, 350);
+
+    this.setData({
+      isDragging: false,
+      draggingIndex: -1,
+    });
+
+    try {
+      wx.vibrateShort({ type: "light" });
+    } catch (_) {}
+
+    if (this._hasOrderChanged) {
+      this._hasOrderChanged = false;
+      this.saveReorder();
+    }
+  },
+
+  // 兼容旧接口桩
+  onDragMove() {},
+  toggleReorder() {},
+  onMoveStep() {},
+
+  // 持久化当前排序到云端（静默无黑框弹窗）
+  async saveReorder() {
+    const list = this.data.activeTab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
+    const ids = list.filter((item) => item._id && !String(item._id).startsWith("def_") && !item.isOther);
+    if (!ids.length) return;
+    try {
+      await callCloud("category/reorder", {
+        ledgerId: this.data.ledgerId,
+        items: ids.map((item, index) => ({ categoryId: item._id, sortOrder: index })),
+      });
+    } catch (err) {
+      console.warn("[CategoryPage] saveReorder sync error:", err);
+      this.loadCategories(false);
+    }
   },
 
   onNameInput(e) {

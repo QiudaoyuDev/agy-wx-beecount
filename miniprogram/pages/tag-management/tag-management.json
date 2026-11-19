@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "标签管理",
+  "navigationBarBackgroundColor": "#F8C91C",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F8FA",
+  "usingComponents": {
+    "bee-confirm": "/components/bee-confirm/index"
+  }
+}

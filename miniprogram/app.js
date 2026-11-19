@@ -1,5 +1,5 @@
 /**
- * 悦记 - 主应用入口 (app.js)
+ * 蜜记 - 主应用入口 (app.js)
  */
 const { callCloud } = require("./utils/cloud");
 const appearance = require("./utils/appearance");
@@ -95,7 +95,7 @@ App({
   dashboardCacheRevisions: {},
 
   onLaunch(options) {
-    console.log("[悦记] App onLaunch:", options);
+    console.log("[蜜记] App onLaunch:", options);
 
     // 1. 初始化云开发环境
     this.initCloud();
@@ -175,13 +175,13 @@ App({
         right: windowInfo.screenWidth ? windowInfo.screenWidth - (safeArea.right || 0) : 0,
       };
 
-      console.log("[悦记] Insets computed:", {
+      console.log("[蜜记] Insets computed:", {
         statusBarHeight,
         navHeight,
         bottomInset,
       });
     } catch (err) {
-      console.warn("[悦记] initSystemInfo error:", err);
+      console.warn("[蜜记] initSystemInfo error:", err);
     }
   },
 
@@ -206,7 +206,7 @@ App({
         throw error;
       }
       const ledgerReady = !!data.currentLedger;
-      console.log("[悦记] login success:", { isNewUser: !!data.isNewUser, hasLedger: ledgerReady });
+      console.log("[蜜记] login success:", { isNewUser: !!data.isNewUser, hasLedger: ledgerReady });
 
       this.globalData.openid = data.openid || "";
       this.globalData.user = data.user || null;
@@ -244,7 +244,7 @@ App({
       }
       return { success: true, data };
     } catch (err) {
-      console.warn("[悦记] login failed or timed out:", err);
+      console.warn("[蜜记] login failed or timed out:", err);
       this.globalData.isLoggedIn = false;
       this.globalData.loginStatus = err && err.code === 'PROFILE_AUTHORIZATION_REQUIRED'
         ? 'required'

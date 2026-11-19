@@ -47,6 +47,7 @@ const REQUIRED_COLLECTIONS = [
   "accounts",
   "records",
   "categories",
+  "tags",
   "ledgerInvites",
   "ledgerOperations",
   "errorLogs",

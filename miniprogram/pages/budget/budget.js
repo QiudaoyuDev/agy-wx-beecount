@@ -1,5 +1,5 @@
 /**
- * 悦记 - 预算管理页面 (budget.js)
+ * 蜜记 - 预算管理页面 (budget.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

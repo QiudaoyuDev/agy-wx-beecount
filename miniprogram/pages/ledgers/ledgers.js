@@ -1,5 +1,5 @@
 /**
- * 悦记 - 账本管理 (pages/ledgers/ledgers.js)
+ * 蜜记 - 账本管理 (pages/ledgers/ledgers.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

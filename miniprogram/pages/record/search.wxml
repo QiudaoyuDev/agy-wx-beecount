@@ -68,8 +68,8 @@
         <text class="chip-arrow">▼</text>
       </view>
 
-      <!-- 重置筛选按钮 -->
-      <view class="reset-filter-btn" wx:if="{{isFiltered}}" bindtap="resetFilters">
+      <!-- 重置筛选按钮 (三者同时切换时才显示) -->
+      <view class="reset-filter-btn" wx:if="{{showResetBtn}}" bindtap="resetFilters">
         重置
       </view>
     </view>
@@ -100,6 +100,7 @@
     refresher-enabled
     refresher-triggered="{{isRefreshing}}"
     bindrefresherrefresh="onRefresh"
+    bindtap="onPageTap"
     enable-passive
   >
     <!-- 正在加载状态 -->
@@ -113,40 +114,53 @@
       <view
         wx:for="{{records}}"
         wx:key="id"
-        class="record-card bee-card"
-        bindtap="onRecordTap"
-        bindlongpress="onRecordLongPress"
-        data-record="{{item}}"
-        hover-class="card-hover"
+        class="swipe-cell-wrapper"
       >
-        <!-- 左侧分类图标 -->
-        <view class="record-icon-box">
-          <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-        </view>
-
-        <!-- 中间信息 -->
-        <view class="record-info">
-          <view class="record-title-row">
-            <text class="record-cat-name">{{item.categoryName || '其他'}}</text>
-            <text class="record-note" wx:if="{{item.note}}">{{item.note}}</text>
-          </view>
-          <view class="record-meta-row">
-            <text class="meta-date">{{item.date}} {{item.time ? item.time : ''}}</text>
-            <view class="meta-badge account-badge">
-              <text>{{item.account || '微信'}}</text>
-            </view>
-            <view class="meta-badge receipt-badge" wx:if="{{item.attachmentUrl}}">
-              <text>凭证</text>
-            </view>
+        <!-- 从右往左滑动露出的右侧删除操作按钮 -->
+        <view class="swipe-actions-right" wx:if="{{item.id === openedRecordId}}">
+          <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{item}}" hover-class="touch-active">
+            <image class="swipe-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
+            <text class="delete-text">删除</text>
           </view>
         </view>
 
-        <!-- 右侧金额与更多操作指示 -->
-        <view class="record-amount-col">
-          <text class="record-amount font-tabular {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
-            {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
-          </text>
-          <text class="record-more-hint">点击操作 ›</text>
+        <!-- 主体记录卡片内容（左滑时添加 swiped-left 类露出删除按钮） -->
+        <view
+          class="record-card bee-card {{item.id === openedRecordId ? 'swiped-left' : ''}}"
+          bindtouchstart="onTouchStart"
+          bindtouchmove="onTouchMove"
+          bindtouchend="onTouchEnd"
+          bindtouchcancel="onTouchEnd"
+          data-id="{{item.id}}"
+          data-item="{{item}}"
+          catchtap="onRecordTap"
+          hover-class="card-hover"
+        >
+          <!-- 左侧分类图标 -->
+          <view class="record-icon-box">
+            <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
+          </view>
+
+          <!-- 中间信息 -->
+          <view class="record-info">
+            <view class="record-title-row">
+              <text class="record-cat-name">{{item.categoryName || '其他'}}</text>
+              <text class="record-note" wx:if="{{item.note}}">{{item.note}}</text>
+            </view>
+            <view class="record-meta-row">
+              <text class="meta-date">{{item.date}} {{item.time ? item.time : ''}}</text>
+              <view class="meta-badge account-badge">
+                <text>{{item.account || '微信'}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 右侧金额 -->
+          <view class="record-amount-col">
+            <text class="record-amount font-tabular {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
+              {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
+            </text>
+          </view>
         </view>
       </view>
       <view class="list-end-hint">已展示全部结果</view>
@@ -167,41 +181,6 @@
       <text class="empty-subtitle">支持搜索备注关键词、分类名称、金额</text>
     </view>
   </scroll-view>
-
-  <!-- 账单操作弹窗 (Action Sheet) -->
-  <view class="action-sheet-mask" wx:if="{{showActionSheet}}" bindtap="closeActionSheet">
-    <view class="action-sheet-box" catchtap="stopPropagation">
-      <view class="sheet-record-brief">
-        <text class="brief-title">{{activeRecord.categoryName}}</text>
-        <text class="brief-amount font-tabular {{activeRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
-          {{activeRecord.type === 'income' ? '+' : '-'}}¥{{activeRecord.amountFormatted}}
-        </text>
-      </view>
-      <view class="sheet-actions">
-        <view class="sheet-action-btn detail-action" bindtap="viewActiveDetail">
-          <image class="action-btn-svg" src="/icons/ui/ReceiptText.svg" mode="aspectFit"></image>
-          <text class="action-btn-text">查看账单详情</text>
-        </view>
-        <view class="sheet-action-btn edit-action" bindtap="editActiveRecord">
-          <image class="action-btn-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
-          <text class="action-btn-text">编辑此笔账单</text>
-        </view>
-        <view
-          class="sheet-action-btn preview-action"
-          wx:if="{{activeRecord.attachmentUrl}}"
-          bindtap="viewActiveReceipt"
-        >
-          <image class="action-btn-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-          <text class="action-btn-text">查看账单凭证</text>
-        </view>
-        <view class="sheet-action-btn delete-action" bindtap="deleteActiveRecord">
-          <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
-          <text class="action-btn-text">删除账单</text>
-        </view>
-      </view>
-      <view class="sheet-cancel-btn" bindtap="closeActionSheet">取消</view>
-    </view>
-  </view>
 
   <!-- 自定义删除确认弹窗 (bee-confirm) -->
   <bee-confirm
@@ -235,27 +214,116 @@
     </view>
   </bee-confirm>
 
-  <!-- 账户筛选自定义底部弹层 (bee-action-sheet) -->
-  <bee-action-sheet
-    visible="{{showAccountSheet}}"
-    title="筛选账户"
-    subtitle="选择要筛选的资产账户"
-    items="{{accountSheetItems}}"
-    selectedId="{{selectedAccount}}"
-    appearanceStyle="{{appearance.style}}"
-    bind:select="onAccountSheetSelect"
-    bind:cancel="onCloseAccountSheet"
-  ></bee-action-sheet>
+  <!-- 账户筛选专属底部抽屉 (方向 A：双列轻量卡片网格) -->
+  <view
+    wx:if="{{showAccountSheet}}"
+    class="filter-sheet-mask {{accountSheetAnim ? 'sheet-mask-show' : ''}}"
+    catchtouchmove="preventTouchMove"
+    bindtap="onCloseAccountSheet"
+    style="{{appearance.style}}"
+  >
+    <view
+      class="filter-sheet-panel {{accountSheetAnim ? 'sheet-panel-show' : ''}}"
+      catchtap="preventBubble"
+    >
+      <view class="sheet-handle-bar"></view>
+      <view class="filter-sheet-header">
+        <view class="sheet-title-col">
+          <text class="filter-sheet-title">筛选账户</text>
+          <text class="filter-sheet-subtitle">选择要筛选的资金账户</text>
+        </view>
+        <view class="filter-sheet-close" bindtap="onCloseAccountSheet" role="button" aria-label="关闭">
+          <image class="filter-sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
 
-  <!-- 日期范围筛选自定义底部弹层 (bee-action-sheet) -->
-  <bee-action-sheet
-    visible="{{showDateRangeSheet}}"
-    title="筛选时间范围"
-    subtitle="选择预设账单时间区间"
-    items="{{dateRangeSheetItems}}"
-    selectedId="{{selectedDateRange}}"
-    appearanceStyle="{{appearance.style}}"
-    bind:select="onDateRangeSheetSelect"
-    bind:cancel="onCloseDateRangeSheet"
-  ></bee-action-sheet>
+      <!-- 双列卡片网格 -->
+      <scroll-view class="account-sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="account-grid">
+          <view
+            wx:for="{{accountSheetCards}}"
+            wx:key="name"
+            class="account-grid-card {{selectedAccount === item.name ? 'card-selected' : ''}}"
+            bindtap="onSelectAccountCard"
+            data-name="{{item.name}}"
+            hover-class="card-touch-active"
+          >
+            <view class="account-card-icon-wrap">
+              <image class="account-card-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
+            </view>
+            <view class="account-card-info">
+              <text class="account-card-name">{{item.name}}</text>
+              <text class="account-card-tag">{{item.tag}}</text>
+            </view>
+            <view class="account-card-check" wx:if="{{selectedAccount === item.name}}">
+              <text>✓</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 日期范围筛选专属底部抽屉 (方向 A：3x2 快捷胶囊网格 + 自定义日期区间) -->
+  <view
+    wx:if="{{showDateRangeSheet}}"
+    class="filter-sheet-mask {{dateRangeSheetAnim ? 'sheet-mask-show' : ''}}"
+    catchtouchmove="preventTouchMove"
+    bindtap="onCloseDateRangeSheet"
+    style="{{appearance.style}}"
+  >
+    <view
+      class="filter-sheet-panel {{dateRangeSheetAnim ? 'sheet-panel-show' : ''}}"
+      catchtap="preventBubble"
+    >
+      <view class="sheet-handle-bar"></view>
+      <view class="filter-sheet-header">
+        <view class="sheet-title-col">
+          <text class="filter-sheet-title">筛选时间范围</text>
+          <text class="filter-sheet-subtitle">快速选取预设周期或自定义日期</text>
+        </view>
+        <view class="filter-sheet-close" bindtap="onCloseDateRangeSheet" role="button" aria-label="关闭">
+          <image class="filter-sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+
+      <!-- 3x2 快捷胶囊网格 -->
+      <view class="time-pills-grid">
+        <view
+          wx:for="{{dateRangeSheetItems}}"
+          wx:key="id"
+          class="time-pill-chip {{selectedDateRange === item.id && !customStart ? 'pill-chip-selected' : ''}}"
+          bindtap="onSelectDateRangePill"
+          data-range="{{item.id}}"
+          hover-class="pill-chip-hover"
+        >
+          <text class="pill-chip-text">{{item.label}}</text>
+        </view>
+      </view>
+
+      <!-- 自定义日期区间选择卡片 -->
+      <view class="custom-date-range-box">
+        <view class="custom-range-header">
+          <text class="custom-range-title">自定义日期区间</text>
+          <text class="custom-range-tip" wx:if="{{customStart && customEnd}}">{{customStart}} 至 {{customEnd}}</text>
+          <text class="custom-range-tip" wx:else>可任意指定起止日期</text>
+        </view>
+        <view class="custom-pickers-row">
+          <picker mode="date" value="{{customStart || todayDate}}" end="{{customEnd || todayDate}}" bindchange="onCustomStartDateChange" class="picker-trigger-btn">
+            <view class="picker-btn-inner">
+              <text class="picker-label">起始</text>
+              <text class="picker-val">{{customStart || '选择日期'}}</text>
+            </view>
+          </picker>
+          <text class="picker-range-arrow">至</text>
+          <picker mode="date" value="{{customEnd || todayDate}}" start="{{customStart}}" end="{{todayDate}}" bindchange="onCustomEndDateChange" class="picker-trigger-btn">
+            <view class="picker-btn-inner">
+              <text class="picker-label">截止</text>
+              <text class="picker-val">{{customEnd || '选择日期'}}</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+    </view>
+  </view>
 </view>

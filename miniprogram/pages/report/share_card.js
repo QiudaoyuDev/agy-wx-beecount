@@ -106,7 +106,7 @@ Page({
         ledgerId,
         ledgerName,
         userAvatar: user.avatarUrl || '/images/avatars/anon.svg',
-        userNickname: user.nickName || '悦记达人',
+        userNickname: user.nickName || '勤劳蜜友',
       });
 
       this.loadMonthReportData();
@@ -359,7 +359,7 @@ Page({
       hideAmount,
     } = this.data;
 
-    let text = `【悦记 · ${displayYearMonth} 财务账单】\n`;
+    let text = `【蜜记 · ${displayYearMonth} 财务账单】\n`;
     text += `📒 账本：${ledgerName || '日常账本'}\n`;
     text += `💸 当月总支出：${hideAmount ? '****' : '¥' + monthExpenseFormatted}\n`;
     text += `💰 总收入：${hideAmount || hideIncome ? '****' : '¥' + monthIncomeFormatted}\n`;
@@ -377,7 +377,7 @@ Page({
       text += `\n🏆 收入分类排行 Top 3：\n`;
       incomeCategories.forEach((c, idx) => { text += `  ${idx + 1}. ${c.name}：${hideAmount || hideIncome ? '****' : '¥' + c.amountFormatted} (${c.percent}%)\n`; });
     }
-    text += `\n— 悦记 · 每一笔都清晰 —`;
+    text += `\n— 蜜记 · 每一笔都清晰 —`;
 
     wx.setClipboardData({
       data: text,
@@ -553,7 +553,7 @@ Page({
       ctx.textAlign = 'left';
       ctx.font = 'bold 28px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('悦记', 104, 78);
+      ctx.fillText('蜜记', 104, 78);
 
       ctx.font = 'bold 13px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
@@ -694,11 +694,11 @@ Page({
 
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('悦记 · 每一笔都清晰', 48, 1220);
+      ctx.fillText('蜜记 · 每一笔都清晰', 48, 1220);
 
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('简单温暖的个人与共享记账', 48, 1255);
+      ctx.fillText('点滴积累，酿造甜蜜生活', 48, 1255);
 
       // 右下角小徽章
       drawRoundRect(ctx, 646, 1205, 56, 56, 14, '#F7F7F2', '#E8E7DD');
@@ -783,7 +783,7 @@ Page({
    */
   onShareAppMessage() {
     return {
-      title: `悦记 · ${this.data.displayYearMonth} 财务账单报告`,
+      title: `蜜记 · ${this.data.displayYearMonth} 财务账单报告`,
       path: `/pages/index/index`,
     };
   },

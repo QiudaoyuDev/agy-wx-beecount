@@ -1,4 +1,4 @@
-<!-- 悦记 - 账本成员与协作管理 (pages/members/members.wxml) -->
+<!-- 蜜记 - 账本成员与协作管理 (pages/members/members.wxml) -->
 <view class="members-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" class="appearance-backdrop">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -26,7 +26,7 @@
     <view class="ledger-hero-meta">
       <text class="meta-item">共 {{members.length}} 位成员</text>
       <text class="meta-dot">·</text>
-      <text class="meta-item">{{canManage ? (invites.length ? '有效邀请 ' + invites.length + ' 条' : '暂无待用邀请') : '多人协同记账'}}</text>
+      <text class="meta-item">{{canManage ? (invites.length ? '待加入蜜友 ' + invites.length + ' 位' : '暂无待用邀请') : '多人协同记账'}}</text>
     </view>
   </view>
 
@@ -96,8 +96,8 @@
     <!-- 有效邀请分组 (仅所有者可查看与管理) -->
     <block wx:if="{{canManage}}">
       <view class="section-head invites-head">
-        <text class="section-title">有效邀请记录</text>
-        <text class="count">{{invites.length}} 条待使用</text>
+        <text class="section-title">有效邀请函</text>
+        <text class="count">{{invites.length}} 张待加入</text>
       </view>
 
       <view class="card invites-card">
@@ -110,12 +110,12 @@
           <button class="btn-retry" hover-class="touch-active" bindtap="loadInvites">重新加载</button>
         </view>
         <view wx:elif="{{!invites.length}}" class="state-box empty-state">
-          <text class="empty-text">暂无有效邀请码</text>
-          <text class="empty-subtext">点击下方按钮可快速生成专属入账邀请函</text>
+          <text class="empty-text">蜜巢暂无待用邀请</text>
+          <text class="empty-subtext">邀请家人或好友共同记账，一起筑建温馨小蜜巢</text>
         </view>
         <block wx:else>
           <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
-            <!-- 左侧：悦记蜜蜂主图标 -->
+            <!-- 左侧：蜜记蜜蜂主图标 -->
             <view class="invite-bee-icon">
               <image class="invite-bee-img" src="/images/logo_216.png" mode="aspectFit" />
             </view>
@@ -137,10 +137,10 @@
     <view class="members-cta-wrapper">
       <button wx:if="{{canManage}}" class="btn-primary-main" hover-class="touch-active" disabled="{{busy}}" bindtap="onInvite">
         <text class="btn-icon-plus">+</text>
-        <text>邀请新成员加入账本</text>
+        <text>邀请伙伴共筑蜜巢</text>
       </button>
       <block wx:if="{{!canManage}}">
-        <view class="non-owner-hint">当前为协作或访客视角，如需管理成员请联系账本所有者</view>
+        <view class="non-owner-hint">当前为协作伙伴视角，如需邀请新成员请联系账本创建者</view>
         <button class="btn-leave-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onLeave">退出此账本</button>
       </block>
     </view>

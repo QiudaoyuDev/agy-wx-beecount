@@ -1,5 +1,5 @@
 /**
- * 悦记 - 数据导出页面 (export.js)
+ * 蜜记 - 数据导出页面 (export.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -77,7 +77,7 @@ Page({
       this.setData({
         loading: false,
         ledgerId: currentLedger._id || "",
-        ledgerName: currentLedger.name || "我的小家账本",
+        ledgerName: currentLedger.name || "我的蜜记账本",
       });
     });
   },
@@ -269,7 +269,7 @@ Page({
     try {
       const fs = wx.getFileSystemManager();
       const ts = Date.now();
-      const cleanName = (ledgerName || "悦记").replace(/[\/\\:*?"<>|]/g, "_");
+      const cleanName = (ledgerName || "蜜记").replace(/[\/\\:*?"<>|]/g, "_");
       const filePath = `${wx.env.USER_DATA_PATH}/${cleanName}_账单_${ts}.csv`;
 
       fs.writeFile({

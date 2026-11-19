@@ -1,5 +1,5 @@
 /**
- * 悦记 - 洞察分析 (pages/analytics/analytics.js)
+ * 蜜记 - 洞察分析 (pages/analytics/analytics.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

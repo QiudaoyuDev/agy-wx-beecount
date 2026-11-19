@@ -2,7 +2,7 @@
 const appearance = require('../utils/appearance');
 const { readMigratedStorage } = require('../utils/storage-migration');
 /**
- * 悦记 - 自定义底部导航栏
+ * 蜜记 - 自定义底部导航栏
  */
 
 Component({

@@ -43,6 +43,10 @@ Page({
     // 分类
     categories: [],
     selectedCategory: {},
+    tagOptions: [],
+    selectedTagIds: [],
+    selectedTags: [],
+    showTagModal: false,
 
     // 金额与运算状态
     amountStr: '0',
@@ -340,11 +344,23 @@ Page({
 
       if (ledgerId && !options.id) {
         this.fetchCustomCategories(ledgerId, this.data.recordType);
+        this.fetchTags(ledgerId);
       }
       if (options.id) {
         await this.loadRecordForEdit(options.id);
       }
     });
+  },
+
+  async fetchTags(ledgerId) {
+    try { const res = await callCloud('tag/list', { ledgerId }, { showError: false }); const tags = res.tags || []; this.setData({ tagOptions: tags, selectedTags: tags.filter((tag) => (this.data.selectedTagIds || []).includes(tag._id)) }); } catch (e) { console.warn('[Editor] fetchTags failed', e); }
+  },
+  openTagPicker() { this.setData({ showTagModal: true }); },
+  closeTagPicker() { this.setData({ showTagModal: false }); },
+  toggleTag(e) {
+    const id = e.currentTarget.dataset.id, item = (this.data.tagOptions || []).find((x) => x._id === id); if (!item) return;
+    const ids = [...this.data.selectedTagIds]; const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); else if (ids.length < 8) ids.push(id);
+    this.setData({ selectedTagIds: ids, selectedTags: (this.data.tagOptions || []).filter((x) => ids.includes(x._id)) });
   },
 
   onUnload() {
@@ -494,10 +510,13 @@ Page({
         dateKeyLabel: formatRelativeDate(dateStr),
         note: record.note || '',
         receiptImage: record.attachmentUrl || '',
+        selectedTagIds: Array.isArray(record.tagIds) ? record.tagIds : [],
+        selectedTags: Array.isArray(record.tagIds) ? (this.data.tagOptions || []).filter((tag) => record.tagIds.includes(tag._id)) : [],
       });
       this.syncTabBarForStep();
 
       this.fetchCustomCategories(record.ledgerId || this.data.ledgerId, recType);
+      this.fetchTags(record.ledgerId || this.data.ledgerId);
       wx.setNavigationBarTitle({ title: '编辑账单' });
     } catch (err) {
       console.error('[Editor] loadRecordForEdit error:', err);
@@ -1092,6 +1111,7 @@ Page({
           date,
           time,
           attachmentUrl,
+          tagIds: this.data.selectedTagIds,
         };
 
         if (this.data.isEdit) {

@@ -100,9 +100,11 @@ test('P2 - 10. Personalize settings menu uses Lucide SVG icons instead of Unicod
   assert.match(personalizeWxml, /src="\/icons\/ui\/SlidersHorizontal\.svg"/);
 });
 
-test('P2 - 11. Home records footer provides swipe-to-delete discovery hint', () => {
+test('P2 - 11. Home records footer provides brand logo and slogan', () => {
   const indexWxml = read('miniprogram/pages/index/index.wxml');
-  assert.match(indexWxml, /class="swipe-hint-text">左滑账单可快捷删除/);
+  assert.match(indexWxml, /class="list-bottom-tips"/);
+  assert.match(indexWxml, /logo_216\.png/);
+  assert.match(indexWxml, /蜜记 · 点滴积累，见账心悦/);
 });
 
 test('P2 - 12. Account edit button ensures minimum 88rpx x 88rpx touch target', () => {

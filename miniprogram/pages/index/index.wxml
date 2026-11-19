@@ -1,4 +1,4 @@
-<!-- 悦记 - 明细首页 (pages/index/index.wxml) -->
+<!-- 蜜记 - 明细首页 (pages/index/index.wxml) -->
 <page-meta page-style="background-color: {{appearance.primaryColor}};" />
 <view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
@@ -11,8 +11,8 @@
 
   <view wx:elif="{{loginRequired}}" class="login-gate">
     <image class="login-logo" src="/images/logo_216.png" mode="aspectFit" />
-    <text class="login-title">欢迎使用悦记</text>
-    <text class="login-description">登录后可保存账单、同步账本，并在不同设备继续使用。</text>
+    <text class="login-title">开启甜蜜记账之旅</text>
+    <text class="login-description">像小蜜蜂采蜜般积攒点滴财富，云端同步守护小家每一笔收支。</text>
     <text wx:if="{{loginError}}" class="login-error">{{loginError}}</text>
     <button class="login-button" bindtap="onLoginTap" loading="{{loginLoading}}" disabled="{{loginLoading}}">
       {{loginLoading ? '正在登录…' : (loginErrorType === 'timeout' ? '重新检查' : (loginErrorType === 'failed' ? '重试登录' : '授权并登录'))}}
@@ -32,7 +32,7 @@
         <view wx:if="{{currentLedger.name}}" class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name}}">
           <text class="ledger-pill-name">{{currentLedger.name}}</text>
         </view>
-        <text wx:else class="app-title">悦记</text>
+        <text wx:else class="app-title">蜜记</text>
       </view>
     </view>
   </view>
@@ -143,10 +143,10 @@
         <view class="empty-icon-box">
           <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
         </view>
-        <text class="bee-empty-title">本月还没有记账记录</text>
-        <text class="bee-empty-desc">记录每一笔收支，让生活井然有序</text>
+        <text class="bee-empty-title">蜜罐还空着呢</text>
+        <text class="bee-empty-desc">记录点滴收支，像小蜜蜂采蜜一样积攒幸福</text>
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
-          <text class="btn-text">立即记一笔</text>
+          <text class="btn-text">随手记一笔</text>
         </view>
       </view>
 
@@ -230,8 +230,9 @@
           </view>
         </block>
 
-        <view class="list-bottom-tips">
-          <text class="swipe-hint-text">左滑账单可快捷删除 · 每一笔都清晰</text>
+        <view class="list-bottom-tips" aria-hidden="true">
+          <image class="bottom-tip-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+          <text class="bottom-tip-text">蜜记 · 点滴积累，见账心悦</text>
         </view>
       </view>
     </view>
@@ -240,7 +241,7 @@
     <view class="safe-bottom-tabbar"></view>
   </scroll-view>
 
-  <!-- 4. 悦记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
+  <!-- 4. 蜜记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
   <view class="bee-modal-overlay appearance-root {{showDeleteModal ? 'modal-show' : ''}}"
         style="{{appearance.style}}"
         wx:if="{{showDeleteModal}}"

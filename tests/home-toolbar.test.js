@@ -53,7 +53,7 @@ test('首页提供标题、账本、搜索、日历及报表入口，并保留�
   assert.match(header, /wx:if="\{\{currentLedger\.name\}\}"/);
   assert.match(header, /class="ledger-pill"/);
   assert.match(header, /(?:bindtap|catchtap)="onTapLedgerSelector"/);
-  assert.match(header, /wx:else\s+class="app-title">悦记<\/text>/);
+  assert.match(header, /wx:else\s+class="app-title">蜜记<\/text>/);
 
   // 业务入口场景归位：报表在汇总卡片，搜索与日历在流水明细头部
   assert.match(wxml, /(?:bindtap|catchtap)="openHomeMoreMenu"/, '提供报表/工具入口');
@@ -279,15 +279,15 @@ test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 se
   }
 });
 
-test('首页有账本名称时只展示账本名称选择器与Logo，无账本时退化展示悦记文本', () => {
+test('首页有账本名称时只展示账本名称选择器与Logo，无账本时退化展示蜜记文本', () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
   // logo 始终展示
   assert.match(header, /<image class="bee-logo"/);
   // 当有 currentLedger.name 时只展示 ledger-pill
   assert.match(header, /<view wx:if="\{\{currentLedger\.name\}\}" class="ledger-pill"/);
-  // 仅在无账本名称时退化展示“悦记”文本，两者通过 wx:if / wx:else 互斥
-  assert.match(header, /<text wx:else class="app-title">悦记<\/text>/);
+  // 仅在无账本名称时退化展示“蜜记”文本，两者通过 wx:if / wx:else 互斥
+  assert.match(header, /<text wx:else class="app-title">蜜记<\/text>/);
 });
 
 test('顶部及工具栏基础选择器在静止状态无 transition，头部包含稳定回退背景色避免切 Tab 闪烁', () => {

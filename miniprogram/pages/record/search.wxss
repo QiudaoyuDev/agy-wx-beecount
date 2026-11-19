@@ -160,11 +160,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-height: 88rpx;
+  min-height: 60rpx;
   font-size: 24rpx;
-  color: #EF6C00;
-  padding: 0 20rpx;
-  font-weight: 600;
+  color: var(--bee-danger, #EF4444);
+  background: #FEE2E2;
+  border-radius: 999rpx;
+  padding: 0 24rpx;
+  font-weight: 700;
+  animation: fadeIn 0.2s ease;
 }
 
 /* 汇总统计卡片 */
@@ -230,7 +233,59 @@
   gap: 16rpx;
 }
 
+/* =======================================================
+   滑动快捷删除与卡片布局
+   ======================================================= */
+
+.swipe-cell-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24rpx;
+  background-color: transparent;
+}
+
+.swipe-actions-right {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 160rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.swipe-delete-btn {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bee-danger, #EF4444);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  box-sizing: border-box;
+  line-height: 1;
+  border-top-right-radius: 24rpx;
+  border-bottom-right-radius: 24rpx;
+}
+
+.swipe-del-svg {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.delete-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin-top: 6rpx;
+}
+
 .record-card {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   background: #FFFFFF;
@@ -238,12 +293,16 @@
   padding: 24rpx 28rpx;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
   margin-bottom: 0;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease;
+  will-change: transform;
+}
+
+.record-card.swiped-left {
+  transform: translateX(-160rpx);
 }
 
 .card-hover {
   background-color: #FAFBFD;
-  transform: scale(0.99);
 }
 
 /* 左侧分类图标 */
@@ -320,12 +379,6 @@
   color: #595959;
 }
 
-.receipt-badge {
-  background: #FFF8E1;
-  color: #EF6C00;
-  border: 1rpx solid rgba(248, 201, 28, 0.6);
-}
-
 /* 右侧金额 */
 .record-amount-col {
   display: flex;
@@ -348,12 +401,6 @@
 
 .income-color {
   color: var(--bee-income);
-}
-
-.record-more-hint {
-  font-size: 20rpx;
-  color: #BFBFBF;
-  margin-top: 6rpx;
 }
 
 .list-end-hint {
@@ -436,104 +483,6 @@
 .loading-text {
   font-size: 26rpx;
   color: #8C8C8C;
-}
-
-/* =======================================================
-   4. 账单操作弹窗 (Action Sheet)
-   ======================================================= */
-
-.action-sheet-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.45);
-  z-index: 100;
-  display: flex;
-  align-items: flex-end;
-  animation: fadeIn 0.2s ease;
-}
-
-.action-sheet-box {
-  width: 100%;
-  background: #FFFFFF;
-  border-top-left-radius: 36rpx;
-  border-top-right-radius: 36rpx;
-  padding: 32rpx 32rpx calc(env(safe-area-inset-bottom) + 32rpx);
-  animation: slideUp 0.25s cubic-bezier(0.175, 0.885, 0.32, 1);
-}
-
-.sheet-record-brief {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 24rpx;
-  border-bottom: 1rpx solid #F0F0F0;
-  margin-bottom: 20rpx;
-}
-
-.brief-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #1F1F1F;
-}
-
-.brief-amount {
-  font-size: 36rpx;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.sheet-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  margin-bottom: 20rpx;
-}
-
-.sheet-action-btn {
-  display: flex;
-  align-items: center;
-  background: #F7F8FA;
-  border-radius: 20rpx;
-  padding: 24rpx 28rpx;
-  gap: 16rpx;
-  transition: background-color 0.15s ease;
-}
-
-.sheet-action-btn:active {
-  background: #ECEEF2;
-}
-
-.action-btn-icon,
-.action-btn-svg {
-  width: 36rpx;
-  height: 36rpx;
-  font-size: 36rpx;
-}
-
-.action-btn-text {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #1F1F1F;
-}
-
-.delete-action .action-btn-text {
-  color: #F5222D;
-}
-
-.sheet-cancel-btn {
-  height: 84rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #F2F4F7;
-  border-radius: 20rpx;
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #595959;
-  line-height: 1;
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
@@ -638,5 +587,330 @@
   .search-confirm-tag {
     background-color: rgba(255, 255, 255, 0.08);
     color: #B3BAC5;
+  }
+}
+
+/* =======================================================
+   方向 A：账户与时间筛选专属底部抽屉 (Bee Filter Sheet)
+   ======================================================= */
+
+.filter-sheet-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(17, 24, 39, 0.53);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.filter-sheet-mask.sheet-mask-show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.filter-sheet-panel {
+  width: 100%;
+  max-height: 80vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 22rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--bee-radius-sheet, 48rpx) var(--bee-radius-sheet, 48rpx) 0 0;
+  background: var(--bee-surface, #FFFFFF);
+  box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.08);
+  transform: translateY(100%);
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.filter-sheet-mask.sheet-mask-show .filter-sheet-panel {
+  transform: translateY(0);
+}
+
+.sheet-handle-bar {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 8rpx;
+  background: var(--bee-divider, #ECEEEF);
+  margin: 0 auto 24rpx;
+  flex-shrink: 0;
+}
+
+.filter-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+  flex-shrink: 0;
+}
+
+.sheet-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.filter-sheet-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.filter-sheet-subtitle {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.filter-sheet-close {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: var(--bee-soft, #F3F4F5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.filter-sheet-close-svg {
+  width: 30rpx;
+  height: 30rpx;
+}
+
+/* 账户双列卡片网格 */
+.account-sheet-scroll {
+  max-height: 52vh;
+  min-height: 240rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16rpx;
+  padding: 6rpx 2rpx 24rpx;
+}
+
+.account-grid-card {
+  background: #F8FAFC;
+  border: 2rpx solid #F1F5F9;
+  border-radius: 20rpx;
+  padding: 20rpx 18rpx;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  position: relative;
+  transition: all 0.16s ease;
+  box-sizing: border-box;
+}
+
+.account-grid-card.card-selected {
+  background: #FFFDF0;
+  border-color: var(--bee-primary, #F8C91C);
+  box-shadow: 0 4rpx 16rpx rgba(248, 201, 28, 0.18);
+}
+
+.account-card-icon-wrap {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.account-card-icon {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.account-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.account-card-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-card-tag {
+  font-size: 20rpx;
+  color: var(--bee-text-tertiary, #9CA3AF);
+}
+
+.account-card-check {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: var(--bee-primary, #F8C91C);
+  color: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18rpx;
+  font-weight: 700;
+  position: absolute;
+  right: 12rpx;
+  top: 12rpx;
+}
+
+.card-touch-active {
+  transform: scale(0.98);
+  opacity: 0.9;
+}
+
+/* 时间 3x2 快捷胶囊网格 */
+.time-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.time-pill-chip {
+  background: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 20rpx;
+  padding: 20rpx 8rpx;
+  text-align: center;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary, #6B7280);
+  transition: all 0.16s ease;
+}
+
+.time-pill-chip.pill-chip-selected {
+  background: var(--bee-primary, #F8C91C);
+  border-color: var(--bee-primary, #F8C91C);
+  color: #111827;
+  font-weight: 700;
+  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.28);
+}
+
+.pill-chip-text {
+  font-size: 26rpx;
+}
+
+.pill-chip-hover {
+  opacity: 0.85;
+}
+
+/* 自定义日期区间卡片 */
+.custom-date-range-box {
+  background: #F8FAFC;
+  border: 2rpx dashed #CBD5E1;
+  border-radius: 24rpx;
+  padding: 22rpx 24rpx;
+  margin-top: 8rpx;
+  box-sizing: border-box;
+}
+
+.custom-range-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.custom-range-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.custom-range-tip {
+  font-size: 22rpx;
+  color: #3B82F6;
+  font-weight: 500;
+}
+
+.custom-pickers-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.picker-trigger-btn {
+  flex: 1;
+}
+
+.picker-btn-inner {
+  background: #FFFFFF;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 18rpx;
+  padding: 16rpx 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.picker-label {
+  font-size: 22rpx;
+  color: var(--bee-text-tertiary, #9CA3AF);
+}
+
+.picker-val {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.picker-range-arrow {
+  font-size: 24rpx;
+  color: var(--bee-text-tertiary, #9CA3AF);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .filter-sheet-panel {
+    background: #1E232B;
+    box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.35);
+  }
+  .filter-sheet-close {
+    background: #2C323D;
+  }
+  .account-grid-card {
+    background: #252A33;
+    border-color: #313844;
+  }
+  .account-card-icon-wrap {
+    background: #1E232B;
+  }
+  .account-grid-card.card-selected {
+    background: #2E2A1E;
+    border-color: var(--bee-primary, #F8C91C);
+  }
+  .time-pill-chip {
+    background: #252A33;
+    border-color: #313844;
+    color: #CBD5E1;
+  }
+  .custom-date-range-box {
+    background: #252A33;
+    border-color: #475569;
+  }
+  .picker-btn-inner {
+    background: #1E232B;
+    border-color: #384252;
   }
 }

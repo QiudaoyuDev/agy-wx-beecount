@@ -1,4 +1,4 @@
-<!-- 悦记 - 协同邀请与成员接入 (pages/share/invite.wxml) -->
+<!-- 蜜记 - 协同邀请与成员接入 (pages/share/invite.wxml) -->
 <view class="invite-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" class="appearance-backdrop">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -38,8 +38,8 @@
 
       <!-- 邀请卡片主体 -->
       <view class="panel invite-panel">
-        <text class="section-title">{{generatedToken ? '邀请码已生成' : '邀请新成员'}}</text>
-        <text class="section-description">{{generatedToken ? '将邀请码分享给想邀请的人' : '生成专属邀请码，分享给家人或好友'}}</text>
+        <text class="section-title">{{generatedToken ? '专属入巢邀请函已就绪' : '邀请伙伴共筑蜜巢'}}</text>
+        <text class="section-description">{{generatedToken ? '将邀请函分享给家人或好友，共同开启甜蜜记账' : '生成专属入巢邀请函，与重要的人一起打理生活财务'}}</text>
 
         <!-- 状态 1：选择权限并生成邀请码 -->
         <block wx:if="{{!generatedToken}}">
@@ -58,9 +58,9 @@
               <view class="permission-copy">
                 <view class="permission-title-row">
                   <text class="permission-title">协作成员</text>
-                  <text class="recommend-pill">推荐伙伴</text>
+                  <text class="recommend-pill">推荐家人伴侣</text>
                 </view>
-                <text class="permission-desc">可共同记账，查看账本收支</text>
+                <text class="permission-desc">可共同记录收支，守护蜜巢资产</text>
               </view>
               <view class="choice-radio" aria-hidden="true">
                 <view class="choice-radio-inner"></view>
@@ -74,7 +74,7 @@
               </view>
               <view class="permission-copy">
                 <text class="permission-title">只读访客</text>
-                <text class="permission-desc">可查看账本，不可协作记账</text>
+                <text class="permission-desc">仅支持查看账目与洞察报表，不可编辑</text>
               </view>
               <view class="choice-radio" aria-hidden="true">
                 <view class="choice-radio-inner"></view>
@@ -89,7 +89,7 @@
             </view>
             <view class="permission-copy">
               <text class="permission-title">只读访客</text>
-              <text class="permission-desc">可查看账本，不可协作记账</text>
+              <text class="permission-desc">仅支持查看账目与洞察报表，不可编辑</text>
             </view>
             <text class="permission-tag">个人账本</text>
           </view>
@@ -112,7 +112,7 @@
             <view class="ticket-header">
               <view class="ticket-brand-row">
                 <text class="ticket-brand-dot"></text>
-                <text>悦记 · 专属邀请码</text>
+                <text>蜜记 · 蜜巢入账邀请函</text>
               </view>
               <text class="ticket-type">{{generatedMode === 'member' ? '协作成员' : '只读访客'}}</text>
             </view>
@@ -129,10 +129,10 @@
 
           <view class="result-actions">
             <button class="secondary-button" hover-class="touch-active" bindtap="onCopyCode">复制邀请码</button>
-            <button class="primary-button" hover-class="touch-active" open-type="share">发送分享卡片</button>
+            <button class="primary-button" hover-class="touch-active" open-type="share">发送微信邀请函</button>
           </view>
 
-          <text class="result-note">好友可通过分享卡片或输入邀请码加入，生成新码不会撤销旧码</text>
+          <text class="result-note">好友点击微信卡片即可一键加入，让财富与爱一同沉淀</text>
           <view class="reset-action" hover-class="touch-active" bindtap="onResetInvite" role="button">生成新的邀请码</view>
         </block>
       </view>
@@ -148,8 +148,8 @@
           <view class="book-spine"></view>
         </view>
       </view>
-      <text class="intro-title">加入小家账本</text>
-      <text class="intro-desc">和重要的人一起记录生活收支</text>
+      <text class="intro-title">共筑温馨小蜜巢</text>
+      <text class="intro-desc">与重要的人协同记账，让财富与爱一同沉淀</text>
     </view>
 
     <!-- 步骤 1：输入邀请码 -->
@@ -168,7 +168,7 @@
     <!-- 步骤 2：预览并确认加入 -->
     <view wx:else class="panel preview-panel">
       <view class="preview-header">
-        <text>悦记 · 账本共享邀请</text>
+        <text>蜜记 · 账本共享邀请</text>
         <text class="role-tag">{{previewData.currentRole === 'owner' ? '所有者' : (previewData.mode === 'member' ? '协作成员' : '只读访客')}}</text>
       </view>
 

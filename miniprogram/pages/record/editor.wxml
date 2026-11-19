@@ -229,9 +229,12 @@
             {{item}}
           </view>
         </view>
+        <view class="selected-tags-row" bindtap="openTagPicker"><text class="selected-tags-label">标签</text><view wx:if="{{selectedTags.length}}" class="selected-tags"><text wx:for="{{selectedTags}}" wx:key="_id" class="selected-tag" style="background:{{item.color}}">{{item.name}}</text></view><text wx:else class="tag-placeholder">添加标签</text></view>
       </view>
     </view>
   </scroll-view>
+
+  <view wx:if="{{showTagModal}}" class="tag-modal-mask" bindtap="closeTagPicker"><view class="tag-modal" catchtap="true"><view class="tag-modal-title">选择标签</view><view class="tag-option-grid"><view wx:for="{{tagOptions}}" wx:key="_id" class="tag-option {{selectedTagIds.indexOf(item._id)>=0?'chosen':''}}" bindtap="toggleTag" data-id="{{item._id}}"><text class="tag-dot" style="background:{{item.color}}"></text>{{item.name}}</view></view><button bindtap="closeTagPicker">完成</button></view></view>
 
   <!-- 底部定制数字键盘 (4x4 坚固网格) -->
   <view class="keypad-container {{recordType === 'transfer' && (transferAccountsState === 'loading' || transferAccountsState === 'error') ? 'transfer-accounts-pending' : ''}}" wx:if="{{entryStep === 'form'}}">

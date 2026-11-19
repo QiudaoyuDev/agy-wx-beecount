@@ -17,7 +17,7 @@
         <text class="empty-icon">👛</text>
       </view>
       <view class="empty-title">尚未设置月度总预算</view>
-      <view class="empty-desc">设置预算可帮助你实时把控消费进度，避免超支</view>
+      <view class="empty-desc">合理规划蜜罐开支，像小蜜蜂一样有条不紊积攒财富</view>
       <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal">
         <text class="btn-icon">＋</text>
         <text>添加月度总预算</text>
@@ -128,7 +128,7 @@
       </view>
 
       <view wx:else class="category-empty-hint">
-        <text class="hint-text">暂无分类预算，点击右上角「添加」为餐饮、购物等设立限额</text>
+        <text class="hint-text">蜜罐暂无分类限额，点击右上角「添加」为生活开支设立预算</text>
       </view>
     </view>
 

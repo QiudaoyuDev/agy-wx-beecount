@@ -1,5 +1,5 @@
 /**
- * 悦记 - 明细首页样式 (pages/index/index.wxss)
+ * 蜜记 - 明细首页样式 (pages/index/index.wxss)
  * 样式尺寸 ( 44rpx card radius, 34rpx page inset, 26rpx control radius)
  * 零外边框纯色卡片、48px(96rpx)缩进分割线、等宽数字排版
  */
@@ -832,15 +832,28 @@ page {
 }
 
 .list-bottom-tips {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
   padding: 36rpx 0 20rpx;
+  opacity: 0.65;
+}
+
+.bottom-tip-bee {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+
+.bottom-tip-text {
   font-size: 22rpx;
-  color: var(--bee-text-secondary);
-  opacity: 0.6;
+  color: var(--bee-text-muted, #9CA3AF);
+  letter-spacing: 0.5rpx;
 }
 
 /* =======================================================
-   4. 悦记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量)
+   4. 蜜记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量)
    ======================================================= */
 
 .bee-modal-overlay {

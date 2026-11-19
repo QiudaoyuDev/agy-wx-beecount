@@ -1,5 +1,5 @@
 /**
- * 悦记 - 关于我们与反馈建议 (about.js)
+ * 蜜记 - 关于我们与反馈建议 (about.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");

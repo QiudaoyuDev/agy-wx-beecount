@@ -1,7 +1,7 @@
 {
   "name": "yueji",
   "version": "1.0.0",
-  "description": "Cloud API for 悦记 (yueji)",
+  "description": "Cloud API for 蜜记 (yueji)",
   "main": "index.js",
   "license": "ISC",
   "dependencies": {

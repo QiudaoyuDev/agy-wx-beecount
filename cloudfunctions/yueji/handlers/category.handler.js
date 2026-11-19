@@ -25,7 +25,68 @@ async function listCategories(openid, data = {}) {
     .orderBy("sort", "asc")
     .limit(200)
     .get();
-  return ok({ categories: result.data || [], role });
+  const categories = result.data || [];
+  const records = (await db.collection("records").where({ ledgerId: ledger._id }).limit(1000).get()).data || [];
+  const counts = {};
+  for (const record of records) if (record.categoryId) counts[record.categoryId] = (counts[record.categoryId] || 0) + 1;
+  return ok({ categories: categories.map((category) => ({ ...category, transactionCount: counts[category._id] || 0 })), role });
+}
+
+async function reorderCategories(openid, data = {}) {
+  const ledger = await getLedgerForUser(openid, data.ledgerId);
+  const role = getLedgerRole(openid, ledger);
+  if (role !== "owner") throw new Error("ONLY_OWNER_CAN_REORDER_CATEGORY");
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (!items.length || items.length > 200) throw new Error("INVALID_CATEGORY_ORDER");
+  const ids = items.map((item) => item && item.categoryId).filter(Boolean);
+  if (new Set(ids).size !== ids.length) throw new Error("INVALID_CATEGORY_ORDER");
+  await db.runTransaction(async (transaction) => {
+    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+    const currentLedger = (await ledgerRef.get()).data;
+    assertLedgerActive(currentLedger);
+    if (getLedgerRole(openid, currentLedger) !== "owner") throw new Error("ONLY_OWNER_CAN_REORDER_CATEGORY");
+    if (data.expectedRevision !== undefined && Number(data.expectedRevision) !== Number(currentLedger.syncRevision || 0))
+      throw new Error("CATEGORY_CHANGED_RETRY");
+    const rows = (await transaction.collection("categories").where({ _id: _.in(ids), ledgerId: ledger._id }).limit(200).get()).data || [];
+    if (rows.length !== ids.length) throw new Error("CATEGORY_NOT_FOUND");
+    const type = rows[0].type;
+    if (rows.some((row) => row.type !== type || row.isOther)) throw new Error("INVALID_CATEGORY_ORDER");
+    for (const item of items) {
+      const sort = Number(item.sortOrder);
+      if (!Number.isInteger(sort) || sort < 0) throw new Error("INVALID_CATEGORY_ORDER");
+      await transaction.collection("categories").doc(item.categoryId).update({ data: { sort, updatedAt: now() } });
+    }
+    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+  });
+  return ok({ ledgerId: ledger._id });
+}
+
+async function migrateCategory(openid, data = {}) {
+  const ledger = await getLedgerForUser(openid, data.ledgerId);
+  if (getLedgerRole(openid, ledger) !== "owner") throw new Error("ONLY_OWNER_CAN_MIGRATE_CATEGORY");
+  const from = await getCategoryById(data.fromCategoryId);
+  const to = await getCategoryById(data.toCategoryId);
+  if (!from || !to || from.ledgerId !== ledger._id || to.ledgerId !== ledger._id || from._id === to._id || from.type !== to.type)
+    throw new Error("INVALID_CATEGORY_MIGRATION");
+  if (from.isOther || from.deletionState || to.deletionState) throw new Error("INVALID_CATEGORY_MIGRATION");
+  const rows = (await db.collection("records").where({ ledgerId: ledger._id, categoryId: from._id }).limit(50).get()).data || [];
+  if (!rows.length) return ok({ ledgerId: ledger._id, migrated: 0, hasMore: false });
+  await db.runTransaction(async (transaction) => {
+    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+    const currentLedger = (await ledgerRef.get()).data;
+    assertLedgerActive(currentLedger);
+    if (getLedgerRole(openid, currentLedger) !== "owner") throw new Error("ONLY_OWNER_CAN_MIGRATE_CATEGORY");
+    if (currentLedger.categoryDeletionId || currentLedger.categoryRepairState) throw new Error("CATEGORY_DELETION_IN_PROGRESS");
+    for (const row of rows) {
+      await transaction.collection("records").doc(row._id).update({ data: {
+        categoryId: to._id, categoryName: to.name, categoryLabel: to.name,
+        categoryIcon: to.icon || "price-tag-3-line", parentCategory: "", parentIcon: "",
+        syncVersion: _.inc(1), updatedAt: now()
+      }});
+    }
+    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+  });
+  return ok({ ledgerId: ledger._id, migrated: rows.length, hasMore: rows.length === 50 });
 }
 
 async function saveCategory(openid, data = {}) {
@@ -199,6 +260,8 @@ async function removeCategory(openid, data = {}) {
 
 module.exports = {
   listCategories,
+  reorderCategories,
+  migrateCategory,
   saveCategory,
   removeCategory,
 };

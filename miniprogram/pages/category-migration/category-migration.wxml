@@ -1,0 +1,172 @@
+<view class="page appearance-root" style="{{appearance.style}}">
+  <!-- 收支类型分段选择器 -->
+  <view class="section-group">
+    <view class="bee-segmented">
+      <view
+        class="bee-segmented-item {{type === 'expense' ? 'active' : ''}}"
+        bindtap="changeType"
+        data-type="expense"
+        role="tab"
+        aria-selected="{{type === 'expense'}}"
+      >
+        支出
+      </view>
+      <view
+        class="bee-segmented-item {{type === 'income' ? 'active' : ''}}"
+        bindtap="changeType"
+        data-type="income"
+        role="tab"
+        aria-selected="{{type === 'income'}}"
+      >
+        收入
+      </view>
+    </view>
+  </view>
+
+  <!-- 迁移对卡片 (来源分类 -> 目标分类) -->
+  <view class="migration-pair">
+    <!-- 来源分类卡片 -->
+    <view class="choice-group">
+      <text class="choice-label">来源分类</text>
+      <view
+        class="choice-card {{fromCategory ? 'choice-card-selected' : ''}}"
+        bindtap="openPicker"
+        data-target="from"
+        hover-class="choice-card-hover"
+        role="button"
+        aria-label="选择来源分类"
+      >
+        <view class="choice-icon-wrap">
+          <image
+            class="choice-cat-icon"
+            src="{{fromCategory ? fromCategory.iconPath : '/icons/ui/Upload.svg'}}"
+            mode="aspectFit"
+          ></image>
+        </view>
+        <view class="choice-info">
+          <view class="choice-name-row">
+            <text class="choice-name {{!fromCategory ? 'choice-placeholder' : ''}}">{{fromCategory ? fromCategory.name : '请选择来源分类'}}</text>
+            <view class="count-badge" wx:if="{{fromCategory}}">
+              <text class="count-badge-text">{{fromCategory.transactionCount || 0}} 笔记录</text>
+            </view>
+          </view>
+          <text class="choice-subtext" wx:if="{{fromCategory}}">迁移后此分类下的账单将归入新分类</text>
+          <text class="choice-subtext" wx:else>选择包含历史账单的分类</text>
+        </view>
+        <image class="choice-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+    </view>
+
+    <!-- 向下流向指示器 -->
+    <view class="migration-flow-indicator">
+      <view class="flow-circle">
+        <image class="flow-icon" src="/icons/ui/ArrowDown.svg" mode="aspectFit"></image>
+      </view>
+    </view>
+
+    <!-- 目标分类卡片 -->
+    <view class="choice-group">
+      <text class="choice-label">目标分类</text>
+      <view
+        class="choice-card {{toCategory ? 'choice-card-selected' : ''}} {{!fromCategory ? 'choice-card-disabled' : ''}}"
+        bindtap="openPicker"
+        data-target="to"
+        hover-class="{{fromCategory ? 'choice-card-hover' : ''}}"
+        role="button"
+        aria-label="选择目标分类"
+      >
+        <view class="choice-icon-wrap">
+          <image
+            class="choice-cat-icon"
+            src="{{toCategory ? toCategory.iconPath : '/icons/ui/Download.svg'}}"
+            mode="aspectFit"
+          ></image>
+        </view>
+        <view class="choice-info">
+          <view class="choice-name-row">
+            <text class="choice-name {{!toCategory ? 'choice-placeholder' : ''}}">{{toCategory ? toCategory.name : (!fromCategory ? '请先选择来源分类' : '请选择目标分类')}}</text>
+            <view class="count-badge target-badge" wx:if="{{toCategory}}">
+              <text class="count-badge-text">当前现有 {{toCategory.transactionCount || 0}} 笔</text>
+            </view>
+          </view>
+          <text class="choice-subtext" wx:if="{{toCategory}}">账单将全部合并转移至此分类</text>
+          <text class="choice-subtext" wx:else>{{!fromCategory ? '需先确定待迁移的来源' : '选择接收账单的目标分类'}}</text>
+        </view>
+        <image class="choice-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部轻提示 -->
+  <view class="footnote">
+    <text>迁移完成后，原来源分类仍会保留，账单全部平移至目标分类</text>
+  </view>
+
+  <!-- 底部操作按钮区域 -->
+  <view class="bottom-action-bar">
+    <button
+      class="primary-action-btn"
+      loading="{{busy}}"
+      disabled="{{busy || !fromCategory || !toCategory || fromCategory._id === toCategory._id}}"
+      bindtap="confirmMigration"
+    >
+      {{busy ? '正在迁移...' : '开始迁移'}}
+    </button>
+  </view>
+
+  <!-- 分类选择器底部弹出层 Bottom Sheet -->
+  <view class="picker-sheet-mask {{showPicker ? 'visible' : ''}}" bindtap="closePicker" catchtouchmove="preventTouchMove">
+    <view class="picker-sheet {{showPicker ? 'visible' : ''}}" catchtap="preventTap">
+      <view class="picker-sheet-header">
+        <view class="picker-sheet-title-group">
+          <text class="picker-sheet-title">{{pickerTarget === 'from' ? '选择来源分类' : '选择目标分类'}}</text>
+          <text class="picker-sheet-subtitle">{{type === 'expense' ? '支出分类' : '收入分类'}}</text>
+        </view>
+        <view class="picker-sheet-close" bindtap="closePicker" role="button" aria-label="关闭">
+          <image class="close-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+
+      <scroll-view scroll-y class="picker-sheet-list" enable-passive>
+        <view wx:if="{{pickerList.length === 0}}" class="picker-empty">
+          <text class="picker-empty-text">暂无可用的分类</text>
+        </view>
+        <view
+          wx:for="{{pickerList}}"
+          wx:key="_id"
+          class="picker-item {{item.disabled ? 'picker-item-disabled' : ''}} {{item.selected ? 'picker-item-selected' : ''}}"
+          bindtap="onSelectCategoryItem"
+          data-item="{{item}}"
+          hover-class="{{item.disabled ? '' : 'picker-item-hover'}}"
+        >
+          <view class="picker-item-leading">
+            <view class="picker-cat-icon-wrap" style="background-color: {{item.selected ? 'var(--bee-primary, #F8C91C)' : 'var(--bee-soft, rgba(248, 201, 28, 0.12))'}};">
+              <image class="picker-cat-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
+            </view>
+            <view class="picker-item-text">
+              <text class="picker-item-name">{{item.name}}</text>
+              <text class="picker-item-badge">{{item.transactionCount || 0}} 笔记录</text>
+            </view>
+          </view>
+          <view class="picker-item-trailing">
+            <text class="picker-disabled-tag" wx:if="{{item.disabled}}">来源分类</text>
+            <image wx:if="{{item.selected}}" class="picker-check-icon" src="/icons/ui/Check.svg" mode="aspectFit"></image>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 二次确认对话框 -->
+  <bee-confirm
+    visible="{{confirmVisible}}"
+    title="确认分类迁移"
+    content="{{confirmContent}}"
+    confirm-text="确认迁移"
+    cancel-text="取消"
+    busy="{{busy}}"
+    appearance-style="{{appearance.style}}"
+    bind:confirm="onExecuteMigration"
+    bind:cancel="onCancelMigration"
+  />
+</view>

@@ -8,18 +8,18 @@
   <view class="brand-hero">
     <image class="brand-logo" src="/images/logo2.png" mode="aspectFit" />
     <view class="brand-title-wrap" bindtap="onShowDeveloperStory">
-      <text class="brand-name">悦记</text>
+      <text class="brand-name">蜜记</text>
       <text class="story-icon">📖</text>
     </view>
     <view class="version-badge">Version {{version}}</view>
-    <text class="brand-slogan">极简纯粹 · 轻快高效的多人记账小助手</text>
+    <text class="brand-slogan">点滴采蜜 · 温暖守护每一个小家</text>
   </view>
 
   <!-- 3. 用户反馈表单卡片 -->
   <view class="feedback-card bee-card">
     <view class="feedback-card-header">
       <text class="feedback-card-title">意见反馈与功能建议</text>
-      <text class="feedback-card-subtitle">您的每个想法都让悦记变得更好</text>
+      <text class="feedback-card-subtitle">您的每个想法都让蜜记变得更好</text>
     </view>
 
     <!-- 反馈类型选择 -->
@@ -78,8 +78,8 @@
 
   <!-- 4. 底部版权 -->
   <view class="about-footer">
-    <text class="footer-copy">Copyright © 2026 悦记团队. All rights reserved.</text>
-    <text class="footer-motto">为极简生活与小家协作而设计</text>
+    <text class="footer-copy">Copyright © 2026 蜜记团队. All rights reserved.</text>
+    <text class="footer-motto">勤劳酿蜜，见账心悦</text>
   </view>
 
   <!-- 底部安全留白 -->
@@ -88,8 +88,8 @@
   <!-- 开发者故事弹窗 (bee-confirm) -->
   <bee-confirm
     visible="{{showStoryModal}}"
-    title="关于悦记"
-    content="悦记诞生于对极简生活与家庭协作的美好追求。我们希望用最轻快纯粹的体验，帮助每个人和小家清晰打理财务，在每一次记录中积累点滴幸福。\n\n项目完全开源，感谢所有陪伴悦记成长的贡献者与用户！"
+    title="关于蜜记"
+    content="蜜记的灵感源于勤劳的小蜜蜂——穿梭花丛、点滴汇聚，酿出最甜的蜜。生活与财务亦是如此。\n\n我们希望用纯净温暖的体验，帮你与家人理清每一笔资产与收支，在日常记录中积存看得见的踏实与甜蜜。\n\n项目完全开源，感谢所有陪伴蜜记成长的朋友与用户！"
     confirmText="温暖前行"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
@@ -101,7 +101,7 @@
   <bee-confirm
     visible="{{showFeedbackSuccessModal}}"
     title="感谢反馈"
-    content="我们已收到您的宝贵意见，悦记团队会认真阅读并持续打磨产品体验！"
+    content="我们已收到您的宝贵意见，蜜记团队会认真阅读并持续打磨产品体验！"
     confirmText="好的"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"

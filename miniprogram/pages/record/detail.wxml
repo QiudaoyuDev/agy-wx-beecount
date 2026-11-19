@@ -186,7 +186,7 @@
     <button class="empty-back-btn" bindtap="goBack">返回上一页</button>
   </view>
 
-  <!-- 悦记专属自定义删除二次确认弹窗 -->
+  <!-- 蜜记专属自定义删除二次确认弹窗 -->
   <view class="bee-modal-overlay {{showDeleteModal ? 'modal-show' : ''}}"
         wx:if="{{showDeleteModal}}"
         catchtouchmove="preventTouchMove"

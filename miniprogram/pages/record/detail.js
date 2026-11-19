@@ -152,7 +152,7 @@ Page({
   },
 
   /**
-   * 触发删除账单确认：唤起悦记主题风自定义二次确认弹窗
+   * 触发删除账单确认：唤起蜜记主题风自定义二次确认弹窗
    */
   onDeleteTap() {
     const record = this.data.record;

@@ -30,7 +30,7 @@
         <view class="brand-left">
           <image class="brand-logo" src="/images/logo2.png" mode="aspectFit"></image>
           <view class="brand-text-col">
-            <text class="brand-title">悦记</text>
+            <text class="brand-title">蜜记</text>
             <text class="brand-subtitle">MONTH IN REVIEW</text>
           </view>
         </view>
@@ -120,8 +120,8 @@
         <view class="poster-rule"></view>
         <view class="footer-body">
           <view class="footer-left">
-            <text class="slogan-title">悦记 · 每一笔都清晰</text>
-            <text class="slogan-desc">简单温暖的个人与共享记账</text>
+            <text class="slogan-title">蜜记 · 每一笔都清晰</text>
+            <text class="slogan-desc">点滴积累，酿造甜蜜生活</text>
           </view>
           <view class="footer-right">
             <view class="footer-badge">

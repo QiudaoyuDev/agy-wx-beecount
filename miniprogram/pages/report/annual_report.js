@@ -733,7 +733,7 @@ Page({
       ctx.textAlign = 'left';
       ctx.font = 'bold 28px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('悦记', 104, 78);
+      ctx.fillText('蜜记', 104, 78);
 
       ctx.font = 'bold 13px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
@@ -1067,11 +1067,11 @@ Page({
 
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('悦记 · 每一笔都清晰', 48, 1687 + achievementOffset);
+      ctx.fillText('蜜记 · 每一笔都清晰', 48, 1687 + achievementOffset);
 
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('简单温暖的个人与共享记账', 48, 1717 + achievementOffset);
+      ctx.fillText('点滴积累，酿造甜蜜生活', 48, 1717 + achievementOffset);
 
       // 右下角小徽章
       drawRoundRect(ctx, 646, 1670 + achievementOffset, 56, 56, 14, '#F7F7F2', '#E8E7DD');

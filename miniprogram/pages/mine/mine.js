@@ -1,5 +1,5 @@
 /**
- * 悦记 - 我的/个人中心 (pages/mine/mine.js)
+ * 蜜记 - 我的/个人中心 (pages/mine/mine.js)
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
@@ -240,7 +240,7 @@ Page({
             "auth/profile/update",
             {
               avatarUrl: cloudAvatarUrl,
-              nickName: updatedUser.nickName || "小家成员",
+              nickName: updatedUser.nickName || "勤劳蜜友",
             },
             { showError: false }
           );
