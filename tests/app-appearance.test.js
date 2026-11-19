@@ -263,3 +263,22 @@ test('明细页重新显示时复用已应用的外观和原生导航条颜色',
   env.emit({ primaryColor: '#FFFFFF' });
   assert.equal(env.navigation.at(-1).backgroundColor, '#FFFFFF');
 });
+
+
+test('身份已确认但没有账本时等待选择，账本确认后才通知业务页面', async t => {
+  let hasLedger = false;
+  const env = setup(t, async () => ({ openid: 'alice', user: {}, currentLedger: hasLedger ? { _id: 'ledger-1' } : null }));
+  env.app.onLaunch({});
+  const ready = [];
+  env.app.whenLoginReady(data => ready.push(data));
+  const first = await env.app.login({ nickName: '小悦' });
+  assert.equal(first.success, true);
+  assert.equal(env.app.globalData.loginStatus, 'ledger_required');
+  assert.equal(env.app.globalData.isLoggedIn, false);
+  assert.equal(env.storage.get('profileAuthorizationAccepted'), true);
+  assert.deepEqual(ready, []);
+  hasLedger = true;
+  await env.app.login();
+  assert.equal(env.app.globalData.isLoggedIn, true);
+  assert.equal(ready[0].currentLedger._id, 'ledger-1');
+});

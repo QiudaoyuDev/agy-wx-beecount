@@ -516,6 +516,7 @@ Page({
     this.setData({
       recordType: type,
       entryStep: type === 'transfer' ? 'form' : 'category',
+      categoryReturnToForm: false,
     });
     this.syncTabBarForStep();
 
@@ -615,7 +616,7 @@ Page({
    */
   handleBack() {
     if (this.data.isSaving || this.data.saving || this._leaving) return;
-    if (this.data.entryStep === 'category' && this.data.categoryReturnToForm) {
+    if (this.data.isEdit && this.data.entryStep === 'category' && this.data.categoryReturnToForm) {
       this.setData({ entryStep: 'form', categoryReturnToForm: false });
       this.syncTabBarForStep();
       return;

@@ -662,6 +662,44 @@ test('新增记录切换分类保留金额，真正退出仍需要确认', () =>
   page.handleBack(); assert.equal(page.data.showAbandonModal, true);
 });
 
+test('新增记录返回分类后可退出或重新选分类，草稿退出需要确认', () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  let exits = 0;
+  const page = { ...definition, data: { ...definition.data, entryStep: 'form', recordType: 'expense', selectedCategory: { id: 'food' } }, setData(patch) { Object.assign(this.data, patch); }, navigateAfterExit() { exits++; } };
+  page.backToCategories();
+  page.handleBack();
+  assert.equal(exits, 1);
+  assert.equal(page.data.entryStep, 'category');
+
+  page.selectCategory({ currentTarget: { dataset: { category: { id: 'food' } } } });
+  assert.equal(page.data.entryStep, 'form');
+  assert.equal(page.data.selectedCategory.id, 'food');
+  page.data.amountStr = '19.90';
+  page.backToCategories();
+  page.handleBack();
+  assert.equal(exits, 1);
+  assert.equal(page.data.showAbandonModal, true);
+  page.onCancelAbandon();
+  assert.equal(page.data.entryStep, 'category');
+  page.selectCategory({ currentTarget: { dataset: { category: { id: 'food' } } } });
+  assert.equal(page.data.amountStr, '19.90');
+  page.backToCategories();
+  page.handleBack();
+  page.onConfirmAbandon();
+  assert.equal(exits, 2);
+});
+
+test('分类页不显示继续填写，切换类型后需要重新选择分类', () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  const page = { ...definition, data: { ...definition.data, entryStep: 'form', recordType: 'expense', selectedCategory: { id: 'food' } }, setData(patch) { Object.assign(this.data, patch); }, initCategories() {} };
+  page.backToCategories();
+  page.switchType({ currentTarget: { dataset: { type: 'income' } } });
+  assert.equal(page.data.categoryReturnToForm, false);
+  assert.equal(page.data.entryStep, 'category');
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
+  assert.doesNotMatch(wxml, /continueRecord|category-continue/);
+});
+
 test('编辑分类界面只展示当前收支类型，不提供更改交易类型入口', () => {
   const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
   assert.match(wxml, /class="segment-pill" wx:if="\{\{!isEdit\}\}"/);

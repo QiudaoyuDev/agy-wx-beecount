@@ -40,6 +40,7 @@ const routes = {
   "appearance/get": wrap(appearanceHandler.get),
   "appearance/update": wrap(appearanceHandler.update),
   "ledger/create": wrap(ledgerHandler.createLedger),
+  "ledger/first/create": wrap(ledgerHandler.createFirstLedger),
   "ledger/update": wrap(ledgerHandler.updateLedger),
   "ledger/list": wrap(ledgerHandler.listLedgers),
   "ledger/sync": wrap(ledgerHandler.syncLedgers),

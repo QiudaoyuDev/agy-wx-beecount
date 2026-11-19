@@ -11,7 +11,6 @@ const {
   ensureCollections,
 } = require("../shared/helpers");
 const { assertOpenid, assertProfileInput } = require("../validators/schemas");
-const { ensureDefaultLedger } = require("./ledger.handler");
 
 // --- 用户辅助函数 ---
 
@@ -102,11 +101,8 @@ async function login(openid, data = {}) {
     let currentLedger = await getLedgerById(user.currentLedgerId);
     let currentLedgerId = user.currentLedgerId || "";
 
-    if (!currentLedger || getLedgerRole(openid, currentLedger) === "none") {
-      let ledgers = await listLedgersForUser(openid);
-      if (!ledgers.length) {
-        ledgers = [await ensureDefaultLedger(openid, user._id)];
-      }
+    if (!currentLedger || currentLedger.deletionState === "deleting" || getLedgerRole(openid, currentLedger) === "none") {
+      let ledgers = (await listLedgersForUser(openid)).filter(ledger => ledger.deletionState !== "deleting");
       currentLedger = ledgers[0] || null;
       currentLedgerId = currentLedger ? currentLedger._id : "";
       if (currentLedgerId !== user.currentLedgerId) {
@@ -141,8 +137,8 @@ async function login(openid, data = {}) {
   const userRes = await db.collection("users").add({ data: user });
   user._id = userRes._id;
 
-  const currentLedger = await ensureDefaultLedger(openid, user._id);
-  user.currentLedgerId = currentLedger._id;
+  const currentLedger = null;
+  user.currentLedgerId = currentLedger ? currentLedger._id : "";
 
   return ok({
     openid,

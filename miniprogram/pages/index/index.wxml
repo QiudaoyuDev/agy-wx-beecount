@@ -19,6 +19,8 @@
     </button>
   </view>
 
+  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" top-inset="{{statusBarHeight}}" initial-code="{{pendingInviteCode}}" />
+
   <block wx:else>
 
   <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->

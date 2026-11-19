@@ -85,7 +85,7 @@ async function createLedger(openid, data = {}) {
 }
 
 // 登录首次建账采用事务检查用户当前账本，客户端超时后重试也只会复用已有结果。
-async function ensureDefaultLedger(openid, userId) {
+async function ensureDefaultLedger(openid, userId, options = {}) {
   assertOpenid(openid);
   const ledgerNo = await generateUniqueLedgerCode("ledgerNo", { prefix: "L", min: 7, max: 11 });
   return db.runTransaction(async (transaction) => {
@@ -96,11 +96,12 @@ async function ensureDefaultLedger(openid, userId) {
     if (user.currentLedgerId) {
       let current = null;
       try { current = (await transaction.collection("ledgers").doc(user.currentLedgerId).get()).data; } catch (_) {}
-      if (current && getLedgerRole(openid, current) !== "none") return current;
+      if (current && current.deletionState !== "deleting" && getLedgerRole(openid, current) !== "none") return current;
     }
 
-    const memberships = await transaction.collection("ledgers").where({ memberOpenids: openid }).limit(1).get();
-    const existing = memberships.data && memberships.data[0];
+    const memberships = await transaction.collection("ledgers").where({ memberOpenids: openid }).limit(100).get();
+    const viewerships = await transaction.collection("ledgers").where({ viewerOpenids: openid }).limit(100).get();
+    const existing = [...(memberships.data || []), ...(viewerships.data || [])].find(item => item.deletionState !== "deleting");
     if (existing) {
       await userRef.update({ data: { currentLedgerId: existing._id, updatedAt: now() } });
       return existing;
@@ -108,9 +109,9 @@ async function ensureDefaultLedger(openid, userId) {
 
     const ledger = {
       ledgerNo,
-      name: "日常账本",
-      remark: "我的默认记账本",
-      type: "personal",
+      name: options.name || "日常账本",
+      remark: options.name ? (options.remark || "") : "我的默认记账本",
+      type: options.type || "personal",
       ownerOpenid: openid,
       members: [{ openid, role: "owner", joinedAt: new Date() }],
       memberOpenids: [openid],
@@ -132,6 +133,24 @@ async function ensureDefaultLedger(openid, userId) {
     await userRef.update({ data: { currentLedgerId: created._id, updatedAt: now() } });
     return { ...ledger, _id: created._id };
   });
+}
+
+// 首本账本和当前账本在同一事务确认，重复请求复用已有结果。
+async function createFirstLedger(openid, data = {}) {
+  assertOpenid(openid);
+  const user = await getUser(openid);
+  if (!user || !user._id) {
+    const error = new Error("请先登录");
+    error.code = "LOGIN_REQUIRED";
+    throw error;
+  }
+  let options = {};
+  if (!data.useDefault) {
+    const type = data.type === "shared" ? "shared" : "personal";
+    options = assertLedgerInput({ name: data.name, remark: data.remark, type });
+  }
+  const ledger = await ensureDefaultLedger(openid, user._id, options);
+  return ok({ ledger });
 }
 
 async function updateLedger(openid, data = {}) {
@@ -823,6 +842,7 @@ async function deleteLedger(openid, data = {}) {
 
 module.exports = {
   createLedger,
+  createFirstLedger,
   ensureDefaultLedger,
   updateLedger,
   listLedgers,

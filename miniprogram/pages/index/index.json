@@ -6,6 +6,7 @@
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
     "auth-restore-state": "/components/auth-restore-state/index",
-    "dashboard-skeleton": "/components/dashboard-skeleton/index"
+    "dashboard-skeleton": "/components/dashboard-skeleton/index",
+    "first-ledger": "/components/first-ledger/index"
   }
 }

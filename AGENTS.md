@@ -32,7 +32,7 @@
 
 | 任务 | 优先阅读 | 联动关注 |
 | --- | --- | --- |
-| 启动、授权、登录、全局状态 | [app.js](<miniprogram/app.js>)、[首页逻辑](<miniprogram/pages/index/index.js>) | 全局 Page 包装、默认账本确认、登录等待者、Tab 刷新 |
+| 启动、授权、登录、全局状态 | [app.js](<miniprogram/app.js>)、[首页逻辑](<miniprogram/pages/index/index.js>) | 全局 Page 包装、首本账本选择、登录等待者、Tab 刷新 |
 | 路由、页面注册、一级导航 | [app.json](<miniprogram/app.json>)、[custom-tab-bar/index.js](<miniprogram/custom-tab-bar/index.js>) | 五个 Tab 的路径和顺序有重复声明；草稿离开保护 |
 | 首页、缓存、月度明细 | [首页逻辑](<miniprogram/pages/index/index.js>)、[dashboard.handler.js](<cloudfunctions/yueji/handlers/dashboard.handler.js>) | 当前账本/月、revision、旧响应、缓存失效 |
 | 记账、编辑、详情、搜索 | [editor.js](<miniprogram/pages/record/editor.js>)、[detail.js](<miniprogram/pages/record/detail.js>)、[search.js](<miniprogram/pages/record/search.js>)、[record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>) | 账户引用、版本冲突、权限、首页与资产联动 |
@@ -52,7 +52,7 @@
 
 - [app.js](<miniprogram/app.js>) 包装全局 `Page`：注入 `appearance/appearanceVisible`、管理外观订阅、对非首页执行登录守卫。修改生命周期必须保留原函数的 `this`、参数、返回值和清理逻辑，不要绕开包装另建一套登录状态。
 - 首次启动不能在用户授权前发起业务登录；有历史授权/会话时才尝试恢复。缓存用户信息不是认证结果，登录失败不能伪造离线用户。
-- `app.login(profile)` 使用 `_loginPromise` 去重；云响应同时确认 `openid`、`user`、`currentLedger._id` 后才算登录成功。默认账本缺失时不得开放业务页。
+- `app.login(profile)` 使用 `_loginPromise` 去重；云响应确认 `openid`、`user` 后可进入首本账本选择，只有确认 `currentLedger._id` 后才标记业务就绪、通知等待者和开放业务页。登录本身不创建账本；首本账本创建使用 `ledger/first/create`，支持默认个人账本或自定义个人/共享账本。
 - `app.whenLoginReady(callback)` 返回取消订阅函数；新增等待与事件监听要在适当生命周期解除。
 - 未登录访问非首页时原始 `onLoad/onShow` 不会继续执行。授权/分享任务必须验证邀请深链的冷启动与回跳，不只测试已登录用户。
 
@@ -65,7 +65,7 @@
 - 影响首页的写操作要核对 `app.invalidateDashboardCache(ledgerId)`。它不仅删除 storage，还增加 revision 并通知存活首页；只删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
 - 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
-- 记账表单内返回分类只是切换步骤：保留金额、账户、日期、备注、凭证、编辑 ID 和版本；从分类返回表单无需放弃确认。编辑时分类只允许在当前收支类型中选择，真正退出才触发草稿离开保护。
+- 记账表单内返回分类只是切换步骤：保留金额、账户、日期、备注、凭证、编辑 ID 和版本；新增记录选择分类后返回表单，分类页返回则退出并按草稿状态确认。编辑时分类页返回编辑表单，分类只允许在当前收支类型中选择；真正退出才触发草稿离开保护。
 
 ### 统一云调用
 
@@ -178,7 +178,7 @@ git diff --check
 
 1. **读取条数与完整性**：首页、搜索当前只请求一页 50 条；搜索部分筛选在本地完成。[CSV 导出](<miniprogram/pages/data/export.js>) 每次申请 100 条、最多循环 10 次，但服务端仍最多返回 50 条。涉及“全部记录”时重新核查上限和停止条件，不承诺完整导出。
 2. **搜索删除与首页缓存联动**：[搜索页](<miniprogram/pages/record/search.js>) 当前删除路径未像详情删除一样调用首页缓存失效；相关写路径变更需核对，不推广为正确模板。
-3. **未登录邀请回跳**：全局守卫在非首页原始生命周期前重定向，未统一保存邀请深链参数。不能把已登录邀请成功当成首次授权邀请可用的证明。
+3. **未登录邀请回跳**：全局守卫会暂存邀请页的 `inviteCode`，无账本时引导预览加入，有账本时回到邀请页；冷启动、权限失败和真机回跳仍需实际验证。
 4. **转账统计口径**：洞察总额、收支笔数及其趋势已排除转账；[analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>) 日历聚合仍有将非收入归入支出的路径，不能宣称整个后端均已排除转账。
 5. **跨页读取快照**：记录列表有 revision 检查，但 dashboard/资产普通分页读取不能自动视为稳定快照；并发写入期间的完整性需要专门验证。
 6. **所有权转移与资产归属**：转移改变 owner/epoch，但交易账户又按当前 owner 解析，旧记录的账户引用不会由转移流程自动迁移。改共享账本转移时必须明确资产语义，不能擅自搬迁个人资产或假定已经自动完成。

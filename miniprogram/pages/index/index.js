@@ -28,6 +28,8 @@ Page({
     loading: true,
     refreshing: false,
     loginRequired: true,
+    ledgerRequired: false,
+    pendingInviteCode: '',
     loginRestoring: true,
     loginLoading: false,
     loginError: '',
@@ -77,24 +79,34 @@ Page({
     const restoring = !app.globalData.isLoggedIn && !!app._loginPromise &&
       (app.globalData.loginStatus === 'restoring' || app.globalData.loginStatus === 'authorizing');
     this.setData({
-      loginRequired: !app.globalData.isLoggedIn && !restoring,
+      loginRequired: !app.globalData.isLoggedIn && !restoring && app.globalData.loginStatus !== 'ledger_required',
+      ledgerRequired: app.globalData.loginStatus === 'ledger_required',
+      pendingInviteCode: app.globalData.pendingInviteCode || '',
       loginRestoring: restoring,
     });
 
     // 等待登录与小家账本初始化完毕
     app.whenLoginReady((loginData) => {
-      this.setData({ loginRequired: false, loginRestoring: false, loginLoading: false, loginError: '', loginErrorType: '' });
+      this.setData({ loginRequired: false, ledgerRequired: false, loginRestoring: false, loginLoading: false, loginError: '', loginErrorType: '' });
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
       this.loadLedgersList();
       this.loadDashboardData();
+      const inviteCode = app.globalData.pendingInviteCode;
+      if (inviteCode && !this.data.ledgerRequired && wx.navigateTo) {
+        app.globalData.pendingInviteCode = '';
+        wx.navigateTo({ url: '/pages/share/invite?inviteCode=' + encodeURIComponent(inviteCode) });
+      }
     });
 
     // 启动静默登录失败时没有 ready 回调，需要把 loading 收敛为首次授权入口。
     if (app._loginPromise) {
       app._loginPromise.then((result) => {
-        if (result && result.success) return;
+        if (result && result.success) {
+          if (!app.globalData.isLoggedIn) this.setData({ loginRestoring: false, loginRequired: false, ledgerRequired: true, pendingInviteCode: app.globalData.pendingInviteCode || '' });
+          return;
+        }
         const error = result && result.error;
         const timedOut = result && result.status === 'timeout';
         this.setData({
@@ -123,7 +135,10 @@ Page({
     } catch (_) {}
     if (hasSession && (previousLoginErrorType === 'timeout' || previousLoginErrorType === 'failed')) {
       const loginResult = await app.login();
-      if (loginResult && loginResult.success) return;
+      if (loginResult && loginResult.success) {
+        if (!app.globalData.isLoggedIn) this.setData({ loginLoading: false, loginRequired: false, ledgerRequired: true, pendingInviteCode: app.globalData.pendingInviteCode || '' });
+        return;
+      }
       const timedOut = loginResult && loginResult.status === 'timeout';
       this.setData({
         loginLoading: false,
@@ -150,6 +165,7 @@ Page({
       if (nickName.length > 20) throw new Error('微信昵称超过悦记允许的长度，请调整昵称后重试。');
       const loginResult = await app.login({ nickName });
       if (loginResult && loginResult.success) {
+        if (!app.globalData.isLoggedIn) this.setData({ loginLoading: false, loginRequired: false, ledgerRequired: true, pendingInviteCode: app.globalData.pendingInviteCode || '' });
         const tabBar = typeof this.getTabBar === 'function' ? this.getTabBar() : null;
         if (tabBar && typeof tabBar.syncAuthState === 'function') tabBar.syncAuthState();
         return;

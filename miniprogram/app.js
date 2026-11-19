@@ -46,6 +46,10 @@ Page = function (options) {
     return true;
   }
   options.onLoad = function (...args) {
+    const app = getApp();
+    if (this.route === 'pages/share/invite' && !app.globalData.isLoggedIn && args[0] && args[0].inviteCode) {
+      app.globalData.pendingInviteCode = String(args[0].inviteCode);
+    }
     if (requireLogin(this)) return;
     if (originalLoad) return originalLoad.apply(this, args);
   };
@@ -193,21 +197,23 @@ App({
 
   async performLogin(profile) {
     try {
-      const payload = profile && profile.nickName ? { profile: { nickName: profile.nickName } } : {};
+      const payload = {};
+      if (profile && profile.nickName) payload.profile = { nickName: profile.nickName };
       const data = await callCloud("auth/login", payload, { showError: false, timeoutMs: 10000 });
-      if (!data || !data.openid || !data.user || !data.currentLedger || !data.currentLedger._id) {
+      if (!data || !data.openid || !data.user || !Object.prototype.hasOwnProperty.call(data, 'currentLedger') || (data.currentLedger && !data.currentLedger._id)) {
         const error = new Error('默认账本尚未确认');
         error.code = 'LEDGER_NOT_READY';
         throw error;
       }
-      console.log("[悦记] login success:", { isNewUser: !!data.isNewUser, hasLedger: true });
+      const ledgerReady = !!data.currentLedger;
+      console.log("[悦记] login success:", { isNewUser: !!data.isNewUser, hasLedger: ledgerReady });
 
       this.globalData.openid = data.openid || "";
       this.globalData.user = data.user || null;
       this.globalData.currentLedger = data.currentLedger || null;
       this.globalData.stats = data.stats || null;
-      this.globalData.isLoggedIn = true;
-      this.globalData.loginStatus = 'ready';
+      this.globalData.isLoggedIn = ledgerReady;
+      this.globalData.loginStatus = ledgerReady ? 'ready' : 'ledger_required';
       try { wx.setStorageSync('profileAuthorizationAccepted', true); } catch (_) {}
       try {
         wx.setStorageSync('yueji_auth_session_v1', {
@@ -227,8 +233,8 @@ App({
       // 登录快照可能在响应返回前已过期；绑定后异步重新读取，不阻塞登录。
       appearance.refreshAppearance();
 
-      // 触发所有已注册的回调
-      while (this.loginReadyCallbacks.length > 0) {
+      // 身份确认不代表业务就绪；只有账本确认后才通知业务页面。
+      while (ledgerReady && this.loginReadyCallbacks.length > 0) {
         const cb = this.loginReadyCallbacks.shift();
         try {
           cb(data);
