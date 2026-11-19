@@ -55,6 +55,126 @@
   color: var(--text-secondary);
 }
 
+/* 简介与版本卡片 */
+.intro-card,
+.version-card {
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 36rpx 32rpx;
+  margin-bottom: 24rpx;
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
+}
+
+.card-section-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.header-icon-dot {
+  width: 10rpx;
+  height: 28rpx;
+  background: var(--bee-primary, #F8C91C);
+  border-radius: 6rpx;
+  margin-right: 14rpx;
+}
+
+.card-section-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.intro-content {
+  margin-bottom: 24rpx;
+}
+
+.intro-paragraph {
+  font-size: 26rpx;
+  line-height: 1.65;
+  color: var(--bee-text-secondary, #4B5563);
+  display: block;
+}
+
+/* 核心特性网格 */
+.feature-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  background: var(--bee-soft, #F8F9FA);
+  border-radius: 24rpx;
+  padding: 20rpx 24rpx;
+}
+
+.feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.feature-icon {
+  font-size: 30rpx;
+  line-height: 1.2;
+}
+
+.feature-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.feature-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #1F2937);
+  margin-bottom: 4rpx;
+}
+
+.feature-desc {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.4;
+}
+
+/* 版本信息列表 */
+.info-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 0;
+  min-height: 72rpx;
+}
+
+.info-label {
+  font-size: 26rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.info-value {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+}
+
+.version-pill {
+  background: var(--honey-gold-light, rgba(248, 201, 28, 0.16));
+  color: #8C5300;
+  font-size: 24rpx;
+  font-weight: 700;
+  padding: 4rpx 18rpx;
+  border-radius: 16rpx;
+}
+
+.info-divider {
+  height: 1rpx;
+  background: var(--bee-divider, #ECEEEF);
+}
+
 /* 反馈表单卡片 */
 .feedback-card {
   background: var(--surface);

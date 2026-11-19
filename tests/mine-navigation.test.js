@@ -14,9 +14,20 @@ test('个人中心菜单使用页面导航，空地址不跳转', () => {
   const tap = (url) => page.navigateTo({ currentTarget: { dataset: { url } } });
   tap('/pages/ledgers/ledgers');
   tap('/pages/members/members');
+  tap('/pages/settings/about');
   tap('');
   assert.deepEqual(calls, [
     ['navigateTo', '/pages/ledgers/ledgers'],
     ['navigateTo', '/pages/members/members'],
+    ['navigateTo', '/pages/settings/about'],
   ]);
+});
+
+test('个人中心页面 WXML 包含关于蜜记入口与版本信息', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'miniprogram', 'pages', 'mine', 'mine.wxml'), 'utf8');
+  assert.match(wxml, /data-url="\/pages\/settings\/about"/, '包含关于蜜记页面跳转路径');
+  assert.match(wxml, /关于蜜记/, '包含关于蜜记文案');
+  assert.match(wxml, /v0\.0\.1/, '包含版本信息');
 });

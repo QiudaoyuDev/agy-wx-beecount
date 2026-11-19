@@ -15,7 +15,55 @@
     <text class="brand-slogan">点滴采蜜 · 温暖守护每一个小家</text>
   </view>
 
-  <!-- 3. 用户反馈表单卡片 -->
+  <!-- 2. 产品简介卡片 -->
+  <view class="intro-card bee-card">
+    <view class="card-section-header">
+      <view class="header-icon-dot"></view>
+      <text class="card-section-title">产品简介</text>
+    </view>
+    <view class="intro-content">
+      <text class="intro-paragraph">{{introText}}</text>
+    </view>
+
+    <!-- 核心特性列表 -->
+    <view class="feature-grid">
+      <block wx:for="{{features}}" wx:key="title">
+        <view class="feature-item">
+          <text class="feature-icon">{{item.icon}}</text>
+          <view class="feature-info">
+            <text class="feature-title">{{item.title}}</text>
+            <text class="feature-desc">{{item.desc}}</text>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <!-- 3. 版本信息卡片 -->
+  <view class="version-card bee-card">
+    <view class="card-section-header">
+      <view class="header-icon-dot"></view>
+      <text class="card-section-title">版本信息</text>
+    </view>
+    <view class="info-list">
+      <view class="info-row">
+        <text class="info-label">当前版本</text>
+        <view class="version-pill">v{{version}}</view>
+      </view>
+      <view class="info-divider"></view>
+      <view class="info-row">
+        <text class="info-label">开发架构</text>
+        <text class="info-value">微信原生 + 云开发</text>
+      </view>
+      <view class="info-divider"></view>
+      <view class="info-row">
+        <text class="info-label">开源理念</text>
+        <text class="info-value">纯净无干扰 · 见账心悦</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 4. 用户反馈表单卡片 -->
   <view class="feedback-card bee-card">
     <view class="feedback-card-header">
       <text class="feedback-card-title">意见反馈与功能建议</text>

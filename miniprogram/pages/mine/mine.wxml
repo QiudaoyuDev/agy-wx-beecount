@@ -163,6 +163,20 @@
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
 
+        <view class="menu-divider"></view>
+
+        <!-- 关于蜜记 -->
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/about">
+          <view class="menu-icon-box icon-about">
+            <image class="menu-svg-icon" src="/icons/ui/Info.svg" mode="aspectFit"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">关于蜜记</text>
+            <text class="menu-subtitle">产品简介与版本信息 (v0.0.1)</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+
       </view>
     </view>
 

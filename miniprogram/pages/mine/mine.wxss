@@ -316,6 +316,7 @@
 .icon-search { background-color: rgba(139, 92, 246, 0.12); }
 .icon-poster { background-color: rgba(236, 72, 153, 0.12); }
 .icon-report { background-color: rgba(245, 158, 11, 0.12); }
+.icon-about { background-color: rgba(59, 130, 246, 0.12); }
 
 .menu-svg-icon {
   width: 40rpx;
