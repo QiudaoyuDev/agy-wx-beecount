@@ -87,13 +87,10 @@ Page({
   onAccountSettings() {
     const accountId = this.data.accountId;
     if (!accountId || !this.data.account || this._openingAccountSettings) return;
-    const pending = { accountId, openid: app.globalData.openid };
-    app.globalData.pendingAccountSettings = pending;
     this._openingAccountSettings = true;
-    wx.switchTab({
-      url: "/pages/account/account",
+    wx.navigateTo({
+      url: `/pages/account/edit?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(this.data.account.name || this.data.accountName || "")}`,
       fail: () => {
-        if (app.globalData.pendingAccountSettings === pending) app.globalData.pendingAccountSettings = null;
         wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" });
       },
       complete: () => { this._openingAccountSettings = false; },

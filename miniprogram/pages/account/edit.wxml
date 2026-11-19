@@ -1,0 +1,41 @@
+<view class="account-edit-page appearance-root" style="{{appearance.style}}">
+  <view aria-hidden="true" class="edit-background"><appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" /></view>
+
+  <view wx:if="{{loading}}" class="edit-state">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载账户信息...</text>
+  </view>
+  <view wx:elif="{{loadError}}" class="edit-state">
+    <text class="state-text">{{loadError}}</text>
+    <button class="retry-button" bindtap="onRetry">重新加载</button>
+  </view>
+  <scroll-view wx:else class="edit-content" scroll-y>
+    <view class="form-card">
+      <view class="form-item">
+        <text class="form-label">账户名称</text>
+        <input class="form-input" maxlength="12" placeholder="例如：工资卡、微信、支付宝" placeholder-class="input-placeholder" value="{{inputName}}" bindinput="onNameInput" />
+      </view>
+      <view class="form-item">
+        <text class="form-label">{{selectedType.isLiability ? '当前待还金额' : (selectedType.category === 'valuation' ? '当前估值市值' : '当前可用余额')}}</text>
+        <view class="amount-field"><text class="currency">¥</text><input class="amount-input amount-font tabular-nums" type="digit" placeholder="0.00" value="{{inputBalance}}" bindinput="onBalanceInput" /></view>
+        <text wx:if="{{mode === 'edit'}}" class="form-hint">修改余额不会删除历史账单</text>
+      </view>
+    </view>
+
+    <view class="form-card type-card">
+      <view class="type-heading"><text class="form-label">账户类型</text><text class="type-current">{{selectedType.label}}</text></view>
+      <view class="category-tabs">
+        <view class="category-tab {{modalCategory === 'daily' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="daily">日常账户</view>
+        <view class="category-tab {{modalCategory === 'valuation' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="valuation">估值账户</view>
+      </view>
+      <view class="type-grid"><view wx:for="{{accountTypeChoices}}" wx:key="key" class="type-choice {{selectedTypeIndex === item.index ? 'selected' : ''}}" bindtap="onSelectAccountType" data-index="{{item.index}}"><image src="{{item.icon}}" mode="aspectFit" /><text>{{item.label}}</text></view></view>
+    </view>
+
+    <view wx:if="{{mode === 'edit'}}" class="danger-actions">
+      <button class="secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount">隐藏账户</button>
+      <button class="danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount">删除账户</button>
+    </view>
+    <button class="save-button" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave">保存</button>
+    <view class="safe-bottom" style="height: calc(40rpx + env(safe-area-inset-bottom));"></view>
+  </scroll-view>
+</view>

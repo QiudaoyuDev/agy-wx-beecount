@@ -481,6 +481,23 @@ Page({
     if (tabBar) tabBar.setData({ modalHidden: hidden });
   },
 
+  // 新增/编辑使用独立二级页面，保留原有弹窗方法供历史调用方兼容。
+  onOpenAddAccountPage() {
+    wx.navigateTo({
+      url: "/pages/account/edit?mode=create",
+      fail: () => wx.showToast({ title: "无法打开新增账户，请重试", icon: "none" }),
+    });
+  },
+
+  onEditAccountPage(e) {
+    const account = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
+    if (!account || !account.id) return;
+    wx.navigateTo({
+      url: `/pages/account/edit?id=${encodeURIComponent(account.id)}&name=${encodeURIComponent(account.name || "")}`,
+      fail: () => wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" }),
+    });
+  },
+
   onOpenAddAccountModal() {
     this.setModalTabBarHidden(true);
     if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "新增账户" });

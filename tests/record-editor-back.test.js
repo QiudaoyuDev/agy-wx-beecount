@@ -353,6 +353,15 @@ test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深�
   assert.equal(navigatedToUrl, '/pages/calendar/calendar?date=2026-11-18');
   assert.equal(app.globalData.pendingRecordContext, null, '消费后应清空 pendingRecordContext');
 
+  // 场景 F: 账户明细来源于资产 Tab，先恢复资产 Tab 再打开明细，明细返回不会落回记账分类页
+  resetSpies();
+  app.globalData.previousTabPath = '/pages/account/account';
+  const pageF = createPage();
+  pageF._recordReturnUrl = '/pages/account/detail?id=acc_001';
+  pageF.handleBack();
+  assert.equal(switchedTabUrl, '/pages/account/account');
+  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_001');
+
   delete global.getCurrentPages;
   delete global.getApp;
   delete global.wx;

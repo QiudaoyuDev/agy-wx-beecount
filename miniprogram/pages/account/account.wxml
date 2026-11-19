@@ -94,7 +94,7 @@
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
       <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text></view>
-      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountModal">
+      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage">
         <text class="add-icon">＋</text>
         <text class="add-label">新增账户</text>
       </view>
@@ -145,7 +145,7 @@
     <view wx:if="{{hiddenAccounts.length}}" class="hidden-accounts-section bee-card">
       <text class="hidden-accounts-title">已隐藏账户</text>
       <block wx:for="{{hiddenAccounts}}" wx:key="id">
-        <view class="account-item" hover-class="touch-active" bindtap="onEditAccountModal" data-account="{{item}}">
+        <view class="account-item" hover-class="touch-active" bindtap="onEditAccountPage" data-account="{{item}}">
           <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
             <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
           </view>
@@ -212,7 +212,7 @@
             <text class="form-label">账户名称</text>
             <input
               class="form-input"
-              placeholder="例如：招商银行工资卡、微信钱包"
+              placeholder="例如：工资卡、微信、支付宝"
               placeholder-class="input-placeholder"
               maxlength="12"
               value="{{inputName}}"

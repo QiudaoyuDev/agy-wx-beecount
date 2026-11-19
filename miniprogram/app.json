@@ -13,6 +13,7 @@
     "pages/budget/budget",
     "pages/category/category",
     "pages/account/detail",
+    "pages/account/edit",
     "pages/share/invite",
     "pages/settings/personalize",
     "pages/settings/theme",

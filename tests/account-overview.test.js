@@ -333,37 +333,28 @@ test('资产账户行进入详情，详情页保留账户设置入口并将转�
   assert.match(detail, /bindtap="onAccountSettings"/);
 });
 
-test('账户详情打开设置后，资产页基于最新账户数据打开编辑', async () => {
-  const p = page(); const account = { id: 'acc-1', name: '现金', typeKey: 'cash', balance: 10 };
+test('账户详情打开设置后，进入独立账户编辑页并保留账户上下文', async () => {
+  const account = { id: 'acc-1', name: '现金', typeKey: 'cash', balance: 10 };
   mockApp.globalData.openid = 'user'; mockApp.globalData.currentLedger = { _id: 'ledger' };
-  p.data.ledgerId = 'ledger'; p.data.allAccounts = [account]; p.loadAccounts = async () => true;
   let detail;
   global.Page = value => { detail = value; };
   delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
   require('../miniprogram/pages/account/detail.js');
   const detailPage = { ...detail, data: { ...detail.data, accountId: account.id, account } };
   detailPage.onAccountSettings();
-  assert.equal(global.wx._lastSwitchTab.url, '/pages/account/account');
-  global.wx.getStorageInfoSync = () => ({ keys: [] });
-  p.onShow(); await new Promise(setImmediate);
-  assert.equal(p.data.showModal, true); assert.equal(p.data.editingAccount.id, 'acc-1');
-  assert.equal(mockApp.globalData.pendingAccountSettings, null);
+  assert.match(global.wx._lastNavigateTo.url, /^\/pages\/account\/edit\?id=acc-1/);
 });
 
-test('账户设置跳转失败清除待处理状态，不打开错误账户', async () => {
+test('账户设置跳转失败提示用户并解除打开锁', async () => {
   let detail;
   global.Page = value => { detail = value; };
   delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
   require('../miniprogram/pages/account/detail.js');
   mockApp.globalData.openid = 'user';
   const detailPage = { ...detail, data: { ...detail.data, accountId: 'id-1', account: { id: 'id-1' } } };
-  global.wx.switchTab = options => { options.fail(); options.complete(); };
-  detailPage.onAccountSettings(); assert.equal(mockApp.globalData.pendingAccountSettings, null);
+  global.wx.navigateTo = options => { options.fail(); options.complete(); };
+  detailPage.onAccountSettings();
   assert.equal(detailPage._openingAccountSettings, false);
-  const p = page(); p.data.ledgerId = 'ledger'; mockApp.globalData.currentLedger = { _id: 'ledger' };
-  mockApp.globalData.pendingAccountSettings = { accountId: 'id-1', openid: 'another-user' };
-  p.loadAccounts = async () => true; global.wx.getStorageInfoSync = () => ({ keys: [] });
-  p.onShow(); await new Promise(setImmediate); assert.equal(p.data.showModal, false); assert.equal(mockApp.globalData.pendingAccountSettings, null);
 });
 
 test('已删除账户名称横向显示，操作区域和触控区宽度固定', () => {

@@ -597,6 +597,13 @@ Page({
       ];
       if (tabBarPages.includes(path)) {
         wx.switchTab({ url: path, ...callbacks });
+      } else if (path === '/pages/account/detail' && app.globalData.previousTabPath === '/pages/account/account') {
+        // 账户明细来自资产 Tab。先切回资产 Tab，再打开明细，避免明细返回时落回记账分类页。
+        wx.switchTab({
+          url: '/pages/account/account',
+          success: () => wx.navigateTo({ url: target, ...callbacks }),
+          fail: callbacks.fail,
+        });
       } else {
         wx.navigateTo({ url: target, ...callbacks });
       }
