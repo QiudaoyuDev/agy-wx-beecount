@@ -41,7 +41,7 @@
 .danger-zone-header { margin-bottom: 16rpx; }
 .danger-zone-title { font-size: 22rpx; font-weight: 600; color: var(--bee-text-tertiary, #9ca3af); letter-spacing: 0.5rpx; }
 .danger-zone-actions { display: flex; gap: 16rpx; }
-.danger-action-btn { flex: 1; height: 76rpx; line-height: 76rpx; border-radius: 20rpx; font-size: 24rpx; font-weight: 600; border: none; padding: 0; text-align: center; }
+.danger-action-btn { flex: 1; height: 88rpx; min-height: 88rpx; line-height: 88rpx; border-radius: 20rpx; font-size: 24rpx; font-weight: 600; border: none; padding: 0; text-align: center; box-sizing: border-box; }
 .secondary-danger { color: #b45309; background: rgba(245, 158, 11, 0.08); border: 1rpx solid rgba(245, 158, 11, 0.15); }
 .danger-button { color: var(--bee-expense, #ef4444); background: rgba(239, 68, 68, 0.06); border: 1rpx solid rgba(239, 68, 68, 0.15); }
 .danger-zone-hint { display: block; margin-top: 14rpx; font-size: 20rpx; line-height: 1.5; color: var(--bee-text-tertiary, #9ca3af); }

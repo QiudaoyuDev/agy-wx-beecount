@@ -65,7 +65,8 @@
 .accounts-title-group { display:flex; align-items:center; gap:18rpx; }
 .account-toolbar { margin:-8rpx 0 24rpx; padding:18rpx; border-radius:28rpx; background:var(--bee-surface,#fff); }
 .filter-segments { display:flex; gap:10rpx; margin-bottom:14rpx; }
-.filter-segment { flex:1; text-align:center; padding:14rpx 8rpx; border-radius:999rpx; color:var(--bee-text-secondary,#667085); font-size:24rpx; }
+.filter-segment { flex:1; display:flex; align-items:center; justify-content:center; gap:4rpx; padding:14rpx 8rpx; border-radius:999rpx; color:var(--bee-text-secondary,#667085); font-size:24rpx; }
+.sort-direction-svg { width: 22rpx; height: 22rpx; display: inline-block; vertical-align: middle; }
 .filter-segment.selected { color:var(--bee-text-primary,#222); background:var(--bee-primary-soft-20,#fff2b3); font-weight:700; }
 .account-search { height:68rpx; padding:0 20rpx; border-radius:18rpx; background:var(--bee-canvas,#f5f6f7); font-size:24rpx; }
 .group-chevron { margin-left:12rpx; color:var(--bee-text-secondary,#6b7280); font-size:30rpx; }
@@ -390,16 +391,24 @@
   align-items: center;
   gap: 6rpx;
   background-color: var(--bee-surface, #FFFFFF);
-  padding: 12rpx 22rpx;
-  border-radius: var(--bee-radius-control, 26rpx);
+  padding: 0 28rpx;
+  border-radius: var(--bee-radius-control, 44rpx);
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
-  min-height: 64rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  box-sizing: border-box;
 }
 
 .add-icon {
   font-size: 26rpx;
   color: #D97706;
   font-weight: 700;
+}
+
+.add-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
 .add-label {

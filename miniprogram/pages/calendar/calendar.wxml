@@ -6,24 +6,24 @@
   <!-- 顶部月份导航与控制栏 -->
   <view class="calendar-top-bar">
     <view class="month-selector-wrap">
-      <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover">
-        <text class="arrow-icon">‹</text>
+      <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover" role="button" aria-label="上一月份">
+        <image class="month-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
       </view>
 
       <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
         <view class="current-month-display">
           <text class="month-text">{{displayYearMonth}}</text>
-          <text class="month-arrow">▼</text>
+          <image class="month-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
         </view>
       </picker>
 
-      <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover">
-        <text class="arrow-icon">›</text>
+      <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover" role="button" aria-label="下一月份">
+        <image class="month-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
       </view>
     </view>
 
     <!-- 回到今天快捷按钮 -->
-    <view class="today-btn {{isCurrentMonthAndToday ? 'today-btn-active' : ''}}" bindtap="jumpToToday" hover-class="btn-hover">
+    <view class="today-btn {{isCurrentMonthAndToday ? 'today-btn-active' : ''}}" bindtap="jumpToToday" hover-class="btn-hover" role="button" aria-label="回到今天">
       <text class="today-btn-text">今天</text>
     </view>
   </view>
@@ -123,7 +123,10 @@
           <view class="record-bottom-row">
             <text class="record-time">{{item.time ? item.time : '今日记录'}}</text>
             <view class="account-pill">{{item.account || '默认账户'}}</view>
-            <view class="receipt-tag" wx:if="{{item.attachmentUrl}}">📷 凭证</view>
+            <view class="receipt-tag" wx:if="{{item.attachmentUrl}}">
+              <image class="receipt-tag-icon" src="/icons/ui/Camera.svg" mode="aspectFit" />
+              <text>凭证</text>
+            </view>
           </view>
         </view>
 
@@ -146,7 +149,7 @@
   </view>
 
   <!-- 右下角悬浮记账 FAB 按钮（唯一记账入口，始终可见） -->
-  <view class="calendar-fab" bindtap="addRecordForSelectedDate" hover-class="fab-hover">
-    <text class="fab-icon">+</text>
+  <view class="calendar-fab" bindtap="addRecordForSelectedDate" hover-class="fab-hover" role="button" aria-label="记一笔">
+    <image class="fab-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
   </view>
 </view>

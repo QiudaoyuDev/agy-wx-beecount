@@ -14,12 +14,12 @@
     <!-- 1. 未开启/未设置总预算的空状态 -->
     <view wx:if="{{!budgetEnabled || monthlyBudget <= 0}}" class="empty-budget-card bee-card">
       <view class="empty-icon-wrap">
-        <text class="empty-icon">👛</text>
+        <image class="empty-icon-svg" src="/icons/ui/Wallet.svg" mode="aspectFit" />
       </view>
       <view class="empty-title">尚未设置月度总预算</view>
       <view class="empty-desc">合理规划蜜罐开支，像小蜜蜂一样有条不紊积攒财富</view>
-      <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal">
-        <text class="btn-icon">＋</text>
+      <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal" role="button" aria-label="添加月度总预算">
+        <image class="btn-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         <text>添加月度总预算</text>
       </button>
       <view wx:else class="editor-tip">当前账本由所有者管理预算设置</view>
@@ -44,9 +44,18 @@
         </view>
         <view class="progress-meta">
           <text class="progress-rate-text">已使用 {{progressPercent}}%</text>
-          <text wx:if="{{progressStatus === 'danger'}}" class="status-badge danger">⚠️ 已超支</text>
-          <text wx:elif="{{progressStatus === 'warning'}}" class="status-badge warning">⚡ 接近预算</text>
-          <text wx:else class="status-badge normal">🌱 预算充裕</text>
+          <view wx:if="{{progressStatus === 'danger'}}" class="status-badge danger">
+            <image class="status-badge-icon" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" />
+            <text>已超支</text>
+          </view>
+          <view wx:elif="{{progressStatus === 'warning'}}" class="status-badge warning">
+            <image class="status-badge-icon" src="/icons/ui/Zap.svg" mode="aspectFit" />
+            <text>接近预算</text>
+          </view>
+          <view wx:else class="status-badge normal">
+            <image class="status-badge-icon" src="/icons/ui/ShieldCheck.svg" mode="aspectFit" />
+            <text>预算充裕</text>
+          </view>
         </view>
       </view>
 
@@ -72,7 +81,7 @@
       <!-- 日均可用提示条 -->
       <view class="daily-available-bar">
         <view class="daily-col">
-          <text class="daily-icon">⏳</text>
+          <image class="daily-icon-svg" src="/icons/ui/Clock.svg" mode="aspectFit" />
           <text class="daily-text">本月还剩 {{daysRemaining}} 天</text>
         </view>
         <view class="daily-col text-right">
@@ -89,8 +98,8 @@
           <text class="section-title">分类预算</text>
           <text class="section-count">{{categoryBudgets.length}} 个</text>
         </view>
-        <view wx:if="{{isOwner}}" class="add-category-budget-btn" bindtap="onOpenAddCategoryBudgetModal">
-          <text class="add-plus">＋</text>
+        <view wx:if="{{isOwner}}" class="add-category-budget-btn" bindtap="onOpenAddCategoryBudgetModal" role="button" aria-label="添加分类预算">
+          <image class="add-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text class="add-text">添加</text>
         </view>
       </view>
@@ -100,7 +109,9 @@
         <block wx:for="{{categoryBudgets}}" wx:key="categoryId">
           <view class="category-budget-item" bindtap="onEditCategoryBudget" data-index="{{index}}">
             <view class="cat-icon-badge" style="background-color: {{item.color}}20;">
-              <text class="cat-emoji">{{item.emoji}}</text>
+              <image class="cat-icon-svg" wx:if="{{item.iconPath}}" src="{{item.iconPath}}" mode="aspectFit" />
+              <text class="cat-emoji" wx:elif="{{item.emoji}}">{{item.emoji}}</text>
+              <image class="cat-icon-svg" wx:else src="/icons/category/category-other.svg" mode="aspectFit" />
             </view>
             <view class="cat-info-area">
               <view class="cat-header-row">
@@ -122,7 +133,7 @@
                 </text>
               </view>
             </view>
-            <text class="arrow-right">›</text>
+            <image class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
           </view>
         </block>
       </view>
@@ -136,7 +147,7 @@
     <view class="settings-card bee-card">
       <view class="settings-cell">
         <view class="settings-cell-left">
-          <text class="cell-icon">👁️</text>
+          <image class="cell-icon-svg" src="/icons/ui/Eye.svg" mode="aspectFit" />
           <view class="cell-text-wrap">
             <text class="cell-title">在首页显示月度预算</text>
             <text class="cell-desc">在首页总览卡片中直接查看本月预算消耗进度</text>
@@ -151,11 +162,13 @@
   <view class="safe-bottom-holder"></view>
 
   <!-- 5. 预算编辑抽屉/弹窗 -->
-  <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseModal">
-    <view class="modal-sheet" catchtap="true">
+  <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseModal" catchtouchmove="preventTouchMove">
+    <view class="modal-sheet" catchtap="preventBubble">
       <view class="modal-header">
         <text class="modal-title">{{modalTitle}}</text>
-        <view class="modal-close" bindtap="onCloseModal">✕</view>
+        <view class="modal-close" bindtap="onCloseModal" role="button" aria-label="关闭预算弹窗">
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+        </view>
       </view>
 
       <view class="modal-body">
@@ -168,7 +181,10 @@
               <image class="picker-svg" wx:elif="{{availableCategories[selectedCategoryIndex].iconPath}}" src="{{availableCategories[selectedCategoryIndex].iconPath}}" mode="aspectFit"></image>
               <text class="picker-name">{{availableCategories[selectedCategoryIndex].name || '请选择分类'}}</text>
             </view>
-            <text class="picker-arrow">切换分类 ›</text>
+            <view class="picker-arrow-wrap">
+              <text class="picker-arrow-text">切换分类</text>
+              <image class="picker-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+            </view>
           </view>
         </view>
 

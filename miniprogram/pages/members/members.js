@@ -185,4 +185,6 @@ Page({
       .catch((error) => { if (!this._unloaded) wx.showToast({ title: error.message || '撤销失败，请重试', icon: 'none' }); })
       .finally(() => { if (!this._unloaded && this._loadSequence === sequence) this.setData({ busy: false }); });
   },
+  preventBubble() {},
+  preventTouchMove() {},
 });

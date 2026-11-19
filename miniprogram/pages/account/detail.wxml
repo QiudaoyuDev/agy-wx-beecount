@@ -45,12 +45,14 @@
           class="hero-action-btn hero-action-transfer"
           hover-class="touch-active"
           bindtap="onTransferTransaction"
+          role="button"
+          aria-label="{{account.isLiability || account.typeKey === 'credit' ? '还款转入' : '快捷转账'}}"
         >
           <image class="action-icon-svg" src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
           <text class="quick-text">{{account.isLiability || account.typeKey === 'credit' ? '还款转入' : '快捷转账'}}</text>
         </view>
-        <view class="hero-action-btn hero-action-record" hover-class="touch-active" bindtap="onAddTransaction">
-          <text class="quick-plus">＋</text>
+        <view class="hero-action-btn hero-action-record" hover-class="touch-active" bindtap="onAddTransaction" role="button" aria-label="记一笔">
+          <image class="quick-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text class="quick-text">记一笔</text>
         </view>
       </view>
@@ -111,7 +113,7 @@
                   <view class="item-amount amount-font tabular-nums" style="color: {{item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6'}};">
                     <text>{{item.type === 'expense' || (item.type === 'transfer' && item.accountDirection === 'out') ? '-' : item.type === 'income' || (item.type === 'transfer' && item.accountDirection === 'in') ? '+' : ''}}¥{{item.amountFormatted}}</text>
                   </view>
-                  <text class="item-arrow">›</text>
+                  <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
                 </view>
               </block>
             </view>
@@ -125,7 +127,7 @@
         <text class="empty-title">该账户暂无交易明细</text>
         <text class="empty-desc">在记账时选取「{{accountName}}」即可记录账户资金变动</text>
         <button class="btn-primary add-first-btn" bindtap="onAddTransaction">
-          <text class="btn-icon">＋</text>
+          <image class="btn-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text>记第一笔账</text>
         </button>
       </view>

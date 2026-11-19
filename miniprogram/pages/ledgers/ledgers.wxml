@@ -84,18 +84,18 @@
     <button class="ledger-entry-btn join-entry" hover-class="touch-active" bindtap="onJoinLedger">加入账本</button>
     <button class="ledger-entry-btn invite-entry" hover-class="touch-active" bindtap="onInviteMembers">邀请成员</button>
     <button class="ledger-entry-btn create-entry" hover-class="touch-active" bindtap="openCreateDialog">
-      <text class="create-entry-plus">+</text>
+      <image class="create-entry-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
       <text>新建账本</text>
     </button>
   </view>
 
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
-  <view class="modal-overlay {{showCreateDialog ? 'show' : ''}}" bindtap="closeCreateDialog" wx:if="{{showCreateDialog}}">
-    <view class="modal-sheet" catchtap="true" style="{{appearance.style}}">
+  <view class="modal-overlay {{showCreateDialog ? 'show' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog}}">
+    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}">
       <view class="sheet-header">
         <text class="sheet-title">新建账本</text>
-        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog">
-          <text class="close-icon">✕</text>
+        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog" role="button" aria-label="关闭新建账本弹窗">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
       </view>
 
@@ -145,12 +145,12 @@
   </view>
 
   <!-- 编辑账本信息对话框 / 遮罩层 (Modal Bottom Sheet) -->
-  <view class="modal-overlay {{showEditDialog ? 'show' : ''}}" bindtap="closeEditDialog" wx:if="{{showEditDialog}}">
-    <view class="modal-sheet" catchtap="true" style="{{appearance.style}}">
+  <view class="modal-overlay {{showEditDialog ? 'show' : ''}}" bindtap="closeEditDialog" catchtouchmove="preventTouchMove" wx:if="{{showEditDialog}}">
+    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}">
       <view class="sheet-header">
         <text class="sheet-title">编辑账本信息</text>
-        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeEditDialog">
-          <text class="close-icon">✕</text>
+        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeEditDialog" role="button" aria-label="关闭编辑账本弹窗">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
       </view>
 

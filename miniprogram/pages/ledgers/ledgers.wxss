@@ -111,6 +111,13 @@
   line-height: 1;
 }
 
+.create-entry-plus-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
+  display: block;
+}
+
 .theme-dark .ledger-entry-bar {
   background: var(--bee-surface, #24292e);
   border-color: #3b4147;
@@ -402,13 +409,23 @@
 }
 
 .sheet-close-btn {
-  width: 56rpx;
-  height: 56rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background-color: var(--bee-soft, #F3F4F5);
+  box-sizing: border-box;
+}
+
+.sheet-close-svg {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
+  opacity: 0.6;
 }
 
 .close-icon {

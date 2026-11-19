@@ -20,8 +20,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 16rpx 32rpx;
-  background: #FFFFFF;
-  border-bottom: 1rpx solid #EAEAEA;
+  background: var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-border, #EAEAEA);
   flex-shrink: 0;
   z-index: 10;
 }
@@ -29,11 +29,14 @@
 .month-pill {
   display: flex;
   align-items: center;
-  background: #F7F7F2;
-  padding: 10rpx 24rpx;
+  justify-content: center;
+  min-height: 88rpx;
+  background: var(--bee-soft, #F7F7F2);
+  padding: 0 28rpx;
   border-radius: 999rpx;
   gap: 10rpx;
-  border: 1rpx solid #E8E7DD;
+  border: 1rpx solid var(--bee-border, #E8E7DD);
+  box-sizing: border-box;
 }
 
 .pill-hover {
@@ -44,12 +47,20 @@
 .month-pill-text {
   font-size: 26rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #292D31);
 }
 
 .month-pill-arrow {
   font-size: 18rpx;
   color: #8C8D88;
+}
+
+.month-pill-arrow-svg {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.5;
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .privacy-action-btn {
@@ -654,13 +665,16 @@
 }
 
 .modal-close-btn {
-  width: 52rpx;
-  height: 52rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   border-radius: 50%;
   background: #F7F7F2;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
 }
 
 .close-icon {
@@ -751,6 +765,9 @@
 .generate-btn::after { border: none; }
 .generate-btn .btn-text { font-size: 30rpx; font-weight: 700; color: var(--bee-on-primary, #111827); line-height: 1; }
 .btn-icon { font-size: 32rpx; line-height: 1; }
+.btn-icon-svg { width: 32rpx; height: 32rpx; display: inline-block; vertical-align: middle; }
+.privacy-icon-svg { width: 32rpx; height: 32rpx; display: inline-block; vertical-align: middle; }
+.close-icon-svg { width: 32rpx; height: 32rpx; display: block; opacity: 0.6; }
 
 /* 月报分享卡片双栏排行 */
 .ranking-columns { display: flex; gap: 32rpx; margin: 36rpx 0; }
@@ -768,7 +785,7 @@
 .poster-modal-mask { padding: 32rpx; background: rgba(0,0,0,.45); }
 .poster-modal-dialog { height: 85vh; max-height: 85vh; max-width: 840rpx; border-radius: 46rpx; background: #fafaf7; }
 .modal-header { flex: none; padding: 16rpx 24rpx 16rpx 36rpx; border: 0; }
-.modal-close-btn { background: transparent; }
+.modal-close-btn { width: 88rpx; height: 88rpx; min-width: 88rpx; min-height: 88rpx; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .modal-preview-body { min-height: 0; height: 0; max-height: none; background: #f4f4ef; padding: 24rpx; }
 .poster-img-container { min-height: 100%; align-items: center; padding: 0; }
 .poster-preview-image { width: 80%; max-width: 500rpx; border-radius: 0; }

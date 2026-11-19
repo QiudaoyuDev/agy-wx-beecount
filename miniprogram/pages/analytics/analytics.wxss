@@ -101,10 +101,10 @@
 }
 
 .nav-arrow {
-  width: 60rpx;
-  height: 60rpx;
-  min-width: 60rpx;
-  min-height: 60rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;

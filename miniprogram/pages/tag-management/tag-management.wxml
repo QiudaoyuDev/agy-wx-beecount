@@ -66,6 +66,8 @@
           hover-class="delete-hover"
           catchtap="remove"
           data-item="{{item}}"
+          role="button"
+          aria-label="删除标签 {{item.name}}"
         >
           <image class="delete-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" />
         </view>
@@ -83,7 +85,7 @@
     <view class="modal-sheet" catchtap="noop">
       <view class="modal-header">
         <text class="modal-title">{{editing ? '编辑标签' : '新建标签'}}</text>
-        <view class="modal-close" bindtap="closeModal">
+        <view class="modal-close" bindtap="closeModal" role="button" aria-label="关闭标签弹窗">
           <image class="close-icon" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
       </view>

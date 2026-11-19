@@ -247,14 +247,17 @@
 }
 
 .delete-btn {
-  width: 56rpx;
-  height: 56rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background-color: transparent;
   transition: background-color 0.15s ease;
+  box-sizing: border-box;
 }
 
 .delete-hover {
@@ -316,13 +319,16 @@
 }
 
 .modal-close {
-  width: 56rpx;
-  height: 56rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background-color: rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
 }
 
 .close-icon {

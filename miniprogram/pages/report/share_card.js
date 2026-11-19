@@ -496,6 +496,7 @@ Page({
   },
 
   preventDpt() {},
+  preventTouchMove() {},
 
   savePosterImage() {
     if (!this.data.posterPreviewUrl || this.data.generatingPoster || this.data.loading || this.data.reportError) return;

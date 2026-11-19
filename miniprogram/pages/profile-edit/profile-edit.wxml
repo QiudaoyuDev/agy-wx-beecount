@@ -1,4 +1,4 @@
-<view class="profile-edit-page" style="{{appearance.style}}">
+<view class="profile-edit-page appearance-root" style="{{appearance.style}}">
   <view class="edit-card">
     <view class="form-group avatar-row">
       <text class="form-label">头像</text>

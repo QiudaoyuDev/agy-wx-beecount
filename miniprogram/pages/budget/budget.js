@@ -4,7 +4,7 @@
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
-const { DEFAULT_EXPENSE_CATEGORIES } = require("../../utils/icons");
+const { DEFAULT_EXPENSE_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 
 Page({
   data: {
@@ -112,7 +112,7 @@ Page({
     try {
       // 1. 获取账本月度聚合数据
       const dashboard = await callCloud("ledger/dashboard/get", { ledgerId }, { showError: false });
-      
+
       // 2. 获取分类列表
       let categories = [];
       try {
@@ -123,6 +123,7 @@ Page({
           _id: "def_" + i,
           name: c.name,
           icon: c.icon,
+          iconPath: c.iconPath,
           emoji: c.emoji,
           color: c.color,
         }));
@@ -133,6 +134,7 @@ Page({
           _id: "def_" + i,
           name: c.name,
           icon: c.icon,
+          iconPath: c.iconPath,
           emoji: c.emoji,
           color: c.color,
         }));
@@ -173,6 +175,7 @@ Page({
       const storedCategoryBudgets = wx.getStorageSync(`bee_category_budgets_${ledgerId}`) || [];
       const categoryBudgets = storedCategoryBudgets.map(item => {
         const cat = categories.find(c => c._id === item.categoryId || c.name === item.categoryName);
+        const meta = cat ? {} : getCategoryMeta(item.icon || item.categoryName);
         const b = Number(item.budget) || 0;
         const u = Number(item.used) || 0;
         const r = Number((b - u).toFixed(2));
@@ -183,8 +186,9 @@ Page({
 
         return {
           ...item,
-          emoji: (cat && cat.emoji) || item.emoji || "🏷️",
-          color: (cat && cat.color) || item.color || "#F8C91C",
+          iconPath: (cat && (cat.iconPath || (cat.icon && '/icons/category/' + cat.icon + '.svg'))) || item.iconPath || meta.iconPath || "",
+          emoji: (cat && cat.emoji) || item.emoji || meta.emoji || "",
+          color: (cat && cat.color) || item.color || meta.color || "#F8C91C",
           budget: b,
           used: u,
           remaining: r,
@@ -382,6 +386,7 @@ Page({
             categoryId: category._id,
             categoryName: category.name,
             icon: category.icon,
+            iconPath: category.iconPath,
             emoji: category.emoji || "🏷️",
             color: category.color || "#F8C91C",
             budget: amount,
@@ -452,4 +457,7 @@ Page({
       wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
     }
   },
+
+  preventBubble() {},
+  preventTouchMove() {},
 });

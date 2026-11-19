@@ -62,7 +62,7 @@
       <!-- 添加分类卡片 -->
       <view class="category-card add-card" bindtap="onOpenAddModal">
         <view class="card-icon-circle add-circle">
-          <text class="add-plus-icon">＋</text>
+          <image class="add-plus-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         </view>
         <text class="card-name add-text">新建分类</text>
       </view>
@@ -73,11 +73,11 @@
   <view class="safe-bottom-holder"></view>
 
   <!-- 3. 添加 / 编辑分类模态弹窗 -->
-  <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal">
-    <view class="modal-sheet" catchtap="true">
+  <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal" catchtouchmove="preventTouchMove">
+    <view class="modal-sheet" catchtap="preventBubble">
       <view class="modal-header">
         <text class="modal-title">{{isEditing ? '编辑分类' : '新建' + (activeTab === 'expense' ? '支出' : '收入') + '分类'}}</text>
-        <view class="modal-close" bindtap="onCloseModal">
+        <view class="modal-close" bindtap="onCloseModal" role="button" aria-label="关闭分类弹窗">
           <image class="modal-close-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>

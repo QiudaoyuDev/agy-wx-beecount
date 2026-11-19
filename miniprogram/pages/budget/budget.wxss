@@ -60,6 +60,12 @@
   font-size: 68rpx;
 }
 
+.empty-icon-svg {
+  width: 68rpx;
+  height: 68rpx;
+  display: block;
+}
+
 .empty-title {
   font-size: 34rpx;
   font-weight: 600;
@@ -94,6 +100,13 @@
   margin-right: 8rpx;
   font-size: 32rpx;
   line-height: 1;
+}
+
+.btn-icon-svg {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 8rpx;
+  display: block;
 }
 
 .editor-tip {
@@ -197,6 +210,15 @@
   padding: 4rpx 14rpx;
   border-radius: 12rpx;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.status-badge-icon {
+  width: 24rpx;
+  height: 24rpx;
+  display: block;
 }
 
 .status-badge.normal {
@@ -296,6 +318,13 @@
   margin-right: 8rpx;
 }
 
+.daily-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 8rpx;
+  display: block;
+}
+
 .daily-text {
   font-size: 24rpx;
   color: var(--text-secondary);
@@ -343,15 +372,25 @@
 .add-category-budget-btn {
   display: flex;
   align-items: center;
-  padding: 6rpx 16rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  padding: 0 28rpx;
   background: var(--honey-gold-light);
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 44rpx);
+  box-sizing: border-box;
 }
 
 .add-plus {
   font-size: 26rpx;
   color: #8C5300;
   margin-right: 4rpx;
+}
+
+.add-plus-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 4rpx;
+  display: block;
 }
 
 .add-text {
@@ -391,6 +430,12 @@
 
 .cat-emoji {
   font-size: 36rpx;
+}
+
+.cat-icon-svg {
+  width: 44rpx;
+  height: 44rpx;
+  display: block;
 }
 
 .cat-info-area {
@@ -475,6 +520,14 @@
   margin-left: 12rpx;
 }
 
+.arrow-right-svg {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.35;
+  margin-left: 12rpx;
+  display: block;
+}
+
 .category-empty-hint {
   padding: 48rpx 0;
   text-align: center;
@@ -511,6 +564,14 @@
 .cell-icon {
   font-size: 36rpx;
   margin-right: 18rpx;
+}
+
+.cell-icon-svg {
+  width: 40rpx;
+  height: 40rpx;
+  margin-right: 18rpx;
+  display: block;
+  opacity: 0.85;
 }
 
 .cell-text-wrap {
@@ -586,9 +647,19 @@
 }
 
 .modal-close {
-  font-size: 32rpx;
-  color: var(--text-muted);
-  padding: 8rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.modal-close-svg {
+  width: 36rpx;
+  height: 36rpx;
+  display: block;
+  opacity: 0.6;
 }
 
 .modal-body {
@@ -635,6 +706,23 @@
 .picker-arrow {
   font-size: 26rpx;
   color: #FA8C16;
+}
+
+.picker-arrow-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.picker-arrow-text {
+  font-size: 26rpx;
+  color: #FA8C16;
+}
+
+.picker-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
 .amount-input-box {

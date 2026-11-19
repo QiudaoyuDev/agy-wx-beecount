@@ -256,6 +256,13 @@
   line-height: 1;
 }
 
+.badge-icon-svg {
+  width: 24rpx;
+  height: 24rpx;
+  margin-right: 8rpx;
+  display: block;
+}
+
 .result-count {
   font-size: 24rpx;
   color: var(--bee-text-secondary, #6B7280);

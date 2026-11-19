@@ -162,6 +162,8 @@
         bindtap="onDeleteTap"
         hover-class="btn-danger-hover"
         wx:if="{{record.canDelete !== false}}"
+        role="button"
+        aria-label="删除账单"
       >
         <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
         <text class="action-btn-text">删除账单</text>
@@ -173,6 +175,8 @@
         bindtap="onEditTap"
         hover-class="btn-primary-hover"
         wx:if="{{record.canEdit !== false}}"
+        role="button"
+        aria-label="编辑修改"
       >
         <view class="action-btn-svg primary-action-icon"></view>
         <text class="action-btn-text">编辑修改</text>

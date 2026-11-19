@@ -8,7 +8,7 @@
     <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
       <view class="month-pill" hover-class="pill-hover">
         <text class="month-pill-text">{{displayYearMonth}}</text>
-        <text class="month-pill-arrow">▼</text>
+        <image class="month-pill-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
       </view>
     </picker>
 
@@ -143,16 +143,18 @@
   <!-- 底部固定操作栏 -->
   <view class="bottom-action-bar">
     <button class="generate-btn" bindtap="generatePoster" disabled="{{loading || reportError || generatingPoster}}" hover-class="btn-hover">
-      <text class="btn-icon">✨</text>
+      <image class="btn-icon-svg" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
       <text class="btn-text">生成分享海报</text>
     </button>
   </view>
 
-  <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
+  <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal" catchtouchmove="preventTouchMove">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <view class="modal-header">
-        <text class="modal-title">▧　分享卡片</text>
-        <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover"><text class="close-icon">✕</text></view>
+        <text class="modal-title">分享卡片</text>
+        <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover" role="button" aria-label="关闭海报弹窗">
+          <image class="close-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+        </view>
       </view>
       <view class="modal-preview-body">
         <movable-area wx:if="{{!generatingPoster && posterPreviewUrl}}" class="poster-zoom-area" scale-area>
@@ -164,13 +166,13 @@
       </view>
       <view class="modal-footer">
         <view class="privacy-action-btn" bindtap="togglePrivacy" hover-class="btn-hover">
-          <text class="privacy-icon">{{hideIncome ? '🙈' : '👁️'}}</text>
+          <image class="privacy-icon-svg" src="{{hideIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
           <text class="privacy-text">{{hideIncome ? '显示收入' : '隐藏收入'}}</text>
         </view>
         <button class="copy-summary-btn" bindtap="copyTextSummary" disabled="{{generatingPoster}}">复制文本</button>
         <view class="modal-btn-row">
-          <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover"><text class="btn-icon">📥</text><text>保存到相册</text></button>
-          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover"><text class="btn-icon">✨</text><text>分享海报图片</text></button>
+          <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" /><text>保存到相册</text></button>
+          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" /><text>分享海报图片</text></button>
         </view>
       </view>
     </view>

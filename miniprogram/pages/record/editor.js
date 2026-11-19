@@ -1213,8 +1213,15 @@ Page({
    */
   submitRecord() {
     if (this.data.op) {
-      this.onDoneOrEquals();
-      return;
+      const currentVal = parseFloat(this.data.amountStr) || 0;
+      const total = this.compute(this.data.acc, this.data.op, currentVal);
+      this.setData({
+        amountStr: this.formatNumber(total),
+        acc: 0,
+        op: null,
+        formulaPreview: '',
+        formulaResult: '',
+      });
     }
     this.saveRecord({ continueAdding: false });
   },

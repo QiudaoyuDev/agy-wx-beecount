@@ -465,4 +465,6 @@ Page({
       wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
     }
   },
+  preventBubble() {},
+  preventTouchMove() {},
 });

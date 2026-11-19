@@ -105,6 +105,13 @@ button::after {
   transition: all 0.15s ease;
 }
 
+.ledger-switch-hint-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.5;
+  display: block;
+}
+
 .title-touch-active .ledger-switch-hint {
   opacity: 0.95;
   color: #8C6200;
@@ -380,6 +387,12 @@ button::after {
   box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.15);
 }
 
+.owner-crown-svg {
+  width: 20rpx;
+  height: 20rpx;
+  display: block;
+}
+
 .member-info-col {
   display: flex;
   flex-direction: column;
@@ -435,7 +448,7 @@ button::after {
   align-items: center;
   justify-content: flex-end;
   margin-left: 16rpx;
-  min-width: 64rpx;
+  min-width: 88rpx;
 }
 
 .owner-pill {
@@ -452,12 +465,12 @@ button::after {
 /* 更多操作触发器 (···) - 规避微信小程序 button 默认 184px 宽度注入 */
 button.btn-more-trigger,
 .btn-more-trigger {
-  width: 64rpx !important;
-  min-width: 64rpx !important;
-  max-width: 64rpx !important;
-  height: 64rpx !important;
-  min-height: 64rpx !important;
-  max-height: 64rpx !important;
+  width: 88rpx !important;
+  min-width: 88rpx !important;
+  max-width: 88rpx !important;
+  height: 88rpx !important;
+  min-height: 88rpx !important;
+  max-height: 88rpx !important;
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
@@ -596,15 +609,15 @@ button.btn-more-trigger::after {
 /* 撤销按钮 (改用 view，彻底回避 button 默认宽度注入) */
 .btn-revoke-pill {
   width: auto;
-  min-width: 68rpx;
-  max-width: 112rpx;
-  height: 52rpx;
-  padding: 0 18rpx;
+  min-width: 88rpx;
+  height: 56rpx;
+  min-height: 56rpx;
+  padding: 0 20rpx;
   margin: 0;
   border-radius: 9999rpx;
   background: rgba(224, 49, 49, 0.08);
   color: #E03131;
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 500;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -613,6 +626,16 @@ button.btn-more-trigger::after {
   justify-content: center;
   text-align: center;
   cursor: pointer;
+  position: relative;
+}
+
+.btn-revoke-pill::after {
+  content: "";
+  position: absolute;
+  top: -16rpx;
+  bottom: -16rpx;
+  left: -16rpx;
+  right: -16rpx;
 }
 
 .touch-active-revoke {
@@ -649,6 +672,13 @@ button.btn-more-trigger::after {
   font-size: 36rpx;
   font-weight: 600;
   line-height: 1;
+}
+
+.btn-icon-plus-svg {
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 8rpx;
+  display: block;
 }
 
 .non-owner-hint {
@@ -942,10 +972,10 @@ button.sheet-btn-cancel::after {
 
 /* 关闭按钮写死尺寸与圆形，绝不被 flex 挤压变形 */
 .picker-close-circle {
-  width: 60rpx !important;
-  height: 60rpx !important;
-  min-width: 60rpx !important;
-  max-width: 60rpx !important;
+  width: 88rpx !important;
+  height: 88rpx !important;
+  min-width: 88rpx !important;
+  max-width: 88rpx !important;
   border-radius: 50% !important;
   background: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-secondary, #5F6672);
@@ -954,10 +984,17 @@ button.sheet-btn-cancel::after {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  line-height: 60rpx;
   text-align: center;
   padding: 0;
   margin: 0;
+  box-sizing: border-box;
+}
+
+.picker-close-svg {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
+  opacity: 0.6;
 }
 
 .picker-list {
@@ -1010,6 +1047,12 @@ button.sheet-btn-cancel::after {
 
 .choice-icon-symbol {
   font-size: 34rpx;
+}
+
+.choice-icon-svg {
+  width: 38rpx;
+  height: 38rpx;
+  display: block;
 }
 
 .choice-info-col {
@@ -1088,6 +1131,12 @@ button.sheet-btn-cancel::after {
   font-weight: 800;
   color: #18191B;
   line-height: 1;
+}
+
+.radio-check-svg {
+  width: 24rpx;
+  height: 24rpx;
+  display: block;
 }
 
 .radio-circle-unchecked {

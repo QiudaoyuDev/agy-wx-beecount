@@ -81,6 +81,7 @@ module.exports = {
   },
   closeColor() { this.setData({ showColor:false }); },
   stopTap() {},
+  preventTouchMove() {},
   onHsv(e) {
     const key = e.currentTarget.dataset.key, value = Number(e.detail.value);
     const hsv = { ...this.draftHsv, [key]:value };

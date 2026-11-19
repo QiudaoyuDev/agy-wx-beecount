@@ -33,14 +33,17 @@
 }
 
 .year-nav-btn {
-  width: 56rpx;
-  height: 56rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   border-radius: 50%;
   background: #F7F7F2;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 1rpx solid #E8E7DD;
+  box-sizing: border-box;
 }
 
 .nav-arrow {
@@ -49,14 +52,23 @@
   line-height: 1;
 }
 
+.nav-arrow-svg {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
+}
+
 .year-display-pill {
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
   background: #F7F7F2;
-  padding: 10rpx 32rpx;
+  padding: 0 32rpx;
   border-radius: 999rpx;
   border: 1rpx solid #E8E7DD;
   gap: 12rpx;
+  box-sizing: border-box;
 }
 
 .pill-hover {
@@ -72,6 +84,14 @@
 .year-arrow {
   font-size: 20rpx;
   color: #8C8D88;
+}
+
+.year-arrow-svg {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.5;
+  display: inline-block;
+  vertical-align: middle;
 }
 
 /* =======================================================
@@ -405,6 +425,12 @@
 
 .tile-icon {
   font-size: 24rpx;
+}
+
+.tile-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
 .tile-label {
@@ -926,13 +952,37 @@
 }
 
 .modal-close-btn {
-  width: 52rpx;
-  height: 52rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   border-radius: 50%;
   background: #F7F7F2;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+}
+
+.close-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+  opacity: 0.6;
+}
+
+.privacy-icon-svg {
+  width: 32rpx;
+  height: 32rpx;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.btn-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .close-icon {

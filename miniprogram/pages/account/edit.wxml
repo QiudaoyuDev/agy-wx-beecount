@@ -51,8 +51,8 @@
         <text class="danger-zone-title">账户停用与管理</text>
       </view>
       <view class="danger-zone-actions">
-        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active">隐藏账户</button>
-        <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active">删除账户</button>
+        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active" role="button" aria-label="隐藏该账户">隐藏账户</button>
+        <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active" role="button" aria-label="删除该账户">删除账户</button>
       </view>
       <text class="danger-zone-hint">隐藏后常规列表中不展示，余额仍计入统计；删除后不计入资产，但保留历史账单。</text>
     </view>

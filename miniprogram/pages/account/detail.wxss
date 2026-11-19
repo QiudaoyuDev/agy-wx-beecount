@@ -137,6 +137,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 88rpx;
   border-radius: var(--radius-sm);
   padding: 18rpx;
   box-sizing: border-box;
@@ -181,6 +182,13 @@
   color: #8C5300;
   font-weight: 700;
   margin-right: 8rpx;
+}
+
+.quick-plus-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 8rpx;
+  display: block;
 }
 
 .quick-text {
@@ -385,6 +393,14 @@
   margin-left: 8rpx;
 }
 
+.item-arrow-svg {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.35;
+  margin-left: 8rpx;
+  display: block;
+}
+
 /* 空状态 */
 .empty-state {
   text-align: center;
@@ -437,6 +453,13 @@
   font-size: 26rpx;
 }
 
+.btn-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
+  display: block;
+}
+
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
 .appearance-skinned .account-hero-card,
 .appearance-skinned .stats-card,
@@ -448,7 +471,7 @@
 }
 
 .account-detail-controls { display: flex; align-items: center; flex-shrink: 0; gap: 4rpx; }
-.account-settings-btn { width: 76rpx; height: 76rpx; display: flex; align-items: center; justify-content: center; }
+.account-settings-btn { width: 88rpx; height: 88rpx; min-width: 88rpx; min-height: 88rpx; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .account-settings-btn image { width: 34rpx; height: 34rpx; }
 .account-meta, .account-names { min-width: 0; }
 .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

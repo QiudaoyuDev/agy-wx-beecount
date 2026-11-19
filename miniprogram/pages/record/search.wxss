@@ -155,6 +155,13 @@
   color: #8C8C8C;
 }
 
+.chip-arrow-svg {
+  width: 20rpx;
+  height: 20rpx;
+  opacity: 0.5;
+  display: block;
+}
+
 .reset-filter-btn {
   display: flex;
   align-items: center;
@@ -669,14 +676,17 @@
 }
 
 .filter-sheet-close {
-  width: 60rpx;
-  height: 60rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   border-radius: 50%;
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .filter-sheet-close-svg {
@@ -771,6 +781,12 @@
   position: absolute;
   right: 12rpx;
   top: 12rpx;
+}
+
+.account-check-svg {
+  width: 20rpx;
+  height: 20rpx;
+  display: block;
 }
 
 .card-touch-active {

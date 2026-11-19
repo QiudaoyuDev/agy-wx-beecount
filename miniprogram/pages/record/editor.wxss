@@ -484,20 +484,28 @@
 
 .receipt-del-badge {
   position: absolute;
-  top: -10rpx;
-  right: -10rpx;
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 50%;
-  background: #EF4444;
+  top: -24rpx;
+  right: -24rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: transparent;
+  box-sizing: border-box;
+  z-index: 2;
 }
 
 .badge-del-svg {
-  width: 22rpx;
-  height: 22rpx;
+  width: 40rpx;
+  height: 40rpx;
+  background: #EF4444;
+  border-radius: 50%;
+  padding: 9rpx;
+  box-sizing: border-box;
+  display: block;
 }
 
 .receipt-hint {
@@ -539,16 +547,23 @@
 }
 
 .note-clear-box {
-  padding: 8rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
+  margin: -20rpx -24rpx -20rpx 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .note-clear-svg {
-  width: 24rpx;
-  height: 24rpx;
+  width: 28rpx;
+  height: 28rpx;
   opacity: 0.5;
+  display: block;
 }
 
 /* 常用快捷场景备注便签 (精选 8 个常用便签，清爽规整) */
@@ -911,11 +926,14 @@
 }
 
 .modal-close {
-  width: 44rpx;
-  height: 44rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
 }
 
 .modal-close-svg {

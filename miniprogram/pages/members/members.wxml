@@ -16,7 +16,7 @@
         aria-label="当前账本：{{ledger.name || '选择账本'}}，点击切换管理账本"
       >
         <text class="ledger-hero-name">{{ledger.name || '当前账本'}}</text>
-        <text class="ledger-switch-hint">⇄</text>
+        <image class="ledger-switch-hint-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit" />
       </view>
       <view class="ledger-badges-row">
         <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '多人协同' : '个人专属'}}</text>
@@ -69,7 +69,9 @@
         <view class="member-main-col">
           <view class="avatar-box">
             <image class="avatar-img" src="{{item.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
-            <view wx:if="{{item.role === 'owner'}}" class="owner-crown-badge" title="所有者">👑</view>
+            <view wx:if="{{item.role === 'owner'}}" class="owner-crown-badge" title="所有者">
+              <image class="owner-crown-svg" src="/icons/ui/ShieldCheck.svg" mode="aspectFit" />
+            </view>
           </view>
           <view class="member-info-col">
             <view class="name-row">
@@ -85,7 +87,7 @@
         <!-- 右侧：操作区（如果是所有者本人显示标识，非本人则提供“···”操作入口） -->
         <view class="member-action-col">
           <text wx:if="{{item.role === 'owner'}}" class="owner-pill">所有者</text>
-          <button wx:elif="{{canManage}}" class="btn-more-trigger" hover-class="touch-active" disabled="{{busy}}" bindtap="onOpenMemberActions" data-member="{{item}}" aria-label="更多操作">
+          <button wx:elif="{{canManage}}" class="btn-more-trigger" hover-class="touch-active" disabled="{{busy}}" bindtap="onOpenMemberActions" data-member="{{item}}" role="button" aria-label="更多成员操作">
             <image class="more-dots-icon" src="/icons/ui/more.svg" mode="aspectFit" />
           </button>
           <text wx:else class="role-tag-subtle">{{item.roleText}}</text>
@@ -127,7 +129,7 @@
               </view>
               <text class="invite-expire-text">有效期至 {{item.expiresText}}</text>
             </view>
-            <view class="btn-revoke-pill" hover-class="touch-active-revoke" data-id="{{item.id}}" data-code="{{item.token}}" bindtap="onRevokeConfirmOpen">撤销</view>
+            <view class="btn-revoke-pill" hover-class="touch-active-revoke" data-id="{{item.id}}" data-code="{{item.token}}" bindtap="onRevokeConfirmOpen" role="button" aria-label="撤销邀请">撤销</view>
           </view>
         </block>
       </view>
@@ -136,7 +138,7 @@
     <!-- 底部操作区域 (页面内常驻) -->
     <view class="members-cta-wrapper">
       <button wx:if="{{canManage}}" class="btn-primary-main" hover-class="touch-active" disabled="{{busy}}" bindtap="onInvite">
-        <text class="btn-icon-plus">+</text>
+        <image class="btn-icon-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         <text>邀请伙伴共筑蜜巢</text>
       </button>
       <block wx:if="{{!canManage}}">
@@ -148,8 +150,8 @@
   </block>
 
   <!-- 底部半屏操作抽屉 (点击成员···唤起，彻底解决按钮凌乱排布问题) -->
-  <view wx:if="{{activeMemberSheet}}" class="sheet-mask" bindtap="onCloseMemberActions">
-    <view class="sheet-panel" catchtap="true">
+  <view wx:if="{{activeMemberSheet}}" class="sheet-mask" bindtap="onCloseMemberActions" catchtouchmove="preventTouchMove">
+    <view class="sheet-panel" catchtap="preventBubble">
       <view class="sheet-handle"></view>
       <view class="sheet-target-info">
         <image class="sheet-target-avatar" src="{{activeMemberSheet.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
@@ -231,8 +233,8 @@
   </view>
 
   <!-- 自定义撤销确认弹窗 (统一品牌风格，替代原生 wx.showModal) -->
-  <view wx:if="{{revokeConfirm.visible}}" class="custom-modal-mask" catchtap="onRevokeConfirmClose">
-    <view class="custom-modal-panel" catchtap="true">
+  <view wx:if="{{revokeConfirm.visible}}" class="custom-modal-mask" catchtap="onRevokeConfirmClose" catchtouchmove="preventTouchMove">
+    <view class="custom-modal-panel" catchtap="preventBubble">
       <!-- 顶部图标 + 标题 -->
       <view class="custom-modal-header">
         <view class="custom-modal-icon-wrap">
@@ -258,14 +260,16 @@
 
   <!-- 账本选择器弹层 (Bottom Sheet · 卡片式单选架构) -->
   <view wx:if="{{ledgerPickerVisible}}" class="picker-layer">
-    <view class="picker-mask" bindtap="onCloseLedgerPicker"></view>
+    <view class="picker-mask" bindtap="onCloseLedgerPicker" catchtouchmove="preventTouchMove"></view>
     <view class="picker-sheet" role="dialog" aria-label="选择账本">
       <view class="picker-heading">
         <view class="picker-title-group">
           <text class="picker-title">切换管理账本</text>
           <text class="picker-subtitle">选择要查看或管理成员的账本</text>
         </view>
-        <view class="picker-close-circle" hover-class="touch-active" aria-label="关闭" bindtap="onCloseLedgerPicker">✕</view>
+        <view class="picker-close-circle" hover-class="touch-active" role="button" aria-label="关闭账本选择" bindtap="onCloseLedgerPicker">
+          <image class="picker-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+        </view>
       </view>
 
       <view wx:if="{{ledgerListLoading}}" class="state-box">
@@ -288,7 +292,7 @@
               hover-class="touch-active">
           <!-- 账本小图标 -->
           <view class="choice-icon-box {{item.type === 'shared' ? 'icon-shared' : 'icon-personal'}}">
-            <text class="choice-icon-symbol">{{item.type === 'shared' ? '📖' : '📒'}}</text>
+            <image class="choice-icon-svg" src="{{item.type === 'shared' ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
           </view>
 
           <!-- 标题与属性说明 -->
@@ -303,7 +307,7 @@
           <!-- 醒目的单选状态反馈指示器 -->
           <view class="choice-radio-indicator">
             <view wx:if="{{item._id === ledgerId}}" class="radio-circle-checked">
-              <text class="radio-check-symbol">✓</text>
+              <image class="radio-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
             </view>
             <view wx:else class="radio-circle-unchecked"></view>
           </view>

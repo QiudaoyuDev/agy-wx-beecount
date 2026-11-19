@@ -7,7 +7,7 @@
   <!-- 1. 顶部搜索栏 -->
   <view class="search-bar-wrap">
     <view class="search-bar">
-      <text class="search-icon">🔍</text>
+      <image class="search-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
       <input
         type="text"
         class="search-input"
@@ -15,7 +15,9 @@
         value="{{searchKeyword}}"
         bindinput="onSearchInput"
       />
-      <text wx:if="{{searchKeyword}}" class="clear-icon" bindtap="onClearSearch">✕</text>
+      <view wx:if="{{searchKeyword}}" class="clear-icon-wrap" bindtap="onClearSearch" role="button" aria-label="清空搜索">
+        <image class="clear-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+      </view>
     </view>
   </view>
 
@@ -70,7 +72,7 @@
             <text class="faq-badge">{{item.categoryName}}</text>
             <text class="faq-question">{{item.question}}</text>
           </view>
-          <text class="arrow-icon {{expandedIds.indexOf(item.id) >= 0 ? 'rotated' : ''}}">›</text>
+          <image class="arrow-icon-svg {{expandedIds.indexOf(item.id) >= 0 ? 'rotated' : ''}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </view>
 
         <!-- 答案内容 (展开后展示) -->
@@ -83,7 +85,7 @@
 
   <!-- 搜索无结果空状态 -->
   <view wx:else class="empty-state">
-    <text class="empty-icon">🔎</text>
+    <image class="empty-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
     <text class="empty-title">未找到相关帮助内容</text>
     <text class="empty-desc">换个关键词试试，或直接在下方联系我们提交反馈</text>
   </view>
@@ -91,7 +93,7 @@
   <!-- 4. 底部反馈支持卡片 -->
   <view class="support-card bee-card">
     <view class="support-left">
-      <text class="support-emoji">💬</text>
+      <image class="support-icon-svg" src="/icons/ui/MessageSquare.svg" mode="aspectFit" />
       <view class="support-texts">
         <text class="support-title">仍有疑问或需要帮助？</text>
         <text class="support-subtitle">欢迎向我们提出宝贵建议与使用反馈</text>

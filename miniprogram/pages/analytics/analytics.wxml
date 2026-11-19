@@ -199,7 +199,7 @@
 
       <view class="pie-card bee-card">
         <view class="pie-card-body">
-          
+
           <!-- 左侧环形图 (Donut Ring Chart) -->
           <view class="pie-donut-wrapper">
             <view class="pie-donut-ring" style="{{pieGradientStyle}}">
@@ -249,7 +249,7 @@
       <view class="ranking-list-card bee-card" wx:elif="{{hasData}}">
         <block wx:for="{{categoriesList}}" wx:key="name">
           <view class="ranking-item" hover-class="touch-active" bindtap="onCategoryClick" data-category="{{item.name}}" role="button" aria-label="查看{{item.name}}明细">
-            
+
             <!-- 名次徽标 (前三名金/银/铜色高亮) -->
             <view class="rank-badge-box">
               <view class="rank-badge {{item.rank === 1 ? 'rank-1' : (item.rank === 2 ? 'rank-2' : (item.rank === 3 ? 'rank-3' : 'rank-other'))}}">
@@ -289,7 +289,7 @@
     </block>
 
     <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
-    <view class="bottom-padding safe-bottom"></view>
+    <view class="bottom-padding"></view>
 
   </scroll-view>
 

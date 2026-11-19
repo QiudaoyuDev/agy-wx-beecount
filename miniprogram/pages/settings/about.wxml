@@ -9,7 +9,7 @@
     <image class="brand-logo" src="/images/logo2.png" mode="aspectFit" />
     <view class="brand-title-wrap" bindtap="onShowDeveloperStory">
       <text class="brand-name">蜜记</text>
-      <text class="story-icon">📖</text>
+      <image class="story-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
     </view>
     <view class="version-badge">Version {{version}}</view>
     <text class="brand-slogan">点滴采蜜 · 温暖守护每一个小家</text>
@@ -29,7 +29,7 @@
     <view class="feature-grid">
       <block wx:for="{{features}}" wx:key="title">
         <view class="feature-item">
-          <text class="feature-icon">{{item.icon}}</text>
+          <image class="feature-icon-svg" src="{{item.icon}}" mode="aspectFit" />
           <view class="feature-info">
             <text class="feature-title">{{item.title}}</text>
             <text class="feature-desc">{{item.desc}}</text>
@@ -77,8 +77,11 @@
           class="type-chip {{selectedType === item.key ? 'active' : ''}}"
           bindtap="onSelectType"
           data-type="{{item.key}}"
+          role="button"
+          aria-label="反馈类型：{{item.label}}"
         >
-          <text class="type-emoji">{{item.emoji}}</text>
+          <image class="type-icon-svg" wx:if="{{item.icon}}" src="{{item.icon}}" mode="aspectFit" />
+          <text class="type-emoji" wx:else>{{item.emoji}}</text>
           <text class="type-label">{{item.label}}</text>
         </view>
       </block>
@@ -106,13 +109,15 @@
         <block wx:for="{{uploadedImages}}" wx:key="*this">
           <view class="img-preview-box">
             <image class="preview-thumb" src="{{item}}" mode="aspectFill" />
-            <view class="img-remove-btn" bindtap="onRemoveImage" data-index="{{index}}">✕</view>
+            <view class="img-remove-btn" bindtap="onRemoveImage" data-index="{{index}}" role="button" aria-label="删除截图">
+              <image class="img-remove-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+            </view>
           </view>
         </block>
 
         <!-- 添加图片按钮 -->
-        <view wx:if="{{uploadedImages.length < 3}}" class="upload-add-btn" bindtap="onChooseImage">
-          <text class="upload-plus">＋</text>
+        <view wx:if="{{uploadedImages.length < 3}}" class="upload-add-btn" bindtap="onChooseImage" role="button" aria-label="添加截图">
+          <image class="upload-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text class="upload-text">添加截图</text>
         </view>
       </view>

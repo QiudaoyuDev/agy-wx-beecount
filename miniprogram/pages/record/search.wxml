@@ -56,7 +56,7 @@
         bindtap="openAccountSheet"
       >
         <text class="chip-text">{{selectedAccount}}</text>
-        <text class="chip-arrow">▼</text>
+        <image class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
       </view>
 
       <!-- 日期范围筛选下拉 -->
@@ -65,7 +65,7 @@
         bindtap="openDateRangeSheet"
       >
         <text class="chip-text">{{selectedDateRange}}</text>
-        <text class="chip-arrow">▼</text>
+        <image class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
       </view>
 
       <!-- 重置筛选按钮 (三者同时切换时才显示) -->
@@ -232,7 +232,7 @@
           <text class="filter-sheet-title">筛选账户</text>
           <text class="filter-sheet-subtitle">选择要筛选的资金账户</text>
         </view>
-        <view class="filter-sheet-close" bindtap="onCloseAccountSheet" role="button" aria-label="关闭">
+        <view class="filter-sheet-close" bindtap="onCloseAccountSheet" role="button" aria-label="关闭账户选择">
           <image class="filter-sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>
@@ -256,7 +256,7 @@
               <text class="account-card-tag">{{item.tag}}</text>
             </view>
             <view class="account-card-check" wx:if="{{selectedAccount === item.name}}">
-              <text>✓</text>
+              <image class="account-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
             </view>
           </view>
         </view>
@@ -282,7 +282,7 @@
           <text class="filter-sheet-title">筛选时间范围</text>
           <text class="filter-sheet-subtitle">快速选取预设周期或自定义日期</text>
         </view>
-        <view class="filter-sheet-close" bindtap="onCloseDateRangeSheet" role="button" aria-label="关闭">
+        <view class="filter-sheet-close" bindtap="onCloseDateRangeSheet" role="button" aria-label="关闭日期范围筛选">
           <image class="filter-sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>

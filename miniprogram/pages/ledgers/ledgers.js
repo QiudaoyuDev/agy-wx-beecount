@@ -525,4 +525,7 @@ Page({
     await this.loadLedgers(false);
     wx.stopPullDownRefresh();
   },
+
+  preventBubble() {},
+  preventTouchMove() {},
 });

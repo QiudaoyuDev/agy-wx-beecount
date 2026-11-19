@@ -27,14 +27,17 @@
 }
 
 .month-nav-arrow {
-  width: 56rpx;
-  height: 56rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   border-radius: 50%;
   background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
 }
 
 .arrow-hover {
@@ -46,6 +49,12 @@
   font-weight: 600;
   color: #1F1F1F;
   line-height: 1;
+}
+
+.month-arrow-svg {
+  width: 36rpx;
+  height: 36rpx;
+  display: block;
 }
 
 .current-month-display {
@@ -69,12 +78,27 @@
   color: #8C8C8C;
 }
 
+.month-dropdown-svg {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.5;
+  display: inline-block;
+  margin-left: 6rpx;
+  vertical-align: middle;
+}
+
 .today-btn {
   background: #FFFFFF;
-  padding: 10rpx 24rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  padding: 0 28rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999rpx;
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
   border: 1rpx solid #EAEAEA;
+  box-sizing: border-box;
 }
 
 .today-btn-active {
@@ -423,6 +447,15 @@
   color: #EF6C00;
   padding: 2rpx 10rpx;
   border-radius: 6rpx;
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.receipt-tag-icon {
+  width: 20rpx;
+  height: 20rpx;
+  display: block;
 }
 
 .record-amount-wrap {
@@ -512,6 +545,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.fab-icon-svg {
+  width: 48rpx;
+  height: 48rpx;
+  display: block;
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */

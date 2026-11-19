@@ -302,7 +302,7 @@
       <view class="ledger-sheet-handle"></view>
       <view class="ledger-sheet-heading">
         <view><view class="ledger-sheet-title">切换账本</view><view class="ledger-sheet-subtitle">选择一个账本查看收支明细</view></view>
-        <view class="ledger-sheet-close" role="button" aria-label="关闭" bindtap="closeLedgerSheet">
+        <view class="ledger-sheet-close" role="button" aria-label="关闭账本选择" bindtap="closeLedgerSheet">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>
@@ -314,7 +314,9 @@
         <view wx:for="{{ledgers}}" wx:key="_id" class="ledger-sheet-choice {{item._id === currentLedger._id ? 'ledger-sheet-choice-active' : ''}}" data-id="{{item._id}}" bindtap="onSelectLedger" hover-class="touch-active" role="button" aria-label="{{item.name}}{{item._id === currentLedger._id ? '，当前账本' : ''}}">
           <view class="ledger-choice-icon"><image class="ledger-choice-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" /></view>
           <view class="ledger-choice-info"><text class="ledger-choice-name">{{item.name}}</text><text wx:if="{{switchingLedgerId === item._id}}" class="ledger-choice-current">切换中…</text><text wx:elif="{{item._id === currentLedger._id}}" class="ledger-choice-current">当前账本</text></view>
-          <view class="ledger-choice-check {{item._id === currentLedger._id ? 'ledger-choice-checked' : ''}}">{{item._id === currentLedger._id ? '✓' : ''}}</view>
+          <view class="ledger-choice-check {{item._id === currentLedger._id ? 'ledger-choice-checked' : ''}}">
+            <image wx:if="{{item._id === currentLedger._id}}" class="ledger-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+          </view>
         </view>
       </scroll-view>
       <view class="ledger-sheet-manage" bindtap="goToLedgerManagement" hover-class="touch-active" role="button">
@@ -337,7 +339,7 @@
           <text class="report-sheet-title">账单工具与报告</text>
           <text class="report-sheet-subtitle">回顾收支，管理你的账本</text>
         </view>
-        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button" aria-label="关闭">
+        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button" aria-label="关闭更多操作">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>

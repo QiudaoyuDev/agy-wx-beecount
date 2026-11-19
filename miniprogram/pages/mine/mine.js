@@ -21,11 +21,6 @@ Page({
     loading: true,
     refreshing: false,
     canChooseAvatar: true,
-
-    // 修改昵称弹窗
-    showEditNickModal: false,
-    editingNickName: "",
-    submitting: false,
   },
 
   onLoad() {
@@ -287,74 +282,12 @@ Page({
     }
   },
 
-  /**
-   * 打开修改昵称对话框
-   */
-  openEditNickModal() {
-    const currentNick = (this.data.user && this.data.user.nickName) || "";
-    this.setData({
-      showEditNickModal: true,
-      editingNickName: currentNick,
-    });
-  },
-
-  /**
-   * 关闭修改昵称对话框
-   */
-  closeEditNickModal() {
-    this.setData({ showEditNickModal: false });
-  },
-
-  /**
-   * 昵称输入
-   */
-  onNickInput(e) {
-    this.setData({ editingNickName: e.detail.value });
-  },
-
-  /**
-   * 提交昵称变更
-   */
-  async submitEditNickName() {
-    const { editingNickName, submitting, user } = this.data;
-    if (submitting) return;
-
-    const trimmed = (editingNickName || "").trim();
-    if (!trimmed) {
-      wx.showToast({ title: "昵称不能为空", icon: "none" });
-      return;
-    }
-    if (trimmed.length > 16) {
-      wx.showToast({ title: "昵称最多16个字符", icon: "none" });
-      return;
-    }
-
-    this.setData({ submitting: true });
-    try {
-      wx.showLoading({ title: "保存中...", mask: true });
-      const res = await callCloud("auth/profile/update", { nickName: trimmed });
-
-      const updatedUser = (res && res.user) || { ...user, nickName: trimmed };
-      app.globalData.user = updatedUser;
-
-      wx.hideLoading();
-      wx.showToast({ title: "昵称已修改", icon: "success" });
-
-      this.setData({
-        user: updatedUser,
-        showEditNickModal: false,
-        submitting: false,
-      });
-    } catch (err) {
-      wx.hideLoading();
-      this.setData({ submitting: false });
-      wx.showToast({ title: err.message || "更新失败", icon: "none" });
-    }
-  },
-
   openProfileEdit() {
     wx.navigateTo({ url: "/pages/profile-edit/profile-edit" });
   },
+
+  preventBubble() {},
+  preventTouchMove() {},
 
   /**
    * 页面导航跳转

@@ -627,6 +627,7 @@ Page({
    * 阻止冒泡
    */
   preventDpt() {},
+  preventTouchMove() {},
 
   isPosterCurrent() {
     if (!this.data.posterPreviewUrl || this.data.generatingPoster || this.data.loading || this.data.annualLoadError ||

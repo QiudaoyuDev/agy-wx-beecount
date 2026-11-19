@@ -5,10 +5,10 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 
 const FEEDBACK_TYPES = [
-  { key: "feature", label: "功能建议", emoji: "💡" },
-  { key: "bug", label: "问题反馈", emoji: "🐞" },
-  { key: "improvement", label: "体验优化", emoji: "🚀" },
-  { key: "other", label: "其他意见", emoji: "💬" },
+  { key: "feature", label: "功能建议", emoji: "💡", icon: "/icons/ui/Lightbulb.svg" },
+  { key: "bug", label: "问题反馈", emoji: "🐞", icon: "/icons/ui/Bug.svg" },
+  { key: "improvement", label: "体验优化", emoji: "🚀", icon: "/icons/ui/Zap.svg" },
+  { key: "other", label: "其他意见", emoji: "💬", icon: "/icons/ui/MessageSquare.svg" },
 ];
 
 Page({
@@ -16,10 +16,10 @@ Page({
     version: "0.0.1",
     introText: "蜜记账本是一款轻快温暖的个人与家庭记账小程序。支持多人共享账本、账户净资产管理、智能分类与预算洞察。像小蜜蜂采蜜般积攒点滴财富，界面纯净无干扰，3秒轻松随手记，让每笔收支清晰明了，见账心悦。",
     features: [
-      { icon: "⚡", title: "3秒极速记账", desc: "纯净界面无干扰，分类直选与凭证保存" },
-      { icon: "🍯", title: "多人协同蜜巢", desc: "家庭情侣账本，多端流水实时同步" },
-      { icon: "📊", title: "账户与净资产", desc: "资产与负债统一视图，看清资金全景" },
-      { icon: "🌱", title: "预算与洞察", desc: "智能预算监控，月度年度多维分析" },
+      { icon: "/icons/ui/Zap.svg", title: "3秒极速记账", desc: "纯净界面无干扰，分类直选与凭证保存" },
+      { icon: "/images/logo_216.png", title: "多人协同蜜巢", desc: "家庭情侣账本，多端流水实时同步" },
+      { icon: "/icons/ui/ChartColumn.svg", title: "账户与净资产", desc: "资产与负债统一视图，看清资金全景" },
+      { icon: "/icons/ui/Sprout.svg", title: "预算与洞察", desc: "智能预算监控，月度年度多维分析" },
     ],
     feedbackTypes: FEEDBACK_TYPES,
     selectedType: "feature",

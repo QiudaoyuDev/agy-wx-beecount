@@ -99,7 +99,7 @@
   <view wx:if="{{hasExported}}" class="result-card bee-card animate-fade-in">
     <view class="result-header">
       <view class="success-badge">
-        <text class="badge-icon">✓</text>
+        <image class="badge-icon-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
         <text>数据生成成功</text>
       </view>
       <text class="result-count">共 {{exportedCount}} 笔明细</text>

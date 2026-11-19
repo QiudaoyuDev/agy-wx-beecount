@@ -5,19 +5,19 @@
   </view>
   <!-- 顶部年份选择器 (克制精致胶囊) -->
   <view class="year-selector-bar">
-    <view class="year-nav-btn" bindtap="prevYear" hover-class="btn-hover">
-      <text class="nav-arrow">‹</text>
+    <view class="year-nav-btn" bindtap="prevYear" hover-class="btn-hover" role="button" aria-label="上一年度">
+      <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
     </view>
 
     <picker mode="date" fields="year" value="{{selectedYear}}" bindchange="onYearChange">
       <view class="year-display-pill" hover-class="pill-hover">
         <text class="year-title">{{selectedYear}} 年度报告</text>
-        <text class="year-arrow">▾</text>
+        <image class="year-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
       </view>
     </picker>
 
-    <view class="year-nav-btn" bindtap="nextYear" hover-class="btn-hover">
-      <text class="nav-arrow">›</text>
+    <view class="year-nav-btn" bindtap="nextYear" hover-class="btn-hover" role="button" aria-label="下一年度">
+      <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
     </view>
   </view>
 
@@ -149,7 +149,7 @@
         <view class="insights-grid">
           <view class="insight-tile">
             <view class="tile-header">
-              <text class="tile-icon">💳</text>
+              <image class="tile-icon-svg" src="/icons/ui/CreditCard.svg" mode="aspectFit" />
               <text class="tile-label">笔均支出</text>
             </view>
             <text class="tile-val font-tabular">{{hidePosterAmount ? '****' : '¥' + avgExpensePerRecordFormatted}}</text>
@@ -158,7 +158,7 @@
 
           <view class="insight-tile">
             <view class="tile-header">
-              <text class="tile-icon">📅</text>
+              <image class="tile-icon-svg" src="/icons/ui/Calendar.svg" mode="aspectFit" />
               <text class="tile-label">日均支出</text>
             </view>
             <text class="tile-val font-tabular">{{hidePosterAmount ? '****' : '¥' + dailyAverageExpenseFormatted}}</text>
@@ -167,7 +167,7 @@
 
           <view class="insight-tile">
             <view class="tile-header">
-              <text class="tile-icon">📈</text>
+              <image class="tile-icon-svg" src="/icons/ui/TrendingUp.svg" mode="aspectFit" />
               <text class="tile-label">财务储蓄率</text>
             </view>
             <text class="tile-val font-tabular {{annualBalanceNum >= 0 ? 'balance-val' : 'exp-val'}}">{{hidePosterAmount ? '****' : savingsRate}}</text>
@@ -176,7 +176,7 @@
 
           <view class="insight-tile">
             <view class="tile-header">
-              <text class="tile-icon">⚡</text>
+              <image class="tile-icon-svg" src="/icons/ui/Zap.svg" mode="aspectFit" />
               <text class="tile-label">最活跃月份</text>
             </view>
             <text class="tile-val font-tabular">{{busiestMonthNum ? busiestMonthNum + ' 月' : '—'}}</text>
@@ -343,7 +343,7 @@
   <!-- 底部固定分享栏：单一高质感操作主按钮“生成分享海报” -->
   <view class="annual-bottom-bar">
     <button class="annual-generate-btn" disabled="{{loading || annualLoadError}}" bindtap="generatePoster" hover-class="btn-hover">
-      <text class="btn-icon">✨</text>
+      <image class="btn-icon-svg" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
       <text class="btn-text">生成分享海报</text>
     </button>
   </view>
@@ -352,13 +352,13 @@
   <canvas type="2d" id="annualPosterCanvas" class="hidden-poster-canvas" style="width: 750px; height: {{posterCanvasHeight}}px;"></canvas>
 
   <!-- 年度海报生成与预览弹窗 -->
-  <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal">
+  <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal" catchtouchmove="preventTouchMove">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <!-- 弹窗顶栏 -->
       <view class="modal-header">
         <text class="modal-title">年度账单</text>
-        <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover">
-          <text class="close-icon">✕</text>
+        <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover" role="button" aria-label="关闭海报弹窗">
+          <image class="close-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
       </view>
 
@@ -376,18 +376,18 @@
       <!-- 弹窗底栏操作区 -->
       <view class="modal-footer">
         <button class="privacy-action-btn" disabled="{{generatingPoster}}" bindtap="togglePosterPrivacy" hover-class="btn-hover">
-          <text class="privacy-icon">{{hidePosterIncome ? '🙈' : '👁️'}}</text>
+          <image class="privacy-icon-svg" src="{{hidePosterIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
           <text class="privacy-text">{{hidePosterIncome ? '显示收入' : '隐藏收入'}}</text>
         </button>
 
         <view class="modal-btn-row">
           <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover">
-            <text class="btn-icon">📥</text>
+            <image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" />
             <text class="btn-text">保存到相册</text>
           </button>
 
           <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover">
-            <text class="btn-icon">✨</text>
+            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" />
             <text class="btn-text">分享海报图片</text>
           </button>
         </view>

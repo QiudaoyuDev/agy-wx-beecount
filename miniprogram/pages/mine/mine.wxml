@@ -24,7 +24,7 @@
               <view class="avatar-edit-icon"></view>
             </view>
           </button>
-          
+
           <view class="user-info-col">
             <view class="greeting-banner">
               <image class="greeting-icon-svg" src="{{greeting.icon || '/icons/ui/Sun.svg'}}" mode="aspectFit"></image>
@@ -75,7 +75,7 @@
         <text>资产与记账配置</text>
       </view>
       <view class="menu-card bee-card">
-        
+
         <!-- 账本管理 -->
         <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/ledgers/ledgers">
           <view class="menu-icon-box icon-ledger">
@@ -189,22 +189,4 @@
     <view class="bottom-padding safe-bottom"></view>
 
   </scroll-view>
-
-  <!-- 修改昵称弹窗 (Dialog) -->
-  <view class="modal-overlay {{showEditNickModal ? 'show' : ''}}" bindtap="closeEditNickModal" wx:if="{{showEditNickModal}}">
-    <view class="modal-dialog" catchtap="true">
-      <view class="dialog-header">
-        <text class="dialog-title">修改个人昵称</text>
-      </view>
-      <view class="dialog-body">
-        <input class="dialog-input" placeholder="输入新的昵称" placeholder-class="input-placeholder" maxlength="16" value="{{editingNickName}}" bindinput="onNickInput" />
-        <text class="dialog-tip">蜜巢成员将在协同账本中看到您的新昵称</text>
-      </view>
-      <view class="dialog-actions">
-        <button class="dialog-btn-cancel" hover-class="touch-active" bindtap="closeEditNickModal">取消</button>
-        <button class="dialog-btn-confirm" hover-class="touch-active" loading="{{submitting}}" bindtap="submitEditNickName">保存</button>
-      </view>
-    </view>
-  </view>
-
 </view>

@@ -40,7 +40,7 @@
   <view wx:if="{{locked}}" class="locked">当前皮肤使用固定配色，切换为其他皮肤后可选择主题色。</view>
   <view class="palette card {{locked ? 'disabled' : ''}}">
     <view wx:for="{{colors}}" wx:key="color" class="color-item" data-color="{{item.color}}" bindtap="onColor" aria-label="{{item.name}} {{item.color}}" role="button">
-      <view class="swatch {{resolved.primaryColor === item.color ? 'selected' : ''}}" style="background:{{item.color}}"><text wx:if="{{resolved.primaryColor === item.color}}" class="check">✓</text></view>
+      <view class="swatch {{resolved.primaryColor === item.color ? 'selected' : ''}}" style="background:{{item.color}}"><image wx:if="{{resolved.primaryColor === item.color}}" class="check-svg" src="/icons/ui/Check.svg" mode="aspectFit" /></view>
       <text class="color-name">{{item.name}}</text>
     </view>
   </view>
@@ -55,15 +55,15 @@
   <view class="skin-grid">
     <block wx:for="{{skins}}" wx:key="id"><view wx:if="{{filter === 'all' || (filter === 'animated' && item.animated) || (filter === 'static' && !item.animated)}}" class="skin-card {{settings.skinId === item.id ? 'skin-selected' : ''}}" data-id="{{item.id}}" bindtap="onSkin" role="button" aria-label="{{item.name}}">
       <view class="skin-preview" style="background:{{item.id === 'anniversary' ? '#F8C91C' : item.id === 'anniv_cake' ? '#FF7A45' : resolved.primaryColor}}"><appearance skin="{{item.id}}" primary="{{item.id === 'anniversary' ? '#F8C91C' : item.id === 'anniv_cake' ? '#FF7A45' : resolved.primaryColor}}" preview="{{true}}" dark="{{dark}}" reduced-motion="{{!settings.animationEnabled || !appearanceVisible}}" /></view>
-      <view class="skin-info"><text class="skin-name">{{item.name}}</text><text wx:if="{{settings.skinId === item.id}}" class="skin-check">✓</text></view>
+      <view class="skin-info"><text class="skin-name">{{item.name}}</text><image wx:if="{{settings.skinId === item.id}}" class="skin-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" /></view>
       <view class="badges"><text wx:if="{{item.animated}}" class="badge">动态</text><text wx:if="{{item.fixed}}" class="badge">固定配色</text></view>
     </view></block>
   </view>
 
-</block><view wx:if="{{showMaterial}}" class="overlay" bindtap="closeMaterial"><view class="dialog sheet" catchtap="stopTap"><view class="dialog-title">皮肤卡片材质</view>
+</block><view wx:if="{{showMaterial}}" class="overlay" bindtap="closeMaterial" catchtouchmove="preventTouchMove"><view class="dialog sheet" catchtap="stopTap"><view class="dialog-title">皮肤卡片材质</view>
   <view class="material card">
     <text class="material-desc">调整皮肤上方卡片的透明度和模糊程度。</text>
-    <view class="material-preview"><view class="material-glass" style="background:rgba(255,255,255,{{settings.materialOpacity}});backdrop-filter:blur({{settings.materialBlur}}px)"><text class="preview-title">✧　卡片预览</text><text class="preview-copy">让文字与背景保持舒适的层次</text></view></view>
+    <view class="material-preview"><view class="material-glass" style="background:rgba(255,255,255,{{settings.materialOpacity}});backdrop-filter:blur({{settings.materialBlur}}px)"><view class="preview-title-row"><image class="preview-title-sparkle" src="/icons/ui/Sparkles.svg" mode="aspectFit" /><text class="preview-title">卡片预览</text></view><text class="preview-copy">让文字与背景保持舒适的层次</text></view></view>
     <view class="slider-label"><text>透明度</text><text>{{100 - settings.materialOpacity * 100}}%</text></view>
     <slider min="0" max="90" step="5" value="{{100 - settings.materialOpacity * 100}}" activeColor="{{resolved.primaryColor}}" block-size="20" data-key="opacity" bindchanging="onOpacity" bindchange="onOpacity" />
     <view class="slider-ends"><text>不透明</text><text>透明</text></view>
@@ -74,9 +74,18 @@
   </view>
   <view class="sheet-done" bindtap="closeMaterial">完成</view></view></view>
 
-  <view wx:if="{{showScheme}}" class="overlay" bindtap="closeScheme"><view class="dialog sheet" catchtap="stopTap"><view class="dialog-title">收支颜色方案</view>
-  <view class="scheme card"><view class="scheme-option {{settings.incomeIsRed ? 'scheme-selected' : ''}}" data-value="redIncome" bindtap="onScheme"><text><text class="income-red">●</text> 收入红　 <text class="expense-green">●</text> 支出绿</text><text wx:if="{{settings.incomeIsRed}}" class="scheme-check">✓</text></view><view class="scheme-option {{!settings.incomeIsRed ? 'scheme-selected' : ''}}" data-value="greenIncome" bindtap="onScheme"><text><text class="expense-green">●</text> 收入绿　 <text class="income-red">●</text> 支出红</text><text wx:if="{{!settings.incomeIsRed}}" class="scheme-check">✓</text></view></view>
+  <view wx:if="{{showScheme}}" class="overlay" bindtap="closeScheme" catchtouchmove="preventTouchMove"><view class="dialog sheet" catchtap="stopTap"><view class="dialog-title">收支颜色方案</view>
+  <view class="scheme card">
+    <view class="scheme-option {{settings.incomeIsRed ? 'scheme-selected' : ''}}" data-value="redIncome" bindtap="onScheme">
+      <view class="scheme-label-row"><text class="income-red">●</text><text>收入红</text><text class="expense-green">●</text><text>支出绿</text></view>
+      <image wx:if="{{settings.incomeIsRed}}" class="scheme-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+    </view>
+    <view class="scheme-option {{!settings.incomeIsRed ? 'scheme-selected' : ''}}" data-value="greenIncome" bindtap="onScheme">
+      <view class="scheme-label-row"><text class="expense-green">●</text><text>收入绿</text><text class="income-red">●</text><text>支出红</text></view>
+      <image wx:if="{{!settings.incomeIsRed}}" class="scheme-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+    </view>
+  </view>
 
   <view class="sheet-done" bindtap="closeScheme">完成</view></view></view>
-  <view wx:if="{{showColor}}" class="overlay" bindtap="closeColor"><view class="dialog" catchtap="stopTap"><view class="dialog-title">选择自定义颜色</view><view class="draft-preview" style="background:{{draftHex}}"></view><view class="slider-label"><text>色相</text><text>{{hue}}°</text></view><slider min="0" max="360" value="{{hue}}" activeColor="{{draftHex}}" block-size="20" data-key="hue" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>饱和度</text><text>{{saturation}}%</text></view><slider min="0" max="100" value="{{saturation}}" activeColor="{{draftHex}}" block-size="20" data-key="saturation" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>亮度</text><text>{{brightness}}%</text></view><slider min="0" max="100" value="{{brightness}}" activeColor="{{draftHex}}" block-size="20" data-key="brightness" bindchanging="onHsv" bindchange="onHsv" /><input class="hex-input" value="{{hexInput}}" maxlength="7" bindinput="onHexInput" placeholder="#RRGGBB" /><view class="dialog-actions"><view class="cancel" bindtap="closeColor">取消</view><view class="confirm" bindtap="confirmColor">选择颜色</view></view></view></view>
+  <view wx:if="{{showColor}}" class="overlay" bindtap="closeColor" catchtouchmove="preventTouchMove"><view class="dialog" catchtap="stopTap"><view class="dialog-title">选择自定义颜色</view><view class="draft-preview" style="background:{{draftHex}}"></view><view class="slider-label"><text>色相</text><text>{{hue}}°</text></view><slider min="0" max="360" value="{{hue}}" activeColor="{{draftHex}}" block-size="20" data-key="hue" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>饱和度</text><text>{{saturation}}%</text></view><slider min="0" max="100" value="{{saturation}}" activeColor="{{draftHex}}" block-size="20" data-key="saturation" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>亮度</text><text>{{brightness}}%</text></view><slider min="0" max="100" value="{{brightness}}" activeColor="{{draftHex}}" block-size="20" data-key="brightness" bindchanging="onHsv" bindchange="onHsv" /><input class="hex-input" value="{{hexInput}}" maxlength="7" bindinput="onHexInput" placeholder="#RRGGBB" /><view class="dialog-actions"><view class="cancel" bindtap="closeColor">取消</view><view class="confirm" bindtap="confirmColor">选择颜色</view></view></view></view>
 </view>

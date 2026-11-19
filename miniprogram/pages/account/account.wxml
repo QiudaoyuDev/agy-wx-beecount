@@ -94,8 +94,8 @@
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
       <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text></view>
-      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage">
-        <text class="add-icon">＋</text>
+      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
+        <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         <text class="add-label">新增账户</text>
       </view>
     </view>
@@ -103,9 +103,18 @@
     <!-- 账户筛选、搜索与排序入口 -->
     <view class="account-toolbar">
       <view class="filter-segments">
-        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">全部<text wx:if="{{assetFilter === 'all'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
-        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">资产<text wx:if="{{assetFilter === 'assets'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
-        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">负债<text wx:if="{{assetFilter === 'liabilities'}}"> {{sortDirection === 'asc' ? '↑' : '↓'}}</text></view>
+        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">
+          <text>全部</text>
+          <image wx:if="{{assetFilter === 'all'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+        </view>
+        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">
+          <text>资产</text>
+          <image wx:if="{{assetFilter === 'assets'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+        </view>
+        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">
+          <text>负债</text>
+          <image wx:if="{{assetFilter === 'liabilities'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+        </view>
       </view>
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
     </view>
