@@ -75,6 +75,7 @@ Page({
     hideBusy: false,
     inputName: "",
     inputBalance: "",
+    isNegative: false,
 
     // 安全区域
     safeBottom: 0,
@@ -287,6 +288,7 @@ Page({
         : (acc.isLiability || typeMeta.isLiability ? -Math.abs(shownBalance) : shownBalance);
       const isCreditOverpayment = (acc.type === "credit_card" || acc.typeKey === "credit") && signedBalance > 0;
       const isLiability = (acc.isLiability !== undefined ? acc.isLiability : (typeMeta.isLiability || false)) && !isCreditOverpayment;
+      const isNegativeBalance = !isLiability && signedBalance < 0;
       const group = isCreditOverpayment ? "bank" : (acc.group || typeMeta.group || (isLiability ? "liability" : "bank"));
       const icon = acc.icon || typeMeta.icon || (isLiability ? "/icons/account/credit_card.svg" : "/icons/account/bank_card.svg");
       const category = acc.category || typeMeta.category || (typeMeta.group === "investment" ? "valuation" : (isLiability && (acc.typeKey === "loan" || acc.type === "loan") ? "valuation" : "daily"));
@@ -304,6 +306,7 @@ Page({
         displayTypeName: typeMeta.label || acc.typeName || "其他账户",
         isLiability,
         isCreditOverpayment,
+        isNegativeBalance,
         category,
         group,
         icon,
@@ -510,6 +513,7 @@ Page({
       accountTypeChoices: accountTypeChoices("daily"),
       inputName: "",
       inputBalance: "",
+      isNegative: false,
     });
   },
 
@@ -569,6 +573,10 @@ Page({
     const typeObj = ACCOUNT_TYPES[selectedIndex];
     const category = typeObj.category || acc.category || "daily";
 
+    const rawBal = Number(acc.balance);
+    const isNegative = Number.isFinite(rawBal) && rawBal < 0;
+    const inputBalance = Number.isFinite(rawBal) ? String(Math.abs(rawBal)) : (acc.balance == null ? "" : String(acc.balance));
+
     this.setData({
       showModal: true,
       isEditing: true,
@@ -578,8 +586,13 @@ Page({
       selectedTypeIndex: selectedIndex,
       accountTypeChoices: accountTypeChoices(category),
       inputName: acc.name,
-      inputBalance: String(acc.balance),
+      inputBalance,
+      isNegative,
     });
+  },
+
+  onToggleSign() {
+    this.setData({ isNegative: !this.data.isNegative });
   },
 
   onModalCategoryChange(e) {
@@ -600,7 +613,12 @@ Page({
   },
 
   onBalanceInput(e) {
-    this.setData({ inputBalance: e.detail.value });
+    const value = e.detail.value;
+    if (typeof value === "string" && value.startsWith("-")) {
+      this.setData({ isNegative: true, inputBalance: value.replace(/^-/, "") });
+    } else {
+      this.setData({ inputBalance: value });
+    }
   },
 
   onCloseModal() {
@@ -610,12 +628,13 @@ Page({
       showModal: false,
       editingAccount: null,
       editingAssetRevision: null,
+      isNegative: false,
     });
   },
 
   // 保存账户并同步
   async onSaveAccount() {
-    const { assetRevision, editingAssetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance } = this.data;
+    const { assetRevision, editingAssetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance, isNegative } = this.data;
     const trimmedName = String(inputName || "").trim();
     const typeObj = ACCOUNT_TYPES[selectedTypeIndex];
 
@@ -629,11 +648,13 @@ Page({
       return;
     }
 
-    const balanceNum = Number(inputBalance);
-    if (isNaN(balanceNum)) {
+    const rawBalance = Number(inputBalance);
+    if (isNaN(rawBalance)) {
       wx.showToast({ title: "请输入有效金额", icon: "none" });
       return;
     }
+
+    const balanceNum = isNegative ? -Math.abs(rawBalance) : (rawBalance < 0 ? rawBalance : Math.abs(rawBalance));
 
     wx.showLoading({ title: "保存中...", mask: true });
 

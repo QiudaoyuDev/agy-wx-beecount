@@ -229,12 +229,78 @@
             {{item}}
           </view>
         </view>
-        <view class="selected-tags-row" bindtap="openTagPicker"><text class="selected-tags-label">标签</text><view wx:if="{{selectedTags.length}}" class="selected-tags"><text wx:for="{{selectedTags}}" wx:key="_id" class="selected-tag" style="background:{{item.color}}">{{item.name}}</text></view><text wx:else class="tag-placeholder">添加标签</text></view>
+        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉) -->
+        <view class="record-tags-section">
+          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover">
+            <view class="tags-header-left">
+              <image class="tags-icon-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
+              <text class="tags-section-title">标签</text>
+              <text class="tags-count-badge" wx:if="{{selectedTags.length}}">{{selectedTags.length}}</text>
+            </view>
+            <view class="tags-header-right">
+              <text class="tags-action-hint">{{selectedTags.length ? '修改' : '添加标签'}}</text>
+              <image class="tags-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            </view>
+          </view>
+          <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
+            <view
+              wx:for="{{selectedTags}}"
+              wx:key="_id"
+              class="selected-tag-pill"
+              style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
+              catchtap="toggleTag"
+              data-id="{{item._id}}"
+              hover-class="tag-pill-hover"
+            >
+              <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
+              <text class="tag-pill-name">{{item.name}}</text>
+              <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
+            </view>
+          </view>
+        </view>
       </view>
     </view>
   </scroll-view>
 
-  <view wx:if="{{showTagModal}}" class="tag-modal-mask" bindtap="closeTagPicker"><view class="tag-modal" catchtap="true"><view class="tag-modal-title">选择标签</view><view class="tag-option-grid"><view wx:for="{{tagOptions}}" wx:key="_id" class="tag-option {{selectedTagIds.indexOf(item._id)>=0?'chosen':''}}" bindtap="toggleTag" data-id="{{item._id}}"><text class="tag-dot" style="background:{{item.color}}"></text>{{item.name}}</view></view><button bindtap="closeTagPicker">完成</button></view></view>
+  <!-- 标签选择底部弹窗 (Warm Action Sheet / Tag Picker) -->
+  <view class="tag-modal-mask" wx:if="{{showTagModal}}" bindtap="closeTagPicker">
+    <view class="tag-modal-sheet" catchtap="stopPropagation">
+      <view class="modal-header">
+        <view class="tag-modal-title-wrap">
+          <text class="modal-title">选择标签</text>
+          <text class="tag-modal-count">已选 {{selectedTagIds.length}}/8</text>
+        </view>
+        <view class="modal-close" bindtap="closeTagPicker">
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+      <scroll-view class="tag-scroll-body" scroll-y enable-passive>
+        <view class="tag-options-flow">
+          <view
+            wx:for="{{tagOptions}}"
+            wx:key="_id"
+            class="tag-option-item {{item.selected ? 'item-selected' : ''}}"
+            style="{{item.selected ? 'background-color: ' + item.color + '20; border-color: ' + item.color + '; color: ' + item.color + ';' : ''}}"
+            bindtap="toggleTag"
+            data-id="{{item._id}}"
+            hover-class="tag-item-hover"
+          >
+            <text class="tag-dot" style="background-color: {{item.color}};"></text>
+            <text class="tag-item-text">{{item.name}}</text>
+            <image wx:if="{{item.selected}}" class="tag-checked-svg" src="/icons/ui/Check.svg" mode="aspectFit"></image>
+          </view>
+        </view>
+        <view wx:if="{{!tagOptions || tagOptions.length === 0}}" class="modal-empty">
+          暂无可选标签
+        </view>
+      </scroll-view>
+      <view class="tag-modal-actions">
+        <button class="tag-complete-btn" bindtap="closeTagPicker" hover-class="btn-hover">
+          完成
+        </button>
+      </view>
+    </view>
+  </view>
 
   <!-- 底部定制数字键盘 (4x4 坚固网格) -->
   <view class="keypad-container {{recordType === 'transfer' && (transferAccountsState === 'loading' || transferAccountsState === 'error') ? 'transfer-accounts-pending' : ''}}" wx:if="{{entryStep === 'form'}}">
@@ -252,10 +318,10 @@
 
     <!-- 4x4 数字键盘按键矩阵 -->
     <view class="keypad-grid">
-      <!-- 第一行: 7, 8, 9, 日期快捷 -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
+      <!-- 第一行: 1, 2, 3, 日期快捷 -->
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
       <picker mode="date" value="{{date}}" bindchange="onDateChange">
         <view class="key-btn key-btn-secondary key-btn-date" hover-class="key-hover">
           <image class="key-date-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
@@ -269,10 +335,10 @@
       <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
       <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
 
-      <!-- 第三行: 1, 2, 3, - -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
+      <!-- 第三行: 7, 8, 9, - -->
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
+      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
       <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
 
       <!-- 第四行: ., 0, 删除(SVG), 完成/等号 -->

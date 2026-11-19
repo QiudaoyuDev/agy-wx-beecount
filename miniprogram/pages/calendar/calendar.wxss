@@ -476,25 +476,7 @@
 .empty-desc {
   font-size: 24rpx;
   color: var(--bee-text-secondary, #6B7280);
-  margin-bottom: 20rpx;
-}
-
-.empty-action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6rpx;
-  padding: 10rpx 28rpx;
-  border-radius: 999rpx;
-  background: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #111827);
-  font-size: 24rpx;
-  font-weight: 600;
-  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.28);
-}
-
-.action-plus {
-  font-size: 24rpx;
-  font-weight: 700;
+  margin-bottom: 0;
 }
 
 /* =======================================================

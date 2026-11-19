@@ -35,6 +35,8 @@
         <text wx:else class="app-title">蜜记</text>
       </view>
     </view>
+    <!-- 状态栏与内容区渐变溶解桥接层 -->
+    <view class="header-gradient-bridge" aria-hidden="true"></view>
   </view>
 
   <!-- 页面主体滚动内容 -->

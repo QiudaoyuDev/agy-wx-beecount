@@ -11,69 +11,44 @@
 }
 
 /* =======================================================
-   1. 顶部操作栏
-   ======================================================= */
-
-.page-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 32rpx 28rpx 20rpx;
-  background-color: #FFFFFF;
-}
-
-.top-title-col {
-  display: flex;
-  flex-direction: column;
-}
-
-.top-page-title {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.top-page-subtitle {
-  font-size: 24rpx;
-  color: var(--text-secondary);
-  margin-top: 6rpx;
-}
-
-.btn-create-ledger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--honey-gold);
-  padding: 14rpx 28rpx;
-  border-radius: var(--radius-full);
-  line-height: 1;
-}
-
-.btn-create-icon {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #1F1F1F;
-  margin-right: 8rpx;
-  line-height: 1;
-}
-
-.btn-create-text {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: #1F1F1F;
-  line-height: 1;
-}
-
-/* =======================================================
-   2. 账本卡片列表
+   1. 滚动区域与品牌标语
    ======================================================= */
 
 .ledgers-scroll {
   flex: 1;
 }
 
-/* 固定底部入口，列表末尾留出按钮和安全区空间。 */
-.bottom-padding { height: calc(132rpx + env(safe-area-inset-bottom)); }
+.ledgers-branding-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 40rpx 0 24rpx;
+  opacity: 0.85;
+}
+
+.footer-bee-logo {
+  width: 36rpx;
+  height: 36rpx;
+  flex-shrink: 0;
+}
+
+.footer-slogan-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  letter-spacing: 1rpx;
+  line-height: 1.4;
+}
+
+/* =======================================================
+   2. 固定底部操作入口栏（新建、加入、邀请）
+   ======================================================= */
+
+.bottom-padding {
+  height: calc(144rpx + env(safe-area-inset-bottom));
+}
+
 .ledger-entry-bar {
   position: fixed;
   left: 0;
@@ -81,11 +56,14 @@
   bottom: 0;
   z-index: 10;
   display: flex;
-  gap: 20rpx;
-  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
   background: var(--bee-surface, #FFFFFF);
   border-top: 1rpx solid var(--bee-border, #E8EAED);
+  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.04);
 }
+
 .ledger-entry-btn {
   flex: 1;
   min-width: 0;
@@ -93,14 +71,67 @@
   height: 84rpx;
   line-height: 84rpx;
   border-radius: 42rpx;
-  font-size: 28rpx;
-  font-weight: 700;
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
 }
-.ledger-entry-btn::after { border: 0; }
-.join-entry { background: var(--bee-surface-muted, #F5F5F5); color: var(--text-primary, #1F1F1F); }
-.invite-entry { background: var(--bee-primary, #F8C91C); color: #1F1F1F; }
-.theme-dark .ledger-entry-bar { background: var(--bee-surface, #24292e); border-color: #3b4147; }
-.theme-dark .join-entry { background: #30363c; color: #f1f2f3; }
+
+.ledger-entry-btn::after {
+  border: 0;
+}
+
+.join-entry {
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--text-primary, #1F1F1F);
+  border: 1rpx solid var(--bee-border, #E8EAED);
+}
+
+.invite-entry {
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--text-primary, #1F1F1F);
+  border: 1rpx solid var(--bee-border, #E8EAED);
+}
+
+.create-entry {
+  flex: 1.35;
+  background: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  font-weight: 700;
+  font-size: 28rpx;
+  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
+}
+
+.create-entry-plus {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-right: 6rpx;
+  line-height: 1;
+}
+
+.theme-dark .ledger-entry-bar {
+  background: var(--bee-surface, #24292e);
+  border-color: #3b4147;
+  box-shadow: none;
+}
+
+.theme-dark .join-entry,
+.theme-dark .invite-entry {
+  background: #30363c;
+  color: #f1f2f3;
+  border-color: #3b4147;
+}
+
+.theme-dark .create-entry {
+  background: var(--bee-primary, #f8c91c);
+  color: var(--bee-on-primary, #111827);
+}
+
+.theme-dark .footer-slogan-text {
+  color: var(--text-secondary, #a9afb5);
+}
 
 .loading-box {
   display: flex;
@@ -505,8 +536,7 @@
 
 /* Compact semantic ledger treatment */
 .appearance-skinned .ledger-card { background: var(--bee-surface, #FFFFFF); -webkit-backdrop-filter: var(--bee-card-blur, blur(0px)); backdrop-filter: var(--bee-card-blur, blur(0px)); }
-.page-top-bar { background: transparent; }
-.ledgers-list { padding: 16rpx 28rpx 40rpx; }
+.ledgers-list { padding: 20rpx 28rpx 40rpx; }
 .ledger-card { padding: 24rpx; margin-bottom: 16rpx; box-shadow: none; border: 1rpx solid var(--bee-border, #E8EAED); }
 .ledger-icon-box { width: 72rpx; height: 72rpx; margin-right: 16rpx; }
 .card-header-row { gap: 0; }
@@ -519,7 +549,6 @@
 
 /* Theme-aware ledger module refinement */
 .theme-dark.ledgers-page { color: #eef0f2; background-color: var(--bee-canvas, #171a1d); --text-primary: #f1f2f3; --text-secondary: #a9afb5; --border-color: #3b4147; --bee-surface: #24292e; --bee-soft: #30363c; --bee-divider: #3b4147; --bee-border: #3b4147; }
-.theme-dark .page-top-bar { background: transparent; }
 .theme-dark .ledger-card, .theme-dark .modal-sheet { background: var(--bee-surface, #24292e); border-color: var(--bee-divider, #3b4147); }
 .theme-dark .ledger-card.active-card { border-color: var(--bee-primary, #f8c91c); background: linear-gradient(110deg, rgba(248,201,28,.14), var(--bee-surface, #24292e) 58%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }
 .theme-dark .personal-icon-box, .theme-dark .shared-icon-box, .theme-dark .type-option { background: var(--bee-soft, #30363c); border-color: var(--bee-border, #3b4147); }

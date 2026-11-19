@@ -499,3 +499,33 @@ test('C.2 已删除账户列表包含图标、防换行省略样式以及精致�
   assert.match(wxss, /\.deleted-account-name\s*\{[^}]*white-space:\s*nowrap;/);
   assert.match(wxss, /\.deleted-action\s*\{[^}]*border-radius:\s*999rpx;/);
 });
+
+test('资产列表透支/负余额方向明确：非负债账户余额小于0时标记 isNegativeBalance 并展示 -¥ 与 text-expense', () => {
+  const p = page();
+  p.calculateAndSetAccounts([
+    { id: 'acc-overdrawn', name: '储蓄卡', typeKey: 'bank', balance: -200, balanceSigned: -200 },
+    { id: 'acc-credit', name: '信用卡', typeKey: 'credit', balance: 500, isLiability: true },
+    { id: 'acc-normal', name: '微信钱包', typeKey: 'wechat', balance: 1000 },
+  ]);
+
+  const overdrawn = p.data.allAccounts.find(a => a.id === 'acc-overdrawn');
+  assert.ok(overdrawn);
+  assert.equal(overdrawn.isLiability, false);
+  assert.equal(overdrawn.isNegativeBalance, true);
+  assert.equal(overdrawn.balanceFormatted, '200.00');
+
+  const normal = p.data.allAccounts.find(a => a.id === 'acc-normal');
+  assert.ok(normal);
+  assert.equal(normal.isLiability, false);
+  assert.equal(normal.isNegativeBalance, false);
+  assert.equal(normal.balanceFormatted, '1,000.00');
+
+  const credit = p.data.allAccounts.find(a => a.id === 'acc-credit');
+  assert.ok(credit);
+  assert.equal(credit.isLiability, true);
+
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  assert.match(template, /\{\{\(item\.isLiability \|\| item\.isNegativeBalance\) \? 'text-expense' : ''\}\}/);
+  assert.match(template, /\{\{\(item\.isLiability \|\| item\.isNegativeBalance\) \? '-¥ ' : '¥ '\}\}/);
+});

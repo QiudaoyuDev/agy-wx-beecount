@@ -26,6 +26,33 @@ function accountFields(prefix, account) {
   };
 }
 
+function getCategoryCacheKey(ledgerId, type) {
+  return `beecount_categories_${ledgerId || 'default'}_${type}`;
+}
+
+function getCachedCategories(ledgerId, type) {
+  try {
+    const key = getCategoryCacheKey(ledgerId, type);
+    const cached = wx.getStorageSync(key);
+    if (Array.isArray(cached) && cached.length > 0) {
+      return cached;
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+}
+
+function setCachedCategories(ledgerId, type, categories) {
+  if (!ledgerId || !Array.isArray(categories)) return;
+  try {
+    const key = getCategoryCacheKey(ledgerId, type);
+    wx.setStorageSync(key, categories);
+  } catch (e) {
+    // ignore
+  }
+}
+
 Page({
   data: {
     // 页面模式与 ID
@@ -123,7 +150,8 @@ Page({
     });
 
     // 2. 准备分类数据
-    this.initCategories(initialType);
+    const targetLedgerId = (options && options.ledgerId) || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    this.initCategories(initialType, targetLedgerId);
 
     // 3. 准备账本与编辑数据
     this.ensureLedgerAndLoad(options);
@@ -155,7 +183,18 @@ Page({
     }
     if (this._returningFromCategories && this.data.ledgerId) {
       this._returningFromCategories = false;
+      const cached = getCachedCategories(this.data.ledgerId, this.data.recordType);
+      if (cached && cached.length > 0) {
+        const matched = cached.find((item) => this.data.selectedCategory.id ? item.id === this.data.selectedCategory.id : item.name === this.data.selectedCategory.name);
+        this.setData({
+          categories: cached,
+          selectedCategory: matched || cached[0],
+        });
+      }
       this.fetchCustomCategories(this.data.ledgerId, this.data.recordType);
+      if (typeof this.fetchTags === 'function') {
+        this.fetchTags(this.data.ledgerId);
+      }
       this.syncTabBarForStep();
       return;
     }
@@ -190,6 +229,9 @@ Page({
           this.setData({ ledgerId: pendingLedgerId });
           this.fetchAssetAccounts(pendingLedgerId);
           this.fetchCustomCategories(pendingLedgerId, this.data.recordType);
+          if (typeof this.fetchTags === 'function') {
+            this.fetchTags(pendingLedgerId);
+          }
         }
         return;
       }
@@ -210,6 +252,15 @@ Page({
         this.setData({ ledgerId: newLedgerId });
         this.fetchAssetAccounts(newLedgerId);
         this.fetchCustomCategories(newLedgerId, this.data.recordType);
+        if (typeof this.fetchTags === 'function') {
+          this.fetchTags(newLedgerId);
+        }
+      } else if (this.data.ledgerId && !this.data.isEdit) {
+        // 从数据管理/分类管理/标签管理返回或切回记账 Tab 时，确保拉取最新分类排序与标签
+        this.fetchCustomCategories(this.data.ledgerId, this.data.recordType);
+        if (typeof this.fetchTags === 'function') {
+          this.fetchTags(this.data.ledgerId);
+        }
       }
     }
   },
@@ -231,7 +282,7 @@ Page({
     this._quickTransfer = quickTransfer ? { ledgerId, fromId, toId } : null;
 
     this.setData({
-      ...this.getInitialCategories(type),
+      ...this.getInitialCategories(type, ledgerId),
       ...accountFields('selectedAccount'),
       ...accountFields('fromAccount', quickTransfer && fromId ? accountHint : null),
       ...accountFields('toAccount', quickTransfer && toId ? accountHint : null),
@@ -266,6 +317,7 @@ Page({
       await this.loadRecordForEdit(context.id, requestId);
     } else if (ledgerId && type !== 'transfer' && this.data.recordType === type) {
       this.fetchCustomCategories(ledgerId, type);
+      this.fetchTags(ledgerId);
     }
   },
 
@@ -306,6 +358,7 @@ Page({
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const { tagOptions } = this.updateTagSelectionState(this.data.tagOptions, []);
 
     this.setData({
       isEdit: false,
@@ -320,6 +373,9 @@ Page({
       formulaResult: '',
       note: '',
       receiptImage: '',
+      selectedTagIds: [],
+      selectedTags: [],
+      tagOptions,
       date: todayStr,
       time: timeStr,
       displayDate: formatRelativeDate(todayStr),
@@ -339,6 +395,17 @@ Page({
       const ledgerId = options.ledgerId || (currentLedger ? currentLedger._id : '');
       this.setData({ ledgerId });
 
+      if (ledgerId && !options.id) {
+        const cached = getCachedCategories(ledgerId, this.data.recordType);
+        if (cached && cached.length > 0) {
+          const matched = cached.find((item) => this.data.selectedCategory.id ? item.id === this.data.selectedCategory.id : item.name === this.data.selectedCategory.name);
+          this.setData({
+            categories: cached,
+            selectedCategory: matched || cached[0],
+          });
+        }
+      }
+
       if (ledgerId) await this.fetchAssetAccounts(ledgerId, options.defaultAccountId);
       if (requestId !== this._entryContextRequestId) return;
 
@@ -352,15 +419,83 @@ Page({
     });
   },
 
-  async fetchTags(ledgerId) {
-    try { const res = await callCloud('tag/list', { ledgerId }, { showError: false }); const tags = res.tags || []; this.setData({ tagOptions: tags, selectedTags: tags.filter((tag) => (this.data.selectedTagIds || []).includes(tag._id)) }); } catch (e) { console.warn('[Editor] fetchTags failed', e); }
+  updateTagSelectionState(tagOptions, selectedTagIds, rawTagNames = []) {
+    const idSet = new Set(selectedTagIds || []);
+    const nameSet = new Set(
+      (rawTagNames || [])
+        .map((n) => (typeof n === 'string' ? n.trim() : (n && n.name ? String(n.name).trim() : '')))
+        .filter(Boolean)
+    );
+    const options = (tagOptions || []).map((t) => {
+      const isSelected = idSet.has(t._id) || (nameSet.size > 0 && nameSet.has(t.name));
+      return {
+        ...t,
+        selected: isSelected,
+      };
+    });
+    const selected = options.filter((t) => t.selected);
+    const resolvedIds = selected.map((t) => t._id);
+    return {
+      tagOptions: options,
+      selectedTags: selected,
+      selectedTagIds: resolvedIds.length > 0 ? resolvedIds : (selectedTagIds || []),
+    };
   },
-  openTagPicker() { this.setData({ showTagModal: true }); },
-  closeTagPicker() { this.setData({ showTagModal: false }); },
+
+  async fetchTags(ledgerId, fallbackNames = []) {
+    try {
+      const res = await callCloud('tag/list', { ledgerId }, { showError: false });
+      const rawTags = (res && Array.isArray(res.tags)) ? res.tags : [];
+      const currentIds = this.data.selectedTagIds || [];
+      const { tagOptions, selectedTags, selectedTagIds: resolvedTagIds } = this.updateTagSelectionState(
+        rawTags,
+        currentIds,
+        fallbackNames
+      );
+      this.setData({ tagOptions, selectedTags, selectedTagIds: resolvedTagIds });
+    } catch (e) {
+      console.warn('[Editor] fetchTags failed', e);
+    }
+  },
+
+  openTagPicker() {
+    if (this.data.isSaving) return;
+    const { tagOptions, selectedTags } = this.updateTagSelectionState(
+      this.data.tagOptions,
+      this.data.selectedTagIds
+    );
+    this.setData({
+      showTagModal: true,
+      tagOptions,
+      selectedTags,
+    });
+  },
+
+  closeTagPicker() {
+    this.setData({ showTagModal: false });
+  },
+
   toggleTag(e) {
-    const id = e.currentTarget.dataset.id, item = (this.data.tagOptions || []).find((x) => x._id === id); if (!item) return;
-    const ids = [...this.data.selectedTagIds]; const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); else if (ids.length < 8) ids.push(id);
-    this.setData({ selectedTagIds: ids, selectedTags: (this.data.tagOptions || []).filter((x) => ids.includes(x._id)) });
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    const currentIds = Array.isArray(this.data.selectedTagIds) ? [...this.data.selectedTagIds] : [];
+    const index = currentIds.indexOf(id);
+    if (index >= 0) {
+      currentIds.splice(index, 1);
+    } else {
+      if (currentIds.length >= 8) {
+        wx.showToast({ title: '最多选择8个标签', icon: 'none' });
+        return;
+      }
+      currentIds.push(id);
+    }
+    const { tagOptions, selectedTags } = this.updateTagSelectionState(this.data.tagOptions, currentIds);
+    this.setData({
+      selectedTagIds: currentIds,
+      tagOptions,
+      selectedTags,
+    });
+    this._draftDirty = true;
   },
 
   onUnload() {
@@ -401,7 +536,15 @@ Page({
     });
   },
 
-  getInitialCategories(type) {
+  getInitialCategories(type, ledgerId) {
+    const targetLedgerId = ledgerId || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    const cached = getCachedCategories(targetLedgerId, type);
+    if (cached && cached.length > 0) {
+      return {
+        categories: cached,
+        selectedCategory: cached[0] || { name: '餐饮', iconPath: '/icons/category/category-food.svg', color: '#FF7D00' },
+      };
+    }
     const list = type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
     return {
       categories: list,
@@ -409,8 +552,12 @@ Page({
     };
   },
 
-  initCategories(type) {
-    this.setData(this.getInitialCategories(type));
+  initCategories(type, ledgerId) {
+    const targetLedgerId = ledgerId || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    this.setData(this.getInitialCategories(type, targetLedgerId));
+    if (targetLedgerId) {
+      this.fetchCustomCategories(targetLedgerId, type);
+    }
   },
 
   /**
@@ -424,6 +571,11 @@ Page({
       if (res && Array.isArray(res.categories) && res.categories.length > 0) {
         const filtered = res.categories.filter((c) => c.type === type);
         if (filtered.length > 0) {
+          filtered.sort((a, b) => {
+            const sa = typeof a.sort === 'number' ? a.sort : 999999;
+            const sb = typeof b.sort === 'number' ? b.sort : 999999;
+            return sa - sb;
+          });
           const mapped = filtered.map((c) => {
             const meta = getCategoryMeta(c.icon || c.name);
             return {
@@ -433,8 +585,21 @@ Page({
               iconPath: meta.iconPath || '/icons/category/category-other.svg',
               color: meta.color || '#FACB16',
               type: c.type,
+              sort: typeof c.sort === 'number' ? c.sort : 0,
             };
           });
+
+          // 缓存最新分类排序，供下次初始化秒开，彻底杜绝首帧跳变
+          setCachedCategories(ledgerId, type, mapped);
+
+          // 比较当前分类列表与拉取到的分类列表，若完全一致则不触发 setData，杜绝跳变闪烁
+          const currentList = this.data.categories || [];
+          const isIdentical = currentList.length === mapped.length &&
+            currentList.every((item, idx) => (item.id ? item.id === mapped[idx].id : item.name === mapped[idx].name));
+
+          if (isIdentical) {
+            return;
+          }
 
           // 保留当前选中的分类
           const current = this.data.selectedCategory;
@@ -488,6 +653,33 @@ Page({
 
       const dateStr = record.date || formatDate(new Date(), 'YYYY-MM-DD');
 
+      const rawTagIds = Array.isArray(record.tagIds)
+        ? [...record.tagIds]
+        : (Array.isArray(record.tags)
+            ? record.tags.map((t) => (typeof t === 'object' && t ? (t._id || t.id) : null)).filter(Boolean)
+            : []);
+      const rawTagNames = Array.isArray(record.tags) ? record.tags : [];
+      const { tagOptions, selectedTags, selectedTagIds: resolvedTagIds } = this.updateTagSelectionState(
+        this.data.tagOptions,
+        rawTagIds,
+        rawTagNames
+      );
+
+      // 若 tagOptions 尚未从云端返回，但 record 已有 tags，生成即时回显药丸
+      const initialSelectedTags = selectedTags.length > 0
+        ? selectedTags
+        : (rawTagNames.length > 0
+            ? rawTagNames.map((t, idx) => {
+                if (typeof t === 'object' && t) return t;
+                return {
+                  _id: rawTagIds[idx] || `tag_${idx}`,
+                  name: String(t),
+                  color: '#FACB16',
+                  selected: true,
+                };
+              })
+            : []);
+
       this.setData({
         isEdit: true,
         entryStep: 'form',
@@ -510,13 +702,14 @@ Page({
         dateKeyLabel: formatRelativeDate(dateStr),
         note: record.note || '',
         receiptImage: record.attachmentUrl || '',
-        selectedTagIds: Array.isArray(record.tagIds) ? record.tagIds : [],
-        selectedTags: Array.isArray(record.tagIds) ? (this.data.tagOptions || []).filter((tag) => record.tagIds.includes(tag._id)) : [],
+        selectedTagIds: resolvedTagIds,
+        selectedTags: initialSelectedTags,
+        tagOptions,
       });
       this.syncTabBarForStep();
 
       this.fetchCustomCategories(record.ledgerId || this.data.ledgerId, recType);
-      this.fetchTags(record.ledgerId || this.data.ledgerId);
+      this.fetchTags(record.ledgerId || this.data.ledgerId, rawTagNames);
       wx.setNavigationBarTitle({ title: '编辑账单' });
     } catch (err) {
       console.error('[Editor] loadRecordForEdit error:', err);
@@ -1138,6 +1331,7 @@ Page({
           date,
           time,
           attachmentUrl,
+          tagIds: this.data.selectedTagIds || [],
         };
 
         if (this.data.isEdit) {
@@ -1159,6 +1353,7 @@ Page({
         this._draftDirty = false;
         // 重置金额、运算符和备注，保持当前分类与账户，以便快速记下一笔
         // 同时清除编辑模式标记，确保下一笔走 create 而非 update
+        const { tagOptions } = this.updateTagSelectionState(this.data.tagOptions, []);
         this.setData({
           isEdit: false,
           recordId: '',
@@ -1170,6 +1365,9 @@ Page({
           formulaResult: '',
           note: '',
           receiptImage: '',
+          selectedTagIds: [],
+          selectedTags: [],
+          tagOptions,
           isSaving: false,
         });
       } else {

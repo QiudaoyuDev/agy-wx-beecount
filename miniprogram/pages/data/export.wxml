@@ -7,11 +7,11 @@
   <!-- 1. 顶部导引卡片 -->
   <view class="header-card bee-card">
     <view class="header-icon-wrap">
-      <text class="header-emoji">📁</text>
+      <image class="header-svg-icon" src="/icons/ui/FileSpreadsheet.svg" mode="aspectFit"></image>
     </view>
     <view class="header-content">
-      <text class="header-title">数据导出与备份</text>
-      <text class="header-desc">导出标准 UTF-8 CSV 格式账单，完美兼容 Excel、Numbers、WPS 及飞书表格。</text>
+      <text class="header-title">数据导出</text>
+      <text class="header-desc">支持导出 CSV 表格，兼容 Excel 及主流办公软件</text>
     </view>
   </view>
 
@@ -78,10 +78,10 @@
       </picker>
     </view>
 
-    <!-- 包含字段说明 -->
-    <view class="fields-preview-box">
-      <text class="fields-label">导出字段包含：</text>
-      <text class="fields-text">记账日期、收支类型、金额、分类、账户、备注说明、关联标签、记录成员</text>
+    <!-- 包含字段说明 (精简微提示) -->
+    <view class="fields-subtle-hint">
+      <text class="fields-hint-dot"></text>
+      <text class="fields-hint-text">包含记账日期、金额、收支分类、账户、备注及标签等字段</text>
     </view>
 
     <!-- 触发导出按钮 -->
@@ -90,8 +90,8 @@
       bindtap="onExportCSV"
       loading="{{isExporting}}"
     >
-      <text wx:if="{{!isExporting}}">开始生成 CSV 数据</text>
-      <text wx:else>正在拉取并生成中 ({{exportProgress}}%)...</text>
+      <text wx:if="{{!isExporting}}">生成并导出账单</text>
+      <text wx:else>正在生成数据 ({{exportProgress}}%)...</text>
     </button>
   </view>
 
@@ -121,18 +121,18 @@
     <!-- 双操作按钮：复制到剪贴板 & 保存本地文件 -->
     <view class="action-buttons-row">
       <button class="btn-primary copy-btn" bindtap="onCopyCSV">
-        <text class="btn-icon">📋</text>
-        <text>一键复制 CSV 文本</text>
+        <image class="btn-svg-icon" src="/icons/ui/Copy.svg" mode="aspectFit"></image>
+        <text>复制 CSV 内容</text>
       </button>
       <button class="btn-secondary save-file-btn" bindtap="onSaveFile">
-        <text class="btn-icon">💾</text>
-        <text>保存为文件</text>
+        <image class="btn-svg-icon" src="/icons/ui/Download.svg" mode="aspectFit"></image>
+        <text>保存到本地</text>
       </button>
     </view>
 
     <!-- 数据前 5 行预览 -->
     <view class="preview-box">
-      <text class="preview-title">数据格式预览 (前 5 条)：</text>
+      <text class="preview-title">数据预览 (前 5 条)：</text>
       <view class="preview-content">
         <block wx:for="{{csvPreviewLines}}" wx:key="*this">
           <text class="preview-line">{{item}}</text>
@@ -141,10 +141,10 @@
     </view>
   </view>
 
-  <!-- 4. 隐私安全承诺 -->
+  <!-- 4. 隐私安全微提示 -->
   <view class="privacy-tip">
-    <text class="tip-icon">🔒</text>
-    <text class="tip-text">数据直接从您的账本读取并在小程序本地生成，全程不经过任何第三方转存，坚守隐私安全。</text>
+    <image class="privacy-svg-icon" src="/icons/ui/ShieldCheck.svg" mode="aspectFit"></image>
+    <text class="privacy-text">账单仅在手机本地生成与保存，守护您的数据隐私</text>
   </view>
 
   <!-- 底部安全留白 -->

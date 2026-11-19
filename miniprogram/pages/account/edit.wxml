@@ -17,8 +17,19 @@
       </view>
       <view class="form-item">
         <text class="form-label">{{selectedType.isLiability ? '当前待还金额' : (selectedType.category === 'valuation' ? '当前估值市值' : '当前可用余额')}}</text>
-        <view class="amount-field"><text class="currency">¥</text><input class="amount-input amount-font tabular-nums" type="digit" placeholder="0.00" value="{{inputBalance}}" bindinput="onBalanceInput" /></view>
-        <text wx:if="{{mode === 'edit'}}" class="form-hint">修改余额不会删除历史账单</text>
+        <view class="amount-field">
+          <view class="sign-toggle-wrap">
+            <view class="sign-toggle-pill" role="button" aria-label="{{isNegative ? '当前为负数金额，点击切换为正数' : '当前为正数金额，点击切换为负数'}}" bindtap="onToggleSign" hover-class="touch-active">
+              <text class="sign-toggle-opt {{!isNegative ? 'active-plus' : ''}}">+</text>
+              <text class="sign-toggle-opt {{isNegative ? 'active-minus' : ''}}">-</text>
+            </view>
+          </view>
+          <text class="currency {{isNegative ? 'currency-negative' : ''}}">¥</text>
+          <input class="amount-input amount-font tabular-nums {{isNegative ? 'amount-negative' : ''}}" type="digit" placeholder="0.00" value="{{inputBalance}}" bindinput="onBalanceInput" />
+        </view>
+        <text wx:if="{{isNegative}}" class="form-hint text-expense-hint">当前设置为负数/透支余额，将在资产汇总中按负值计算</text>
+        <text wx:elif="{{mode === 'create'}}" class="form-hint">初始可用余额，可为 0 或正负数</text>
+        <text wx:elif="{{mode === 'edit'}}" class="form-hint">修改余额不会删除历史账单</text>
       </view>
     </view>
 
@@ -31,11 +42,20 @@
       <view class="type-grid"><view wx:for="{{accountTypeChoices}}" wx:key="key" class="type-choice {{selectedTypeIndex === item.index ? 'selected' : ''}}" bindtap="onSelectAccountType" data-index="{{item.index}}"><image src="{{item.icon}}" mode="aspectFit" /><text>{{item.label}}</text></view></view>
     </view>
 
-    <view wx:if="{{mode === 'edit'}}" class="danger-actions">
-      <button class="secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount">隐藏账户</button>
-      <button class="danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount">删除账户</button>
+    <view class="primary-btn-wrap">
+      <button class="save-button" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave" hover-class="btn-hover">保存</button>
     </view>
-    <button class="save-button" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave">保存</button>
+
+    <view wx:if="{{mode === 'edit'}}" class="danger-zone-card">
+      <view class="danger-zone-header">
+        <text class="danger-zone-title">账户停用与管理</text>
+      </view>
+      <view class="danger-zone-actions">
+        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active">隐藏账户</button>
+        <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active">删除账户</button>
+      </view>
+      <text class="danger-zone-hint">隐藏后常规列表中不展示，余额仍计入统计；删除后不计入资产，但保留历史账单。</text>
+    </view>
     <view class="safe-bottom" style="height: calc(40rpx + env(safe-area-inset-bottom));"></view>
   </scroll-view>
 </view>

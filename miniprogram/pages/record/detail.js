@@ -107,7 +107,7 @@ Page({
 
       // 动态设置顶部标题
       wx.setNavigationBarTitle({
-        title: `${record.categoryName || '账单'}详情`,
+        title: '账单详情',
       });
     } catch (err) {
       console.error('[Detail] fetchRecordDetail error:', err);

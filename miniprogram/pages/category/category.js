@@ -343,6 +343,22 @@ Page({
         ledgerId: this.data.ledgerId,
         items: ids.map((item, index) => ({ categoryId: item._id, sortOrder: index })),
       });
+      const type = this.data.activeTab;
+      const mappedList = list.map((c, idx) => {
+        const meta = getCategoryMeta(c.icon || c.name);
+        return {
+          id: c._id,
+          name: c.name,
+          icon: c.icon || meta.icon,
+          iconPath: meta.iconPath || '/icons/category/category-other.svg',
+          color: meta.color || '#FACB16',
+          type: c.type || type,
+          sort: idx,
+        };
+      });
+      try {
+        wx.setStorageSync(`beecount_categories_${this.data.ledgerId}_${type}`, mappedList);
+      } catch (_) {}
     } catch (err) {
       console.warn("[CategoryPage] saveReorder sync error:", err);
       this.loadCategories(false);

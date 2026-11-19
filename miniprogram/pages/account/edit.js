@@ -25,6 +25,7 @@ Page({
     editingAssetRevision: null,
     inputName: "",
     inputBalance: "",
+    isNegative: false,
     modalCategory: "daily",
     accountTypeChoices: choicesFor("daily"),
     selectedTypeIndex: 0,
@@ -77,13 +78,18 @@ Page({
     const typeIndex = ACCOUNT_TYPES.findIndex((type) => type.key === accountTypeKey(account));
     const selectedTypeIndex = typeIndex >= 0 ? typeIndex : 0;
     const type = ACCOUNT_TYPES[selectedTypeIndex] || ACCOUNT_TYPES[0];
+    const rawBal = Number(account.balance);
+    const isNegative = Number.isFinite(rawBal) && rawBal < 0;
+    const inputBalance = Number.isFinite(rawBal) ? String(Math.abs(rawBal)) : (account.balance == null ? "" : String(account.balance));
+
     this.setData({
       account,
       allAccounts: accounts || this.data.allAccounts,
       assetRevision: revision,
       editingAssetRevision: this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision,
       inputName: account.name || "",
-      inputBalance: String(account.balance == null ? "" : account.balance),
+      inputBalance,
+      isNegative,
       modalCategory: type.category || account.category || "daily",
       selectedTypeIndex,
       selectedType: type,
@@ -93,8 +99,16 @@ Page({
   },
 
   onRetry() { this.loadAccountData(); },
+  onToggleSign() { this.setData({ isNegative: !this.data.isNegative }); },
   onNameInput(e) { this.setData({ inputName: e.detail.value }); },
-  onBalanceInput(e) { this.setData({ inputBalance: e.detail.value }); },
+  onBalanceInput(e) {
+    const value = e.detail.value;
+    if (typeof value === "string" && value.startsWith("-")) {
+      this.setData({ isNegative: true, inputBalance: value.replace(/^-/, "") });
+    } else {
+      this.setData({ inputBalance: value });
+    }
+  },
 
   onModalCategoryChange(e) {
     const category = e.currentTarget.dataset.category;
@@ -114,12 +128,15 @@ Page({
   async onSave() {
     if (this.data.loading || this.data.saving) return;
     const name = String(this.data.inputName || "").trim();
-    const amount = Number(this.data.inputBalance);
+    const rawAmount = Number(this.data.inputBalance);
     const type = ACCOUNT_TYPES[this.data.selectedTypeIndex];
     if (!name) return wx.showToast({ title: "请输入账户名称", icon: "none" });
     if (name.length > 12) return wx.showToast({ title: "账户名称最多12个字", icon: "none" });
-    if (!type || !Number.isFinite(amount)) return wx.showToast({ title: "请输入有效金额", icon: "none" });
+    if (!type || !Number.isFinite(rawAmount)) return wx.showToast({ title: "请输入有效金额", icon: "none" });
     if (this.data.mode === "edit" && !this.data.account) return;
+
+    const isNegative = !!this.data.isNegative;
+    const amount = isNegative ? -Math.abs(rawAmount) : (rawAmount < 0 ? rawAmount : Math.abs(rawAmount));
 
     const updatedList = [...this.data.allAccounts];
     if (this.data.mode === "edit") {

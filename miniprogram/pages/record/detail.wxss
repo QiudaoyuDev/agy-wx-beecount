@@ -10,7 +10,7 @@
 }
 
 /* =======================================================
-   1. 滚动区域与顶部 Hero 卡片
+   1. 滚动区域与一体化票据卡 (方案 A：温暖小票票据风)
    ======================================================= */
 
 .detail-scroll {
@@ -22,146 +22,231 @@
   box-sizing: border-box;
 }
 
+.ticket-card,
 .hero-amount-card {
-  background: #FFFFFF;
-  border-radius: 32rpx;
-  padding: 44rpx 32rpx 36rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: 36rpx;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.04);
+  border: 1rpx solid rgba(0, 0, 0, 0.05);
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 32rpx;
+}
+
+.ticket-hero-section {
+  padding: 44rpx 32rpx 24rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 8rpx 28rpx rgba(0, 0, 0, 0.04);
-  margin-bottom: 24rpx;
-  border: 1rpx solid #F0F0F0;
-  position: relative;
+  justify-content: center;
+  text-align: center;
 }
 
-.hero-icon-box {
-  width: 120rpx;
-  height: 120rpx;
+.ticket-cat-avatar,
+.hero-cat-avatar {
+  width: 104rpx;
+  height: 104rpx;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.35);
-  margin-bottom: 20rpx;
+  margin-bottom: 16rpx;
+  box-shadow: inset 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 }
 
-.hero-emoji,
-.hero-svg-icon {
-  width: 60rpx;
-  height: 60rpx;
-  font-size: 60rpx;
+.ticket-cat-svg,
+.hero-cat-svg {
+  width: 56rpx;
+  height: 56rpx;
 }
 
-.hero-meta-row {
+.ticket-title-row,
+.hero-title-row {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12rpx;
-  margin-bottom: 16rpx;
+  margin-bottom: 12rpx;
 }
 
-.hero-category-title {
-  font-size: 34rpx;
+.ticket-cat-name,
+.hero-category-name {
+  font-size: 32rpx;
   font-weight: 700;
-  color: #1F1F1F;
+  color: var(--bee-text-primary, #1F2937);
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
 }
 
-.hero-type-tag {
+.ticket-type-badge,
+.hero-type-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 20rpx;
   font-weight: 600;
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
+  padding: 0 14rpx;
+  height: 38rpx;
+  line-height: 38rpx;
+  border-radius: 999rpx;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  text-align: center;
 }
 
-.tag-expense {
-  background: var(--bee-expense-light, #FFF1F0);
-  color: var(--bee-expense);
+.type-badge-text {
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
 }
 
-.tag-income {
-  background: var(--bee-income-light, #F6FFED);
-  color: var(--bee-income);
+.badge-expense {
+  background: var(--bee-expense-light, rgba(34, 197, 94, 0.12));
+  color: var(--bee-expense, #22C55E);
+  border: 1rpx solid var(--bee-expense-border, rgba(34, 197, 94, 0.25));
 }
 
-.tag-transfer {
-  background: #E6F7FF;
+.badge-income {
+  background: var(--bee-income-light, rgba(239, 68, 68, 0.12));
+  color: var(--bee-income, #EF4444);
+  border: 1rpx solid var(--bee-income-border, rgba(239, 68, 68, 0.25));
+}
+
+.badge-transfer {
+  background: rgba(24, 144, 255, 0.1);
   color: #1890FF;
+  border: 1rpx solid rgba(24, 144, 255, 0.25);
 }
 
+.ticket-amount-val,
 .hero-amount-val {
   display: flex;
   align-items: baseline;
-  margin-bottom: 20rpx;
+  justify-content: center;
+  margin: 6rpx 0 8rpx;
 }
 
 .amount-sign {
-  font-size: 44rpx;
+  font-size: 52rpx;
   font-weight: 700;
   margin-right: 4rpx;
-  font-family: -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1;
+}
+
+.amount-currency {
+  font-size: 44rpx;
+  font-weight: 600;
+  margin-right: 8rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1;
 }
 
 .amount-digits {
-  font-size: 68rpx;
-  font-weight: 700;
+  font-size: 88rpx;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -1rpx;
-  line-height: 1.1;
+  letter-spacing: -2rpx;
+  line-height: 1;
 }
 
 .color-expense {
-  color: var(--bee-expense);
+  color: var(--bee-expense, #22C55E);
 }
 
 .color-income {
-  color: var(--bee-income);
+  color: var(--bee-income, #EF4444);
 }
 
 .color-transfer {
   color: #1890FF;
 }
 
-.hero-account-capsule {
+.ticket-account-capsule {
   display: inline-flex;
   align-items: center;
-  gap: 8rpx;
-  background: #F7F8FA;
-  padding: 10rpx 24rpx;
+  gap: 10rpx;
+  padding: 8rpx 22rpx;
   border-radius: 999rpx;
-  border: 1rpx solid #E8E8E8;
+  background-color: var(--bee-soft, rgba(0, 0, 0, 0.035));
+  margin-top: 12rpx;
 }
 
-.capsule-icon,
-.capsule-svg-icon {
+.account-capsule-icon {
   width: 28rpx;
   height: 28rpx;
-  font-size: 26rpx;
+  flex-shrink: 0;
 }
 
-.capsule-name {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #595959;
+.account-capsule-text {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
 }
 
 /* =======================================================
-   2. 核心详情列表卡片
+   2. 票据撕裂虚线与齿孔 (Ticket Tear Line)
    ======================================================= */
 
-.info-card {
-  background: #FFFFFF;
-  border-radius: 32rpx;
-  padding: 20rpx 32rpx;
-  margin-bottom: 32rpx;
-  box-shadow: 0 6rpx 20rpx rgba(0, 0, 0, 0.03);
-  border: 1rpx solid #F0F0F0;
+.ticket-tear-line {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10rpx 0;
+  height: 36rpx;
 }
 
+.tear-notch {
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 50%;
+  background-color: var(--bee-canvas, #F5F6F7);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.tear-notch.notch-left {
+  left: -14rpx;
+  box-shadow: inset -2rpx 0 4rpx rgba(0, 0, 0, 0.05);
+}
+
+.tear-notch.notch-right {
+  right: -14rpx;
+  box-shadow: inset 2rpx 0 4rpx rgba(0, 0, 0, 0.05);
+}
+
+.tear-dashed-border {
+  flex: 1;
+  border-top: 2rpx dashed var(--bee-border, #E5E7EB);
+  margin: 0 32rpx;
+}
+
+/* =======================================================
+   3. 核心详情列表卡片 (Ticket Details Section)
+   ======================================================= */
+
+.ticket-details-section,
+.info-card {
+  padding: 16rpx 32rpx 28rpx;
+}
+
+.ticket-row,
 .info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24rpx 0;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--bee-border, #F5F5F5);
+}
+
+.ticket-row:last-child {
+  border-bottom: none;
 }
 
 .row-label {
@@ -181,7 +266,7 @@
 
 .label-text {
   font-size: 28rpx;
-  color: #8C8C8C;
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
 }
 
@@ -195,7 +280,7 @@
 
 .val-text {
   font-size: 28rpx;
-  color: #1F1F1F;
+  color: var(--bee-text-primary, #1F2937);
 }
 
 .account-value-icon {
@@ -226,32 +311,48 @@
 
 .note-row {
   align-items: flex-start;
+  padding: 24rpx 0;
 }
 
 .note-val {
+  max-width: 440rpx;
+}
+
+.note-bubble-text {
+  font-size: 26rpx;
+  color: var(--bee-text-primary, #1F2937);
+  background: var(--bee-soft, #F8F9FA);
+  padding: 10rpx 18rpx;
+  border-radius: 14rpx;
+  border: 1rpx solid var(--bee-border, #EFEFF4);
+  line-height: 1.45;
+  display: inline-block;
+  text-align: right;
   word-break: break-all;
-  line-height: 1.4;
 }
 
 .tags-row {
-  align-items: flex-start;
+  align-items: center;
+  min-height: 80rpx;
 }
 
 .tags-val {
   display: flex;
   flex-wrap: wrap;
-  gap: 10rpx;
+  gap: 12rpx;
   justify-content: flex-end;
 }
 
+.detail-tag-chip,
 .tag-chip {
-  background: #FFF8E1;
-  color: #EF6C00;
+  background: rgba(245, 158, 11, 0.08);
+  color: #B45309;
   font-size: 22rpx;
   font-weight: 500;
-  padding: 6rpx 16rpx;
-  border-radius: 8rpx;
-  border: 1rpx solid rgba(248, 201, 28, 0.4);
+  padding: 6rpx 20rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid rgba(245, 158, 11, 0.22);
+  line-height: 1.3;
 }
 
 .row-divider {
@@ -324,6 +425,29 @@
 .no-receipt-text {
   font-size: 24rpx;
   color: #BFBFBF;
+}
+
+/* 底部小票微印章装饰 */
+.ticket-footer-seal {
+  padding: 24rpx 32rpx;
+  background: rgba(0, 0, 0, 0.015);
+  border-top: 1rpx solid var(--bee-border, #F0F0F0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+}
+
+.footer-seal-logo {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.footer-seal-text {
+  font-size: 22rpx;
+  color: var(--bee-text-muted, #9CA3AF);
+  letter-spacing: 2rpx;
+  font-weight: 500;
 }
 
 .scroll-bottom-spacer {
@@ -717,6 +841,7 @@
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .ticket-card,
 .appearance-skinned .hero-amount-card,
 .appearance-skinned .info-card {
   background: var(--bee-surface, #FFFFFF);
@@ -724,6 +849,4 @@
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
 
-.hero-icon-box, .modal-cat-icon { background: var(--bee-soft, #f3f4f5); }
-
-.hero-icon-box { border-radius: 32rpx; box-shadow: none; }
+.modal-cat-icon { background: var(--bee-soft, #f3f4f5); }

@@ -69,3 +69,72 @@ test('账户编辑页为独立页面并由资产页和明细页注册入口', ()
   assert.match(detail, /wx\.navigateTo/);
   assert.match(detail, /pages\/account\/edit/);
 });
+
+test('账户编辑页支持正负数(+/-)切换，负数透支保存为负余额', async () => {
+  requests.length = 0;
+  const p = page();
+
+  // 1. 默认初始为正数
+  assert.equal(p.data.isNegative, false);
+
+  // 2. 切换正负符号
+  p.onToggleSign();
+  assert.equal(p.data.isNegative, true);
+  p.onToggleSign();
+  assert.equal(p.data.isNegative, false);
+
+  // 3. 输入负数字符串时自动识别并切换为负数模式
+  p.onBalanceInput({ detail: { value: '-250.50' } });
+  assert.equal(p.data.isNegative, true);
+  assert.equal(p.data.inputBalance, '250.50');
+
+  // 4. 保存为负余额
+  p.data = {
+    ...p.data,
+    loading: false,
+    mode: 'edit',
+    accountId: 'cash-1',
+    account: { id: 'cash-1', name: '现金', typeKey: 'cash', balance: 100 },
+    allAccounts: [{ id: 'cash-1', name: '现金', typeKey: 'cash', balance: 100 }],
+    editingAssetRevision: 8,
+    selectedTypeIndex: 0,
+    inputName: '现金透支',
+    inputBalance: '250.50',
+    isNegative: true,
+  };
+  await p.onSave();
+  assert.equal(requests[0].payload.accounts[0].balance, -250.5);
+
+  // 5. 加载已有负余额账户时自动初始化为负数模式与绝对值输入
+  p.applyAccount({ id: 'cash-1', name: '现金', typeKey: 'cash', balance: -88.8 }, 9, true, []);
+  assert.equal(p.data.isNegative, true);
+  assert.equal(p.data.inputBalance, '88.8');
+});
+
+test('账户编辑页按钮层次规范：保存主按钮与危险操作分区独立，危险区域位于保存下方', () => {
+  const fs = require('node:fs');
+  const editWxml = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxml'), 'utf8');
+  const editWxss = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxss'), 'utf8');
+
+  // 验证保存主按钮与危险操作卡片
+  assert.match(editWxml, /class="primary-btn-wrap"/);
+  assert.match(editWxml, /class="save-button"[^>]*bindtap="onSave"/);
+  assert.match(editWxml, /class="danger-zone-card"/);
+  assert.match(editWxml, /class="danger-action-btn secondary-danger"[^>]*bindtap="onHideAccount"/);
+  assert.match(editWxml, /class="danger-action-btn danger-button"[^>]*bindtap="onDeleteAccount"/);
+
+  // 验证保存主按钮位于危险区域之前
+  const saveIdx = editWxml.indexOf('class="save-button"');
+  const dangerIdx = editWxml.indexOf('class="danger-zone-card"');
+  assert.ok(saveIdx > 0 && dangerIdx > 0 && saveIdx < dangerIdx);
+
+  // 验证正负切换组件
+  assert.match(editWxml, /class="sign-toggle-pill"/);
+  assert.match(editWxml, /bindtap="onToggleSign"/);
+
+  // 验证 WXSS 视觉分层样式
+  assert.match(editWxss, /\.save-button\s*\{[^}]*background:\s*var\(--bee-primary/);
+  assert.match(editWxss, /\.danger-zone-card\s*\{/);
+  assert.match(editWxss, /\.secondary-danger\s*\{/);
+  assert.match(editWxss, /\.danger-button\s*\{/);
+});

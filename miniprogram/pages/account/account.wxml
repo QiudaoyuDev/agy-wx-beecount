@@ -128,11 +128,11 @@
               </view>
               <view class="account-info">
                 <text class="account-name">{{item.name}}</text>
-                <text class="account-type-tag" wx:if="{{item.isLiability || item.isCreditOverpayment}}">{{item.isLiability ? '待还' : '溢缴款'}}</text>
+                <text class="account-type-tag" wx:if="{{item.isLiability || item.isCreditOverpayment || item.isNegativeBalance}}">{{item.isLiability ? '待还' : (item.isCreditOverpayment ? '溢缴款' : '透支')}}</text>
               </view>
               <view class="type-account-right">
-                <view class="type-account-amount {{item.isLiability ? 'text-expense' : ''}}">
-                  <text wx:if="{{!privacyHidden}}">{{item.isLiability ? '-¥ ' : '¥ '}}</text>
+                <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
+                  <text wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
                   <text class="tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
                 </view>
               </view>
@@ -153,7 +153,8 @@
             <text class="account-name">{{item.name}}</text>
             <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
           </view>
-          <view class="account-balance-wrap">
+          <view class="account-balance-wrap {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
+            <text class="balance-symbol" wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
             <text class="balance-num amount-font tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
           </view>
           <text class="item-restore-tag">编辑恢复</text>
@@ -224,9 +225,15 @@
           <view class="form-item">
             <text class="form-label">{{accountTypeOptions[selectedTypeIndex].isLiability ? '当前待还金额' : (accountTypeOptions[selectedTypeIndex].category === 'valuation' ? '当前估值市值' : '当前可用余额')}}</text>
             <view class="account-amount-field">
-              <text class="account-amount-currency">¥</text>
+              <view class="sign-toggle-wrap">
+                <view class="sign-toggle-pill" role="button" aria-label="{{isNegative ? '当前为负数金额，点击切换为正数' : '当前为正数金额，点击切换为负数'}}" bindtap="onToggleSign" hover-class="touch-active">
+                  <text class="sign-toggle-opt {{!isNegative ? 'active-plus' : ''}}">+</text>
+                  <text class="sign-toggle-opt {{isNegative ? 'active-minus' : ''}}">-</text>
+                </view>
+              </view>
+              <text class="account-amount-currency {{isNegative ? 'currency-negative' : ''}}">¥</text>
               <input
-                class="account-amount-input amount-font tabular-nums"
+                class="account-amount-input amount-font tabular-nums {{isNegative ? 'amount-negative' : ''}}"
                 type="digit"
                 placeholder="0.00"
                 placeholder-class="input-placeholder"
@@ -234,7 +241,8 @@
                 bindinput="onBalanceInput"
               />
             </view>
-            <text class="account-amount-hint" wx:if="{{isEditing}}">修改余额不会删除历史账单</text>
+            <text class="account-amount-hint text-expense-hint" wx:if="{{isNegative}}">当前为负数/透支余额，将在资产汇总中按负值计算</text>
+            <text class="account-amount-hint" wx:elif="{{isEditing}}">修改余额不会删除历史账单</text>
           </view>
         </view>
 
@@ -265,26 +273,27 @@
 
       <view class="modal-footer">
         <button
-          wx:if="{{isEditing}}"
-          class="btn-delete"
-          hover-class="touch-active"
-          bindtap="onDeleteAccount"
-        >
-          隐藏账户
-        </button>
-        <button
-          wx:if="{{isEditing}}"
-          class="btn-delete account-remove-button"
-          hover-class="touch-active"
-          bindtap="onOpenDeleteAccount"
-        >删除账户</button>
-        <button
           class="btn-save"
           hover-class="touch-active"
           bindtap="onSaveAccount"
         >
           保存
         </button>
+      </view>
+
+      <view wx:if="{{isEditing}}" class="modal-danger-actions">
+        <button
+          class="btn-delete modal-danger-btn"
+          hover-class="touch-active"
+          bindtap="onDeleteAccount"
+        >
+          隐藏账户
+        </button>
+        <button
+          class="btn-delete account-remove-button modal-danger-btn"
+          hover-class="touch-active"
+          bindtap="onOpenDeleteAccount"
+        >删除账户</button>
       </view>
     </view>
   </view>

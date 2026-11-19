@@ -76,7 +76,53 @@ async function listTags(openid, data = {}) {
   const role = getLedgerRole(openid, ledger);
   assertReadable(role);
 
-  const tags = (await db.collection("tags").where({ ledgerId: ledger._id, status: "active" }).orderBy("sort", "asc").limit(200).get()).data || [];
+  let tags = (await db.collection("tags").where({ ledgerId: ledger._id, status: "active" }).orderBy("sort", "asc").limit(200).get()).data || [];
+
+  // Fallback default seeding: if no custom tags exist in db for this ledger, seed or return DEFAULT_TAGS so tags are never an empty list
+  if (!tags.length) {
+    if (["owner", "member"].includes(role)) {
+      try {
+        const batchTime = Date.now();
+        for (let i = 0; i < DEFAULT_TAGS.length; i++) {
+          const item = DEFAULT_TAGS[i];
+          const res = await db.collection("tags").add({
+            data: {
+              ledgerId: ledger._id,
+              name: item.name,
+              color: item.color,
+              sort: batchTime + i,
+              status: "active",
+              createdBy: openid,
+              createdAt: now(),
+              updatedAt: now(),
+            },
+          });
+          tags.push({
+            _id: res._id,
+            ledgerId: ledger._id,
+            name: item.name,
+            color: item.color,
+            sort: batchTime + i,
+            status: "active",
+            createdBy: openid,
+          });
+        }
+      } catch (err) {
+        console.warn("[tag.handler] fallback seeding failed, fallback to in-memory DEFAULT_TAGS:", err);
+      }
+    }
+    if (!tags.length) {
+      tags = DEFAULT_TAGS.map((t, idx) => ({
+        _id: `def_tag_${idx}`,
+        ledgerId: ledger._id,
+        name: t.name,
+        color: t.color,
+        sort: idx,
+        status: "active",
+      }));
+    }
+  }
+
   const counts = {};
   const records = (await db.collection("records").where({ ledgerId: ledger._id }).limit(1000).get()).data || [];
   for (const record of records) {

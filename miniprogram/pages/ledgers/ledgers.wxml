@@ -4,18 +4,6 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部标题与新建入口 -->
-  <view class="page-top-bar">
-    <view class="top-title-col">
-      <text class="top-page-title">我的账本</text>
-      <text class="top-page-subtitle">管理与切换个人或蜜巢协同账本</text>
-    </view>
-    <view class="btn-create-ledger" hover-class="touch-active" bindtap="openCreateDialog">
-      <text class="btn-create-icon">+</text>
-      <text class="btn-create-text">新建账本</text>
-    </view>
-  </view>
-
   <scroll-view class="ledgers-scroll" scroll-y enable-passive>
 
     <!-- 加载中 -->
@@ -78,6 +66,12 @@
 
         </view>
       </block>
+
+      <!-- 底部品牌标语 -->
+      <view class="ledgers-branding-footer" aria-hidden="true">
+        <image class="footer-bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
+        <text class="footer-slogan-text">见账心悦 · 点滴微甜存进蜜罐</text>
+      </view>
     </view>
 
     <!-- 底部留白 -->
@@ -85,9 +79,14 @@
 
   </scroll-view>
 
+  <!-- 底部固定操作入口：加入账本、邀请成员、新建账本 -->
   <view class="ledger-entry-bar">
     <button class="ledger-entry-btn join-entry" hover-class="touch-active" bindtap="onJoinLedger">加入账本</button>
     <button class="ledger-entry-btn invite-entry" hover-class="touch-active" bindtap="onInviteMembers">邀请成员</button>
+    <button class="ledger-entry-btn create-entry" hover-class="touch-active" bindtap="openCreateDialog">
+      <text class="create-entry-plus">+</text>
+      <text>新建账本</text>
+    </button>
   </view>
 
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->

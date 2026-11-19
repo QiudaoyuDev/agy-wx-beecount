@@ -11,142 +11,143 @@
 
   <block wx:elif="{{record}}">
     <scroll-view scroll-y class="detail-scroll" enable-passive>
-      <!-- 顶部大额金额 Hero 卡片 -->
-      <view class="hero-amount-card">
-        <!-- 分类圆形图标 -->
-        <view class="hero-icon-box">
-          <image class="hero-svg-icon" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
-        </view>
+      <!-- 一体化小票卡片 (方案 A：温暖小票票据风) -->
+      <view class="ticket-card">
+        <!-- 顶部账单 Hero 区 (分类头像 + 类型徽章 + 核心主角消费金额 + 账户微胶囊) -->
+        <view class="ticket-hero-section">
+          <!-- 分类圆形大图标（带分类柔和背景底色） -->
+          <view class="ticket-cat-avatar" style="background-color: {{record.categoryColor ? record.categoryColor + '18' : 'rgba(245, 158, 11, 0.12)'}};">
+            <image class="ticket-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
+          </view>
 
-        <!-- 分类名称与类型标签 -->
-        <view class="hero-meta-row">
-          <text class="hero-category-title">{{record.categoryName || '其他'}}</text>
-          <view class="hero-type-tag {{record.type === 'income' ? 'tag-income' : (record.isTransfer ? 'tag-transfer' : 'tag-expense')}}">
-            {{record.type === 'income' ? '收入' : (record.isTransfer ? '转账' : '支出')}}
+          <!-- 分类名称与收支类型徽章 -->
+          <view class="ticket-title-row">
+            <text class="ticket-cat-name">{{record.categoryName || '其他'}}</text>
+            <view class="ticket-type-badge {{record.type === 'income' ? 'badge-income' : (record.isTransfer ? 'badge-transfer' : 'badge-expense')}}">
+              <text class="type-badge-text">{{record.type === 'income' ? '收入' : (record.isTransfer ? '转账' : '支出')}}</text>
+            </view>
+          </view>
+
+          <!-- 大字号消费金额展示（视觉核心主体） -->
+          <view class="ticket-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
+            <text class="amount-sign">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}</text>
+            <text class="amount-currency">¥</text>
+            <text class="amount-digits font-tabular">{{record.amountFormatted}}</text>
+          </view>
+
+          <!-- 账户与账本快捷小胶囊 -->
+          <view class="ticket-account-capsule">
+            <image class="account-capsule-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
+            <text class="account-capsule-text">{{record.account || '默认账户'}} · {{ledgerName || '日常账本'}}</text>
           </view>
         </view>
 
-        <!-- 大字号金额展示 -->
-        <view class="hero-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
-          <text class="amount-sign">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}¥</text>
-          <text class="amount-digits">{{record.amountFormatted}}</text>
+        <!-- 票据撕裂虚线与左右微内凹齿孔 -->
+        <view class="ticket-tear-line">
+          <view class="tear-notch notch-left"></view>
+          <view class="tear-dashed-border"></view>
+          <view class="tear-notch notch-right"></view>
         </view>
 
-        <!-- 账户简要胶囊 -->
-        <view class="hero-account-capsule">
-          <image class="capsule-svg-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
-          <text class="capsule-name">{{record.account || '默认账户'}}</text>
-        </view>
-      </view>
-
-      <!-- 核心详情信息卡片 -->
-      <view class="info-card bee-card">
-        <!-- 账本归属 -->
-        <view class="info-row">
-          <view class="row-label">
-            <image class="row-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
-            <text class="label-text">账本归属</text>
+        <!-- 票据明细信息列表 -->
+        <view class="ticket-details-section">
+          <!-- 记账时间 -->
+          <view class="ticket-row">
+            <view class="row-label">
+              <image class="row-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+              <text class="label-text">记账时间</text>
+            </view>
+            <view class="row-val">
+              <text class="val-text font-tabular">{{record.fullDateTimeStr}}</text>
+            </view>
           </view>
-          <view class="row-val">
-            <text class="val-text bold">{{ledgerName || '日常账本'}}</text>
-          </view>
-        </view>
 
-        <view class="row-divider"></view>
-
-        <!-- 支付/收款账户 -->
-        <view class="info-row">
-          <view class="row-label">
-            <image class="row-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
-            <text class="label-text">资产账户</text>
+          <!-- 记账成员 -->
+          <view class="ticket-row">
+            <view class="row-label">
+              <image class="row-svg-icon" src="/icons/ui/Users.svg" mode="aspectFit"></image>
+              <text class="label-text">记账成员</text>
+            </view>
+            <view class="row-val member-val">
+              <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" aria-label="查看记账成员头像"></image>
+              <text class="val-text">{{record.memberName || '我'}}</text>
+            </view>
           </view>
-          <view class="row-val">
-            <image class="account-value-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
-            <text class="val-text">{{record.account || '微信钱包'}}</text>
-          </view>
-        </view>
 
-        <view class="row-divider"></view>
-
-        <!-- 记录日期与时间 -->
-        <view class="info-row">
-          <view class="row-label">
-            <image class="row-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-            <text class="label-text">记账时间</text>
+          <!-- 账本归属 -->
+          <view class="ticket-row">
+            <view class="row-label">
+              <image class="row-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
+              <text class="label-text">账本归属</text>
+            </view>
+            <view class="row-val">
+              <text class="val-text bold">{{ledgerName || '日常账本'}}</text>
+            </view>
           </view>
-          <view class="row-val">
-            <text class="val-text font-tabular">{{record.fullDateTimeStr}}</text>
-          </view>
-        </view>
 
-        <view class="row-divider"></view>
-
-        <!-- 记账成员 -->
-        <view class="info-row">
-          <view class="row-label">
-            <image class="row-svg-icon" src="/icons/ui/Users.svg" mode="aspectFit"></image>
-            <text class="label-text">记账成员</text>
+          <!-- 资产账户 -->
+          <view class="ticket-row">
+            <view class="row-label">
+              <image class="row-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
+              <text class="label-text">资产账户</text>
+            </view>
+            <view class="row-val">
+              <image class="account-value-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
+              <text class="val-text">{{record.account || '微信钱包'}}</text>
+            </view>
           </view>
-          <view class="row-val member-val">
-            <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" aria-label="查看记账成员头像"></image>
-            <text class="val-text">{{record.memberName || '我'}}</text>
-          </view>
-        </view>
 
-        <view class="row-divider"></view>
-
-        <!-- 备注文字 -->
-        <view class="info-row note-row">
-          <view class="row-label">
-            <image class="row-svg-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
-            <text class="label-text">备注说明</text>
+          <!-- 备注说明 (按需优雅展示，无备注时不展示空白占位) -->
+          <view class="ticket-row note-row" wx:if="{{record.note}}">
+            <view class="row-label">
+              <image class="row-svg-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
+              <text class="label-text">备注说明</text>
+            </view>
+            <view class="row-val note-val">
+              <text class="note-bubble-text">{{record.note}}</text>
+            </view>
           </view>
-          <view class="row-val note-val">
-            <text class="val-text {{record.note ? '' : 'text-muted'}}">{{record.note || '无备注'}}</text>
-          </view>
-        </view>
 
-        <!-- 标签 Tags (若有) -->
-        <block wx:if="{{record.tags && record.tags.length > 0}}">
-          <view class="row-divider"></view>
-          <view class="info-row tags-row">
+          <!-- 关联标签 (有标签才展示) -->
+          <view class="ticket-row tags-row" wx:if="{{record.tags && record.tags.length > 0}}">
             <view class="row-label">
               <image class="row-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
-              <text class="label-text">标签分类</text>
+              <text class="label-text">关联标签</text>
             </view>
             <view class="row-val tags-val">
-              <view class="tag-chip" wx:for="{{record.tags}}" wx:key="*this">{{item}}</view>
-            </view>
-          </view>
-        </block>
-
-        <!-- 票据凭证图片 -->
-        <view class="row-divider"></view>
-        <view class="receipt-section">
-          <view class="receipt-header">
-            <view class="row-label">
-              <image class="row-svg-icon" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-              <text class="label-text">票据凭证</text>
-            </view>
-            <text class="receipt-count-tip" wx:if="{{record.attachmentUrl}}">1 张凭证图片</text>
-          </view>
-
-          <view class="receipt-preview-box" wx:if="{{record.attachmentUrl}}">
-            <image
-              class="receipt-image"
-              src="{{record.attachmentUrl}}"
-              mode="aspectFill"
-              bindtap="previewReceipt"
-            ></image>
-            <view class="receipt-zoom-hint" bindtap="previewReceipt">
-              <image class="zoom-svg-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
-              <text class="zoom-text">点击全屏查看凭证</text>
+              <view class="detail-tag-chip" wx:for="{{record.tags}}" wx:key="*this">{{item}}</view>
             </view>
           </view>
 
-          <view class="no-receipt-box" wx:else>
-            <text class="no-receipt-text">本笔账单未附带票据凭证</text>
+          <!-- 票据凭证图片 (有凭证才展示，无凭证时不展示笨重大灰块) -->
+          <view class="receipt-section" wx:if="{{record.attachmentUrl}}">
+            <view class="receipt-header">
+              <view class="row-label">
+                <image class="row-svg-icon" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+                <text class="label-text">票据凭证</text>
+              </view>
+              <text class="receipt-count-tip">1 张凭证图片</text>
+            </view>
+
+            <view class="receipt-preview-box">
+              <image
+                class="receipt-image"
+                src="{{record.attachmentUrl}}"
+                mode="aspectFill"
+                bindtap="previewReceipt"
+              ></image>
+              <view class="receipt-zoom-hint" bindtap="previewReceipt">
+                <image class="zoom-svg-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
+                <text class="zoom-text">点击全屏查看凭证</text>
+              </view>
+            </view>
           </view>
+        </view>
+
+        <!-- 底部小票微印章装饰 -->
+        <view class="ticket-footer-seal">
+          <image class="footer-seal-logo" src="/images/logo_216.png" mode="aspectFit"></image>
+          <text class="footer-seal-text">见账心悦 · 蜜记安心存据</text>
         </view>
       </view>
 
