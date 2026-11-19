@@ -49,20 +49,48 @@ Page({
     accountSheetItems: ACCOUNT_OPTIONS.map((name) => ({ id: name, label: name })),
     showDateRangeSheet: false,
     dateRangeSheetItems: DATE_RANGE_OPTIONS.map((item) => ({ id: item, label: item })),
+    categoryName: '',
+    customStart: '',
+    customEnd: '',
   },
 
   searchTimer: null,
 
-  onLoad(options) {
+  onLoad(options = {}) {
     console.log('[Search] onLoad options:', options);
     app.whenLoginReady(async (loginData) => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
       const returnState = app.globalData.pendingRecordSearchState;
       app.globalData.pendingRecordSearchState = null;
-      this.setData({ ledgerId, ...(returnState || {}) });
+
+      const initialData = { ledgerId, ...(returnState || {}) };
+
+      if (options.categoryName) {
+        const cat = decodeURIComponent(options.categoryName);
+        initialData.categoryName = cat;
+        initialData.keyword = cat;
+      }
+      if (options.type && ['all', 'expense', 'income'].includes(options.type)) {
+        initialData.selectedType = options.type;
+      }
+      if (options.start && options.end) {
+        const start = decodeURIComponent(options.start);
+        const end = decodeURIComponent(options.end);
+        initialData.customStart = start;
+        initialData.customEnd = end;
+        if (start.slice(0, 4) === end.slice(0, 4) && start.slice(5) === '01-01' && end.slice(5) === '01-01') {
+          initialData.selectedDateRange = `${start.slice(0, 4)}年`;
+        } else if (start.slice(0, 7) === end.slice(0, 7) || (end.slice(8, 10) === '01')) {
+          initialData.selectedDateRange = start.slice(0, 7);
+        } else {
+          initialData.selectedDateRange = `${start} 至 ${end}`;
+        }
+      }
+
+      this.setData(initialData);
       await this.fetchAccountOptions(ledgerId);
-      this.fetchRecords();
+      await this.fetchRecords();
     });
   },
 
@@ -172,7 +200,11 @@ Page({
     }
 
     try {
-      const { start, end } = this.getDateRangeBoundaries(this.data.selectedDateRange);
+      let { start, end } = this.getDateRangeBoundaries(this.data.selectedDateRange);
+      if (this.data.customStart && this.data.customEnd) {
+        start = this.data.customStart;
+        end = this.data.customEnd;
+      }
       const queryPayload = {
         ledgerId,
         pageSize: 50,
@@ -210,8 +242,8 @@ Page({
    * 客户端组合多条件过滤（关键词、类型、账户）
    */
   applyFilterAndSearch() {
-    const { rawRecords, keyword, selectedType, selectedAccount } = this.data;
-    const kw = keyword.trim().toLowerCase();
+    const { rawRecords, keyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
+    const kw = (keyword || '').trim().toLowerCase();
 
     let filtered = rawRecords.filter((item) => {
       // 1. 类型过滤
@@ -224,8 +256,16 @@ Page({
         return false;
       }
 
-      // 3. 关键词过滤 (匹配备注、分类名、金额)
-      if (kw) {
+      // 3. 分类过滤
+      if (categoryName) {
+        const itemCat = String(item.categoryName || item.parentCategory || '');
+        if (itemCat !== categoryName) {
+          return false;
+        }
+      }
+
+      // 4. 关键词过滤 (匹配备注、分类名、金额)
+      if (kw && !categoryName) {
         const noteMatch = (item.note || '').toLowerCase().includes(kw);
         const catMatch = (item.categoryName || '').toLowerCase().includes(kw);
         const amountMatch = String(item.amount || '').includes(kw);
@@ -262,6 +302,8 @@ Page({
 
     const isFiltered =
       kw.length > 0 ||
+      Boolean(categoryName) ||
+      Boolean(customStart && customEnd) ||
       selectedType !== 'all' ||
       selectedAccount !== '全部账户' ||
       this.data.selectedDateRange !== '全部时间';
@@ -281,7 +323,7 @@ Page({
    */
   onKeywordInput(e) {
     const val = e.detail.value;
-    this.setData({ keyword: val });
+    this.setData({ keyword: val, categoryName: '' });
 
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
@@ -298,7 +340,7 @@ Page({
   },
 
   clearKeyword() {
-    this.setData({ keyword: '' });
+    this.setData({ keyword: '', categoryName: '' });
     this.applyFilterAndSearch();
   },
 
@@ -370,6 +412,8 @@ Page({
       showDateRangeSheet: false,
       dateRangeIndex: idx >= 0 ? idx : 0,
       selectedDateRange: chosen,
+      customStart: '',
+      customEnd: '',
     });
     this.fetchRecords();
   },
@@ -380,6 +424,8 @@ Page({
     this.setData({
       dateRangeIndex: idx,
       selectedDateRange: chosen,
+      customStart: '',
+      customEnd: '',
     });
     this.fetchRecords();
   },
@@ -390,6 +436,9 @@ Page({
   resetFilters() {
     this.setData({
       keyword: '',
+      categoryName: '',
+      customStart: '',
+      customEnd: '',
       selectedType: 'all',
       accountIndex: 0,
       selectedAccount: '全部账户',

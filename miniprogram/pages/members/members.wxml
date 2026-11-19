@@ -86,7 +86,7 @@
         <view class="member-action-col">
           <text wx:if="{{item.role === 'owner'}}" class="owner-pill">所有者</text>
           <button wx:elif="{{canManage}}" class="btn-more-trigger" hover-class="touch-active" disabled="{{busy}}" bindtap="onOpenMemberActions" data-member="{{item}}" aria-label="更多操作">
-            <text class="more-dots">···</text>
+            <image class="more-dots-icon" src="/icons/ui/more.svg" mode="aspectFit" />
           </button>
           <text wx:else class="role-tag-subtle">{{item.roleText}}</text>
         </view>
@@ -139,7 +139,6 @@
         <text class="btn-icon-plus">+</text>
         <text>邀请新成员加入账本</text>
       </button>
-      <button class="btn-join-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onJoinLedger">加入其他账本</button>
       <block wx:if="{{!canManage}}">
         <view class="non-owner-hint">当前为协作或访客视角，如需管理成员请联系账本所有者</view>
         <button class="btn-leave-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onLeave">退出此账本</button>
@@ -162,21 +161,68 @@
 
       <view class="sheet-action-list">
         <!-- 调整权限 (仅共享账本支持) -->
-        <button wx:if="{{ledger.type === 'shared'}}" class="sheet-action-btn" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onRole">
-          <text class="action-btn-text">调整权限为「{{activeMemberSheet.role === 'member' ? '只读访客' : '协作成员'}}」</text>
-          <text class="action-btn-arrow">›</text>
+        <button
+          wx:if="{{ledger.type === 'shared'}}"
+          class="sheet-action-btn"
+          hover-class="touch-active"
+          disabled="{{busy}}"
+          data-openid="{{activeMemberSheet.openid}}"
+          data-name="{{activeMemberSheet.nickName}}"
+          data-role="{{activeMemberSheet.role}}"
+          bindtap="onRole"
+        >
+          <view class="action-btn-main">
+            <view class="action-icon-wrap icon-wrap-perm">
+              <image class="action-item-icon" src="/icons/ui/ShieldCheck.svg" mode="aspectFit" />
+            </view>
+            <view class="action-text-col">
+              <text class="action-btn-text">调整权限为「{{activeMemberSheet.role === 'member' ? '只读访客' : '协作成员'}}」</text>
+            </view>
+          </view>
+          <image class="action-btn-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </button>
 
         <!-- 转移所有权 (仅共享账本且目标为协作成员时支持) -->
-        <button wx:if="{{ledger.type === 'shared' && activeMemberSheet.role === 'member'}}" class="sheet-action-btn" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onTransfer">
-          <text class="action-btn-text">移交账本所有权</text>
-          <text class="action-btn-arrow">›</text>
+        <button
+          wx:if="{{ledger.type === 'shared' && activeMemberSheet.role === 'member'}}"
+          class="sheet-action-btn"
+          hover-class="touch-active"
+          disabled="{{busy}}"
+          data-openid="{{activeMemberSheet.openid}}"
+          data-name="{{activeMemberSheet.nickName}}"
+          data-role="{{activeMemberSheet.role}}"
+          bindtap="onTransfer"
+        >
+          <view class="action-btn-main">
+            <view class="action-icon-wrap icon-wrap-transfer">
+              <image class="action-item-icon" src="/icons/ui/ArrowRightLeft.svg" mode="aspectFit" />
+            </view>
+            <view class="action-text-col">
+              <text class="action-btn-text">移交账本所有权</text>
+            </view>
+          </view>
+          <image class="action-btn-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </button>
 
         <!-- 移除成员 (高危操作红色标注) -->
-        <button class="sheet-action-btn btn-danger-action" hover-class="touch-active" disabled="{{busy}}" data-openid="{{activeMemberSheet.openid}}" data-name="{{activeMemberSheet.nickName}}" data-role="{{activeMemberSheet.role}}" bindtap="onRemove">
-          <text class="action-btn-text">移出该账本</text>
-          <text class="action-btn-arrow">›</text>
+        <button
+          class="sheet-action-btn btn-danger-action"
+          hover-class="touch-active"
+          disabled="{{busy}}"
+          data-openid="{{activeMemberSheet.openid}}"
+          data-name="{{activeMemberSheet.nickName}}"
+          data-role="{{activeMemberSheet.role}}"
+          bindtap="onRemove"
+        >
+          <view class="action-btn-main">
+            <view class="action-icon-wrap icon-wrap-danger">
+              <image class="action-item-icon" src="/icons/ui/UserMinus.svg" mode="aspectFit" />
+            </view>
+            <view class="action-text-col">
+              <text class="action-btn-text text-danger">移出该账本</text>
+            </view>
+          </view>
+          <image class="action-btn-arrow arrow-danger" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </button>
       </view>
 

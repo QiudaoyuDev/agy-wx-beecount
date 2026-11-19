@@ -160,7 +160,6 @@ Page({
   },
   onRespondTransfer(e) { if (!this.data.ownerTransfer) return; const accept = e.currentTarget.dataset.accept; if (accept && this.data.canManage) return; this.confirmAction(accept ? '接受所有权' : '取消转移', accept ? '确认成为账本所有者？原所有者将成为协作成员。' : '确认取消此次所有权转移？', accept ? 'ledger/owner-transfer/accept' : 'ledger/owner-transfer/cancel'); },
   onLeave() { if (this.data.canManage || this.data.loading || this.data.error) return; this.confirmAction('退出账本', '退出后将无法访问账本，历史记录及创建者信息保留。确认退出？', 'ledger/members/leave', {}, true); },
-  onJoinLedger() { if (this.data.busy) return; wx.navigateTo({ url: '/pages/share/invite?tab=join' }); },
   onInvite() { if (!this.data.canManage || !this.data.ledgerId || this.data.busy || this.data.loading || this.data.error) return; wx.navigateTo({ url: `/pages/share/invite?ledgerId=${encodeURIComponent(this.data.ledgerId)}` }); },
   onRevoke(e) { const id = e.currentTarget.dataset.id; if (!this.data.canManage || !id) return; this.confirmAction('撤销邀请', '撤销后该邀请码及分享链接将立即失效。', 'invite/revoke', { inviteId: id }); },
   onRevokeConfirmOpen(e) {

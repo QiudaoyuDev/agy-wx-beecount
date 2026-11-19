@@ -204,3 +204,14 @@ test('页面负结余显示负号，预览使用导出的 Canvas 图片', () => 
   assert.match(wxml, /src="{{posterPreviewUrl}}"/);
   assert.match(wxml, /style="width: 750px; height: {{posterCanvasHeight}}px;/);
 });
+
+test('年度记账成就徽章文本无冗余空白节点且居中对齐样式规范', () => {
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
+  const wxss = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxss'), 'utf8');
+  assert.match(wxml, /<text class="ach-badge \{\{item\.unlocked \? 'badge-yes' : 'badge-no'\}\}">\{\{item\.unlocked \? '已达成' : '待解锁'\}\}<\/text>/);
+  assert.match(wxss, /\.ach-badge\s*\{[^}]*display:\s*inline-flex/);
+  assert.match(wxss, /\.ach-badge\s*\{[^}]*align-items:\s*center/);
+  assert.match(wxss, /\.ach-badge\s*\{[^}]*justify-content:\s*center/);
+  assert.match(wxss, /\.ach-badge\s*\{[^}]*height:\s*48rpx/);
+  assert.match(wxss, /\.ach-badge\s*\{[^}]*line-height:\s*1/);
+});

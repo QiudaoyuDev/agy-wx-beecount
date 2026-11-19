@@ -58,11 +58,9 @@ test('账本列表失败显示错误且非所有者不能邀请', async () => {
   mockCloud((o) => o.fail(new Error('offline'))); const p = page(); await p.loadLedgers(); assert.equal(p.data.ledgerListError, true); let navigated = false; global.wx.navigateTo = () => { navigated = true; }; p.data.loading = false; p.data.ledgerId = 'x'; p.onInvite(); assert.equal(navigated, false);
 });
 
-test('所有者和成员可从成员管理进入邀请码加入流程，忙碌时不可进入', () => {
-  mockCloud(() => {}); const calls = []; global.wx.navigateTo = ({ url }) => calls.push(url);
-  const p = page(); p.data.canManage = true; p.data.busy = false; p.onJoinLedger();
-  p.data.canManage = false; p.onJoinLedger(); p.data.busy = true; p.onJoinLedger();
-  assert.deepEqual(calls, ['/pages/share/invite?tab=join', '/pages/share/invite?tab=join']);
+test('成员管理不显示加入其他账本，账本页仍保留加入入口', () => {
   const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
-  assert.match(template, /bindtap="onJoinLedger"/);
+  const ledgerTemplate = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxml'), 'utf8');
+  assert.doesNotMatch(template, /onJoinLedger|加入其他账本/);
+  assert.match(ledgerTemplate, /bindtap="onJoinLedger"/);
 });

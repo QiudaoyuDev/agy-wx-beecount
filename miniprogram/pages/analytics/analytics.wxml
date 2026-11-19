@@ -52,7 +52,53 @@
 
   <scroll-view class="content-scroll" scroll-y enable-passive>
 
-    <view wx:if="{{loading}}" class="analytics-state bee-card">正在加载统计数据…</view>
+    <!-- 优雅骨架屏加载状态 (Inline Skeleton) -->
+    <view wx:if="{{loading}}" class="analytics-skeleton-wrapper {{appearance.animationEnabled && appearanceVisible ? '' : 'reduced-motion'}}">
+      <view class="analytics-card-wrapper">
+        <view class="analytics-summary-card skeleton-card">
+          <view class="skeleton-top-row">
+            <view class="skeleton-bar skeleton-title"></view>
+            <view class="skeleton-bar skeleton-tag"></view>
+          </view>
+          <view class="skeleton-bar skeleton-amount"></view>
+          <view class="skeleton-sub-row">
+            <view class="skeleton-bar skeleton-sub-item"></view>
+            <view class="skeleton-sub-divider"></view>
+            <view class="skeleton-bar skeleton-sub-item"></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="pie-section">
+        <view class="skeleton-bar skeleton-section-header"></view>
+        <view class="pie-card skeleton-card">
+          <view class="pie-card-body">
+            <view class="skeleton-donut-placeholder"></view>
+            <view class="skeleton-legend-col">
+              <view class="skeleton-legend-row" wx:for="{{[1, 2, 3, 4]}}" wx:key="*this">
+                <view class="skeleton-bar skeleton-legend-dot"></view>
+                <view class="skeleton-bar skeleton-legend-name"></view>
+                <view class="skeleton-bar skeleton-legend-val"></view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="ranking-section">
+        <view class="skeleton-bar skeleton-section-header"></view>
+        <view class="ranking-list-card skeleton-card">
+          <view class="skeleton-ranking-item" wx:for="{{[1, 2, 3]}}" wx:key="*this">
+            <view class="skeleton-bar skeleton-rank-badge"></view>
+            <view class="skeleton-bar skeleton-cat-icon"></view>
+            <view class="skeleton-ranking-info">
+              <view class="skeleton-bar skeleton-cat-name"></view>
+              <view class="skeleton-bar skeleton-cat-bar"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
     <view wx:elif="{{loadError}}" class="analytics-state bee-card">
       <text>统计数据加载失败，请重试</text>
       <button class="analytics-retry" bindtap="retryAnalysis">重新加载</button>
@@ -202,7 +248,7 @@
       <!-- 排行榜列表 -->
       <view class="ranking-list-card bee-card" wx:elif="{{hasData}}">
         <block wx:for="{{categoriesList}}" wx:key="name">
-          <view class="ranking-item" hover-class="touch-active">
+          <view class="ranking-item" hover-class="touch-active" bindtap="onCategoryClick" data-category="{{item.name}}" role="button" aria-label="查看{{item.name}}明细">
             
             <!-- 名次徽标 (前三名金/银/铜色高亮) -->
             <view class="rank-badge-box">

@@ -18,14 +18,14 @@
         </view>
 
         <view class="net-worth-main">
-          <text class="currency-symbol" wx:if="{{!privacyHidden}}">¥</text>
-          <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : (isNegativeNet ? '-' : '') + netWorth}}</text>
+          <text class="currency-symbol {{isNegativeNet ? 'text-expense' : ''}}" wx:if="{{!privacyHidden}}">{{isNegativeNet ? '-¥' : '¥'}}</text>
+          <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : netWorth}}</text>
         </view>
 
         <view class="net-worth-stats-row">
           <view class="stat-col">
             <text class="stat-label">总资产</text>
-            <text class="stat-val text-income amount-font tabular-nums">{{privacyHidden ? '••••' : ('+¥' + totalAssets)}}</text>
+            <text class="stat-val {{isNegativeAssets ? 'text-expense' : 'text-income'}} amount-font tabular-nums">{{privacyHidden ? '••••' : ((isNegativeAssets ? '-¥' : '+¥') + totalAssets)}}</text>
           </view>
           <view class="stat-sep"></view>
           <view class="stat-col text-right">
@@ -173,6 +173,9 @@
       </view>
       <view class="account-list" wx:if="{{!deletedAccountsCollapsed}}">
         <view wx:for="{{deletedAccounts}}" wx:for-item="deletedAccount" wx:key="id" class="account-item deleted-account-item">
+          <view class="account-icon-wrap" style="background-color: {{deletedAccount.color ? deletedAccount.color + '15' : 'rgba(0,0,0,0.04)'}};">
+            <image class="account-svg-icon" src="{{deletedAccount.icon || '/icons/account/other_account.svg'}}" mode="aspectFit"></image>
+          </view>
           <view class="deleted-account-name">{{deletedAccount.name}}</view>
           <view class="deleted-account-actions">
             <view class="deleted-action restore-action" role="button" hover-class="touch-active" bindtap="onOpenRestoreAccount" data-account="{{deletedAccount}}" aria-label="恢复账户{{deletedAccount.name}}"><image class="deleted-action-icon" src="/icons/ui/Undo2.svg" mode="aspectFit"></image><text>恢复</text></view>
@@ -194,12 +197,11 @@
   <view wx:if="{{showModal}}" class="modal-mask appearance-root" style="{{appearance.style}}" bindtap="onCloseModal" catchtouchmove="stopModalScroll">
     <view class="modal-sheet" catchtap="stopModalTap">
       <view class="modal-header">
-        <view class="account-editor-heading">
-          <text class="modal-title">{{isEditing ? '编辑账户' : '新增账户'}}</text>
-          <text class="account-editor-subtitle">{{isEditing ? '管理账户信息与当前余额' : '设置账户信息与初始余额'}}</text>
+        <view class="modal-back-btn" hover-class="touch-active" bindtap="onCloseModal" role="button" aria-label="返回账户列表">
+          <image class="modal-back-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
         </view>
-        <view class="modal-close" hover-class="touch-active" bindtap="onCloseModal" role="button" aria-label="关闭账户编辑">
-          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        <view class="account-editor-heading">
+          <text class="account-editor-subtitle">{{isEditing ? '管理账户信息与当前余额' : '设置账户信息与初始余额'}}</text>
         </view>
       </view>
 

@@ -460,3 +460,51 @@ test('云端已删除账户名称传递到页面，恢复与删除始终绑定�
   assert.match(row, /class="deleted-account-name"[^>]*>\{\{deletedAccount\.name\}\}/);
   assert.equal((row.match(/data-account="\{\{deletedAccount\}\}"/g) || []).length, 2);
 });
+
+test('C.3 负资产与净资产显示：总资产为负时标记 isNegativeAssets 并使用 Math.abs 格式化，净资产为负时负号置于货币符号前', () => {
+  const p = page();
+  // 1. 纯支出导致总资产为负（例如 -2489.34）
+  p.calculateAndSetAccounts([{ id: 'acc-neg', name: '微信零钱', typeKey: 'wechat', balance: -2489.34, balanceSigned: -2489.34 }]);
+  assert.equal(p.data.isNegativeAssets, true);
+  assert.equal(p.data.totalAssets, '2,489.34');
+  assert.equal(p.data.isNegativeNet, true);
+  assert.equal(p.data.netWorth, '2,489.34');
+
+  // 2. 正常正资产
+  p.calculateAndSetAccounts([{ id: 'acc-pos', name: '工资卡', typeKey: 'debit', balance: 5000, balanceSigned: 5000 }]);
+  assert.equal(p.data.isNegativeAssets, false);
+  assert.equal(p.data.totalAssets, '5,000.00');
+  assert.equal(p.data.isNegativeNet, false);
+  assert.equal(p.data.netWorth, '5,000.00');
+
+  // 3. 模板结构断言
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  assert.match(template, /\{\{isNegativeAssets \? 'text-expense' : 'text-income'\}\}/);
+  assert.match(template, /\(\(isNegativeAssets \? '-¥' : '\+¥'\) \+ totalAssets\)/);
+  assert.match(template, /\{\{isNegativeNet \? '-¥' : '¥'\}\}/);
+});
+
+test('C.1 账户弹窗头部优化：去除冗余的卡片标题保留副标题，提供左上角返回按钮', () => {
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const modalHeader = template.slice(template.indexOf('class="modal-header"'), template.indexOf('class="modal-body"'));
+  assert.match(modalHeader, /class="modal-back-btn"[^>]*bindtap="onCloseModal"/);
+  assert.match(modalHeader, /ChevronLeft\.svg/);
+  assert.match(modalHeader, /class="account-editor-subtitle"/);
+  assert.doesNotMatch(modalHeader, /class="modal-title"/);
+});
+
+test('C.2 已删除账户列表包含图标、防换行省略样式以及精致药丸操作按钮', () => {
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const deletedSection = template.slice(template.indexOf('class="account-item deleted-account-item"'), template.indexOf('class="accounts-empty"'));
+  assert.match(deletedSection, /class="account-icon-wrap"/);
+  assert.match(deletedSection, /class="account-svg-icon"[^>]*deletedAccount\.icon/);
+
+  const wxss = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxss'), 'utf8');
+  assert.match(wxss, /\.deleted-account-name\s*\{[^}]*overflow:\s*hidden;/);
+  assert.match(wxss, /\.deleted-account-name\s*\{[^}]*text-overflow:\s*ellipsis;/);
+  assert.match(wxss, /\.deleted-account-name\s*\{[^}]*white-space:\s*nowrap;/);
+  assert.match(wxss, /\.deleted-action\s*\{[^}]*border-radius:\s*999rpx;/);
+});

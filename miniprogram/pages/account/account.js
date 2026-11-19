@@ -65,6 +65,7 @@ Page({
     totalLiabilities: "0.00",
     netWorth: "0.00",
     isNegativeNet: false,
+    isNegativeAssets: false,
 
     // 净资产卡片分段切换: 'trend' (走势) | 'composition' (构成)
     cardTab: "trend",
@@ -202,7 +203,17 @@ Page({
       if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid || ledgerId !== this.data.ledgerId) return;
       let localAccounts = response.accounts || [];
       this._locallyDeletedAccountIds = new Set();
-      this.setData({ assetRevision: Number(response.revision || 0), deletedAccounts: response.deletedAccounts || [] });
+      const rawDeleted = response.deletedAccounts || [];
+      const deletedAccounts = rawDeleted.map(account => {
+        const typeKey = accountTypeKey(account);
+        const typeMeta = ACCOUNT_TYPES.find(t => t.key === typeKey) || {};
+        return {
+          ...account,
+          icon: account.icon || typeMeta.icon || "/icons/account/other_account.svg",
+          color: account.color || typeMeta.color || "#FACB16",
+        };
+      });
+      this.setData({ assetRevision: Number(response.revision || 0), deletedAccounts });
       wx.setStorageSync(accountStorageKey, localAccounts);
 
       const savedOrder = wx.getStorageSync(`bee_account_order_${app.globalData.openid || "anonymous"}`);
@@ -334,6 +345,7 @@ Page({
 
     const net = sumAssets - sumLiabilities;
     const isNegativeNet = net < 0;
+    const isNegativeAssets = sumAssets < 0;
 
     // 按具体账户类型分组，旧数据中的未知类型独立保留。
     const groupedByType = new Map();
@@ -424,10 +436,11 @@ Page({
       hiddenAccounts: formattedAccounts.filter((account) => account.hidden),
       compositionList,
       trendPoints,
-      totalAssets: formatAmount(sumAssets, { showSymbol: false }),
-      totalLiabilities: formatAmount(sumLiabilities, { showSymbol: false }),
+      totalAssets: formatAmount(Math.abs(sumAssets), { showSymbol: false }),
+      totalLiabilities: formatAmount(Math.abs(sumLiabilities), { showSymbol: false }),
       netWorth: formatAmount(Math.abs(net), { showSymbol: false }),
       isNegativeNet,
+      isNegativeAssets,
       selectedTrendIndex,
     });
   },

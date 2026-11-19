@@ -435,6 +435,7 @@ button::after {
   align-items: center;
   justify-content: flex-end;
   margin-left: 16rpx;
+  min-width: 64rpx;
 }
 
 .owner-pill {
@@ -448,15 +449,38 @@ button::after {
   color: var(--bee-text-secondary, #5F6672);
 }
 
-/* 更多操作触发器 (···) */
+/* 更多操作触发器 (···) - 规避微信小程序 button 默认 184px 宽度注入 */
+button.btn-more-trigger,
 .btn-more-trigger {
-  width: 68rpx;
-  height: 68rpx;
-  border-radius: 16rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 64rpx !important;
+  min-width: 64rpx !important;
+  max-width: 64rpx !important;
+  height: 64rpx !important;
+  min-height: 64rpx !important;
+  max-height: 64rpx !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   background: var(--bee-soft, #F3F4F5);
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+  line-height: 1 !important;
+  outline: none;
+}
+
+button.btn-more-trigger::after {
+  border: none;
+}
+
+.more-dots-icon {
+  width: 32rpx;
+  height: 32rpx;
+  display: block;
+  opacity: 0.68;
 }
 
 .more-dots {
@@ -725,53 +749,132 @@ button::after {
 .sheet-action-list {
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
-  margin: 24rpx 0;
+  gap: 16rpx;
+  margin: 24rpx 0 20rpx;
+  width: 100%;
+  box-sizing: border-box;
 }
 
+/* 规避微信小程序默认 button:not([size='mini']) { width: 184px } 宽度约束 */
+button.sheet-action-btn,
 .sheet-action-btn {
-  width: 100%;
-  min-height: 92rpx;
-  padding: 0 24rpx;
-  box-sizing: border-box;
-  border-radius: 20rpx;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  min-height: 104rpx;
+  padding: 0 28rpx;
+  border-radius: 24rpx;
   background: var(--bee-soft, #F3F4F5);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  border: 0 !important;
+  text-align: left;
+}
+
+button.sheet-action-btn::after {
+  border: 0;
+}
+
+.action-btn-main {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 20rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.action-icon-wrap {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.icon-wrap-perm {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.icon-wrap-transfer {
+  background: rgba(248, 201, 28, 0.2);
+}
+
+.icon-wrap-danger {
+  background: rgba(224, 49, 49, 0.1);
+}
+
+.action-item-icon {
+  width: 36rpx;
+  height: 36rpx;
+  display: block;
+}
+
+.action-text-col {
+  min-width: 0;
+  flex: 1;
 }
 
 .action-btn-text {
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #18191B);
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  line-height: 1.35;
 }
 
 .action-btn-arrow {
-  font-size: 32rpx;
-  color: var(--bee-text-muted, #959CA8);
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.35;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  display: block;
 }
 
 .btn-danger-action {
-  background: rgba(224, 49, 49, 0.08);
+  background: rgba(224, 49, 49, 0.06) !important;
 }
 
-.btn-danger-action .action-btn-text {
+.btn-danger-action .action-btn-text,
+.text-danger {
   color: #E03131;
 }
 
+.arrow-danger {
+  opacity: 0.6;
+}
+
+/* 底部取消按钮 - 同样强制 100% 宽度 */
+button.sheet-btn-cancel,
 .sheet-btn-cancel {
-  width: 100%;
-  height: 88rpx;
-  border-radius: 20rpx;
-  background: var(--bee-surface, #FFFFFF);
-  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 16rpx 0 0 !important;
+  height: 96rpx;
+  border-radius: 24rpx;
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF) !important;
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-secondary, #5F6672);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+button.sheet-btn-cancel::after {
+  border: 0;
 }
 
 /* =======================================================
@@ -1081,6 +1184,50 @@ button::after {
   color: #F8C91C;
 }
 
+.theme-dark .btn-more-trigger {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.theme-dark .more-dots-icon {
+  filter: invert(0.85);
+  opacity: 0.8;
+}
+
+.theme-dark .sheet-action-btn,
+.theme-dark .sheet-btn-cancel {
+  background: #21252D !important;
+  border-color: #2E3440 !important;
+}
+
+.theme-dark .sheet-action-btn.btn-danger-action {
+  background: rgba(224, 49, 49, 0.12) !important;
+}
+
+.theme-dark .action-icon-wrap {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.theme-dark .icon-wrap-perm {
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.theme-dark .icon-wrap-transfer {
+  background: rgba(248, 201, 28, 0.2);
+}
+
+.theme-dark .icon-wrap-danger {
+  background: rgba(224, 49, 49, 0.2);
+}
+
+.theme-dark .action-item-icon,
+.theme-dark .action-btn-arrow {
+  filter: invert(0.85);
+}
+
+.theme-dark .icon-wrap-danger .action-item-icon {
+  filter: none;
+}
+
 
 /* =======================================================
    自定义撤销确认弹窗
@@ -1240,4 +1387,3 @@ button::after {
   border-color: #2C323E;
 }
 
-.btn-join-secondary { width: 100%; height: 92rpx; border-radius: 9999rpx; background: var(--bee-soft, #F3F4F5); color: var(--bee-text, #292D31); font-size: 28rpx; font-weight: 600; }

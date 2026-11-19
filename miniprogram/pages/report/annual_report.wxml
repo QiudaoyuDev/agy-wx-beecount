@@ -317,11 +317,12 @@
             <view class="ach-text-col">
               <view class="ach-title-line">
                 <text class="ach-title">{{item.title}}</text>
-                <text class="ach-badge {{item.unlocked ? 'badge-yes' : 'badge-no'}}">
-                  {{item.unlocked ? '已达成' : '待解锁'}}
-                </text>
+                <text class="ach-level-tag" wx:if="{{item.unlocked}}">Lv.1</text>
               </view>
               <text class="ach-desc">{{item.desc}}</text>
+            </view>
+            <view class="ach-badge-col">
+              <text class="ach-badge {{item.unlocked ? 'badge-yes' : 'badge-no'}}">{{item.unlocked ? '已达成' : '待解锁'}}</text>
             </view>
           </view>
         </view>

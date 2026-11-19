@@ -184,12 +184,13 @@ function groupCategories(records = [], type) {
       const key = categoryId
         ? JSON.stringify(["id", categoryId])
         : JSON.stringify(["legacy", parentCategory, categoryName]);
-      const item = grouped.get(key) || { key, categoryId, categoryName, parentCategory, amount: 0 };
+      const item = grouped.get(key) || { key, categoryId, categoryName, parentCategory, amount: 0, count: 0 };
       item.categoryName = categoryName;
       item.parentCategory = parentCategory;
       if (record.categoryIcon) item.categoryIcon = String(record.categoryIcon);
       item.name = categoryName || parentCategory || "其他";
       item.amount += moneyCents(record.amount);
+      item.count = (item.count || 0) + 1;
       total += moneyCents(record.amount);
       grouped.set(key, item);
     });
@@ -197,6 +198,8 @@ function groupCategories(records = [], type) {
     .filter((item) => item.amount > 0)
     .map((item) => ({
       ...item,
+      count: item.count,
+      recordCount: item.count,
       amount: item.amount / 100,
       rate: total ? Math.round((item.amount * 100) / total) : 0,
     }))
@@ -217,11 +220,14 @@ function collapseRanking(rows = [], limit = 5) {
   const visible = rows.slice(0, limit);
   const hidden = rows.slice(limit);
   const amount = hidden.reduce((sum, item) => sum + moneyCents(item.amount), 0);
+  const count = hidden.reduce((sum, item) => sum + (item.count || 0), 0);
   const total = rows.reduce((sum, item) => sum + moneyCents(item.amount), 0);
   return [
     ...visible,
     {
       name: "其余分类",
+      count,
+      recordCount: count,
       amount: amount / 100,
       rate: total ? Math.round((amount * 100) / total) : 0,
     },
