@@ -47,16 +47,21 @@ function attachRecordOwner(record = {}, ownerMap = {}, currentOpenid = "") {
   };
 }
 
-async function attachRecordAccounts(records = [], ledger) {
+async function attachRecordAccounts(records = [], ledger, includeMetadata = false) {
   const ownerOpenid = ledger && ledger.type === "shared" ? ledger.ownerOpenid : ledger && ledger.ownerOpenid;
   const ids = [...new Set(records.flatMap((record) => [record.accountId, record.toAccountId]).filter(Boolean))];
   if (!ownerOpenid || !ids.length) return records;
   const accounts = await db.collection("accounts").where({ ownerOpenid, id: _.in(ids) }).limit(100).get();
-  const names = new Map((accounts.data || []).map((account) => [account.id, account.name]));
+  const accountMap = new Map((accounts.data || []).map((account) => [account.id, account]));
   return records.map((record) => ({
     ...record,
-    account: names.get(record.accountId) || record.account || "",
-    toAccount: names.get(record.toAccountId) || record.toAccount || "",
+    account: (accountMap.get(record.accountId) || {}).name || record.account || "",
+    toAccount: (accountMap.get(record.toAccountId) || {}).name || record.toAccount || "",
+    ...(includeMetadata ? { accountMeta: accountMap.has(record.accountId) ? {
+      icon: accountMap.get(record.accountId).icon || "",
+      type: accountMap.get(record.accountId).type || "",
+      typeKey: accountMap.get(record.accountId).typeKey || "",
+    } : null } : {}),
   }));
 }
 
@@ -503,7 +508,7 @@ async function getRecord(openid, data = {}) {
             : "其他",
   };
   const canEdit = (role === "owner" || record.ownerOpenid === openid) && role !== "readonly";
-  const [recordWithAccount] = await attachRecordAccounts([record], ledger);
+  const [recordWithAccount] = await attachRecordAccounts([record], ledger, true);
   return ok({
     record: {
       ...attachRecordOwner(recordWithAccount, ownerMap, openid),

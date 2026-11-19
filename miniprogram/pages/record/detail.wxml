@@ -57,10 +57,11 @@
         <!-- 支付/收款账户 -->
         <view class="info-row">
           <view class="row-label">
-            <image class="row-svg-icon" src="{{record.accountIcon || '/icons/ui/Wallet.svg'}}" mode="aspectFit"></image>
+            <image class="row-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
             <text class="label-text">资产账户</text>
           </view>
           <view class="row-val">
+            <image class="account-value-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
             <text class="val-text">{{record.account || '微信钱包'}}</text>
           </view>
         </view>
@@ -87,7 +88,7 @@
             <text class="label-text">记账成员</text>
           </view>
           <view class="row-val member-val">
-            <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill"></image>
+            <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" aria-label="查看记账成员头像"></image>
             <text class="val-text">{{record.memberName || '我'}}</text>
           </view>
         </view>

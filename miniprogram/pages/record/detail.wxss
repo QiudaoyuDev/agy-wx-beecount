@@ -198,6 +198,13 @@
   color: #1F1F1F;
 }
 
+.account-value-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+  margin-right: 10rpx;
+}
+
 .val-text.bold {
   font-weight: 600;
 }
@@ -291,22 +298,19 @@
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  background: rgba(0, 0, 0, 0.55);
-  padding: 12rpx 0;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  background: #F7F8FA;
+  padding: 16rpx 0;
 }
 
-.zoom-icon {
-  font-size: 24rpx;
-  color: #FFFFFF;
+.zoom-svg-icon {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
 }
 
 .zoom-text {
   font-size: 22rpx;
-  color: #FFFFFF;
+  color: #595959;
   font-weight: 500;
 }
 

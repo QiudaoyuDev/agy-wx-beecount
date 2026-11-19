@@ -3,6 +3,7 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatRelativeDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
+const { ACCOUNT_TYPES, accountTypeKey } = require('../../utils/account-types');
 
 const ACCOUNT_ICONS = {
   微信: '/icons/account/wechat.svg',
@@ -76,7 +77,10 @@ Page({
         record.categoryName === '转账' ||
         (record.note && record.note.includes('转账:'));
 
-      const accountIcon = ACCOUNT_ICONS[record.account] || '/icons/account/other_account.svg';
+      const accountMeta = record.accountMeta;
+      const typeMeta = accountMeta && ACCOUNT_TYPES.find((type) => type.key === accountTypeKey(accountMeta));
+      const accountIcon = (accountMeta && accountMeta.icon) || (typeMeta && typeMeta.icon) ||
+        (!accountMeta && ACCOUNT_ICONS[record.account]) || '/icons/account/other_account.svg';
       const amountNum = Number(record.amount) || 0;
       const relDate = formatRelativeDate(record.date);
       const fullDateTimeStr = `${record.date} ${record.time || ''} (${relDate})`.trim();
@@ -124,6 +128,12 @@ Page({
       current: url,
       urls: [url],
     });
+  },
+
+  previewMemberAvatar() {
+    const url = this.data.record && this.data.record.memberAvatar;
+    if (!url) return;
+    wx.previewImage({ current: url, urls: [url] });
   },
 
   /**
