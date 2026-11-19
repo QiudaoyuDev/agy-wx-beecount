@@ -8,9 +8,11 @@ const handlerPath = require.resolve('../cloudfunctions/yueji/handlers/account.ha
 function setup() {
   const users = new Map([['user-1', { _id: 'user-1', assetRevision: 0 }]]);
   const accounts = new Map();
+  const records = new Map();
+  let failRecordQuery = false;
   const increment = amount => ({ increment: amount });
   const collection = name => {
-    const table = name === 'users' ? users : accounts;
+    const table = name === 'users' ? users : name === 'records' ? records : accounts;
     return {
       doc(id) {
         return {
@@ -22,6 +24,7 @@ function setup() {
             }
           },
           async set({ data }) { table.set(id, structuredClone(data)); },
+          async remove() { table.delete(id); },
         };
       },
       where(query) {
@@ -31,6 +34,7 @@ function setup() {
           skip(value) { offset = value; return chain; },
           limit(value) { limit = value; return chain; },
           async get() {
+            if (name === 'records' && failRecordQuery) throw new Error('record query failed');
             return { data: [...table.values()].filter(item =>
               Object.entries(query).every(([key, value]) => item[key] === value)
             ).slice(offset, offset + limit).map(item => structuredClone(item)) };
@@ -40,7 +44,7 @@ function setup() {
       },
     };
   };
-  const db = { collection, runTransaction: action => action({ collection }) };
+  const db = { collection, beforeTransaction: null, runTransaction: action => { if (db.beforeTransaction) db.beforeTransaction(); return action({ collection }); } };
   const helpers = {
     db, _: { inc: increment },
     ok: data => ({ success: true, data }),
@@ -62,7 +66,7 @@ function setup() {
     id, name, ownerOpenid: 'owner', type: 'cash', typeKey: 'cash', group: 'cash',
     initialBalance: 100, hidden: false, archived: false,
   });
-  return { handler, accounts, users, add };
+  return { handler, accounts, users, records, add, db, failRecordQuery: () => { failRecordQuery = true; } };
 }
 
 test('删除与恢复保留历史账户，并保护旧版整组更新', async () => {
@@ -79,6 +83,7 @@ test('删除与恢复保留历史账户，并保护旧版整组更新', async ()
   const listed = await handler.getAccounts('owner', { includeDeleted: true });
   assert.equal(listed.data.accounts.length, 0);
   assert.equal(listed.data.deletedAccounts[0].id, 'a');
+  assert.equal(listed.data.deletedAccounts[0].name, '现金');
 
   await assert.rejects(
     handler.updateAccounts('owner', { accounts: [{ id: 'a', name: '现金', type: 'cash', balance: 100 }] }),
@@ -115,4 +120,40 @@ test('已删除账户不占据有效账户查询前 100 条', async () => {
   const result = await handler.getAccounts('owner', { includeDeleted: true });
   assert.equal(result.data.deletedAccounts.length, 105);
   assert.deepEqual(result.data.accounts.map(account => account.id), ['active']);
+});
+
+test('彻底删除只允许已删除且无任何账单引用的本人账户，并更新版本', async () => {
+  const { handler, accounts, users, add } = setup(); add('a', '现金');
+  await assert.rejects(handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 0 }), error => error.code === 'ASSET_ACCOUNT_NOT_DELETED');
+  await handler.deleteAccount('owner', { accountId: 'a', expectedRevision: 0 });
+  await assert.rejects(handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 0 }), error => error.code === 'ASSET_ACCOUNT_CONFLICT');
+  await assert.rejects(handler.purgeAccount('other', { accountId: 'a', expectedRevision: 1 }), error => error.code === 'USER_NOT_FOUND');
+  const result = await handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 1 });
+  assert.equal(result.data.revision, 2); assert.equal(accounts.has(accountDocId('owner', 'a')), false); assert.equal(users.get('user-1').assetRevision, 2);
+});
+
+test('存在普通账单或转账任一端引用时禁止彻底删除，包括已转移账本', async () => {
+  for (const field of ['accountId', 'toAccountId']) {
+    const { handler, accounts, users, records, add } = setup(); add('a', '现金');
+    await handler.deleteAccount('owner', { accountId: 'a', expectedRevision: 0 });
+    records.set('record-1', { ledgerId: 'previously-owned-ledger', [field]: 'a' });
+    await assert.rejects(handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 1 }), error => error.code === 'ASSET_ACCOUNT_HAS_RECORDS');
+    assert.ok(accounts.has(accountDocId('owner', 'a'))); assert.equal(users.get('user-1').assetRevision, 1);
+  }
+});
+
+test('事务开始前账户版本发生变化时禁止彻底删除', async () => {
+  const { handler, accounts, users, db, add } = setup(); add('a', '现金');
+  await handler.deleteAccount('owner', { accountId: 'a', expectedRevision: 0 });
+  db.beforeTransaction = () => { users.get('user-1').assetRevision = 2; };
+  await assert.rejects(handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 1 }), error => error.code === 'ASSET_ACCOUNT_CONFLICT');
+  assert.equal(accounts.has(accountDocId('owner', 'a')), true);
+});
+
+test('账单引用查询失败时不允许彻底删除', async () => {
+  const { handler, accounts, users, add, failRecordQuery } = setup(); add('a', '现金');
+  await handler.deleteAccount('owner', { accountId: 'a', expectedRevision: 0 });
+  failRecordQuery();
+  await assert.rejects(handler.purgeAccount('owner', { accountId: 'a', expectedRevision: 1 }), /record query failed/);
+  assert.equal(accounts.has(accountDocId('owner', 'a')), true); assert.equal(users.get('user-1').assetRevision, 1);
 });

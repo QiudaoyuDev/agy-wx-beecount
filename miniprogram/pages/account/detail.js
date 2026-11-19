@@ -24,10 +24,6 @@ Page({
     groupedRecords: [],
     records: [],
 
-    // 快速修改余额弹窗
-    showEditModal: false,
-    inputBalance: "",
-
     // 安全区域
     safeBottom: 0,
   },
@@ -88,6 +84,22 @@ Page({
     });
   },
 
+  onAccountSettings() {
+    const accountId = this.data.accountId;
+    if (!accountId || !this.data.account || this._openingAccountSettings) return;
+    const pending = { accountId, openid: app.globalData.openid };
+    app.globalData.pendingAccountSettings = pending;
+    this._openingAccountSettings = true;
+    wx.switchTab({
+      url: "/pages/account/account",
+      fail: () => {
+        if (app.globalData.pendingAccountSettings === pending) app.globalData.pendingAccountSettings = null;
+        wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" });
+      },
+      complete: () => { this._openingAccountSettings = false; },
+    });
+  },
+
   // 读取账户元数据
   async loadAccountInfo() {
     const { ledgerId, accountId, accountName } = this.data;
@@ -124,7 +136,6 @@ Page({
     this.setData({
       account: acc,
       accountName: acc.name,
-      inputBalance: String(acc.balance),
     });
 
     wx.setNavigationBarTitle({
@@ -217,65 +228,6 @@ Page({
     wx.navigateTo({
       url: `/pages/record/detail?id=${item._id || item.id}&ledgerId=${this.data.ledgerId}`,
     });
-  },
-
-  // 快速修改余额弹窗
-  onOpenEditModal() {
-    this.setData({
-      showEditModal: true,
-      inputBalance: String(this.data.account ? this.data.account.balance : ""),
-    });
-  },
-
-  onCloseEditModal() {
-    this.setData({ showEditModal: false });
-  },
-
-  onBalanceInput(e) {
-    this.setData({ inputBalance: e.detail.value });
-  },
-
-  // 保存新余额
-  async onSaveBalance() {
-    const { account, inputBalance } = this.data;
-    const balanceNum = Number(inputBalance);
-
-    if (isNaN(balanceNum)) {
-      wx.showToast({ title: "请输入有效金额", icon: "none" });
-      return;
-    }
-
-    wx.showLoading({ title: "保存中...", mask: true });
-
-    try {
-      const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
-      const localAccounts = wx.getStorageSync(accountStorageKey) || [];
-      const updatedAccounts = localAccounts.map((a) => {
-        if (a.id === account.id || a.name === account.name) {
-          return {
-            ...a,
-            balance: balanceNum,
-            balanceAdjusted: Math.abs(balanceNum - Number(account.balance || 0)) > 0.000001,
-          };
-        }
-        return a;
-      });
-
-      const saved = await callCloud("asset/accounts/update", { accounts: updatedAccounts, expectedRevision: this.data.assetRevision });
-      this.setData({ assetRevision: saved.revision });
-      wx.setStorageSync(accountStorageKey, updatedAccounts);
-
-      this.setData({
-        showEditModal: false,
-      });
-
-      this.loadAccountInfo();
-      wx.hideLoading();
-      wx.showToast({ title: "余额已校准更新", icon: "success" });
-    } catch (e) {
-      wx.hideLoading();
-      wx.showToast({ title: "修改失败", icon: "none" });
-    }
   },
 
   // 快速记一笔并默认带入当前账户

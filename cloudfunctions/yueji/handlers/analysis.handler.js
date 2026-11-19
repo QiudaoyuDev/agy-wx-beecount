@@ -170,15 +170,6 @@ function getTrendRange(mode, range, current) {
   return { ...range, isPartial: false, asOf: "" };
 }
 
-function getMonthDayCount(year, month) {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-function makeComparablePeriodEnd(year, month, day) {
-  const safeDay = Math.min(day, getMonthDayCount(year, month));
-  return new Date(Date.UTC(year, month - 1, safeDay + 1)).toISOString().slice(0, 10);
-}
-
 function getPreviousAnalysisRange(mode, range, current) {
   if (mode === "week") {
     const today = makeDateText(current.year, current.month, current.day);
@@ -189,20 +180,14 @@ function getPreviousAnalysisRange(mode, range, current) {
     const previous = addMonth(range.year, range.month, -1);
     return {
       start: makeDateText(previous.year, previous.month, 1),
-      end:
-        range.start === current.start
-          ? makeComparablePeriodEnd(previous.year, previous.month, current.day)
-          : range.start,
+      end: range.start,
     };
   }
   if (mode === "year") {
     const year = Number(range.start.slice(0, 4));
     return {
       start: `${year - 1}-01-01`,
-      end:
-        year === current.year
-          ? makeComparablePeriodEnd(year - 1, current.month, current.day)
-          : range.start,
+      end: range.start,
     };
   }
   if (["calendar", "custom"].includes(mode)) {
@@ -273,11 +258,10 @@ async function getAnalysis(openid, data = {}) {
     currentMonthRange.month,
     currentMonthRange.day
   );
-  if (
-    (mode === "week" && range.end > today) ||
-    (mode === "month" && range.start === currentMonthRange.start) ||
-    (mode === "year" && range.start === `${currentMonthRange.year}-01-01`)
-  ) {
+  // Keep monthly and yearly totals aligned with the full selected period,
+  // including records dated later in the current period. Trend cutoff and
+  // daily-average day counts are calculated separately below.
+  if (mode === "week" && range.end > today) {
     range.end = addAnalysisDays(today, 1);
   }
   const query = { ledgerId: ledger._id };
@@ -342,8 +326,8 @@ async function getAnalysis(openid, data = {}) {
     );
     extendedRecords.forEach((record) => {
       const bucket = buckets.get(record.date.slice(0, 7));
-      if (bucket)
-        bucket[record.type === "income" ? "income" : "expense"] += moneyCents(record.amount);
+      if (bucket && (record.type === "income" || record.type === "expense"))
+        bucket[record.type] += moneyCents(record.amount);
     });
     recentMonths = Array.from(buckets.values(), (bucket) => ({
       ...bucket,
@@ -377,9 +361,8 @@ async function getAnalysis(openid, data = {}) {
     members = {},
     dailyExpense = {};
   records.forEach((record) => {
-    const amount = moneyCents(record.amount),
-      isIncome = record.type === "income";
-    if (isIncome) return;
+    const amount = moneyCents(record.amount);
+    if (record.type !== "expense") return;
     const account = String(record.account || "未设置账户");
     accounts[account] = (accounts[account] || 0) + amount;
     const creatorId = String(record.ownerOpenid || "");
@@ -546,7 +529,7 @@ async function getAnalysis(openid, data = {}) {
     balance: overview.balance,
     count: overview.recordCount,
     expenseCount: overview.expenseCount,
-    incomeCount: Math.max(0, (overview.recordCount || 0) - (overview.expenseCount || 0)),
+    incomeCount: overview.incomeCount,
     ...(dashboard ? { dashboard } : {}),
     recentMonths,
     previousTrend:

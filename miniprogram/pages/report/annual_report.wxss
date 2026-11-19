@@ -986,3 +986,9 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+/* Keep each native button and its label within the same flex box. */
+.modal-btn-row { width: 100%; align-items: stretch; }
+.modal-btn { width: 0; min-width: 0; box-sizing: border-box; line-height: normal; text-align: center; }
+.modal-btn text { line-height: 1.2; }
+.annual-generate-btn { box-sizing: border-box; line-height: normal; text-align: center; }

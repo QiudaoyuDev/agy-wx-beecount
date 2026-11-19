@@ -9,11 +9,15 @@ function moneyCents(value) {
 function summarizeRecords(records = []) {
   let income = 0;
   let expense = 0;
+  let incomeCount = 0;
   let expenseCount = 0;
   let largestExpense = 0;
   records.forEach((record) => {
     const amount = moneyCents(record.amount);
-    if (record.type === "income") income += amount;
+    if (record.type === "income") {
+      income += amount;
+      incomeCount += 1;
+    }
     if (record.type === "expense") {
       expense += amount;
       expenseCount += 1;
@@ -26,6 +30,7 @@ function summarizeRecords(records = []) {
     balance: (income - expense) / 100,
     recordCount: records.length,
     expenseCount,
+    incomeCount,
     averageExpense: expenseCount ? Math.round(expense / expenseCount) / 100 : 0,
     largestExpense: largestExpense / 100,
     saveRateAvailable: income > 0,
@@ -87,6 +92,7 @@ function makeTrendBuckets(mode, range, records = []) {
     for (let year = firstYear; year <= lastYear; year += 1) ensureBucket(String(year), `${year}年`);
   }
   records.forEach((record) => {
+    if (record.type !== "income" && record.type !== "expense") return;
     const key = ["week", "month", "calendar", "custom"].includes(mode)
       ? record.date
       : mode === "year"
@@ -127,6 +133,7 @@ function makeAllTimeTrend(records = []) {
     buckets[key] = { key, label: key, income: 0, expense: 0 };
   }
   records.forEach((record) => {
+    if (record.type !== "income" && record.type !== "expense") return;
     const bucket = buckets[record.date.slice(0, 7)];
     bucket[record.type === "income" ? "income" : "expense"] += moneyCents(record.amount);
   });
@@ -151,6 +158,7 @@ function makeRecentYearTrend(currentYear, records = [], yearCount = 5) {
     buckets[year] = { key: String(year), label: String(year), income: 0, expense: 0 };
   }
   records.forEach((record) => {
+    if (record.type !== "income" && record.type !== "expense") return;
     const year = Number(String(record.date || "").slice(0, 4));
     if (!buckets[year]) return;
     const metric = record.type === "income" ? "income" : "expense";

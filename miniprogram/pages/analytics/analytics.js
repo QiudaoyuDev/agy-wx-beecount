@@ -15,6 +15,7 @@ Page({
     displayPeriod: "2026年11月",
     loading: true,
     refreshing: false,
+    loadError: false,
 
     // 统计总览卡片
     totalAmount: "0.00",
@@ -57,7 +58,8 @@ Page({
     });
     this.updateDisplayPeriod();
 
-    app.whenLoginReady((loginData) => {
+    this._cancelLoginWait = app.whenLoginReady((loginData) => {
+      if (this._unloaded || this._hidden) return;
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
@@ -66,15 +68,25 @@ Page({
   },
 
   onShow() {
+    this._hidden = false;
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
     }
     if (app.globalData.isLoggedIn) {
-      if (app.globalData.currentLedger) {
-        this.setData({ currentLedger: app.globalData.currentLedger });
-      }
-      this.loadAnalysisData(false);
+      this.setData({ currentLedger: app.globalData.currentLedger || null });
+      this.loadAnalysisData();
     }
+  },
+
+  onHide() {
+    this._hidden = true;
+    this._analysisSequence = (this._analysisSequence || 0) + 1;
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    this._analysisSequence = (this._analysisSequence || 0) + 1;
+    if (this._cancelLoginWait) this._cancelLoginWait();
   },
 
   /**
@@ -193,16 +205,19 @@ Page({
   /**
    * 加载分析数据
    */
-  async loadAnalysisData(showLoading = true) {
-    if (showLoading) {
-      this.setData({ loading: true });
-    }
+  async loadAnalysisData() {
+    const sequence = this._analysisSequence = (this._analysisSequence || 0) + 1;
+    const openid = app.globalData.openid;
+    const { currentLedger, mode, type, currentYear, currentMonth } = this.data;
+    const ledgerId = currentLedger ? currentLedger._id : undefined;
+    const isCurrent = () => !this._unloaded && !this._hidden && sequence === this._analysisSequence &&
+      openid === app.globalData.openid && ledgerId === (this.data.currentLedger ? this.data.currentLedger._id : undefined) &&
+      (!app.globalData.currentLedger || ledgerId === app.globalData.currentLedger._id) &&
+      mode === this.data.mode && type === this.data.type && currentYear === this.data.currentYear && currentMonth === this.data.currentMonth;
+    this.setData({ loading: true, loadError: false });
 
     try {
-      const { currentLedger, mode, type, currentYear, currentMonth } = this.data;
-      const ledgerId = currentLedger ? currentLedger._id : undefined;
-
-      const anchor = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      const anchor = mode === "year" ? String(currentYear) : `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
 
       const res = await callCloud(
         "ledger/analysis/get",
@@ -216,7 +231,12 @@ Page({
         { showError: false }
       );
 
-      const overview = (res && res.overview) || {};
+      if (!isCurrent()) return;
+
+      if (!res || res.noLedger || (!res.overview && res.income === undefined && res.expense === undefined)) {
+        throw new Error("统计数据不可用");
+      }
+      const overview = res.overview || {};
       const dashboard = (res && res.dashboard) || {};
 
       const rawExpenseCategories = (res && res.categories) || (dashboard.type === "expense" ? dashboard.categories : []) || [];
@@ -468,9 +488,14 @@ Page({
         hasPieData,
       });
     } catch (err) {
+      if (!isCurrent()) return;
       console.error("loadAnalysisData error:", err);
-      this.setData({ loading: false, refreshing: false });
+      this.setData({ loading: false, refreshing: false, loadError: true });
     }
+  },
+
+  retryAnalysis() {
+    this.loadAnalysisData();
   },
 
   /**
@@ -478,7 +503,7 @@ Page({
    */
   async onPullDownRefresh() {
     this.setData({ refreshing: true });
-    await this.loadAnalysisData(false);
+    await this.loadAnalysisData();
     wx.stopPullDownRefresh();
   },
 });

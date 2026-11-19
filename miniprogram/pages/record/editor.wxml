@@ -10,7 +10,7 @@
       <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
         <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
       </view>
-      <view class="segment-pill">
+      <view class="segment-pill" wx:if="{{!isEdit}}">
         <view
           class="segment-item {{recordType === 'expense' ? 'active' : ''}}"
           bindtap="switchType"
@@ -33,6 +33,7 @@
           转账
         </view>
       </view>
+      <text wx:else class="edit-category-title">选择{{recordType === 'income' ? '收入' : '支出'}}分类</text>
     </view>
 
     <!-- 金额展示区域 -->

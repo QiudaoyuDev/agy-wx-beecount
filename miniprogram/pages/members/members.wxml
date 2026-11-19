@@ -139,7 +139,8 @@
         <text class="btn-icon-plus">+</text>
         <text>邀请新成员加入账本</text>
       </button>
-      <block wx:else>
+      <button class="btn-join-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onJoinLedger">加入其他账本</button>
+      <block wx:if="{{!canManage}}">
         <view class="non-owner-hint">当前为协作或访客视角，如需管理成员请联系账本所有者</view>
         <button class="btn-leave-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onLeave">退出此账本</button>
       </block>

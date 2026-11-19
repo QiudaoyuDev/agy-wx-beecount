@@ -78,6 +78,8 @@ Page({
     allAccounts: [],
     hiddenAccounts: [],
     deletedAccounts: [],
+    deletedAccountsCollapsed: true,
+    showAccountPurgeConfirm: false,
     showAccountDeleteConfirm: false,
     showAccountRestoreConfirm: false,
     accountStateBusy: false,
@@ -93,6 +95,7 @@ Page({
     showModal: false,
     isEditing: false,
     editingAccount: null,
+    editingAssetRevision: null,
     modalCategory: "daily", // 'daily' | 'valuation'
     accountTypeOptions: ACCOUNT_TYPES,
     accountTypeChoices: accountTypeChoices("daily"),
@@ -124,12 +127,26 @@ Page({
         ledgerId: currentLedger._id,
         isOwner,
       });
-      this.loadAccounts(false);
-    } else if (this.data.ledgerId) {
-      this.loadAccounts(false);
-    } else {
-      this.loadAccounts(false);
     }
+    const pending = app.globalData.pendingAccountSettings;
+    const sameOwner = pending && pending.openid && pending.openid === app.globalData.openid;
+    const cachedAccount = sameOwner && this._loadedAccountsOwner === pending.openid &&
+      this.data.allAccounts.find(item => item.id === pending.accountId);
+    if (cachedAccount) {
+      app.globalData.pendingAccountSettings = null;
+      this.onEditAccountModal({ currentTarget: { dataset: { account: cachedAccount } } });
+    }
+    this.loadAccounts(false).then((loaded) => {
+      if (!pending || app.globalData.pendingAccountSettings !== pending) return;
+      app.globalData.pendingAccountSettings = null;
+      if (!loaded || pending.openid !== app.globalData.openid) return;
+      const account = this.data.allAccounts.find(item => item.id === pending.accountId);
+      if (!account) {
+        wx.showToast({ title: "账户已不可用，请刷新后重试", icon: "none" });
+        return;
+      }
+      this.onEditAccountModal({ currentTarget: { dataset: { account } } });
+    });
   },
 
   onPullDownRefresh() {
@@ -194,10 +211,12 @@ Page({
         localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
       }
       this.calculateAndSetAccounts(localAccounts);
+      this._loadedAccountsOwner = openid;
       this.loadNetWorthTrend();
       return true;
     } catch (err) {
       if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid || ledgerId !== this.data.ledgerId) return;
+      this._loadedAccountsOwner = null;
       console.error("[AccountPage] loadAccounts error:", err);
       const cached = wx.getStorageSync(accountStorageKey);
       const locallyDeleted = this._locallyDeletedAccountIds || new Set();
@@ -554,6 +573,7 @@ Page({
       showModal: true,
       isEditing: true,
       editingAccount: acc,
+      editingAssetRevision: this.data.assetRevision,
       modalCategory: category,
       selectedTypeIndex: selectedIndex,
       accountTypeChoices: accountTypeChoices(category),
@@ -589,12 +609,13 @@ Page({
     this.setData({
       showModal: false,
       editingAccount: null,
+      editingAssetRevision: null,
     });
   },
 
   // 保存账户并同步
   async onSaveAccount() {
-    const { assetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance } = this.data;
+    const { assetRevision, editingAssetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance } = this.data;
     const trimmedName = String(inputName || "").trim();
     const typeObj = ACCOUNT_TYPES[selectedTypeIndex];
 
@@ -662,7 +683,7 @@ Page({
         });
       }
 
-      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: assetRevision });
+      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: isEditing ? editingAssetRevision : assetRevision });
       this.setData({ assetRevision: saved.revision });
 
       // 持久化到本地存储
@@ -702,6 +723,64 @@ Page({
     this.setModalTabBarHidden(false);
   },
 
+  onToggleDeletedAccounts() {
+    this.setData({ deletedAccountsCollapsed: !this.data.deletedAccountsCollapsed });
+  },
+
+  onOpenPurgeAccount(e) {
+    if (this.data.accountStateBusy) return;
+    const requested = e.currentTarget.dataset.account;
+    const account = requested && this.data.deletedAccounts.find(item => item.id === requested.id);
+    if (!account) return;
+    this.setModalTabBarHidden(true);
+    this.setData({ accountStateTarget: account, showAccountPurgeConfirm: true });
+  },
+
+  onCancelPurgeAccount() {
+    if (this.data.accountStateBusy) return;
+    this.setData({ showAccountPurgeConfirm: false, accountStateTarget: null });
+    this.setModalTabBarHidden(false);
+  },
+
+  async onConfirmPurgeAccount() {
+    const target = this.data.accountStateTarget;
+    if (!target || this.data.accountStateBusy || !this.data.showAccountPurgeConfirm) return;
+    const openid = app.globalData.openid;
+    this.setData({ accountStateBusy: true });
+    try {
+      const result = await callCloud("asset/accounts/purge", {
+        accountId: target.id, expectedRevision: this.data.assetRevision,
+      }, { showError: false, timeoutMs: 10000 });
+      if (openid !== app.globalData.openid) return;
+      if (!result || !Number.isSafeInteger(result.revision) || result.revision < 0) {
+        throw new Error("操作结果尚未确认，请稍后刷新查看");
+      }
+      this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
+      this._trendRequestId = (this._trendRequestId || 0) + 1;
+      _trendMemoryCache = { openid: "", ledgerId: "", assetRevision: 0, month: "", points: [], selectedTrendIndex: 0 };
+      this.setData({
+        assetRevision: Number(result.revision),
+        deletedAccounts: this.data.deletedAccounts.filter(item => item.id !== target.id),
+        trendPoints: [], accountStateBusy: false, showAccountPurgeConfirm: false, accountStateTarget: null,
+      });
+      this.setModalTabBarHidden(false);
+      const refreshed = await this.loadAccounts(false);
+      if (refreshed) wx.showToast({ title: "账户已彻底删除", icon: "success" });
+    } catch (error) {
+      if (openid !== app.globalData.openid) return;
+      this.setData({ accountStateBusy: false, showAccountPurgeConfirm: false, accountStateTarget: null });
+      this.setModalTabBarHidden(false);
+      if (error.code === "ASSET_ACCOUNT_HAS_RECORDS") {
+        wx.showModal({ title: "无法彻底删除", content: "该账户存在关联账单（包括转账记录），请先处理关联账单后再操作。", showCancel: false });
+      } else if (!error.code || error.code === "CLOUD_TIMEOUT") {
+        wx.showModal({ title: "操作结果待确认", content: "网络连接异常，删除可能仍在处理中。请稍后刷新账户列表核对结果。", showCancel: false });
+      } else {
+        wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
+        if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_NOT_FOUND" || error.code === "ASSET_ACCOUNT_NOT_DELETED") this.loadAccounts(false);
+      }
+    }
+  },
+
   async onConfirmAccountStateChange(deleted) {
     const target = this.data.accountStateTarget;
     if (!target || this.data.accountStateBusy) return;
@@ -713,7 +792,7 @@ Page({
       try {
         result = await callCloud(route, {
           accountId: target.id,
-          expectedRevision: this.data.assetRevision,
+          expectedRevision: deleted && this.data.editingAccount ? this.data.editingAssetRevision : this.data.assetRevision,
         }, { showError: false, timeoutMs: 10000 });
       } catch (error) {
         if (error.code && error.code !== "CLOUD_TIMEOUT") throw error;
@@ -810,7 +889,7 @@ Page({
     try {
       const updatedList = allAccounts.map((a) => (a.id === editingAccount.id ? { ...a, hidden: true } : a));
 
-      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: this.data.assetRevision });
+      const saved = await callCloud("asset/accounts/update", { accounts: updatedList, expectedRevision: this.data.editingAssetRevision });
       this.setData({ assetRevision: saved.revision });
 
       wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);

@@ -287,3 +287,176 @@ test('编辑账户选择新类型后，提交的标准类型和界面类型一�
     global.wx.cloud = originalCloud;
   }
 });
+
+test('已删除账户分组展开收起，彻底删除先确认并携带版本', async () => {
+  const p = page(); const bar = { setData(changes) { Object.assign(this, changes); } };
+  p.getTabBar = () => bar; p.data.deletedAccounts = [{ id: 'gone', name: '旧账户' }]; p.data.assetRevision = 3;
+  mockApp.globalData.openid = 'user';
+  p.onToggleDeletedAccounts(); assert.equal(p.data.deletedAccountsCollapsed, false);
+  p.onOpenPurgeAccount({ currentTarget: { dataset: { account: p.data.deletedAccounts[0] } } });
+  assert.equal(p.data.showAccountPurgeConfirm, true); assert.equal(bar.modalHidden, true);
+  const requests = []; global.wx.cloud = { callFunction(o) { requests.push(o.data); o.success({ result: { success: true, data: { revision: 4 } } }); } };
+  p.loadAccounts = async () => true;
+  await p.onConfirmPurgeAccount();
+  assert.equal(requests[0].route, 'asset/accounts/purge'); assert.equal(requests[0].payload.accountId, 'gone'); assert.equal(requests[0].payload.expectedRevision, 3);
+  assert.equal(p.data.deletedAccounts.length, 0); assert.equal(p.data.assetRevision, 4); assert.equal(bar.modalHidden, false);
+});
+
+test('彻底删除时关联账单提示用户并保留账户', async () => {
+  const p = page(); const messages = []; p.data.deletedAccounts = [{ id: 'gone', name: '旧账户' }]; p.data.assetRevision = 1;
+  mockApp.globalData.openid = 'user';
+  p.onOpenPurgeAccount({ currentTarget: { dataset: { account: p.data.deletedAccounts[0] } } });
+  global.wx.cloud = { callFunction(o) { o.success({ result: { success: false, code: 'ASSET_ACCOUNT_HAS_RECORDS', message: '该账户存在关联账单，无法彻底删除' } }); } };
+  global.wx.showModal = opts => messages.push(opts);
+  await p.onConfirmPurgeAccount();
+  assert.equal(p.data.deletedAccounts.length, 1); assert.equal(p.data.accountStateBusy, false); assert.equal(p.data.showAccountPurgeConfirm, false);
+  assert.match(messages[0].content, /关联账单/);
+});
+
+test('彻底删除的网络结果不明确时不自动重试或判定成功', async () => {
+  const p = page(); const requests = []; const messages = [];
+  p.data.deletedAccounts = [{ id: 'gone', name: '旧账户' }]; p.data.assetRevision = 1; mockApp.globalData.openid = 'user';
+  global.wx.cloud = { callFunction(o) { requests.push(o.data); o.fail(new Error('offline')); } };
+  global.wx.showModal = options => messages.push(options);
+  p.onOpenPurgeAccount({ currentTarget: { dataset: { account: p.data.deletedAccounts[0] } } });
+  await p.onConfirmPurgeAccount();
+  assert.equal(requests.length, 1); assert.equal(p.data.deletedAccounts.length, 1); assert.match(messages[0].title, /待确认/);
+});
+
+test('资产账户行进入详情，详情页保留账户设置入口并将转账放在记账左侧', () => {
+  const fs = require('node:fs');
+  const list = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const detail = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.wxml'), 'utf8');
+  assert.match(list, /class="account-item type-account-item"[^>]*bindtap="onAccountTap"/);
+  assert.doesNotMatch(list, /catchtap="onAccountTransfer"|catchtap="onEditAccountModal"/);
+  assert.ok(detail.indexOf('bindtap="onTransferTransaction"') < detail.indexOf('bindtap="onAddTransaction"'));
+  assert.match(detail, /bindtap="onAccountSettings"/);
+});
+
+test('账户详情打开设置后，资产页基于最新账户数据打开编辑', async () => {
+  const p = page(); const account = { id: 'acc-1', name: '现金', typeKey: 'cash', balance: 10 };
+  mockApp.globalData.openid = 'user'; mockApp.globalData.currentLedger = { _id: 'ledger' };
+  p.data.ledgerId = 'ledger'; p.data.allAccounts = [account]; p.loadAccounts = async () => true;
+  let detail;
+  global.Page = value => { detail = value; };
+  delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
+  require('../miniprogram/pages/account/detail.js');
+  const detailPage = { ...detail, data: { ...detail.data, accountId: account.id, account } };
+  detailPage.onAccountSettings();
+  assert.equal(global.wx._lastSwitchTab.url, '/pages/account/account');
+  global.wx.getStorageInfoSync = () => ({ keys: [] });
+  p.onShow(); await new Promise(setImmediate);
+  assert.equal(p.data.showModal, true); assert.equal(p.data.editingAccount.id, 'acc-1');
+  assert.equal(mockApp.globalData.pendingAccountSettings, null);
+});
+
+test('账户设置跳转失败清除待处理状态，不打开错误账户', async () => {
+  let detail;
+  global.Page = value => { detail = value; };
+  delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
+  require('../miniprogram/pages/account/detail.js');
+  mockApp.globalData.openid = 'user';
+  const detailPage = { ...detail, data: { ...detail.data, accountId: 'id-1', account: { id: 'id-1' } } };
+  global.wx.switchTab = options => { options.fail(); options.complete(); };
+  detailPage.onAccountSettings(); assert.equal(mockApp.globalData.pendingAccountSettings, null);
+  assert.equal(detailPage._openingAccountSettings, false);
+  const p = page(); p.data.ledgerId = 'ledger'; mockApp.globalData.currentLedger = { _id: 'ledger' };
+  mockApp.globalData.pendingAccountSettings = { accountId: 'id-1', openid: 'another-user' };
+  p.loadAccounts = async () => true; global.wx.getStorageInfoSync = () => ({ keys: [] });
+  p.onShow(); await new Promise(setImmediate); assert.equal(p.data.showModal, false); assert.equal(mockApp.globalData.pendingAccountSettings, null);
+});
+
+test('已删除账户名称横向显示，操作区域和触控区宽度固定', () => {
+  const fs = require('node:fs');
+  const source = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxss'), 'utf8');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const style = selector => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rules = [...source.matchAll(new RegExp(escaped + '\\s*\\{([^}]*)\\}', 'g'))];
+    return rules.map(rule => rule[1]).join(' ');
+  };
+  assert.match(style('.deleted-account-item'), /flex-direction:\s*row/);
+  assert.match(style('.deleted-account-name'), /white-space:\s*nowrap/);
+  assert.match(style('.deleted-account-actions'), /width:\s*244rpx/);
+  assert.match(style('.deleted-account-actions'), /flex:\s*0\s+0\s+244rpx/);
+  assert.match(style('.deleted-action'), /width:\s*120rpx/);
+  assert.match(template, /class="deleted-account-name"[^>]*>\{\{deletedAccount\.name\}\}/);
+  assert.doesNotMatch(template, /<button[^>]*class="deleted-action/);
+  assert.match(template, /bindtap="onOpenRestoreAccount"/);
+  assert.match(template, /bindtap="onOpenPurgeAccount"/);
+});
+
+test('账户设置优先打开同一用户的已有数据，后台更新不改变编辑版本', async () => {
+  const p = page(); const account = { id: 'acc-fast', name: '现金', typeKey: 'cash', balance: 10 };
+  mockApp.globalData.openid = 'fast-owner'; mockApp.globalData.currentLedger = { _id: 'ledger' };
+  mockApp.globalData.pendingAccountSettings = { accountId: account.id, openid: 'fast-owner' };
+  p._loadedAccountsOwner = 'fast-owner'; p.data.ledgerId = 'ledger'; p.data.assetRevision = 5; p.data.allAccounts = [account];
+  global.wx.getStorageInfoSync = () => ({ keys: [] });
+  let finish; p.loadAccounts = () => new Promise(resolve => { finish = resolve; });
+  p.onShow(); assert.equal(p.data.showModal, true); assert.equal(p.data.editingAccount.id, 'acc-fast');
+  p.data.assetRevision = 6; finish(true); await new Promise(setImmediate);
+  assert.equal(p.data.editingAssetRevision, 5);
+  let sent; global.wx.cloud = { callFunction(o) { sent = o.data.payload; o.success({ result: { success: true, data: { revision: 7 } } }); } };
+  p.loadAccounts = async () => true; await p.onSaveAccount(); assert.equal(sent.expectedRevision, 5);
+});
+
+test('账户详情只保留账户设置，不再提供独立余额校准', () => {
+  const fs = require('node:fs'); const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.wxml'), 'utf8');
+  assert.match(template, /bindtap="onAccountSettings"/); assert.doesNotMatch(template, /校准余额|onOpenEditModal|onSaveBalance/);
+});
+
+test('编辑期间账户版本变化时提交原版本，冲突保留用户输入', async () => {
+  const p = page(); const account = { id: 'versioned', name: '旧名称', typeKey: 'cash', balance: 10 };
+  p.data.allAccounts = [account]; p.data.assetRevision = 2; p.onEditAccountModal({ currentTarget: { dataset: { account } } });
+  p.onNameInput({ detail: { value: '正在编辑' } }); p.data.assetRevision = 3;
+  let payload; let message;
+  global.wx.showToast = ({ title }) => { message = title; };
+  global.wx.cloud = { callFunction(o) { payload = o.data.payload; o.success({ result: { success: false, code: 'ASSET_ACCOUNT_CONFLICT', message: '账户已更新，请刷新' } }); } };
+  await p.onSaveAccount();
+  assert.equal(payload.expectedRevision, 2); assert.equal(p.data.showModal, true); assert.equal(p.data.inputName, '正在编辑'); assert.match(message, /刷新/);
+});
+
+test('无同用户账户快照时等待云端结果，不使用其他账号的数据', async () => {
+  const p = page(); mockApp.globalData.openid = 'current-user'; mockApp.globalData.currentLedger = { _id: 'ledger' };
+  mockApp.globalData.pendingAccountSettings = { openid: 'current-user', accountId: 'same-id' };
+  p._loadedAccountsOwner = 'another-user'; p.data.ledgerId = 'ledger'; p.data.allAccounts = [{ id: 'same-id', name: '另一个账号', typeKey: 'cash', balance: 1 }];
+  global.wx.getStorageInfoSync = () => ({ keys: [] }); let finish;
+  p.loadAccounts = () => new Promise(resolve => { finish = resolve; });
+  p.onShow(); assert.equal(p.data.showModal, false);
+  p.data.allAccounts = [{ id: 'same-id', name: '当前账号', typeKey: 'cash', balance: 2 }]; finish(true); await new Promise(setImmediate);
+  assert.equal(p.data.editingAccount.name, '当前账号');
+});
+
+test('账户分类显示当前筛选后的数量，已删除账户操作显示图标和简短文字', () => {
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  assert.match(template, /\{\{section\.accounts\.length\}\}/);
+  const p = page();
+  p.calculateAndSetAccounts([{ id: 'a', name: '微信一', typeKey: 'wechat', balance: 1 }, { id: 'b', name: '微信二', typeKey: 'wechat', balance: 2 }]);
+  assert.equal(p.data.filteredClassifications[0].accounts.length, 2);
+  p.onAccountSearch({ detail: { value: '微信一' } }); assert.equal(p.data.filteredClassifications[0].accounts.length, 1);
+  const deleted = template.slice(template.indexOf('class="account-section bee-card type-group deleted-group"'), template.indexOf('class="accounts-empty"'));
+  assert.doesNotMatch(deleted, /<text>\{\{deletedAccountsCollapsed \?/);
+  assert.doesNotMatch(deleted, /class="account-type-tag">已删除/);
+  assert.match(deleted, /Undo2\.svg/); assert.match(deleted, /Trash2\.svg/);
+  assert.match(deleted, /<text>恢复<\/text>/); assert.match(deleted, /<text>删除<\/text>/);
+});
+
+test('云端已删除账户名称传递到页面，恢复与删除始终绑定同一账户', async () => {
+  const p = page(); const account = { id: 'deleted-1', name: '我的支付宝' };
+  mockApp.globalData.openid = 'deleted-owner'; p.data.ledgerId = 'ledger';
+  global.wx.cloud = { callFunction(o) { o.success({ result: { success: true, data: { revision: 4, accounts: [], deletedAccounts: [account] } } }); } };
+  p.loadNetWorthTrend = () => {};
+  await p.loadAccounts(false);
+  assert.equal(p.data.deletedAccounts[0].name, '我的支付宝');
+  p.onOpenRestoreAccount({ currentTarget: { dataset: { account: p.data.deletedAccounts[0] } } });
+  assert.equal(p.data.accountStateTarget.name, '我的支付宝');
+  p.onCancelRestoreAccount();
+  p.onOpenPurgeAccount({ currentTarget: { dataset: { account: p.data.deletedAccounts[0] } } });
+  assert.equal(p.data.accountStateTarget.name, '我的支付宝');
+  const template = require('node:fs').readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const row = template.slice(template.indexOf('wx:for="{{deletedAccounts}}"'), template.indexOf('class="accounts-empty"'));
+  assert.match(row, /wx:for-item="deletedAccount"/);
+  assert.match(row, /class="deleted-account-name"[^>]*>\{\{deletedAccount\.name\}\}/);
+  assert.equal((row.match(/data-account="\{\{deletedAccount\}\}"/g) || []).length, 2);
+});

@@ -52,6 +52,12 @@
 
   <scroll-view class="content-scroll" scroll-y enable-passive>
 
+    <view wx:if="{{loading}}" class="analytics-state bee-card">正在加载统计数据…</view>
+    <view wx:elif="{{loadError}}" class="analytics-state bee-card">
+      <text>统计数据加载失败，请重试</text>
+      <button class="analytics-retry" bindtap="retryAnalysis">重新加载</button>
+    </view>
+    <block wx:else>
     <!-- 4. 统计总览大卡片 (BeeSummaryCard) -->
     <view class="analytics-card-wrapper fade-in">
       <view class="analytics-summary-card">
@@ -233,6 +239,8 @@
         </block>
       </view>
     </view>
+
+    </block>
 
     <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
     <view class="bottom-padding safe-bottom"></view>

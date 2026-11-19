@@ -1241,3 +1241,5 @@
 .btn-continue-hover {
   opacity: 0.9;
 }
+
+.edit-category-title { color: var(--bee-on-primary, #111827); font-size: 30rpx; font-weight: 700; line-height: 1.3; }

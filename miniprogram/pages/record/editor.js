@@ -38,6 +38,7 @@ Page({
     recordType: 'expense',
     // 新建收支分为分类选择和信息填写两步；编辑与转账直接填写。
     entryStep: 'category',
+    categoryReturnToForm: false,
 
     // 分类
     categories: [],
@@ -151,6 +152,8 @@ Page({
     if (this._returningFromCategories && this.data.ledgerId) {
       this._returningFromCategories = false;
       this.fetchCustomCategories(this.data.ledgerId, this.data.recordType);
+      this.syncTabBarForStep();
+      return;
     }
     this.syncTabBarForStep();
     // 作为一级 Tab 切换到记账页时，若非编辑模式，确保日期和账本是最新状态
@@ -235,6 +238,7 @@ Page({
       showAbandonModal: false, showAccountModal: false,
       recordType: type,
       entryStep: (context.id || type === 'transfer') ? 'form' : 'category',
+      categoryReturnToForm: false,
       ledgerId,
       amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
       note: '', receiptImage: '',
@@ -304,6 +308,7 @@ Page({
       recordId: '',
       syncVersion: 1,
       entryStep: 'category',
+      categoryReturnToForm: false,
       amountStr: '0',
       acc: 0,
       op: null,
@@ -506,7 +511,7 @@ Page({
    */
   switchType(e) {
     const type = e.currentTarget.dataset.type;
-    if (type === this.data.recordType) return;
+    if (this.data.isEdit || this.data.isSaving || this._leaving || type === this.data.recordType) return;
 
     this.setData({
       recordType: type,
@@ -531,10 +536,12 @@ Page({
    * 选择分类
    */
   selectCategory(e) {
+    if (this.data.isSaving || this._leaving) return;
     const category = e.currentTarget.dataset.category;
     this.setData({
       selectedCategory: category,
       entryStep: 'form',
+      categoryReturnToForm: false,
     });
     this.syncTabBarForStep();
   },
@@ -608,6 +615,11 @@ Page({
    */
   handleBack() {
     if (this.data.isSaving || this.data.saving || this._leaving) return;
+    if (this.data.entryStep === 'category' && this.data.categoryReturnToForm) {
+      this.setData({ entryStep: 'form', categoryReturnToForm: false });
+      this.syncTabBarForStep();
+      return;
+    }
     if (this.hasUnsavedDraft()) {
       this.showAbandonConfirm(() => this.navigateAfterExit());
       return;
@@ -616,14 +628,8 @@ Page({
   },
 
   backToCategories() {
-    if (this.data.recordType === 'transfer') return;
-    if (this.hasUnsavedDraft && this.hasUnsavedDraft()) {
-      this.showAbandonConfirm(() => {
-        this.resetForm();
-      });
-      return;
-    }
-    this.setData({ entryStep: 'category' });
+    if (this.data.recordType === 'transfer' || this.data.isSaving || this._leaving) return;
+    this.setData({ entryStep: 'category', categoryReturnToForm: true });
     this.syncTabBarForStep();
   },
 
@@ -658,7 +664,7 @@ Page({
   syncTabBarForStep() {
     if (typeof this.getTabBar !== 'function') return;
     const tabBar = this.getTabBar();
-    if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' });
+    if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' || this.data.isEdit || this.data.categoryReturnToForm });
   },
 
   hasUnsavedDraft() {

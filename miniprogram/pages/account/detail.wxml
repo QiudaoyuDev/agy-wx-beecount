@@ -23,9 +23,10 @@
             <text class="account-type {{account.isLiability ? 'liability-tag' : ''}}">{{account.typeName}}</text>
           </view>
         </view>
-        <view class="edit-balance-btn" hover-class="touch-active" bindtap="onOpenEditModal">
-          <image class="edit-btn-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
-          <text class="edit-text">校准余额</text>
+        <view class="account-detail-controls">
+          <view class="account-settings-btn" hover-class="touch-active" bindtap="onAccountSettings" role="button" aria-label="账户设置">
+            <image src="/icons/ui/Settings2.svg" mode="aspectFit"></image>
+          </view>
         </view>
       </view>
 
@@ -37,12 +38,8 @@
         </view>
       </view>
 
-      <!-- 快捷操作条 (记一笔 + 转账，对标 BeeCount 账户操作) -->
+      <!-- 快捷操作条 (转账 + 记一笔) -->
       <view class="hero-actions-bar">
-        <view class="hero-action-btn hero-action-record" hover-class="touch-active" bindtap="onAddTransaction">
-          <text class="quick-plus">＋</text>
-          <text class="quick-text">记一笔</text>
-        </view>
         <view
           wx:if="{{!account.isValuation}}"
           class="hero-action-btn hero-action-transfer"
@@ -51,6 +48,10 @@
         >
           <image class="action-icon-svg" src="/icons/category/arrow-left-right.svg" mode="aspectFit"></image>
           <text class="quick-text">{{account.isLiability || account.typeKey === 'credit' ? '还款转入' : '快捷转账'}}</text>
+        </view>
+        <view class="hero-action-btn hero-action-record" hover-class="touch-active" bindtap="onAddTransaction">
+          <text class="quick-plus">＋</text>
+          <text class="quick-text">记一笔</text>
         </view>
       </view>
     </view>
@@ -133,38 +134,5 @@
 
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
-
-  <!-- 4. 校准余额模态弹窗 -->
-  <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseEditModal">
-    <view class="modal-sheet" catchtap="true">
-      <view class="modal-header">
-        <text class="modal-title">校准账户余额</text>
-        <view class="modal-close" hover-class="touch-active" bindtap="onCloseEditModal">
-          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
-        </view>
-      </view>
-
-      <view class="modal-body">
-        <text class="edit-hint">请输入「{{account.name}}」的实际资金余额：</text>
-        <view class="amount-input-box">
-          <text class="input-currency">¥</text>
-          <input
-            type="digit"
-            class="amount-input"
-            placeholder="0.00"
-            value="{{inputBalance}}"
-            bindinput="onBalanceInput"
-            auto-focus
-          />
-        </view>
-        <text class="input-subtip">校准余额不会删除您的历史收支明细。</text>
-      </view>
-
-      <view class="modal-footer">
-        <button class="btn-secondary modal-cancel" bindtap="onCloseEditModal">取消</button>
-        <button class="btn-primary modal-confirm" bindtap="onSaveBalance">确认校准</button>
-      </view>
-    </view>
-  </view>
 
 </view>

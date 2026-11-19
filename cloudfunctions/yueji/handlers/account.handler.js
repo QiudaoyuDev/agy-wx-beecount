@@ -268,6 +268,45 @@ async function restoreAccount(openid, data = {}) {
   return changeAccountDeletion(openid, data, false);
 }
 
+async function purgeAccount(openid, data = {}) {
+  const accountId = String(data.accountId || "").trim();
+  if (!accountId || !Number.isSafeInteger(data.expectedRevision) || data.expectedRevision < 0) {
+    throw assetError("INVALID_ASSET_ACCOUNT", "账户信息不完整，请刷新后重试");
+  }
+  const user = await getUser(openid);
+  if (!user) throw assetError("USER_NOT_FOUND", "用户不存在");
+  const result = await db.runTransaction(async transaction => {
+    const userRef = transaction.collection("users").doc(user._id);
+    const currentUser = (await userRef.get()).data;
+    if (!currentUser) throw assetError("USER_NOT_FOUND", "用户不存在");
+    const revision = Number(currentUser.assetRevision || 0);
+    if (Number(data.expectedRevision) !== revision) {
+      throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已更新，请刷新后重试");
+    }
+    const accountRef = transaction.collection("accounts").doc(accountDocId(openid, accountId));
+    const account = (await accountRef.get()).data;
+    if (!account || account.ownerOpenid !== openid || account.archived) {
+      throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在，请刷新后重试");
+    }
+    if (!account.deleted) throw assetError("ASSET_ACCOUNT_NOT_DELETED", "请先删除账户，再进行彻底删除");
+    // Check IDs globally: a formerly owned or transferred ledger may still
+    // reference this account. Never depend only on the current ledger list.
+    for (const field of ["accountId", "toAccountId"]) {
+      const found = await transaction.collection("records").where({ [field]: accountId }).limit(1).get();
+      if (!found || !Array.isArray(found.data)) {
+        throw assetError("ASSET_ACCOUNT_REFERENCE_CHECK_FAILED", "无法确认账户是否关联账单，请稍后重试");
+      }
+      if (found.data.length) {
+        throw assetError("ASSET_ACCOUNT_HAS_RECORDS", "该账户存在关联账单，无法彻底删除");
+      }
+    }
+    await accountRef.remove();
+    await userRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    return { revision: revision + 1 };
+  });
+  return ok(result);
+}
+
 async function getNetWorthTrend(openid, data = {}) {
   const endDate = data.endDate || dateValue(new Date());
   const startDate = data.startDate || shiftDate(endDate, -179);
@@ -315,4 +354,4 @@ async function listAccountRecords(openid, data = {}) {
   return ok({ records });
 }
 
-module.exports = { getAccounts, updateAccounts, deleteAccount, restoreAccount, getNetWorthTrend, listAccountRecords };
+module.exports = { getAccounts, updateAccounts, deleteAccount, restoreAccount, purgeAccount, getNetWorthTrend, listAccountRecords };

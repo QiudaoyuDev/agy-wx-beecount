@@ -833,3 +833,6 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+.analytics-state { margin: 24rpx; padding: 40rpx 24rpx; text-align: center; color: var(--bee-text-secondary, #6b7280); }
+.analytics-retry { margin: 24rpx auto 0; padding: 16rpx 32rpx; color: var(--bee-on-primary, #111827); background: var(--bee-primary); border-radius: 16rpx; }

@@ -633,3 +633,53 @@ test('旧入口的账户响应不能覆盖同一账本的快捷转账', async ()
     delete global.getApp;
   }
 });
+
+test('编辑账单选择分类保留草稿，返回编辑不弹放弃，保存仍更新原记录', async () => {
+  const invalidations = [];
+  const definition = loadEditorDefinition({ globalData: {}, invalidateDashboardCache: id => invalidations.push(id) });
+  const calls = []; const tab = [];
+  global.wx = { showLoading() {}, hideLoading() {}, showToast() {}, cloud: { callFunction(o) { calls.push(o.data); o.success({ result: { success: true, data: {} } }); } } };
+  const original = { id: 'old', name: '餐饮', icon: 'food' };
+  const replacement = { id: 'new', name: '交通', icon: 'car' };
+  const page = { ...definition, data: { ...definition.data, isEdit: true, entryStep: 'form', recordId: 'record-1', syncVersion: 4, ledgerId: 'ledger-1', recordType: 'expense', selectedCategory: original, amountStr: '123.45', note: '原备注', date: '2025-02-15', time: '12:00:00', selectedAccountId: 'account-1', selectedAccount: '现金', receiptImage: 'cloud://attachment' }, setData(patch) { Object.assign(this.data, patch); }, getTabBar() { return { setData(value) { tab.push(value); } }; }, navigateAfterExit() {} };
+  page._recordReturnUrl = '/pages/record/detail?id=record-1';
+  page.backToCategories();
+  assert.equal(page.data.entryStep, 'category'); assert.equal(page.data.showAbandonModal, false); assert.equal(tab.at(-1).modalHidden, true);
+  page.handleBack(); assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.selectedCategory.id, 'old');
+  page.backToCategories(); page.switchType({ currentTarget: { dataset: { type: 'income' } } }); assert.equal(page.data.recordType, 'expense');
+  page.selectCategory({ currentTarget: { dataset: { category: replacement } } });
+  assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.recordId, 'record-1'); assert.equal(page.data.amountStr, '123.45'); assert.equal(page.data.note, '原备注'); assert.equal(page._recordReturnUrl, '/pages/record/detail?id=record-1');
+  await page.saveRecord();
+  assert.equal(calls[0].route, 'record/update'); assert.equal(calls[0].payload.recordId, 'record-1'); assert.equal(calls[0].payload.syncVersion, 4); assert.equal(calls[0].payload.categoryId, 'new'); assert.equal(calls[0].payload.attachmentUrl, 'cloud://attachment'); assert.deepEqual(invalidations, ['ledger-1']);
+});
+
+test('新增记录切换分类保留金额，真正退出仍需要确认', () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  const page = { ...definition, data: { ...definition.data, entryStep: 'form', recordType: 'expense', amountStr: '19.90', note: '备注', selectedCategory: { id: 'old' } }, setData(patch) { Object.assign(this.data, patch); } };
+  page.backToCategories(); assert.equal(page.data.entryStep, 'category'); assert.equal(page.data.showAbandonModal, false);
+  page.selectCategory({ currentTarget: { dataset: { category: { id: 'new' } } } });
+  assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.amountStr, '19.90'); assert.equal(page.data.note, '备注');
+  page.handleBack(); assert.equal(page.data.showAbandonModal, true);
+});
+
+test('编辑分类界面只展示当前收支类型，不提供更改交易类型入口', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
+  assert.match(wxml, /class="segment-pill" wx:if="\{\{!isEdit\}\}"/);
+  assert.match(wxml, /选择\{\{recordType === 'income' \? '收入' : '支出'\}\}分类/);
+});
+
+test('从分类管理返回时，新增草稿的预选日期与备注不被刷新为今天', () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  const calls = [];
+  const page = { ...definition, data: { ...definition.data, isEdit: false, entryStep: 'category', categoryReturnToForm: true, ledgerId: 'ledger-1', recordType: 'income', date: '2024-01-02', displayDate: '2024-01-02', amountStr: '0', note: '待保存备注' }, setData(patch) { Object.assign(this.data, patch); }, fetchCustomCategories(ledgerId, type) { calls.push([ledgerId, type]); } };
+  page._returningFromCategories = true;
+  page.onShow();
+  assert.deepEqual(calls, [['ledger-1', 'income']]); assert.equal(page.data.date, '2024-01-02'); assert.equal(page.data.note, '待保存备注'); assert.equal(page.data.categoryReturnToForm, true);
+});
+
+test('保存中不可切换分类或收支类型', () => {
+  const definition = loadEditorDefinition({ globalData: {} });
+  const page = { ...definition, data: { ...definition.data, entryStep: 'form', recordType: 'expense', isSaving: true }, setData(patch) { Object.assign(this.data, patch); } };
+  page.backToCategories(); page.selectCategory({ currentTarget: { dataset: { category: { id: 'x' } } } }); page.switchType({ currentTarget: { dataset: { type: 'income' } } });
+  assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.recordType, 'expense'); assert.equal(page.data.selectedCategory.id, undefined);
+});

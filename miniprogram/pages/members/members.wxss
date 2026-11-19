@@ -1239,3 +1239,5 @@ button::after {
 .theme-dark .custom-modal-btn-cancel {
   border-color: #2C323E;
 }
+
+.btn-join-secondary { width: 100%; height: 92rpx; border-radius: 9999rpx; background: var(--bee-soft, #F3F4F5); color: var(--bee-text, #292D31); font-size: 28rpx; font-weight: 600; }
