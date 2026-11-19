@@ -10,7 +10,7 @@ const wxmlPath = path.join(__dirname, '../miniprogram/pages/index/index.wxml');
 
 function setup(cloudHandler) {
   let definition, sheet;
-  const navigations = [], cloudCalls = [], switched = [], modals = [];
+  const navigations = [], cloudCalls = [], switched = [], modals = [], toasts = [];
   const app = { globalData: {}, setCurrentLedger: ledger => switched.push(ledger) };
   global.getApp = () => app;
   global.Page = value => { definition = value; };
@@ -18,8 +18,9 @@ function setup(cloudHandler) {
     navigateTo: ({ url }) => navigations.push(url),
     showActionSheet: options => { sheet = options; },
     showModal: options => modals.push(options),
-    showLoading() {}, hideLoading() {}, showToast() {}, setStorageSync() {},
+    showLoading() {}, hideLoading() {}, setStorageSync() {},
     getStorageInfoSync: () => ({ keys: [] }), getStorageSync: () => undefined,
+    showToast: options => toasts.push(options),
   };
   const original = Module._load;
   Module._load = function(request, parent) {
@@ -37,7 +38,7 @@ function setup(cloudHandler) {
     async loadDashboardData() {},
   };
   page.setData({ selectedMonth: '2024-03', currentLedger: { _id: 'ledger-1', name: '家庭' }, hideAmounts: false });
-  return { page, definition, navigations, cloudCalls, switched, modals, sheet: () => sheet };
+  return { page, definition, navigations, cloudCalls, switched, modals, toasts, sheet: () => sheet };
 }
 
 function query(url) {
@@ -73,6 +74,13 @@ test('日历和搜索直接跳转，日历使用当前选中月份及账本', ()
   }
   t.page.goToSearch();
   assert.equal(t.navigations[0], '/pages/record/search');
+});
+
+test('首页眼睛切换金额时不显示文字提示', () => {
+  const t = setup();
+  t.page.toggleHideAmounts();
+  assert.equal(t.page.data.hideAmounts, true);
+  assert.deepEqual(t.toasts, []);
 });
 
 test('胶囊测量失败时使用有限的安全布局，正常时使用窗口宽度', () => {

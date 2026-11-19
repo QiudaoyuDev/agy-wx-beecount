@@ -91,13 +91,18 @@
 /* 类型胶囊 */
 .filter-type-pill {
   display: inline-flex;
+  flex: 1 1 240rpx;
+  min-width: 240rpx;
   background: #F2F4F7;
   border-radius: 999rpx;
   padding: 4rpx;
 }
 
 .type-chip {
-  padding: 8rpx 20rpx;
+  flex: 1;
+  min-width: 0;
+  min-height: 80rpx;
+  padding: 0 20rpx;
   font-size: 24rpx;
   font-weight: 500;
   color: #595959;
@@ -119,7 +124,10 @@
 /* 下拉筛选芯片 */
 .filter-dropdown-chip {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
+  min-height: 88rpx;
+  box-sizing: border-box;
   background: #F2F4F7;
   border-radius: 999rpx;
   padding: 10rpx 20rpx;
@@ -136,6 +144,10 @@
   font-size: 24rpx;
   color: #1F1F1F;
   font-weight: 500;
+  max-width: 160rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chip-arrow {
@@ -144,9 +156,14 @@
 }
 
 .reset-filter-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 88rpx;
   font-size: 24rpx;
   color: #EF6C00;
-  padding: 8rpx 16rpx;
+  padding: 0 20rpx;
   font-weight: 600;
 }
 

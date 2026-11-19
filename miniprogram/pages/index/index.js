@@ -701,10 +701,6 @@ Page({
     const nextVal = !this.data.hideAmounts;
     this.setData({ hideAmounts: nextVal });
     wx.setStorageSync("yueji_hide_amounts", nextVal);
-    wx.showToast({
-      title: nextVal ? "已隐藏金额" : "已显示金额",
-      icon: "none",
-    });
   },
 
   /**
