@@ -13,6 +13,7 @@ page {
   --bee-surface: #FFFFFF;
   --bee-soft: #F3F4F5;
   --bee-divider: #ECEEEF;
+  --bee-border: var(--bee-divider);
   --bee-text-primary: #111827;
   --bee-text-secondary: #6B7280;
   --bee-expense: #22C55E;

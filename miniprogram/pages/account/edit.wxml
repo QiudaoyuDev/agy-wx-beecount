@@ -1,4 +1,4 @@
-<view class="account-edit-page appearance-root" style="{{appearance.style}}">
+<view class="account-edit-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}}">
   <view aria-hidden="true" class="edit-background"><appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" /></view>
 
   <view wx:if="{{loading}}" class="edit-state">

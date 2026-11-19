@@ -19,7 +19,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16rpx 32rpx;
+  padding: 16rpx var(--bee-page-inset, 34rpx);
   background: var(--bee-surface, #FFFFFF);
   border-bottom: 1rpx solid var(--bee-border, #EAEAEA);
   flex-shrink: 0;
@@ -41,7 +41,7 @@
 
 .pill-hover {
   opacity: 0.82;
-  background-color: #EFEFEA;
+  background-color: var(--bee-soft-hover, #EFEFEA);
 }
 
 .month-pill-text {
@@ -52,7 +52,7 @@
 
 .month-pill-arrow {
   font-size: 18rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #8C8D88);
 }
 
 .month-pill-arrow-svg {
@@ -78,7 +78,7 @@
 
 .privacy-text {
   font-size: 24rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #8C8D88);
 }
 
 /* 与年度账单保持一致的加载与错误状态 */
@@ -106,7 +106,7 @@
 
 .loading-text {
   font-size: 26rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #8C8D88);
 }
 
 /* 2. 海报卡片滚动预览容器 */
@@ -558,19 +558,20 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: #FFFFFF;
-  padding: 18rpx 32rpx calc(env(safe-area-inset-bottom) + 18rpx);
+  background: var(--bee-surface, #FFFFFF);
+  padding: 18rpx var(--bee-page-inset, 34rpx) calc(env(safe-area-inset-bottom) + 18rpx);
   display: flex;
   align-items: center;
   gap: 16rpx;
-  border-top: 1rpx solid #EAEAEA;
+  border-top: 1rpx solid var(--bee-border, #EAEAEA);
   box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.03);
   z-index: 100;
 }
 
 .action-btn-copy, .action-btn-save, .action-btn-share {
-  height: 84rpx;
-  border-radius: 20rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  border-radius: var(--bee-radius-button, 30rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,14 +588,14 @@
 
 .action-btn-copy {
   flex: 1;
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
+  background: var(--bee-soft, #F7F7F2);
+  border: 1rpx solid var(--bee-border, #E8E7DD);
 }
 
 .action-btn-copy .btn-text {
   font-size: 26rpx;
   font-weight: 600;
-  color: #292D31;
+  color: var(--bee-text-primary, #292D31);
 }
 
 .action-btn-save {
@@ -611,14 +612,14 @@
 
 .action-btn-share {
   flex: 1;
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
+  background: var(--bee-soft, #F7F7F2);
+  border: 1rpx solid var(--bee-border, #E8E7DD);
 }
 
 .action-btn-share .btn-text {
   font-size: 26rpx;
   font-weight: 600;
-  color: #292D31;
+  color: var(--bee-text-primary, #292D31);
 }
 
 .font-tabular {
@@ -642,8 +643,8 @@
   width: 100%;
   max-width: 660rpx;
   max-height: 88vh;
-  background: #FFFFFF;
-  border-radius: 36rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -655,13 +656,13 @@
   justify-content: space-between;
   align-items: center;
   padding: 24rpx 28rpx 16rpx;
-  border-bottom: 1rpx solid #F0F2F5;
+  border-bottom: 1rpx solid var(--bee-border, #F0F2F5);
 }
 
 .modal-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #292D31);
 }
 
 .modal-close-btn {
@@ -670,7 +671,7 @@
   min-width: 88rpx;
   min-height: 88rpx;
   border-radius: 50%;
-  background: #F7F7F2;
+  background: var(--bee-soft, #F7F7F2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -679,14 +680,14 @@
 
 .close-icon {
   font-size: 26rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #8C8D88);
   line-height: 1;
 }
 
 .modal-preview-body {
   flex: 1;
   max-height: 58vh;
-  background: #F7F8FA;
+  background: var(--bee-soft, #F7F8FA);
   padding: 20rpx;
   box-sizing: border-box;
 }
@@ -704,8 +705,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #FFFEFA;
-  color: #777;
+  background: var(--bee-surface, #FFFEFA);
+  color: var(--bee-text-secondary, #777);
   border-radius: 16rpx;
 }
 
@@ -717,8 +718,8 @@
 
 .modal-footer {
   padding: 20rpx 28rpx calc(env(safe-area-inset-bottom) + 20rpx);
-  background: #FFFFFF;
-  border-top: 1rpx solid #F0F2F5;
+  background: var(--bee-surface, #FFFFFF);
+  border-top: 1rpx solid var(--bee-border, #F0F2F5);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -731,8 +732,9 @@
 
 .modal-btn {
   flex: 1;
-  height: 84rpx;
-  border-radius: 20rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  border-radius: var(--bee-radius-button, 30rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -749,9 +751,9 @@
 }
 
 .save-btn {
-  background: #F7F7F2;
-  color: #292D31;
-  border: 1rpx solid #E8E7DD;
+  background: var(--bee-soft, #F7F7F2);
+  color: var(--bee-text-primary, #292D31);
+  border: 1rpx solid var(--bee-border, #E8E7DD);
 }
 
 .share-btn {
@@ -761,7 +763,7 @@
 }
 
 
-.generate-btn { width: 100%; height: 92rpx; background: var(--bee-primary); border-radius: 24rpx; display: flex; align-items: center; justify-content: center; gap: 12rpx; box-shadow: 0 6rpx 18rpx var(--bee-primary-soft-35); margin: 0; padding: 0; border: none; }
+.generate-btn { width: 100%; height: 92rpx; background: var(--bee-primary); border-radius: var(--bee-radius-button, 30rpx); display: flex; align-items: center; justify-content: center; gap: 12rpx; box-shadow: 0 6rpx 18rpx var(--bee-primary-soft-35); margin: 0; padding: 0; border: none; }
 .generate-btn::after { border: none; }
 .generate-btn .btn-text { font-size: 30rpx; font-weight: 700; color: var(--bee-on-primary, #111827); line-height: 1; }
 .btn-icon { font-size: 32rpx; line-height: 1; }
@@ -777,22 +779,22 @@
 .ranking-column .ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-column .ranking-meta-row { gap: 6rpx; }
 .ranking-column .ranking-amount { font-size: 21rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.copy-summary-btn { width: 100%; margin: 0; font-size: 24rpx; background: transparent; color: #777; line-height: 1.8; }
+.copy-summary-btn { width: 100%; margin: 0; font-size: 24rpx; background: transparent; color: var(--bee-text-secondary, #777); line-height: 1.8; }
 .copy-summary-btn::after { border: 0; }
 
-.poster-preview-hint { text-align: center; color: #8c8d88; font-size: 22rpx; padding: 0 16rpx 12rpx; }
+.poster-preview-hint { text-align: center; color: var(--bee-text-secondary, #8c8d88); font-size: 22rpx; padding: 0 16rpx 12rpx; }
 /* 对齐单模板分享弹窗，预览区始终居中。 */
 .poster-modal-mask { padding: 32rpx; background: rgba(0,0,0,.45); }
-.poster-modal-dialog { height: 85vh; max-height: 85vh; max-width: 840rpx; border-radius: 46rpx; background: #fafaf7; }
+.poster-modal-dialog { height: 85vh; max-height: 85vh; max-width: 840rpx; border-radius: var(--bee-radius-card, 44rpx); background: var(--bee-surface, #fafaf7); }
 .modal-header { flex: none; padding: 16rpx 24rpx 16rpx 36rpx; border: 0; }
 .modal-close-btn { width: 88rpx; height: 88rpx; min-width: 88rpx; min-height: 88rpx; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.modal-preview-body { min-height: 0; height: 0; max-height: none; background: #f4f4ef; padding: 24rpx; }
+.modal-preview-body { min-height: 0; height: 0; max-height: none; background: var(--bee-soft, #f4f4ef); padding: 24rpx; }
 .poster-img-container { min-height: 100%; align-items: center; padding: 0; }
 .poster-preview-image { width: 80%; max-width: 500rpx; border-radius: 0; }
 .poster-preview-placeholder { min-height: 100%; background: transparent; }
-.modal-footer { flex: none; padding: 12rpx 32rpx 32rpx; background: #fafaf7; border: 0; gap: 10rpx; }
-.privacy-text { color: #292d31; font-weight: 600; }
-.modal-btn { height: 80rpx; border-radius: 16rpx; }
+.modal-footer { flex: none; padding: 12rpx 32rpx 32rpx; background: var(--bee-surface, #fafaf7); border: 0; gap: 10rpx; }
+.privacy-text { color: var(--bee-text-primary, #292d31); font-weight: 600; }
+.modal-btn { height: 88rpx; min-height: 88rpx; border-radius: var(--bee-radius-button, 30rpx); }
 
 /* 固定预览视口，由原生 movable-view 接管拖动和双指缩放。 */
 .poster-zoom-area { width: 100%; height: 100%; overflow: hidden; }
@@ -804,3 +806,21 @@
 .modal-btn { width: 0; min-width: 0; box-sizing: border-box; line-height: normal; text-align: center; }
 .modal-btn text { line-height: 1.2; }
 .generate-btn { box-sizing: border-box; line-height: normal; text-align: center; }
+
+/* 场景材质皮肤支持 */
+.appearance-skinned .top-controls-bar,
+.appearance-skinned .bottom-action-bar {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
+.appearance-skinned .poster-modal-dialog {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(16px));
+  backdrop-filter: var(--bee-card-blur, blur(16px));
+}
+
+.appearance-skinned .modal-footer {
+  background: var(--bee-surface, #FFFFFF);
+}
