@@ -16,7 +16,7 @@
         bindinput="onKeywordInput"
         bindconfirm="onKeywordConfirm"
         confirm-type="search"
-        focus="{{true}}"
+        focus="{{inputFocus}}"
       />
       <view class="search-clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword">
         <image class="search-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>

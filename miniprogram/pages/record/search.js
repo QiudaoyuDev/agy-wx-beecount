@@ -52,6 +52,7 @@ Page({
     categoryName: '',
     customStart: '',
     customEnd: '',
+    inputFocus: false,
   },
 
   searchTimer: null,
@@ -64,7 +65,12 @@ Page({
       const returnState = app.globalData.pendingRecordSearchState;
       app.globalData.pendingRecordSearchState = null;
 
-      const initialData = { ledgerId, ...(returnState || {}) };
+      const hasPrefill = Boolean(options.categoryName || options.keyword || options.start || options.end);
+      const shouldFocus = options.autoFocus !== undefined
+        ? (options.autoFocus === 'true' || options.autoFocus === '1' || options.autoFocus === true)
+        : !hasPrefill;
+
+      const initialData = { ledgerId, inputFocus: shouldFocus, ...(returnState || {}) };
 
       if (options.categoryName) {
         const cat = decodeURIComponent(options.categoryName);

@@ -115,6 +115,7 @@ test('洞察页分类排行榜点击穿透导航至搜索页并携带正确参�
   assert.ok(navigatedUrl.includes('type=expense'));
   assert.ok(navigatedUrl.includes('start=2026-11-01'));
   assert.ok(navigatedUrl.includes('end=2026-12-01'));
+  assert.ok(navigatedUrl.includes('autoFocus=0'));
 
   // 点击“其余分类”时不发生跳转
   navigatedUrl = '';
@@ -182,6 +183,7 @@ test('搜索页 onLoad 正确解析 categoryName, type, start, end 并自动过�
 
   assert.equal(page.data.categoryName, '餐饮');
   assert.equal(page.data.keyword, '餐饮');
+  assert.equal(page.data.inputFocus, false);
   assert.equal(page.data.selectedType, 'expense');
   assert.equal(page.data.customStart, '2026-11-01');
   assert.equal(page.data.customEnd, '2026-12-01');

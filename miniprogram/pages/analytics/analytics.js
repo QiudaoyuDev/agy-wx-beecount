@@ -329,6 +329,7 @@ Page({
       `type=${encodeURIComponent(type === "balance" ? "expense" : type)}`,
       start ? `start=${encodeURIComponent(start)}` : "",
       end ? `end=${encodeURIComponent(end)}` : "",
+      "autoFocus=0",
     ].filter(Boolean);
 
     wx.navigateTo({
