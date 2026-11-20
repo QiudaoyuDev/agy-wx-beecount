@@ -3,7 +3,7 @@ const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
 
 Page({
-  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, revokeConfirm: { visible: false, id: '', code: '' }, confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
+  data: { loading: true, error: false, ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
     this._themeListener = () => this.applyTheme();
@@ -161,30 +161,7 @@ Page({
   onRespondTransfer(e) { if (!this.data.ownerTransfer) return; const accept = e.currentTarget.dataset.accept; if (accept && this.data.canManage) return; this.confirmAction(accept ? '接受所有权' : '取消转移', accept ? '确认成为账本所有者？原所有者将成为协作成员。' : '确认取消此次所有权转移？', accept ? 'ledger/owner-transfer/accept' : 'ledger/owner-transfer/cancel'); },
   onLeave() { if (this.data.canManage || this.data.loading || this.data.error) return; this.confirmAction('退出账本', '退出后将无法访问账本，历史记录及创建者信息保留。确认退出？', 'ledger/members/leave', {}, true); },
   onInvite() { if (!this.data.canManage || !this.data.ledgerId || this.data.busy || this.data.loading || this.data.error) return; wx.navigateTo({ url: `/pages/share/invite?ledgerId=${encodeURIComponent(this.data.ledgerId)}` }); },
-  onRevoke(e) { const id = e.currentTarget.dataset.id; if (!this.data.canManage || !id) return; this.confirmAction('撤销邀请', '撤销后该邀请码及分享链接将立即失效。', 'invite/revoke', { inviteId: id }); },
-  onRevokeConfirmOpen(e) {
-    const { id, code } = e.currentTarget.dataset;
-    if (!this.data.canManage || !id) return;
-    this.setData({ revokeConfirm: { visible: true, id: String(id), code: String(code || id) } });
-  },
-  onRevokeConfirmClose() {
-    this.setData({ revokeConfirm: { visible: false, id: '', code: '' } });
-  },
-  onRevokeConfirmDo(e) {
-    const id = e.currentTarget.dataset.id || this.data.revokeConfirm.id;
-    this.setData({ revokeConfirm: { visible: false, id: '', code: '' } });
-    if (!this.data.canManage || !id || this.data.busy || this.data.loading || this.data.error || !this.data.ledgerId) return;
-    const ledgerId = this.data.ledgerId;
-    const sequence = this._loadSequence;
-    this.setData({ busy: true });
-    callCloud('invite/revoke', { inviteId: id, ledgerId }, { showError: false })
-      .then(() => {
-        if (this._unloaded) return;
-        return this.loadMembers();
-      })
-      .catch((error) => { if (!this._unloaded) wx.showToast({ title: error.message || '撤销失败，请重试', icon: 'none' }); })
-      .finally(() => { if (!this._unloaded && this._loadSequence === sequence) this.setData({ busy: false }); });
-  },
+  onRevoke(e) { const { id, code } = e.currentTarget.dataset; if (!this.data.canManage || !id) return; this.confirmAction('撤销邀请', `邀请码 ${code || id} 撤销后，该邀请码及分享链接将立即失效。`, 'invite/revoke', { inviteId: id }); },
   preventBubble() {},
   preventTouchMove() {},
 });

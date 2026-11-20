@@ -2,13 +2,10 @@
   <view aria-hidden="true" class="edit-background"><appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" /></view>
 
   <view wx:if="{{loading}}" class="edit-state">
-    <view class="loading-spinner"></view>
-    <text class="state-text">正在加载账户信息...</text>
+    <bee-loading variant="block" text="正在加载账户信息…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
-  <view wx:elif="{{loadError}}" class="edit-state">
-    <text class="state-text">{{loadError}}</text>
-    <button class="retry-button" bindtap="onRetry">重新加载</button>
-  </view>
+  <bee-error wx:elif="{{loadError}}" message="{{loadError}}" desc="请检查网络后重试"
+             retry-text="重新加载" bind:retry="onRetry" />
   <scroll-view wx:else class="edit-content" scroll-y>
     <view class="form-card">
       <view class="form-item">

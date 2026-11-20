@@ -5,10 +5,8 @@
   </view>
 
   <!-- 加载状态 -->
-  <view wx:if="{{loading}}" class="loading-state">
-    <view class="loading-spinner"></view>
-    <text class="loading-text">正在加载预算数据...</text>
-  </view>
+  <bee-loading wx:if="{{loading}}" variant="block" text="正在加载预算数据…"
+               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
     <!-- 1. 未开启/未设置总预算的空状态 -->

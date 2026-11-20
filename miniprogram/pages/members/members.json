@@ -3,7 +3,6 @@
   "navigationBarBackgroundColor": "#F8C91C",
   "navigationBarTextStyle": "black",
   "usingComponents": {
-    "appearance": "/components/appearance/appearance",
-    "bee-confirm": "/components/bee-confirm/index"
+    "appearance": "/components/appearance/appearance"
   }
 }

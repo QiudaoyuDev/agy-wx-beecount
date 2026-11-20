@@ -1,0 +1,87 @@
+:host { display: block; width: 100%; }
+
+.bee-skeleton {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 40rpx 34rpx 120rpx;
+}
+
+/* 所有占位块的公共底材 + 扫光 */
+.bs-line, .bs-pill, .bs-icon, .bs-metric, .bs-section-title,
+.bs-record-date, .bs-avatar, .bs-stat, .bs-menu-line {
+  position: relative;
+  overflow: hidden;
+  background: var(--bee-soft, #F3F4F5);
+  border-radius: 12rpx;
+}
+.bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
+.bs-section-title::after, .bs-record-date::after, .bs-avatar::after,
+.bs-stat::after, .bs-menu-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent);
+  animation: bee-skeleton-shimmer var(--bee-shimmer-duration, 1.3s) ease-in-out infinite;
+}
+
+/* 通用尺寸 */
+.bs-header { display: flex; align-items: center; justify-content: space-between; }
+.bs-brand { width: 176rpx; height: 34rpx; border-radius: 18rpx; }
+.bs-tool { width: 104rpx; height: 46rpx; border-radius: 24rpx; }
+.bs-section-title { width: 176rpx; height: 30rpx; margin: 42rpx 4rpx 22rpx; border-radius: 16rpx; }
+
+/* dashboard 汇总卡 */
+.bs-summary {
+  margin-top: 34rpx;
+  padding: 32rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
+  background: var(--bee-surface, #FFFFFF);
+}
+.bs-month { width: 148rpx; height: 24rpx; border-radius: 14rpx; }
+.bs-amount { width: 310rpx; height: 66rpx; margin-top: 30rpx; border-radius: 20rpx; }
+.bs-metrics { display: flex; gap: 24rpx; margin-top: 34rpx; }
+.bs-metric { width: 50%; height: 54rpx; border-radius: 16rpx; }
+
+/* 记录卡片（dashboard 与 list 共用） */
+.bs-record-card { overflow: hidden; margin-bottom: 24rpx; border-radius: var(--bee-radius-control, 26rpx); background: var(--bee-surface, #FFFFFF); }
+.bs-record-date { width: 150rpx; height: 26rpx; margin: 24rpx; border-radius: 14rpx; }
+.bs-record-row { display: flex; align-items: center; min-height: 124rpx; padding: 22rpx 24rpx; box-sizing: border-box; border-top: 1rpx solid var(--bee-divider, #ECEEEF); }
+.bs-record-row:first-child { border-top: none; }
+.bs-icon { width: 64rpx; height: 64rpx; flex: 0 0 64rpx; border-radius: 20rpx; }
+.bs-record-copy { min-width: 0; flex: 1; padding-left: 20rpx; }
+.bs-record-title { width: 72%; height: 24rpx; border-radius: 12rpx; }
+.bs-record-note { width: 48%; height: 20rpx; margin-top: 14rpx; border-radius: 10rpx; }
+.bs-record-amount { width: 100rpx; height: 24rpx; border-radius: 12rpx; flex: 0 0 100rpx; }
+
+/* profile 骨架 */
+.bs-profile-card {
+  display: flex; align-items: center; padding: 32rpx;
+  border-radius: var(--bee-radius-card, 44rpx); background: var(--bee-surface, #FFFFFF);
+}
+.bs-avatar { width: 112rpx; height: 112rpx; flex: 0 0 112rpx; border-radius: 50%; }
+.bs-profile-copy { flex: 1; padding-left: 26rpx; }
+.bs-profile-name { width: 240rpx; height: 32rpx; border-radius: 16rpx; }
+.bs-profile-sub { width: 180rpx; height: 22rpx; margin-top: 18rpx; border-radius: 12rpx; }
+.bs-stats { display: flex; gap: 20rpx; margin: 24rpx 0; }
+.bs-stat { flex: 1; height: 120rpx; border-radius: var(--bee-radius-control, 26rpx); }
+.bs-menu { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; margin-bottom: 16rpx; border-radius: var(--bee-radius-control, 26rpx); background: var(--bee-surface, #FFFFFF); }
+.bs-menu .bs-icon { width: 48rpx; height: 48rpx; flex: 0 0 48rpx; }
+.bs-menu-line { flex: 1; height: 24rpx; }
+
+/* 动效降级 */
+.bee-skeleton--still .bs-line::after,
+.bee-skeleton--still .bs-pill::after,
+.bee-skeleton--still .bs-icon::after,
+.bee-skeleton--still .bs-metric::after,
+.bee-skeleton--still .bs-section-title::after,
+.bee-skeleton--still .bs-record-date::after,
+.bee-skeleton--still .bs-avatar::after,
+.bee-skeleton--still .bs-stat::after,
+.bee-skeleton--still .bs-menu-line::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
+  .bs-section-title::after, .bs-record-date::after, .bs-avatar::after,
+  .bs-stat::after, .bs-menu-line::after { animation: none; }
+}
+@keyframes bee-skeleton-shimmer { to { transform: translateX(100%); } }

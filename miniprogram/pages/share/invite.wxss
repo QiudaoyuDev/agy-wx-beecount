@@ -428,10 +428,11 @@
 .code-ticket {
   margin: 32rpx 0 24rpx;
   padding: 36rpx 36rpx;
-  border: 2rpx solid rgba(248, 201, 28, 0.55);
+  border: 1rpx solid var(--bee-border, var(--bee-divider));
+  border-left: 8rpx solid var(--bee-primary);
   border-radius: var(--bee-radius-card, 44rpx);
-  background: linear-gradient(145deg, #FFFDF5 0%, #FFF8E1 100%);
-  box-shadow: 0 8rpx 28rpx rgba(248, 201, 28, 0.12);
+  background: var(--bee-surface, #FFFFFF);
+  box-shadow: var(--bee-shadow-subtle);
   position: relative;
   overflow: hidden;
 }
@@ -446,10 +447,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #78350F;
+  color: var(--invite-ink);
   font-size: 24rpx;
   padding-bottom: 16rpx;
-  border-bottom: 1rpx dashed rgba(248, 201, 28, 0.5);
+  border-bottom: 1rpx solid var(--invite-line);
 }
 
 .ticket-brand-row {
@@ -469,8 +470,8 @@
 .ticket-type {
   font-size: 23rpx;
   font-weight: 700;
-  color: #78350F;
-  background: #FEF3C7;
+  color: var(--invite-ink);
+  background: var(--invite-accent-soft);
   padding: 2rpx 12rpx;
   border-radius: 9999rpx;
 }
@@ -484,14 +485,14 @@
 }
 
 .invite-code-box {
-  background: #FFFFFF;
-  border: 1.5rpx dashed #F59E0B;
+  background: var(--invite-surface);
+  border: 1rpx solid var(--invite-line);
   padding: 10rpx 24rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
 }
 
 .invite-code {
-  color: #78350F;
+  color: var(--invite-ink);
   font-family: ui-monospace, "SF Mono", monospace;
   font-size: 42rpx;
   font-weight: 800;
@@ -500,7 +501,7 @@
 
 .copy-hint {
   flex: none;
-  color: #926500;
+  color: var(--invite-ink);
   font-size: 24rpx;
   font-weight: 600;
   padding: 8rpx 18rpx;
@@ -797,7 +798,8 @@
 
 .theme-dark .code-ticket {
   background: #242217;
-  border-color: #785A0D;
+  border-color: var(--invite-line);
+  border-left-color: var(--invite-accent);
 }
 
 .theme-dark .ticket-notch {

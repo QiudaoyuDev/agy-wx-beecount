@@ -1,0 +1,18 @@
+<!-- 统一加载组件：形态由 variant 决定
+     inline  —— 行内转圈 + 文案，用于区块/局部加载，不阻断
+     block   —— 块级居中转圈 + 文案，用于页面内容区占高，不阻断
+     overlay —— 全屏遮罩 + 转圈 + 文案，用于需要阻断的操作 -->
+<view class="bee-loading bee-loading--{{variant}} {{animationEnabled ? '' : 'bee-loading--still'}}"
+      wx:if="{{show}}"
+      role="status"
+      aria-label="{{text || '加载中'}}"
+      aria-live="polite">
+
+  <view class="bee-loading__mask" wx:if="{{variant === 'overlay'}}" catchtouchmove="noop"></view>
+
+  <view class="bee-loading__body">
+    <view class="bee-loading__spinner" aria-hidden="true"></view>
+    <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
+  </view>
+
+</view>

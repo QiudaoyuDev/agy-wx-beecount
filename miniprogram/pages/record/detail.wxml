@@ -4,10 +4,8 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
   <!-- 加载状态 -->
-  <view class="loading-state" wx:if="{{loading}}">
-    <view class="loading-spinner"></view>
-    <text class="loading-text">正在加载账单详情...</text>
-  </view>
+  <bee-loading wx:if="{{loading}}" variant="block" text="正在加载账单详情…"
+               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:elif="{{record}}">
     <scroll-view scroll-y class="detail-scroll" enable-passive>

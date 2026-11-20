@@ -76,5 +76,13 @@
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
-  "lazyCodeLoading": "requiredComponents"
+  "lazyCodeLoading": "requiredComponents",
+  "usingComponents": {
+    "bee-loading": "/components/bee-loading/index",
+    "bee-skeleton": "/components/bee-skeleton/index",
+    "bee-empty": "/components/bee-empty/index",
+    "bee-error": "/components/bee-error/index",
+    "bee-confirm": "/components/bee-confirm/index",
+    "bee-sheet": "/components/bee-action-sheet/index"
+  }
 }

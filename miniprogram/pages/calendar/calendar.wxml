@@ -28,16 +28,21 @@
     </view>
   </view>
 
+  <!-- 首屏骨架：正在加载时覆盖数据区域，避免空统计/空网格/伪空态暴露 -->
+  <bee-skeleton wx:if="{{loading}}" variant="list" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在加载日历账单" />
+
+  <block wx:else>
+
   <!-- 月度统计概览卡片 -->
   <view class="month-stat-card bee-card">
     <view class="stat-col">
       <text class="stat-label">当月支出</text>
-      <text class="stat-val expense-color font-tabular">{{hideAmount ? '****' : monthExpenseFormatted}}</text>
+      <text class="stat-val expense-color font-tabular">{{hideAmount ? '••••' : monthExpenseFormatted}}</text>
     </view>
     <view class="stat-divider"></view>
     <view class="stat-col">
       <text class="stat-label">当月收入</text>
-      <text class="stat-val income-color font-tabular">{{hideAmount ? '****' : monthIncomeFormatted}}</text>
+      <text class="stat-val income-color font-tabular">{{hideAmount ? '••••' : monthIncomeFormatted}}</text>
     </view>
     <view class="stat-divider"></view>
     <view class="stat-col">
@@ -76,11 +81,11 @@
           <text
             wx:if="{{item.hasExpense}}"
             class="micro-amount expense-micro font-tabular"
-          >{{hideAmount ? '****' : '-' + item.expenseShort}}</text>
+          >{{hideAmount ? '••••' : '-' + item.expenseShort}}</text>
           <text
             wx:elif="{{item.hasIncome}}"
             class="micro-amount income-micro font-tabular"
-          >{{hideAmount ? '****' : '+' + item.incomeShort}}</text>
+          >{{hideAmount ? '••••' : '+' + item.incomeShort}}</text>
           <!-- 无记录时不显示任何内容，避免出现空白或 '--' -->
         </view>
       </view>
@@ -96,8 +101,8 @@
         <text class="header-weekday-tag">{{selectedDayWeekday}}</text>
       </view>
       <view class="header-day-totals font-tabular">
-        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支 {{hideAmount ? '****' : '-¥' + selectedDayExpenseFormatted}}</text>
-        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收 {{hideAmount ? '****' : '+¥' + selectedDayIncomeFormatted}}</text>
+        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支 {{hideAmount ? '••••' : '-¥' + selectedDayExpenseFormatted}}</text>
+        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收 {{hideAmount ? '••••' : '+¥' + selectedDayIncomeFormatted}}</text>
       </view>
     </view>
 
@@ -132,21 +137,23 @@
 
         <view class="record-amount-wrap">
           <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}} font-tabular">
-            {{hideAmount ? '****' : (item.type === 'income' ? '+' : '-') + '¥' + item.amountFormatted}}
+            {{hideAmount ? '••••' : (item.type === 'income' ? '+' : '-') + '¥' + item.amountFormatted}}
           </text>
         </view>
       </view>
     </view>
 
-    <!-- 当天无记录的空状态：品牌小蜜蜂图标 + 温暖文案 -->
-    <view class="day-empty-state" wx:else bindtap="addRecordForSelectedDate" hover-class="empty-touch-active" role="button" aria-label="这天还没采到蜜呢">
+    <!-- 当天无记录的空状态：点击可为所选日期添加账单 -->
+    <view class="day-empty-state" wx:else bindtap="addRecordForSelectedDate" hover-class="empty-touch-active" role="button" aria-label="当天没有账单，点击添加">
       <view class="day-empty-icon-wrap">
         <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit"></image>
       </view>
-      <text class="empty-title">这天还没采到蜜呢</text>
-      <text class="empty-desc">把日常的微甜存进蜜罐</text>
+      <text class="empty-title">当天没有账单</text>
+      <text class="empty-desc">点击可为所选日期记一笔</text>
     </view>
   </view>
+
+  </block>
 
   <!-- 右下角悬浮记账 FAB 按钮（唯一记账入口，始终可见） -->
   <view class="calendar-fab" bindtap="addRecordForSelectedDate" hover-class="fab-hover" role="button" aria-label="记一笔">

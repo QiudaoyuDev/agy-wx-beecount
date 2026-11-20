@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蜜记账本 · 全站 Loading 与空态体验审计报告</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel-2: #1c232c;
+    --panel-3: #232b36;
+    --line: #2b3542;
+    --line-soft: #222a34;
+    --text: #e6edf3;
+    --muted: #9aa7b4;
+    --faint: #6c7a89;
+    --brand: #facb16;
+    --brand-soft: #ffe07a;
+    --brand-bg: rgba(250, 203, 22, .10);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, .10);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, .10);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, .10);
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, .10);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167, 139, 250, .10);
+    --radius: 16px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.7;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 100px; }
+
+  /* ============ HERO ============ */
+  .hero {
+    padding: 68px 0 40px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: ""; position: absolute; top: -120px; right: -80px; width: 440px; height: 440px;
+    background: radial-gradient(circle, rgba(250,203,22,.13) 0%, transparent 68%);
+    pointer-events: none;
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--brand); font-weight: 700; margin-bottom: 18px;
+  }
+  .kicker .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 12px var(--brand); }
+  h1 { font-size: clamp(30px, 4.6vw, 52px); line-height: 1.18; font-weight: 800; letter-spacing: -.02em; }
+  h1 .accent { color: var(--brand); }
+  .hero .sub { color: var(--muted); font-size: 16px; margin-top: 18px; max-width: 760px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .chip {
+    font-size: 12.5px; color: var(--muted); background: var(--panel);
+    border: 1px solid var(--line); padding: 6px 13px; border-radius: 999px;
+  }
+  .chip b { color: var(--text); font-weight: 600; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 38px; }
+  .stat {
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px;
+  }
+  .stat .num { font-size: 34px; font-weight: 800; line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums; }
+  .stat .num.warn { color: var(--amber); }
+  .stat .num.red { color: var(--red); }
+  .stat .lbl { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* ============ SECTION ============ */
+  section { padding-top: 62px; }
+  .sec-head { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 26px; }
+  .sec-no {
+    font-family: var(--mono); font-size: 13px; color: var(--bg); background: var(--brand);
+    font-weight: 800; width: 30px; height: 30px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  h2 { font-size: 27px; font-weight: 750; letter-spacing: -.01em; line-height: 1.3; }
+  .sec-desc { color: var(--faint); font-size: 13.5px; margin-left: auto; text-align: right; max-width: 380px; }
+
+  .lead {
+    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--brand);
+    border-radius: 0 12px 12px 0; padding: 20px 24px; color: var(--muted); margin-bottom: 30px;
+  }
+  .lead b { color: var(--text); }
+
+  /* ============ TABLE ============ */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 760px; }
+  th {
+    background: var(--panel-2); text-align: left; padding: 13px 16px; font-weight: 650;
+    color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase;
+    border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 13px 16px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,.015); }
+  td .pname { color: var(--text); font-weight: 600; }
+  td .path { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .tag {
+    display: inline-block; font-size: 11.5px; padding: 2px 9px; border-radius: 6px;
+    font-weight: 650; white-space: nowrap;
+  }
+  .t-skeleton { background: var(--purple-bg); color: var(--purple); }
+  .t-spinner { background: var(--blue-bg); color: var(--blue); }
+  .t-native { background: var(--amber-bg); color: var(--amber); }
+  .t-inline { background: var(--green-bg); color: var(--green); }
+  .t-none { background: rgba(148,163,184,.12); color: var(--faint); }
+  .t-dead { background: var(--red-bg); color: var(--red); }
+  .yes { color: var(--green); font-weight: 700; }
+  .no { color: var(--red); font-weight: 700; }
+  .part { color: var(--amber); font-weight: 700; }
+
+  /* ============ CARDS / PRIORITY ============ */
+  .prio-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  .prio {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    display: grid; grid-template-columns: 92px 1fr; overflow: hidden;
+  }
+  .prio .badge {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; font-weight: 800;
+  }
+  .prio .badge .p { font-size: 26px; line-height: 1; }
+  .prio .badge .n { font-size: 11px; opacity: .75; letter-spacing: .08em; }
+  .p0 .badge { background: var(--red-bg); color: var(--red); border-right: 1px solid var(--line); }
+  .p1 .badge { background: var(--amber-bg); color: var(--amber); border-right: 1px solid var(--line); }
+  .p2 .badge { background: var(--blue-bg); color: var(--blue); border-right: 1px solid var(--line); }
+  .prio .body { padding: 18px 22px; }
+  .prio h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .prio .finder {
+    font-family: var(--mono); font-size: 11.5px; color: var(--brand);
+    background: var(--brand-bg); display: inline-block; padding: 1px 7px; border-radius: 5px; margin-bottom: 9px;
+  }
+  .prio p { color: var(--muted); font-size: 13.5px; }
+  .prio .risk { color: var(--red); margin-top: 8px; font-size: 12.5px; }
+  .prio .risk b { color: var(--red); }
+
+  /* ============ PRINCIPLES ============ */
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; }
+  .principle {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  }
+  .principle .ic {
+    width: 38px; height: 38px; border-radius: 10px; background: var(--brand-bg);
+    color: var(--brand); display: flex; align-items: center; justify-content: center;
+    font-size: 19px; font-weight: 800; margin-bottom: 13px;
+  }
+  .principle h4 { font-size: 15px; margin-bottom: 7px; }
+  .principle p { font-size: 13px; color: var(--muted); }
+
+  /* ============ STATE MATRIX / PHONE PREVIEW ============ */
+  .state-intro { color: var(--muted); margin-bottom: 24px; }
+  .phone-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+  }
+  @media (max-width: 900px) { .phone-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 620px) { .phone-grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2,1fr);} .sec-desc{display:none;} }
+
+  .state-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column;
+  }
+  .state-card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+  .state-card .snum {
+    font-family: var(--mono); font-size: 11px; font-weight: 800; color: var(--bg);
+    background: var(--brand); border-radius: 6px; padding: 2px 7px;
+  }
+  .state-card h4 { font-size: 15px; font-weight: 700; }
+  .state-card .scope { font-size: 11.5px; color: var(--faint); margin-left: auto; }
+
+  /* ---- phone mockup ---- */
+  .phone {
+    width: 100%; max-width: 210px; margin: 0 auto 14px;
+    background: #f6f7f9; border-radius: 26px; border: 5px solid #2a323d;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.05);
+    overflow: hidden; color: #1f2530; position: relative; aspect-ratio: 9 / 17;
+    font-family: -apple-system, "PingFang SC", sans-serif;
+  }
+  .phone .notch {
+    position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+    width: 74px; height: 17px; background: #2a323d; border-radius: 0 0 11px 11px; z-index: 20;
+  }
+  .phone .navbar {
+    height: 46px; background: #facb16; display: flex; align-items: flex-end;
+    justify-content: center; padding-bottom: 7px; font-size: 11px; font-weight: 700; color: #3b2f00;
+  }
+  .phone .screen { padding: 12px 11px; height: calc(100% - 46px); overflow: hidden; }
+  .ph-card { background: #fff; border-radius: 12px; padding: 11px; margin-bottom: 9px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .ph-line { height: 8px; border-radius: 5px; background: #eceef1; margin-bottom: 7px; position: relative; overflow: hidden; }
+  .ph-line.w70 { width: 70%; } .ph-line.w50 { width: 50%; } .ph-line.w85 { width: 85%; }
+  .ph-line.w40 { width: 40%; } .ph-line.w60 { width: 60%; }
+  .ph-line.lg { height: 20px; width: 55%; }
+  .ph-chips { display: flex; gap: 7px; }
+  .ph-chip { height: 22px; flex: 1; border-radius: 8px; background: #eceef1; }
+  .ph-spinner {
+    width: 26px; height: 26px; border: 3px solid #f6e3a2; border-top-color: #facb16;
+    border-radius: 50%; animation: spin .8s linear infinite; margin: 8px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ph-shimmer::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent);
+    animation: shimmer 1.3s ease-in-out infinite;
+  }
+  @keyframes shimmer { to { transform: translateX(100%); } }
+  .ph-center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; }
+  .ph-bee {
+    width: 52px; height: 52px; border-radius: 16px; background: #f6e3a2;
+    display: flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 12px;
+  }
+  .ph-title { font-size: 12px; font-weight: 700; color: #2a3038; margin-bottom: 5px; }
+  .ph-desc { font-size: 9px; color: #9aa1ab; line-height: 1.5; max-width: 150px; }
+  .ph-btn {
+    margin-top: 13px; background: #facb16; color: #3b2f00; font-size: 10px; font-weight: 700;
+    padding: 7px 16px; border-radius: 9px;
+  }
+  .ph-btn.ghost { background: #fff; color: #facb16; border: 1px solid #facb16; }
+  .ph-overlay {
+    position: absolute; inset: 0; background: rgba(20,24,30,.55); z-index: 15;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  }
+  .ph-overlay .box { background: #fff; border-radius: 14px; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; }
+  .ph-overlay .t { font-size: 10px; color: #4b5563; font-weight: 600; }
+  .ph-orbit {
+    width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(250,203,22,.25);
+    border-top-color: #facb16; animation: spin 1.2s linear infinite; margin-bottom: 10px;
+  }
+  .ph-progress { width: 120px; height: 4px; border-radius: 3px; background: #eceef1; margin-top: 12px; overflow: hidden; }
+  .ph-progress i { display: block; height: 100%; width: 45%; border-radius: 3px; background: #facb16; animation: prog 1.8s ease-in-out infinite; }
+  @keyframes prog { 0%{width:20%} 100%{width:90%} }
+  .ph-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .ph-ic { width: 26px; height: 26px; border-radius: 8px; background: #f0f1f3; flex: 0 0 auto; }
+  .ph-row .col { flex: 1; }
+  .ph-amount { width: 42px; height: 8px; border-radius: 5px; background: #eceef1; }
+
+  .state-card .rule {
+    font-size: 12px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 12px;
+  }
+  .state-card .rule b { color: var(--text); }
+
+  /* ============ RULE MATRIX ============ */
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 14px; margin-top: 30px; }
+  .rule-box { background: var(--panel); border: 1px solid var(--line); border-radius: 13px; padding: 18px 20px; }
+  .rule-box h4 { font-size: 14px; color: var(--brand); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .rule-box ul { list-style: none; }
+  .rule-box li { font-size: 12.8px; color: var(--muted); padding: 5px 0 5px 16px; position: relative; }
+  .rule-box li::before { content: "→"; position: absolute; left: 0; color: var(--faint); }
+  .rule-box li b { color: var(--text); }
+
+  /* ============ COMPONENT ARCH ============ */
+  .arch { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin-top: 10px; }
+  .arch .layer {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 13px; padding: 16px; flex: 1 1 220px;
+  }
+  .arch .layer h5 { font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+  .comp {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 11px; margin-bottom: 8px; font-size: 12.5px;
+  }
+  .comp code { font-family: var(--mono); color: var(--brand); font-size: 12px; }
+  .comp span { color: var(--faint); font-size: 11px; display: block; }
+  .arch .arrow { align-self: center; color: var(--faint); font-size: 22px; }
+
+  /* ============ ROADMAP ============ */
+  .roadmap { position: relative; padding-left: 34px; }
+  .roadmap::before { content: ""; position: absolute; left: 11px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+  .phase { position: relative; margin-bottom: 22px; }
+  .phase::before {
+    content: ""; position: absolute; left: -28px; top: 5px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--panel); border: 2px solid var(--brand);
+  }
+  .phase h4 { font-size: 16px; margin-bottom: 4px; }
+  .phase .when { font-size: 11.5px; color: var(--brand); font-family: var(--mono); }
+  .phase ul { margin: 10px 0 0 2px; list-style: none; }
+  .phase li { font-size: 13.3px; color: var(--muted); padding: 4px 0 4px 18px; position: relative; }
+  .phase li::before { content: "•"; position: absolute; left: 2px; color: var(--brand); }
+  .phase li b { color: var(--text); }
+
+  /* ============ SCOPE / FOOTER ============ */
+  .scope-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  .scope-box h4 { font-size: 14px; color: var(--text); margin: 14px 0 8px; }
+  .scope-box h4:first-child { margin-top: 0; }
+  .filelist { display: flex; flex-wrap: wrap; gap: 7px; }
+  .filelist span {
+    font-family: var(--mono); font-size: 11px; background: var(--panel-2); border: 1px solid var(--line);
+    padding: 3px 9px; border-radius: 6px; color: var(--muted);
+  }
+  .filelist span.hot { border-color: rgba(250,203,22,.4); color: var(--brand-soft); }
+  .note {
+    margin-top: 16px; font-size: 12.5px; color: var(--faint);
+    border-top: 1px dashed var(--line); padding-top: 14px;
+  }
+  footer { margin-top: 70px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="kicker"><span class="dot"></span>UI / UX AUDIT · BEECOUNT</div>
+    <h1>全站 Loading 与空态<br><span class="accent">体验审计 · 统一设计方案</span></h1>
+    <p class="sub">基于当前项目真实源码的静态审计。覆盖 5 个 Tab、29 个注册页面与 6 个公共组件，聚焦进入过渡、接口等待、首屏渲染、空数据表现，以及 loading 的样式、触发时机、层级与复用一致性。</p>
+    <div class="hero-meta">
+      <span class="chip">审计日期 <b>2026-11-20</b></span>
+      <span class="chip">分析范围 <b>miniprogram/ 客户端</b></span>
+      <span class="chip">性质 <b>静态代码审计 · 未真机验证</b></span>
+      <span class="chip">交付 <b>现状 / 优先级 / 方案 / 落地</b></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num">29</div><div class="lbl">注册页面（含 5 个 Tab）</div></div>
+      <div class="stat"><div class="num warn">3</div><div class="lbl">并存的 loading 机制</div></div>
+      <div class="stat"><div class="num red">12+</div><div class="lbl">页面重复造 spinner 轮子</div></div>
+      <div class="stat"><div class="num">1<span style="font-size:18px"> / </span>29</div><div class="lbl">使用专属骨架屏组件的页面</div></div>
+    </div>
+  </div>
+
+  <!-- 1. 执行摘要 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">01</div><h2>执行摘要</h2><div class="sec-desc">先说结论，再给证据</div></div>
+    <div class="lead">
+      当前项目已存在<b>不错的局部实现</b>（首页骨架屏 + 登录过渡 + 缓存降级、洞察页内联骨架），但它们<b>没有被沉淀为可复用的统一体系</b>。全站呈现「首页精致、其余参差」的割裂状态：多数页面用几乎相同的转圈文案，却各自复制样式；两个页面维护了 <code style="color:var(--brand)">loading</code> 状态却不驱动任何 UI；三种 loading 机制在触发时机、层级、动效开关上互不一致。<b>核心风险不是「没有 loading」，而是「同一件事有 N 种做法」</b>——这直接导致原生空白暴露、首屏占位跳变、观感割裂和层次混乱。
+    </div>
+    <div class="rules">
+      <div class="rule-box"><h4>① 机制碎片化</h4><ul>
+        <li>骨架屏组件（1 个，仅首页用）</li>
+        <li>页面内联 spinner（<b>12+ 处复制</b>）</li>
+        <li>原生 <b>wx.showLoading</b>（系统遮罩，样式不可控）</li>
+      </ul></div>
+      <div class="rule-box"><h4>② 状态与视图脱节</h4><ul>
+        <li><b>mine</b>、<b>calendar</b>：loading 状态是死代码</li>
+        <li>首屏直接渲染默认占位，数据到达后跳变</li>
+        <li>无统一「首屏 → 就绪」的过渡契约</li>
+      </ul></div>
+      <div class="rule-box"><h4>③ 规范不可复用</h4><ul>
+        <li>spinner 尺寸 <b>50rpx / 56rpx</b> 混用</li>
+        <li>动画 <b>spin / edit-spin / monthly-loading-spin</b> 命名不一</li>
+        <li>骨架 shimmer <b>1.3s / 1.4s</b> 两种节奏</li>
+      </ul></div>
+      <div class="rule-box"><h4>④ 层级与阻塞混乱</h4><ul>
+        <li>转圈占高不遮罩 vs 原生 mask 全屏锁死</li>
+        <li>海报页 overlay <b>z-index 1000</b>，弹窗亦是 1000</li>
+        <li>同是「加载」，用户能否操作无规律</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- 2. 现状清单 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">02</div><h2>现状清单</h2><div class="sec-desc">逐页核对：加载形态 · 空态 · 失败重试 · 首屏</div></div>
+    <div class="lead">
+      图例：<span class="tag t-skeleton">骨架</span> 结构化占位 &nbsp; <span class="tag t-spinner">转圈</span> 页面内 spinner &nbsp; <span class="tag t-native">原生</span> wx.showLoading &nbsp; <span class="tag t-inline">局部</span> 按钮/区块态 &nbsp; <span class="tag t-none">静态</span> 无异步数据 &nbsp; <span class="tag t-dead">死状态</span> 定义但未驱动 UI
+    </div>
+
+    <h3 style="font-size:16px;margin:0 0 12px;color:var(--muted)">2.1 公共基础设施</h3>
+    <div class="table-wrap" style="margin-bottom:26px">
+      <table>
+        <thead><tr><th>设施</th><th>位置</th><th>能力</th><th>复用现状</th></tr></thead>
+        <tbody>
+          <tr><td class="pname">云调用封装</td><td class="path">utils/cloud.js</td><td>支持 loadingText → wx.showLoading(mask) + 自动 hide</td><td><span class="no">全站 0 处传 loadingText</span>，封装能力被闲置，各页各自 showLoading</td></tr>
+          <tr><td class="pname">首页骨架组件</td><td class="path">components/dashboard-skeleton</td><td>shimmer 1.3s · reduced-motion · 主题变量</td><td><span class="part">仅首页注册使用</span>，未推广</td></tr>
+          <tr><td class="pname">登录过渡组件</td><td class="path">components/auth-restore-state</td><td>轨道动效 + logo + 进度条 + 降级</td><td><span class="part">仅首页使用</span>，其他页共享不到</td></tr>
+          <tr><td class="pname">首本账本引导</td><td class="path">components/first-ledger</td><td>create / join / 默认 三态 + busy</td><td>首页专用，职责清晰，属正向案例</td></tr>
+          <tr><td class="pname">外观组件</td><td class="path">components/appearance</td><td>主题背景，paused 由 appearanceVisible 控制</td><td>全局注入；onShow 才可见，存在过渡窗口</td></tr>
+          <tr><td class="pname">通用 loading / empty / error 组件</td><td class="path">—</td><td colspan="2"><span class="no">不存在</span>。29 个页面无任何可跨页复用的状态组件</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:16px;margin:0 0 12px;color:var(--muted)">2.2 页面矩阵（按导航层级）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>页面</th><th>首屏加载形态</th><th>空态</th><th>失败/重试</th><th>操作锁</th><th>关键观察</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pname">明细（首页）</span><br><span class="path">index</span></td><td><span class="tag t-skeleton">骨架</span> + <span class="tag t-inline">登录过渡</span></td><td class="yes">有 + CTA</td><td class="yes">完整 + 缓存降级</td><td class="yes">按钮/删除态</td><td>全站最成熟：loginRestoring / ledgerRequired / refreshing / hasDashboardSnapshot 状态机完整</td></tr>
+          <tr><td><span class="pname">洞察</span><br><span class="path">analytics</span></td><td><span class="tag t-spinner">内联骨架</span>（1.4s）</td><td class="yes">有</td><td class="yes">重试</td><td class="part">周期切换</td><td>骨架屏在页面内重写，未复用首页组件，动效节奏不同</td></tr>
+          <tr><td><span class="pname">记账</span><br><span class="path">record/editor</span></td><td><span class="tag t-none">无首屏请求</span> + <span class="tag t-inline">局部</span></td><td class="part">选择态空提示</td><td class="part">账户态重试</td><td class="yes">保存/转账 loading</td><td>表单即内容，做法合理；转账账户态有 loading/error</td></tr>
+          <tr><td><span class="pname">资产</span><br><span class="path">account</span></td><td><span class="tag t-spinner">转圈</span>「正在统计资产账户…」</td><td class="part">纯文字</td><td class="no">无整页重试</td><td class="yes">保存 showLoading</td><td>首屏为 spinner，非结构占位，骨架缺失</td></tr>
+          <tr><td><span class="pname">我的</span><br><span class="path">mine</span></td><td><span class="tag t-dead">死状态</span></td><td class="no">—</td><td class="no">—</td><td class="part">saving</td><td><b style="color:var(--red)">loading 定义却未被 WXML 引用</b>，首屏直接渲染「勤劳蜜友 / ID#1001」占位后跳变</td></tr>
+
+          <tr><td><span class="pname">账户详情</span><br><span class="path">account/detail</span></td><td><span class="tag t-spinner">转圈</span></td><td class="yes">有</td><td class="no">未见整页重试</td><td class="yes">删除态</td><td>spinner 文案「正在查询账户明细…」</td></tr>
+          <tr><td><span class="pname">账户编辑</span><br><span class="path">account/edit</span></td><td><span class="tag t-spinner">转圈</span></td><td class="part">loadError 态</td><td class="yes">重新加载</td><td class="yes">保存/隐藏/删除 busy</td><td>较规范的次级页，但 spinner 样式仍为复制版</td></tr>
+          <tr><td><span class="pname">预算</span><br><span class="path">budget</span></td><td><span class="tag t-spinner">转圈</span></td><td class="yes">有 + CTA</td><td class="no">未见整页重试</td><td class="yes">保存 showLoading</td><td>spinner + 空态结构完整，但同款 spinner 复制</td></tr>
+          <tr><td><span class="pname">分类</span><br><span class="path">category</span></td><td><span class="tag t-spinner">转圈</span></td><td class="part">空提示</td><td class="no">未见整页重试</td><td class="yes">保存 showLoading</td><td>复制 spinner</td></tr>
+          <tr><td><span class="pname">标签管理</span><br><span class="path">tag-management</span></td><td><span class="tag t-spinner">转圈</span> + <span class="tag t-native">原生</span></td><td class="yes">有 + CTA</td><td class="part">toast</td><td class="yes">生成/保存 showLoading</td><td>页面 spinner 与原生 showLoading 混用</td></tr>
+          <tr><td><span class="pname">账本管理</span><br><span class="path">ledgers</span></td><td><span class="tag t-spinner">转圈</span></td><td class="yes">有</td><td class="part">局部</td><td class="yes">创建/切换/更新</td><td>切换账本用原生 mask「正在切换…」</td></tr>
+          <tr><td><span class="pname">成员</span><br><span class="path">members</span></td><td><span class="tag t-spinner">转圈</span> ×3</td><td class="yes">有</td><td class="yes">多处重试</td><td class="yes">transfer/busy</td><td>loading / invitesLoading / ledgerListLoading 三套独立转圈并存</td></tr>
+          <tr><td><span class="pname">账单详情</span><br><span class="path">record/detail</span></td><td><span class="tag t-spinner">转圈</span></td><td class="yes">有</td><td class="no">—</td><td class="yes">删除态</td><td>复制 spinner</td></tr>
+          <tr><td><span class="pname">搜索</span><br><span class="path">record/search</span></td><td><span class="tag t-spinner">转圈</span>（isLoading）</td><td class="yes">双态（未搜/无果）</td><td class="part">toast</td><td class="part">筛选</td><td>命名独立（isLoading），与其他页 loading 不统一</td></tr>
+          <tr><td><span class="pname">月报海报</span><br><span class="path">report/share_card</span></td><td><span class="tag t-spinner">转圈</span> + <span class="tag t-native">原生</span></td><td class="part">局部空提示</td><td class="yes">重试</td><td class="yes">生成遮罩</td><td>海报生成：原生 showLoading 与 poster 占位文字并行</td></tr>
+          <tr><td><span class="pname">年度报告</span><br><span class="path">report/annual_report</span></td><td><span class="tag t-spinner">转圈</span> + <span class="tag t-native">原生</span></td><td class="part">年份空提示</td><td class="yes">重试</td><td class="yes">overlay z-1000</td><td>poster-busy-overlay z-index 1000 与弹窗同层</td></tr>
+          <tr><td><span class="pname">邀请</span><br><span class="path">share/invite</span></td><td><span class="tag t-spinner">转圈</span></td><td class="part">不可用态</td><td class="part">文案态</td><td class="yes">生成/验证/加入</td><td>三个独立按钮 loading 布尔量</td></tr>
+          <tr><td><span class="pname">日历</span><br><span class="path">calendar</span></td><td><span class="tag t-dead">死状态</span></td><td class="yes">有</td><td class="no">—</td><td class="part">—</td><td><b style="color:var(--red)">loading 定义并被赋值，WXML 未引用</b>，首屏直接渲染日历</td></tr>
+          <tr><td><span class="pname">分类迁移</span><br><span class="path">category-migration</span></td><td><span class="tag t-inline">局部</span></td><td class="part">选择器空提示</td><td class="part">—</td><td class="yes">busy</td><td>按钮 loading「正在迁移…」</td></tr>
+          <tr><td><span class="pname">数据导出</span><br><span class="path">data/export</span></td><td><span class="tag t-inline">局部</span></td><td class="no">—</td><td class="part">—</td><td class="yes">exportProgress %</td><td>唯一带百分比进度的场景，可沉淀为进度型 loading 范式</td></tr>
+          <tr><td><span class="pname">设置 / 资料 / 数据管理</span><br><span class="path">settings·profile-edit·data-management</span></td><td><span class="tag t-none">静态/本地</span></td><td class="part">局部</td><td class="no">—</td><td class="part">saving</td><td>无异步首屏，做法合理；仅保存按钮 loading</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. 问题优先级 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">03</div><h2>问题优先级</h2><div class="sec-desc">按影响面 × 严重度 × 修复成本排序</div></div>
+    <div class="prio-grid">
+
+      <div class="prio p0"><div class="badge"><div class="p">P0</div><div class="n">阻断</div></div><div class="body">
+        <h3>进入前的原生空白暴露</h3>
+        <div class="finder">app.js requireLogin · appearanceVisible · 5 Tab 页</div>
+        <p>全局 Page 包装对未登录的非首页直接 <code>switchTab</code>，跳转瞬间无过渡；appearance 背景由 <code>appearanceVisible</code> 控制（onShow 才置 true、onHide 置 false），数据请求与主题绘制之间存在窗口。除首页有 auth-restore-state 外，洞察/资产/我的/记账在登录恢复期均无 gate，直接暴露 window 背景色 #F7F8FA 的原生浅底。</p>
+        <p class="risk"><b>风险：</b>冷启动与登录恢复时出现白/灰闪屏，与品牌沉浸感割裂，用户感知为「卡住」。</p>
+      </div></div>
+
+      <div class="prio p0"><div class="badge"><div class="p">P0</div><div class="n">阻断</div></div><div class="body">
+        <h3>首屏占位跳变：loading 状态是死代码</h3>
+        <div class="finder">mine.js:21,263,278 · calendar.js:51,98,142 · 对应 WXML 无引用</div>
+        <p>mine 与 calendar 维护完整 loading 状态却不在模板中消费。mine 首屏直接渲染「勤劳蜜友 / ID:#1001 / 默认账本」，待 <code>whenLoginReady</code> 后替换为真实数据；calendar 直接铺开日网格。数据到达前后的占位与真实内容发生可见跳变。</p>
+        <p class="risk"><b>风险：</b>用户信息与账本名瞬间错误展示，观感廉价；与首页精致的过渡形成强烈反差。</p>
+      </div></div>
+
+      <div class="prio p1"><div class="badge"><div class="p">P1</div><div class="n">高</div></div><div class="body">
+        <h3>loading 机制碎片化，样式与命名各自为政</h3>
+        <div class="finder">12+ wxss 重复 .loading-spinner / @keyframes spin</div>
+        <p>account / detail / edit / budget / category / ledger / search / share_card / annual_report / invite / tag 等页面各自定义 spinner：尺寸 50rpx（首页/搜索）与 56rpx（资产等）混用；动画名 spin、edit-spin、monthly-loading-spin 三种；边框色 fallback 写法不一。洞察页更重写了一整套 1.4s 骨架屏，与首页 1.3s 组件并行。</p>
+        <p class="risk"><b>风险：</b>同一 App 内转圈大小、节奏、配色不一致；改动需 N 处同步，设计规范无法收敛。</p>
+      </div></div>
+
+      <div class="prio p1"><div class="badge"><div class="p">P1</div><div class="n">高</div></div><div class="body">
+        <h3>层级与阻塞性无规律</h3>
+        <div class="finder">wx.showLoading(mask) · poster-busy-overlay z-1000 · 页面内流式 spinner</div>
+        <p>同为「加载中」，三种呈现对用户的可操作性完全不同：页面内 spinner 仅占高、界面仍可点；原生 showLoading 全屏 mask 锁死交互；海报 overlay 用 z-index 1000 与删除弹窗同层。且 cloud.js 的 loadingText 与页面自身 showLoading 可能叠加导致双 toast / 双遮罩竞态。</p>
+        <p class="risk"><b>风险：</b>遮挡关系混乱；用户误触或无法取消；层级覆盖率难以验证。</p>
+      </div></div>
+
+      <div class="prio p1"><div class="badge"><div class="p">P1</div><div class="n">高</div></div><div class="body">
+        <h3>空数据界面表达不统一</h3>
+        <div class="finder">8+ 措辞 · 4+ 图标来源 · 类名 9 种</div>
+        <p>文案从「蜜罐还空着呢」「蜜罐暂无收支记录，随手记一笔吧」「该账户暂无交易明细」「尚未设置月度总预算」「还没有标签」「暂无账户」「今年暂无支出记录」到「暂无可选标签」；图标混用 logo_216、Wallet.svg、Search.svg、Info.svg、ReceiptText.svg；类名 bee-empty / empty-state / accounts-empty / picker-empty / ranking-empty / day-empty-state / modal-empty 等。CTA 有无、样式、圆角、间距均无标准。</p>
+        <p class="risk"><b>风险：</b>无数据界面成为「最不统一的界面」，削弱品牌一致性，也不利于引导用户完成首个动作。</p>
+      </div></div>
+
+      <div class="prio p2"><div class="badge"><div class="p">P2</div><div class="n">中</div></div><div class="body">
+        <h3>动效降级与无障碍覆盖不全</h3>
+        <div class="finder">reduced-motion 仅骨架屏 / auth 组件支持</div>
+        <p>首页骨架与 auth-restore 支持 <code>reduced-motion</code> 与 animationEnabled，洞察骨架亦有对应类，但 12+ 个 spinner 的 <code>@keyframes spin</code> 普遍无视系统动效偏好。role/aria-label 仅在少数组件出现，多数 spinner 无语义标注。</p>
+        <p class="risk"><b>风险：</b>设置中关闭动效后仍有大量旋转动画；辅助技术无法感知加载状态。</p>
+      </div></div>
+
+      <div class="prio p2"><div class="badge"><div class="p">P2</div><div class="n">中</div></div><div class="body">
+        <h3>弱网下永久 loading 与失败态缺口</h3>
+        <div class="finder">timeoutMs 仅登录使用（10000ms）· category/account/detail/budget 无整页重试</div>
+        <p>callCloud 的 timeoutMs 仅 auth/login 传入，其他页面无客户端超时；网络异常虽有 toast，但页面 spinner 可能长期停留。部分页面（分类、账户详情、预算）无整页失败态与重试入口，失败后只剩空列表或旧 UI。首页的缓存降级（dashboard-sync-note + 重试）是正确范式，未推广。</p>
+        <p class="risk"><b>风险：</b>弱网用户陷入无限转圈，缺少恢复路径。</p>
+      </div></div>
+
+    </div>
+  </section>
+
+  <!-- 4. 推荐统一方案 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">04</div><h2>推荐统一方案（可视化预览）</h2><div class="sec-desc">原则 · 状态分类 · 展示规则 · 组件复用</div></div>
+
+    <div class="lead">
+      方案目标：<b>用一套状态语言替换 N 种临时做法</b>。所有数据页统一到 <code style="color:var(--brand)">loading → error → empty → ready</code> 四态机；骨架用于首屏、转圈用于操作、遮罩用于阻断；一个组件族 + 一份样式令牌 + 一条云调用策略覆盖全站。下方为六类状态的设计预览。
+    </div>
+
+    <h3 style="font-size:16px;margin:0 0 14px;color:var(--muted)">4.1 五条设计原则</h3>
+    <div class="principles">
+      <div class="principle"><div class="ic">1</div><h4>单一状态语言</h4><p>全站统一四态机；页面只声明当前状态，由组件决定呈现，禁止就地手写分支。</p></div>
+      <div class="principle"><div class="ic">2</div><h4>首屏用骨架，操作用转圈</h4><p>首屏是结构占位（骨架），提交/切换是动作反馈（转圈/按钮态），二者语义不与形态互换。</p></div>
+      <div class="principle"><div class="ic">3</div><h4>层级即语义</h4><p>不阻断=页内/局部；阻断=遮罩。同一含义在全站保持同一层级与可否取消。</p></div>
+      <div class="principle"><div class="ic">4</div><h4>一次配置，全站生效</h4><p>抽取 bee-loading / bee-empty / bee-error + 共享令牌；一次修改同步所有页面。</p></div>
+      <div class="principle"><div class="ic">5</div><h4>可降级 · 可感知</h4><p>统一响应 animationEnabled / reduced-motion；带 role 与 aria-label；弱网有超时与重试。</p></div>
+    </div>
+
+    <h3 style="font-size:16px;margin:38px 0 14px;color:var(--muted)">4.2 六类状态 · 视觉预览</h3>
+    <div class="state-intro">以下为统一方案在各状态下的建议呈现（模拟手机界面）。每张预览下方标注触发条件与层级规则。</div>
+
+    <div class="phone-grid">
+
+      <!-- S1 冷启动 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S1</span><h4>冷启动 / 鉴权过渡</h4><span class="scope">启动 · 登录</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">蜜记</div><div class="screen">
+          <div class="ph-center" style="padding-top:46px">
+            <div class="ph-orbit"></div>
+            <div class="ph-bee" style="background:#f6e3a2">✦</div>
+            <div class="ph-title">正在进入蜜记</div>
+            <div class="ph-desc">正在同步账号和账本，请稍候…</div>
+            <div class="ph-progress"><i></i></div>
+          </div>
+        </div></div>
+        <div class="rule"><b>触发：</b>loginStatus 为 restoring/authorizing。<b>层级：</b>全屏 gate，覆盖所有内容。<b>要点：</b>从首页组件提升为全局，任意页面冷启动都能命中；超时转「重试」而非无限等待。</div>
+      </div>
+
+      <!-- S2 骨架 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S2</span><h4>首屏骨架</h4><span class="scope">明细 · 洞察 · 资产</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">明细</div><div class="screen">
+          <div class="ph-card"><div class="ph-line w60 ph-shimmer"></div><div class="ph-line lg ph-shimmer"></div><div class="ph-chips"><div class="ph-chip ph-shimmer"></div><div class="ph-chip ph-shimmer"></div></div></div>
+          <div class="ph-line w40 ph-shimmer" style="margin:14px 2px 9px"></div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic ph-shimmer"></div><div class="col"><div class="ph-line w70 ph-shimmer" style="margin:0 0 6px"></div><div class="ph-line w50 ph-shimmer"></div></div><div class="ph-amount ph-shimmer"></div></div><div class="ph-row"><div class="ph-ic ph-shimmer"></div><div class="col"><div class="ph-line w60 ph-shimmer" style="margin:0 0 6px"></div><div class="ph-line w40 ph-shimmer"></div></div><div class="ph-amount ph-shimmer"></div></div></div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic ph-shimmer"></div><div class="col"><div class="ph-line w70 ph-shimmer" style="margin:0 0 6px"></div></div><div class="ph-amount ph-shimmer"></div></div></div>
+        </div></div>
+        <div class="rule"><b>触发：</b>首次无缓存且 loading=true。<b>层级：</b>页内结构占位，不遮罩。<b>要点：</b>统一组件与 1.3s shimmer；有缓存时走「淡更新」而非重新铺骨架。</div>
+      </div>
+
+      <!-- S3 局部/刷新 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S3</span><h4>区块 / 刷新态</h4><span class="scope">抽屉 · 列表 · 切周期</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">账本</div><div class="screen">
+          <div class="ph-line w60" style="background:#dfe3e8"></div>
+          <div class="ph-card" style="margin-top:12px"><div class="ph-row"><div class="ph-ic" style="background:#f6e3a2"></div><div class="col"><div class="ph-line w70" style="background:#dfe3e8"></div></div></div></div>
+          <div class="ph-card" style="display:flex;align-items:center;justify-content:center;min-height:56px;border:1px dashed #e5c24a;background:#fffdf5">
+            <div style="display:flex;align-items:center;gap:8px"><div class="ph-spinner"></div><div style="font-size:10px;color:#9a7d1f;font-weight:600">正在加载账本列表…</div></div>
+          </div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic" style="background:#f0f1f3"></div><div class="col"><div class="ph-line w50"></div></div></div></div>
+        </div></div>
+        <div class="rule"><b>触发：</b>局部数据（邀请、账本列表、切换周期）。<b>层级：</b>只覆盖对应区块，其余可交互。<b>要点：</b>统一内联 spinner 组件与文案，替换 members 三套转圈。</div>
+      </div>
+
+      <!-- S4 操作锁 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S4</span><h4>操作进行中</h4><span class="scope">保存 · 切换 · 生成</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">月报海报</div><div class="screen">
+          <div class="ph-card"><div class="ph-line w60"></div><div class="ph-line lg" style="background:#dfe3e8"></div></div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic" style="background:#f6e3a2"></div><div class="col"><div class="ph-line w70"></div><div class="ph-line w50"></div></div></div></div>
+          <div class="ph-overlay"><div class="box"><div class="ph-spinner" style="margin:2px auto 8px"></div><div class="t">正在生成海报…</div></div></div>
+        </div></div>
+        <div class="rule"><b>触发：</b>写操作且需阻断交互。<b>层级：</b>半透明遮罩 + 文案，统一 z-index 层级表。<b>要点：</b>同一时刻最多一个遮罩；与按钮 loading 二选一，禁止双反馈。</div>
+      </div>
+
+      <!-- S5 空态 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S5</span><h4>空数据</h4><span class="scope">全部列表页</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">明细</div><div class="screen">
+          <div class="ph-center" style="padding-top:78px">
+            <div class="ph-bee">✦</div>
+            <div class="ph-title">蜜罐还空着呢</div>
+            <div class="ph-desc">记录点滴收支，像小蜜蜂采蜜一样积攒幸福</div>
+            <div class="ph-btn">随手记一笔</div>
+          </div>
+        </div></div>
+        <div class="rule"><b>触发：</b>ready 且数据为空。<b>层级：</b>内容区居中。<b>要点：</b>统一 bee-empty：插画 + 标题 + 说明 + 单一主 CTA；图标统一、文案结构化，取消各自措辞。</div>
+      </div>
+
+      <!-- S6 错误 -->
+      <div class="state-card">
+        <div class="top"><span class="snum">S6</span><h4>错误 / 降级</h4><span class="scope">失败 · 弱网 · 超时</span></div>
+        <div class="phone"><div class="notch"></div><div class="navbar">明细</div><div class="screen">
+          <div class="ph-card" style="border:1px solid #f3c8c8;background:#fff9f9"><div style="font-size:10px;color:#c05656;font-weight:700">更新失败 · 显示最近数据</div><div style="font-size:9px;color:#b98a8a;margin-top:2px">11月20日 10:32 缓存</div><div style="font-size:10px;color:#facb16;font-weight:700;margin-top:5px">重试 ›</div></div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic" style="background:#f0f1f3"></div><div class="col"><div class="ph-line w70"></div><div class="ph-line w50"></div></div><div class="ph-amount"></div></div></div>
+          <div class="ph-card"><div class="ph-row"><div class="ph-ic" style="background:#f0f1f3"></div><div class="col"><div class="ph-line w60"></div></div><div class="ph-amount"></div></div></div>
+        </div></div>
+        <div class="rule"><b>触发：</b>请求失败。<b>层级：</b>有旧数据 → 顶部降级条；无旧数据 → 整页错误态。<b>要点：</b>把首页已有的缓存降级范式推广全站；超时统一 8–10s 并给恢复入口。</div>
+      </div>
+
+    </div>
+
+    <h3 style="font-size:16px;margin:38px 0 14px;color:var(--muted)">4.3 展示规则（状态 × 触发 × 形态 × 层级）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>状态</th><th>触发条件</th><th>呈现形态</th><th>是否阻断</th><th>退出条件</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag t-skeleton">S1 鉴权</span></td><td>loginStatus = restoring / authorizing</td><td>全屏品牌过渡（orbit + logo + 进度）</td><td class="no">阻断</td><td>ready / required / 超时</td></tr>
+          <tr><td><span class="tag t-skeleton">S2 骨架</span></td><td>首屏 · 无缓存 · loading=true</td><td>结构化骨架，1.3s shimmer</td><td class="yes">不阻断</td><td>ready / error</td></tr>
+          <tr><td><span class="tag t-inline">S3 局部</span></td><td>有缓存刷新 / 抽屉 / 子列表 / 切周期</td><td>页内内联 spinner + 文案，仅覆盖区块</td><td class="yes">不阻断</td><td>区块数据到达</td></tr>
+          <tr><td><span class="tag t-native">S4 操作</span></td><td>写操作且需阻止并发（保存/切换/生成）</td><td>按钮态（轻）或统一遮罩（重），单一实例</td><td class="no">阻断</td><td>操作成功 / 失败</td></tr>
+          <tr><td><span class="tag t-spinner">S5 空态</span></td><td>ready 且列表为空</td><td>bee-empty：插画 + 标题 + 说明 + 主 CTA</td><td class="yes">不阻断</td><td>用户执行 CTA</td></tr>
+          <tr><td><span class="tag t-dead">S6 错误</span></td><td>请求失败 / 超时 / 权限变化</td><td>有旧数据=降级条；无旧数据=bee-error + 重试</td><td class="yes">不阻断</td><td>重试成功</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:16px;margin:38px 0 14px;color:var(--muted)">4.4 组件复用思路</h3>
+    <div class="lead" style="border-left-color:var(--purple);margin-bottom:20px">
+      目标是「页面只写状态，组件负责表达」。建议以<b>一个共享样式令牌层 + 四个无状态组件 + 一条云调用策略</b>收敛全站；下方为职责划分，而非具体代码实现。
+    </div>
+    <div class="arch">
+      <div class="layer"><h5>页面层 · 状态机</h5>
+        <div class="comp"><code>loading / error / empty / ready</code><span>页面维护四态，不再各自拼模板</span></div>
+        <div class="comp"><code>requestId · revision · epoch</code><span>沿用现有异步防串机制</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="layer"><h5>组件层 · bee-* 组件族</h5>
+        <div class="comp"><code>bee-loading</code><span>形态：spin / inline / overlay；统一层级与语义</span></div>
+        <div class="comp"><code>bee-skeleton</code><span>形态：dashboard / list / chart；1.3s，可降级</span></div>
+        <div class="comp"><code>bee-empty</code><span>props：icon / title / desc / ctaText</span></div>
+        <div class="comp"><code>bee-error</code><span>props：message / retryText / 降级态</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="layer"><h5>基础层 · 令牌与策略</h5>
+        <div class="comp"><code>state.wxss 令牌</code><span>spinner 尺寸 / 色值 / 圆角 / shimmer 时长</span></div>
+        <div class="comp"><code>callCloud loading 策略</code><span>none / inline / mask，替代散落的 showLoading</span></div>
+        <div class="comp"><code>统一超时 + 重试</code><span>默认 8–10s，失败回调归一</span></div>
+      </div>
+    </div>
+    <div class="note">
+      层级令牌建议集中为一个 z-index 阶梯：主题背景 &lt; 内容 &lt; 页内骨架/内联 spinner &lt; 抽屉/弹窗 sheet（200） &lt; 阻断遮罩（统一值） &lt; 确认弹窗（1000）。关键是<b>同语义同层级</b>，并由组件内部应用，页面不再手写数字。
+    </div>
+  </section>
+
+  <!-- 5. 分阶段 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">05</div><h2>分阶段改进建议</h2><div class="sec-desc">先止血，再统一，后深化，最后防回归</div></div>
+    <div class="roadmap">
+      <div class="phase"><div class="when">PHASE 1 · 止血（小改动 / 高收益）</div><h4>消除空白与跳变，收敛可见瑕疵</h4><ul>
+        <li>为 <b>mine / calendar</b> 的死 loading 补上门控，或以本地缓存 + 骨架过渡替换首屏占位跳变</li>
+        <li>把首页 <b>auth-restore-state</b> 提升为全局登录 gate，覆盖 5 个 Tab 的冷启动恢复期</li>
+        <li>统一 spinner 尺寸、动画名与边框色写法（一次全局替换，先不动结构）</li>
+        <li>为无超时的读接口补默认 8–10s 超时与失败入口，杜绝永久转圈</li>
+      </ul></div>
+      <div class="phase"><div class="when">PHASE 2 · 统一组件（中等改动）</div><h4>落地 bee-* 组件族，页页迁移</h4><ul>
+        <li>抽取 <b>bee-loading / bee-skeleton / bee-empty / bee-error</b> 与 state.wxss 令牌</li>
+        <li>迁移 12+ 页面的自造 spinner 与骨架；洞察页改用统一 skeleton 组件</li>
+        <li>callCloud 增加 <code>loading: none | inline | mask</code> 策略，页面 removal 散落的 showLoading</li>
+        <li>统一 z-index 阶梯，明确「阻断 / 不阻断」语义映射</li>
+      </ul></div>
+      <div class="phase"><div class="when">PHASE 3 · 体验深化</div><h4>把首页的成熟度推广全站</h4><ul>
+        <li>空态统一文案与插画体系，每页保留单一主 CTA</li>
+        <li>缓存降级（新鲜度提示 + 重试）推广到洞察、资产、报告页</li>
+        <li>动效降级与 aria 语义全覆盖；进度型 loading 复用 export 的百分比范式</li>
+        <li>首屏骨架与「淡更新」策略细化，避免缓存态重复铺骨架</li>
+      </ul></div>
+      <div class="phase"><div class="when">PHASE 4 · 防回归</div><h4>让规范可持续</h4><ul>
+        <li>补充状态组件的单测与页面状态机回归用例（现有 49 个测试文件可挂载）</li>
+        <li>建立设计走查清单：新增页面必须声明四态并复用组件</li>
+        <li>静态检查禁止页面内手写 .loading-spinner / @keyframes spin</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- 6. 落地范围 -->
+  <section>
+    <div class="sec-head"><div class="sec-no">06</div><h2>落地范围与边界</h2><div class="sec-desc">涉及文件 · 联动影响 · 不在本次范围</div></div>
+    <div class="scope-box">
+      <h4>核心改造（新增 / 抽取）</h4>
+      <div class="filelist">
+        <span class="hot">components/bee-loading/*（新增）</span>
+        <span class="hot">components/bee-skeleton/*（新增）</span>
+        <span class="hot">components/bee-empty/*（新增）</span>
+        <span class="hot">components/bee-error/*（新增）</span>
+        <span class="hot">styles/state.wxss（新增令牌层）</span>
+      </div>
+      <h4>需迁移的页面（存在重复 spinner / 死状态 / 混用遮罩）</h4>
+      <div class="filelist">
+        <span class="hot">pages/mine/</span><span class="hot">pages/calendar/</span><span class="hot">pages/analytics/</span><span class="hot">pages/account/</span>
+        <span>pages/account/detail</span><span>pages/account/edit</span><span>pages/budget/</span><span>pages/category/</span>
+        <span>pages/ledgers/</span><span>pages/members/</span><span>pages/record/detail</span><span>pages/record/search</span>
+        <span>pages/report/share_card</span><span>pages/report/annual_report</span><span>pages/share/invite</span><span>pages/tag-management/</span>
+        <span>pages/category-migration/</span><span>pages/data/export</span>
+      </div>
+      <h4>基础设施联动</h4>
+      <div class="filelist">
+        <span class="hot">app.js（全局 gate）</span><span class="hot">utils/cloud.js（loading 策略 / 超时）</span>
+        <span>app.json（组件注册）</span><span>app.wxss（令牌引入）</span><span>components/dashboard-skeleton（升级为 bee-skeleton）</span>
+      </div>
+      <h4>不在本次范围（明确排除）</h4>
+      <div class="filelist">
+        <span>cloudfunctions/ 后端 handler 与权限</span><span>集合 / 索引 / 安全规则</span><span>账号与账本数据结构</span>
+        <span>导入状态机与金额算法</span><span>云函数部署与线上数据修复</span>
+      </div>
+      <div class="note">
+        本次为<b>纯客户端 UI/UX 改造</b>，不改变云函数路由、鉴权与数据契约；页面迁移需保留现有 requestId / revision / epoch 防串机制与账本上下文隔离。所有改动应基于 <code>git status</code> 现有未提交修改增量进行，避免覆盖用户既有变更。文档采用合成数据与占位符，未包含任何真实 AppID、环境 ID、OpenID 或用户数据。
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>蜜记账本 · Loading &amp; Empty-State UX Audit</span>
+    <span>静态代码审计 · 2026-11-20 · 结论待真机与云环境联调验证</span>
+  </footer>
+
+</div>
+</body>
+</html>

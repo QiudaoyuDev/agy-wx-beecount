@@ -29,10 +29,10 @@
 /* 温暖卡片容器 */
 .menu-surface {
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 32rpx;
-  box-shadow: 0 8rpx 32rpx rgba(245, 158, 11, 0.05), 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: var(--bee-shadow-subtle);
   overflow: hidden;
-  border: 1rpx solid rgba(248, 201, 28, 0.12);
+  border: 1rpx solid var(--bee-border, var(--bee-divider));
 }
 
 .menu-row {
@@ -48,54 +48,40 @@
   background-color: rgba(248, 201, 28, 0.08);
 }
 
-/* 图标容器：柔和底色与精致微边框 */
+/* 图标容器：统一中性底 + 线性单色图标（单一强调色规范） */
 .row-leading {
   width: 80rpx;
   height: 80rpx;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-right: 24rpx;
   flex-shrink: 0;
   box-sizing: border-box;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
+  background: var(--bee-soft);
+  border: 1rpx solid var(--bee-border, var(--bee-divider));
 }
 
-/* 1. 分类管理：暖蜜金/琥珀色 (Amber / Warm Yellow) */
+/* 主入口「分类管理」以蜜金描边作为全页唯一强调，其余保持中性 */
 .icon-box--category {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.24), rgba(245, 158, 11, 0.12));
-  border: 1rpx solid rgba(245, 158, 11, 0.24);
-}
-.icon--category {
-  filter: invert(58%) sepia(88%) saturate(1200%) hue-rotate(5deg) brightness(98%) contrast(92%);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  border: 1rpx solid var(--bee-primary);
 }
 
-/* 2. 分类迁移：宁静蓝 (Blue) */
-.icon-box--migration {
-  background: linear-gradient(135deg, rgba(96, 165, 250, 0.22), rgba(59, 130, 246, 0.12));
-  border: 1rpx solid rgba(59, 130, 246, 0.24);
-}
-.icon--migration {
-  filter: invert(44%) sepia(98%) saturate(1500%) hue-rotate(200deg) brightness(96%) contrast(98%);
-}
-
-/* 3. 标签管理：优雅紫 (Purple) */
-.icon-box--tag {
-  background: linear-gradient(135deg, rgba(192, 132, 252, 0.22), rgba(147, 51, 234, 0.12));
-  border: 1rpx solid rgba(147, 51, 234, 0.24);
-}
-.icon--tag {
-  filter: invert(32%) sepia(90%) saturate(2200%) hue-rotate(260deg) brightness(94%) contrast(96%);
-}
-
-/* 4. 账单导出：清新翡翠绿 (Green / Emerald) */
-.icon-box--export {
-  background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(16, 185, 129, 0.12));
-  border: 1rpx solid rgba(16, 185, 129, 0.24);
-}
+/* 功能图标：SVG 自带深色线性描边，移除 filter 上色，深色模式反相 */
+.icon--category,
+.icon--migration,
+.icon--tag,
 .icon--export {
-  filter: invert(52%) sepia(70%) saturate(1800%) hue-rotate(125deg) brightness(92%) contrast(90%);
+  filter: none;
+}
+
+.appearance-skinned .icon--category,
+.appearance-skinned .icon--migration,
+.appearance-skinned .icon--tag,
+.appearance-skinned .icon--export {
+  filter: none;
 }
 
 .row-icon {

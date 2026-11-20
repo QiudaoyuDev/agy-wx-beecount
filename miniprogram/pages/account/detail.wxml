@@ -5,10 +5,8 @@
   </view>
 
   <!-- 加载状态 -->
-  <view wx:if="{{loading}}" class="loading-state">
-    <view class="loading-spinner"></view>
-    <text class="loading-text">正在查询账户明细...</text>
-  </view>
+  <bee-loading wx:if="{{loading}}" variant="block" text="正在查询账户明细…"
+               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
     <!-- 1. 账户核心资产 Hero 卡片 -->

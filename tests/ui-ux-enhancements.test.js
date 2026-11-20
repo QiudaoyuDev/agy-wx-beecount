@@ -104,7 +104,7 @@ test('P2 - 11. Home records footer provides brand logo and slogan', () => {
   const indexWxml = read('miniprogram/pages/index/index.wxml');
   assert.match(indexWxml, /class="list-bottom-tips"/);
   assert.match(indexWxml, /logo_216\.png/);
-  assert.match(indexWxml, /蜜记 · 点滴积累，见账心悦/);
+  assert.match(indexWxml, /蜜记 · 记录清晰，收支明了/);
 });
 
 test('P2 - 12. Account edit button ensures minimum 88rpx x 88rpx touch target', () => {

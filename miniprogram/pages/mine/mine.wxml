@@ -6,6 +6,11 @@
 
   <scroll-view class="mine-scroll" scroll-y enable-passive>
 
+    <!-- 首屏骨架：仅当正在加载且尚无可信用户数据时显示，避免占位内容跳变 -->
+    <bee-skeleton wx:if="{{loading && !user}}" variant="profile" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在进入个人中心" />
+
+    <block wx:else>
+
     <!-- 1. 用户个人信息卡片 (BeeProfileCard) -->
     <view class="profile-card-wrapper fade-in">
       <view class="profile-card bee-card">
@@ -206,6 +211,8 @@
     </view>
 
     <view class="bottom-padding safe-bottom"></view>
+
+    </block>
 
   </scroll-view>
 </view>

@@ -13,8 +13,7 @@
   <!-- ================= Tab 1：邀请成员 ================= -->
   <block wx:if="{{activeTab === 'invite'}}">
     <view wx:if="{{loading}}" class="panel state-panel">
-      <view class="loading-spinner"></view>
-      <text class="state-hint-text">正在加载账本信息…</text>
+      <bee-loading variant="block" text="正在加载账本信息…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
     <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel">
       <text class="state-hint-text">账本不可用，请返回后重试</text>
@@ -35,8 +34,8 @@
 
       <!-- 邀请卡片主体 -->
       <view class="panel invite-panel">
-        <text class="section-title">{{generatedToken ? '专属入巢邀请函已就绪' : '邀请伙伴共筑蜜巢'}}</text>
-        <text class="section-description">{{generatedToken ? '将邀请函分享给家人或好友，共同开启甜蜜记账' : '生成专属入巢邀请函，与重要的人一起打理生活财务'}}</text>
+        <text class="section-title">{{generatedToken ? '邀请码已生成' : '邀请成员加入账本'}}</text>
+        <text class="section-description">{{generatedToken ? '复制邀请码或发送微信邀请，成员加入后即可协同记账' : '生成邀请码并设置权限，邀请成员共同记账'}}</text>
 
         <!-- 状态 1：选择权限并生成邀请码 -->
         <block wx:if="{{!generatedToken}}">
@@ -57,7 +56,7 @@
                   <text class="permission-title">协作成员</text>
                   <text class="recommend-pill">推荐家人伴侣</text>
                 </view>
-                <text class="permission-desc">可共同记录收支，守护蜜巢资产</text>
+                <text class="permission-desc">可记录收支、查看账本与报表</text>
               </view>
               <view class="choice-radio" aria-hidden="true">
                 <view class="choice-radio-inner"></view>
@@ -96,17 +95,17 @@
             <text class="validity-value">生成后 24 小时内有效</text>
           </view>
 
-          <button class="primary-button" hover-class="touch-active" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{!isOwner || isGenerating}}">生成专属邀请函</button>
+          <button class="primary-button" hover-class="touch-active" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{!isOwner || isGenerating}}">生成邀请码</button>
           <text class="quiet-note">{{isOwner ? '邀请码仅限一位新成员使用' : '仅账本所有者可发起邀请'}}</text>
         </block>
 
-        <!-- 状态 2：专属入账凭证 (温润蜜巢卡片模式) -->
+        <!-- 状态 2：邀请码凭证卡片 -->
         <block wx:else>
           <view class="code-ticket honey-card">
             <view class="ticket-header">
               <view class="ticket-brand-row">
                 <text class="ticket-brand-dot"></text>
-                <text>蜜记 · 蜜巢入账邀请函</text>
+                <text>蜜记 · 账本邀请码</text>
               </view>
               <text class="ticket-type">{{generatedMode === 'member' ? '协作成员' : '只读访客'}}</text>
             </view>
@@ -123,10 +122,10 @@
 
           <view class="result-actions">
             <button class="secondary-button" hover-class="touch-active" bindtap="onCopyCode">复制邀请码</button>
-            <button class="primary-button" hover-class="touch-active" open-type="share">发送微信邀请函</button>
+            <button class="primary-button" hover-class="touch-active" open-type="share">发送微信邀请</button>
           </view>
 
-          <text class="result-note">好友点击微信卡片即可一键加入，让财富与爱一同沉淀</text>
+          <text class="result-note">好友点击微信卡片即可申请加入该账本</text>
           <view class="reset-action" hover-class="touch-active" bindtap="onResetInvite" role="button">生成新的邀请码</view>
         </block>
       </view>
@@ -139,8 +138,8 @@
       <view class="intro-icon" aria-hidden="true">
         <image class="intro-icon-svg" src="/icons/ui/UsersRound.svg" mode="aspectFit" />
       </view>
-      <text class="intro-title">共筑温馨小蜜巢</text>
-      <text class="intro-desc">与重要的人协同记账，让财富与爱一同沉淀</text>
+      <text class="intro-title">加入共享账本</text>
+      <text class="intro-desc">输入邀请码，与成员协同记账与查看报表</text>
     </view>
 
     <!-- 步骤 1：输入邀请码 -->

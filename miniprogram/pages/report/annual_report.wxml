@@ -22,16 +22,12 @@
   </view>
 
   <scroll-view scroll-y class="report-scroll-container" enable-passive>
-    <!-- 正在加载状态 -->
-    <view class="loading-state" wx:if="{{loading}}">
-      <view class="loading-spinner"></view>
-      <text class="loading-text">正在盘点 {{selectedYear}} 年度账单...</text>
-    </view>
+    <!-- 正在加载状态（统一组件） -->
+    <bee-loading wx:if="{{loading}}" variant="block" text="正在盘点 {{selectedYear}} 年度账单…"
+                 animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
-    <view class="loading-state" wx:elif="{{annualLoadError}}">
-      <text class="loading-text">{{annualLoadError}}</text>
-      <button bindtap="loadAnnualData">重试</button>
-    </view>
+    <bee-error wx:elif="{{annualLoadError}}" message="{{annualLoadError}}"
+               retry-text="重试" bind:retry="loadAnnualData" />
     <block wx:else>
       <!-- 00. 年度总览高规格卡片 -->
       <view class="annual-hero-card">
@@ -369,7 +365,7 @@
             <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit" show-menu-by-longpress></image>
           </movable-view>
         </movable-area>
-        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><view class="loading-spinner"></view></view>
+        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
         <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button bindtap="retryPoster">重试</button></view>
       </view>
 

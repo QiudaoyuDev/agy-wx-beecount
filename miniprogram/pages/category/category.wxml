@@ -32,10 +32,8 @@
   </view>
 
   <!-- 加载状态 -->
-  <view wx:if="{{loading}}" class="loading-state">
-    <view class="loading-spinner"></view>
-    <text class="loading-text">正在加载分类...</text>
-  </view>
+  <bee-loading wx:if="{{loading}}" variant="block" text="正在加载分类…"
+               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
     <!-- 2. 分类网格（4列布局，支持直接长按拖拽重排） -->

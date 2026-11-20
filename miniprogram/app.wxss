@@ -38,6 +38,23 @@ page {
   --bee-transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
   /* =======================================================
+     1.5 状态组件令牌 (Loading / Skeleton / Empty / Error)
+     供 bee-* 状态组件族与全站统一使用，避免各页各自定义。
+     ======================================================= */
+  --bee-spinner-size: 56rpx;          /* 统一转圈尺寸 */
+  --bee-spinner-border: 4rpx;
+  --bee-spinner-duration: 0.8s;       /* 统一转圈周期 */
+  --bee-shimmer-duration: 1.3s;       /* 统一骨架扫光周期 */
+  --bee-soft-20: rgba(248, 201, 28, 0.20); /* 转圈底环（主色 20% 透明） */
+
+  /* 层级阶梯：同语义同层级，组件内部引用，页面不再手写数字 */
+  --bee-z-background: -1;
+  --bee-z-content: 0;
+  --bee-z-sheet: 200;                 /* 抽屉 / 动作面板 */
+  --bee-z-action-overlay: 600;        /* 操作阻断遮罩（bee-loading overlay） */
+  --bee-z-modal: 1000;                /* 二次确认弹窗 */
+
+  /* =======================================================
      2. 别名与向下兼容层 (Backward Compatibility Aliases)
      ======================================================= */
   --surface: var(--bee-surface);

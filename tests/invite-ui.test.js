@@ -63,7 +63,7 @@ test('权限选择界面提供共享账本双选项、个人账本只读以及�
   assert.match(wxml, /data-mode="visitor"/);
   assert.match(wxml, /aria-checked=/);
   assert.match(wxml, /wx:if="{{isShared}}"/);
-  assert.match(wxml, /专属入巢邀请函已就绪/);
+  assert.match(wxml, /邀请码已生成/);
 });
 
 test('粘贴邀请码会规范化并清除过期预览，忙碌时不改变状态', () => {

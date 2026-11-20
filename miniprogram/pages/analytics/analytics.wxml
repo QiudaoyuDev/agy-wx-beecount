@@ -52,57 +52,12 @@
 
   <scroll-view class="content-scroll" scroll-y enable-passive>
 
-    <!-- 优雅骨架屏加载状态 (Inline Skeleton) -->
-    <view wx:if="{{loading}}" class="analytics-skeleton-wrapper {{appearance.animationEnabled && appearanceVisible ? '' : 'reduced-motion'}}">
-      <view class="analytics-card-wrapper">
-        <view class="analytics-summary-card skeleton-card">
-          <view class="skeleton-top-row">
-            <view class="skeleton-bar skeleton-title"></view>
-            <view class="skeleton-bar skeleton-tag"></view>
-          </view>
-          <view class="skeleton-bar skeleton-amount"></view>
-          <view class="skeleton-sub-row">
-            <view class="skeleton-bar skeleton-sub-item"></view>
-            <view class="skeleton-sub-divider"></view>
-            <view class="skeleton-bar skeleton-sub-item"></view>
-          </view>
-        </view>
-      </view>
-
-      <view class="pie-section">
-        <view class="skeleton-bar skeleton-section-header"></view>
-        <view class="pie-card skeleton-card">
-          <view class="pie-card-body">
-            <view class="skeleton-donut-placeholder"></view>
-            <view class="skeleton-legend-col">
-              <view class="skeleton-legend-row" wx:for="{{[1, 2, 3, 4]}}" wx:key="*this">
-                <view class="skeleton-bar skeleton-legend-dot"></view>
-                <view class="skeleton-bar skeleton-legend-name"></view>
-                <view class="skeleton-bar skeleton-legend-val"></view>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="ranking-section">
-        <view class="skeleton-bar skeleton-section-header"></view>
-        <view class="ranking-list-card skeleton-card">
-          <view class="skeleton-ranking-item" wx:for="{{[1, 2, 3]}}" wx:key="*this">
-            <view class="skeleton-bar skeleton-rank-badge"></view>
-            <view class="skeleton-bar skeleton-cat-icon"></view>
-            <view class="skeleton-ranking-info">
-              <view class="skeleton-bar skeleton-cat-name"></view>
-              <view class="skeleton-bar skeleton-cat-bar"></view>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
-    <view wx:elif="{{loadError}}" class="analytics-state bee-card">
-      <text>统计数据加载失败，请重试</text>
-      <button class="analytics-retry" bindtap="retryAnalysis">重新加载</button>
-    </view>
+    <!-- 统一骨架屏（bee-skeleton，替代原先页内重复的内联骨架） -->
+    <bee-skeleton wx:if="{{loading}}" variant="list" list-rows="{{4}}"
+                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+                  aria-label="正在加载统计数据" />
+    <bee-error wx:elif="{{loadError}}" message="统计数据加载失败" desc="请检查网络后重试"
+               retry-text="重新加载" bind:retry="retryAnalysis" />
     <block wx:else>
     <!-- 4. 统计总览大卡片 (BeeSummaryCard) -->
     <view class="analytics-card-wrapper fade-in">
@@ -153,7 +108,7 @@
     <view class="composition-section" wx:if="{{type === 'balance' && !hasData && !loading}}">
       <view class="bee-empty bee-card">
         <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="bee-empty-text">蜜罐暂无收支记录，随手记一笔吧</text>
+        <text class="bee-empty-text">当前周期没有收支记录</text>
       </view>
     </view>
 
@@ -235,14 +190,14 @@
     <!-- 8. 分类排行榜 (Category Ranking Breakdown) -->
     <view class="ranking-section fade-in" wx:if="{{type !== 'balance'}}">
       <view class="section-title-row">
-        <text class="section-title">{{type === 'expense' ? '支出分类占比排行榜' : (type === 'income' ? '收入分类占比排行榜' : '分类支出明细与排行榜')}}</text>
+        <text class="section-title">{{type === 'expense' ? '支出分类排行' : (type === 'income' ? '收入分类排行' : '分类支出排行')}}</text>
         <text class="section-subtitle" wx:if="{{categoriesList.length > 0}}">共 {{categoriesList.length}} 个分类</text>
       </view>
 
       <!-- 空数据状态 -->
       <view class="bee-empty bee-card" wx:if="{{!hasData && !loading}}">
         <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="bee-empty-text">蜜罐暂无收支记录，随手记一笔吧</text>
+        <text class="bee-empty-text">当前周期没有收支记录</text>
       </view>
 
       <!-- 排行榜列表 -->

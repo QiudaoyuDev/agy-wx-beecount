@@ -6,11 +6,9 @@
 
   <scroll-view class="ledgers-scroll" scroll-y enable-passive>
 
-    <!-- 加载中 -->
-    <view class="loading-box" wx:if="{{loading && !refreshing}}">
-      <view class="loading-spinner"></view>
-      <text class="loading-text">正在加载账本列表...</text>
-    </view>
+    <!-- 加载中（统一 bee-loading） -->
+    <bee-loading wx:if="{{loading && !refreshing}}" variant="block" text="正在加载账本列表…"
+                 animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 账本列表 -->
     <view class="ledgers-list" wx:else>

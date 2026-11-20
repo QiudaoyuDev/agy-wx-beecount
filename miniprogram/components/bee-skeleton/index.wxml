@@ -1,0 +1,64 @@
+<!-- 统一骨架屏：first-screen 结构化占位，形态由 variant 决定
+     dashboard —— 首页月度明细（汇总卡 + 分组流水）
+     list      —— 通用列表（标题 + 若干行）
+     profile   —— 个人中心（头像卡 + 统计栏 + 菜单组） -->
+<view class="bee-skeleton {{animationEnabled ? '' : 'bee-skeleton--still'}}" role="status" aria-label="{{ariaLabel}}">
+
+  <!-- 首页明细骨架 -->
+  <block wx:if="{{variant === 'dashboard'}}">
+    <view class="bs-header">
+      <view class="bs-line bs-brand"></view>
+      <view class="bs-pill bs-tool"></view>
+    </view>
+    <view class="bs-summary">
+      <view class="bs-line bs-month"></view>
+      <view class="bs-line bs-amount"></view>
+      <view class="bs-metrics"><view class="bs-metric"></view><view class="bs-metric"></view></view>
+    </view>
+    <view class="bs-section-title"></view>
+    <view class="bs-record-card" wx:for="{{[1,2,3]}}" wx:key="*this">
+      <view class="bs-record-date"></view>
+      <view class="bs-record-row" wx:for="{{[1,2]}}" wx:for-item="row" wx:key="*this">
+        <view class="bs-icon"></view>
+        <view class="bs-record-copy">
+          <view class="bs-line bs-record-title"></view>
+          <view class="bs-line bs-record-note"></view>
+        </view>
+        <view class="bs-line bs-record-amount"></view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 通用列表骨架 -->
+  <block wx:elif="{{variant === 'list'}}">
+    <view class="bs-section-title" wx:if="{{showHeader}}"></view>
+    <view class="bs-record-card" wx:for="{{listRows}}" wx:key="*this">
+      <view class="bs-record-row">
+        <view class="bs-icon"></view>
+        <view class="bs-record-copy">
+          <view class="bs-line bs-record-title"></view>
+          <view class="bs-line bs-record-note" wx:if="{{twoLine}}"></view>
+        </view>
+        <view class="bs-line bs-record-amount"></view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 个人中心骨架 -->
+  <block wx:elif="{{variant === 'profile'}}">
+    <view class="bs-profile-card">
+      <view class="bs-avatar"></view>
+      <view class="bs-profile-copy">
+        <view class="bs-line bs-profile-name"></view>
+        <view class="bs-line bs-profile-sub"></view>
+      </view>
+    </view>
+    <view class="bs-stats">
+      <view class="bs-stat" wx:for="{{[1,2,3]}}" wx:key="*this"></view>
+    </view>
+    <view class="bs-menu" wx:for="{{[1,2,3,4]}}" wx:key="*this">
+      <view class="bs-icon"></view><view class="bs-line bs-menu-line"></view>
+    </view>
+  </block>
+
+</view>
