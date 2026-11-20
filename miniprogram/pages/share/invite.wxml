@@ -24,10 +24,7 @@
       <!-- 账本抬头信息卡 (展现账本真实信誉与所有权状态) -->
       <view class="ledger-context">
         <view class="context-icon" aria-hidden="true">
-          <view class="vector-book-icon">
-            <view class="book-cover"></view>
-            <view class="book-spine"></view>
-          </view>
+          <image class="context-icon-svg" src="{{isShared ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
         </view>
         <view class="context-copy">
           <text class="context-label">当前邀请的账本</text>
@@ -53,7 +50,7 @@
             <!-- 协作成员选项 -->
             <view class="permission-card choice {{selectedMode === 'member' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="协作成员，可共同记账，查看账本收支" aria-checked="{{selectedMode === 'member'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="member">
               <view class="permission-icon-box" aria-hidden="true">
-                <view class="icon-glyph glyph-member"></view>
+                <image class="perm-icon-svg" src="/icons/ui/Users.svg" mode="aspectFit" />
               </view>
               <view class="permission-copy">
                 <view class="permission-title-row">
@@ -70,7 +67,7 @@
             <!-- 只读访客选项 -->
             <view class="permission-card choice {{selectedMode === 'visitor' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="只读访客，可查看账本，不可协作记账" aria-checked="{{selectedMode === 'visitor'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="visitor">
               <view class="permission-icon-box" aria-hidden="true">
-                <view class="icon-glyph glyph-visitor"></view>
+                <image class="perm-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
               </view>
               <view class="permission-copy">
                 <text class="permission-title">只读访客</text>
@@ -85,7 +82,7 @@
           <!-- 个人账本仅支持只读访客 -->
           <view wx:else class="permission-card choice-selected">
             <view class="permission-icon-box" aria-hidden="true">
-              <view class="icon-glyph glyph-visitor"></view>
+              <image class="perm-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
             </view>
             <view class="permission-copy">
               <text class="permission-title">只读访客</text>
@@ -103,12 +100,9 @@
           <text class="quiet-note">{{isOwner ? '邀请码仅限一位新成员使用' : '仅账本所有者可发起邀请'}}</text>
         </block>
 
-        <!-- 状态 2：专属入账凭证 (Ticket Pass 模式) -->
+        <!-- 状态 2：专属入账凭证 (温润蜜巢卡片模式) -->
         <block wx:else>
-          <view class="code-ticket">
-            <view class="ticket-notch ticket-notch-l"></view>
-            <view class="ticket-notch ticket-notch-r"></view>
-
+          <view class="code-ticket honey-card">
             <view class="ticket-header">
               <view class="ticket-brand-row">
                 <text class="ticket-brand-dot"></text>
@@ -143,10 +137,7 @@
   <block wx:else>
     <view class="join-intro">
       <view class="intro-icon" aria-hidden="true">
-        <view class="vector-book-icon">
-          <view class="book-cover"></view>
-          <view class="book-spine"></view>
-        </view>
+        <image class="intro-icon-svg" src="/icons/ui/UsersRound.svg" mode="aspectFit" />
       </view>
       <text class="intro-title">共筑温馨小蜜巢</text>
       <text class="intro-desc">与重要的人协同记账，让财富与爱一同沉淀</text>
@@ -174,10 +165,7 @@
 
       <view class="preview-ledger">
         <view class="preview-icon" aria-hidden="true">
-          <view class="vector-book-icon">
-            <view class="book-cover"></view>
-            <view class="book-spine"></view>
-          </view>
+          <image class="preview-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
         </view>
         <text class="preview-name">{{previewData.ledgerName}}</text>
         <text class="preview-inviter">由 {{previewData.ownerName}} 邀请你加入</text>

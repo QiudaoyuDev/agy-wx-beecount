@@ -6,6 +6,11 @@
   min-height: 100vh;
   background-color: var(--bee-canvas, #F5F6F7);
   padding: 24rpx 28rpx;
+  /* 桌面端（含 PC 微信 / 宽屏）约束阅读行宽并居中，移动端自然满宽 */
+  max-width: 1100rpx;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
 }
 
 /* 搜索栏 */
@@ -124,6 +129,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  border-radius: 12rpx;
+  transition: background-color var(--bee-transition-fast, 0.15s ease);
+}
+
+.faq-header-hover {
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
 .header-left {
@@ -180,15 +191,65 @@
 }
 
 .faq-body {
-  margin-top: 18rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid #F0F2F5;
+  margin-top: 20rpx;
 }
 
-.faq-answer {
-  font-size: 25rpx;
-  color: #555555;
+/* 展开区答案面板：浅底 + 左侧蜜金竖线，与问题区形成主次层级 */
+.answer-panel {
+  position: relative;
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: 18rpx;
+  padding: 22rpx 24rpx 20rpx 28rpx;
+  border-left: 6rpx solid var(--bee-primary, #F8C91C);
+}
+
+.answer-lead {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.answer-lead-icon {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 10rpx;
+  opacity: 0.75;
+}
+
+.answer-lead-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #8C5300;
+  letter-spacing: 1rpx;
+}
+
+.answer-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.answer-step {
+  display: flex;
+  align-items: flex-start;
+}
+
+.step-index {
+  flex: none;
+  min-width: 20rpx;
+  font-size: 26rpx;
+  font-weight: 600;
   line-height: 1.7;
+  color: #8C5300;
+  margin-right: 16rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-text {
+  flex: 1;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--bee-text-primary, #111827);
 }
 
 /* 空状态 */
@@ -224,70 +285,6 @@
   color: var(--text-muted);
 }
 
-/* 底部反馈卡片 */
-.support-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  padding: 28rpx 32rpx;
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 24rpx;
-}
-
-.support-left {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  padding-right: 16rpx;
-}
-
-.support-emoji {
-  font-size: 40rpx;
-  margin-right: 18rpx;
-}
-
-.support-icon-svg {
-  width: 44rpx;
-  height: 44rpx;
-  margin-right: 18rpx;
-  display: block;
-  opacity: 0.85;
-}
-
-.support-texts {
-  display: flex;
-  flex-direction: column;
-}
-
-.support-title {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 4rpx;
-}
-
-.support-subtitle {
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.feedback-link-btn {
-  background: var(--honey-gold);
-  color: var(--bee-on-primary, #111827);
-  font-size: 24rpx;
-  font-weight: 700;
-  padding: 0 28rpx;
-  height: 64rpx;
-  border-radius: 32rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  border: none;
-}
-
 /* 动画 */
 .animate-fade-in {
   animation: fadeIn 0.2s ease-out;
@@ -305,8 +302,7 @@
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
-.appearance-skinned .faq-item,
-.appearance-skinned .support-card {
+.appearance-skinned .faq-item {
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));

@@ -106,45 +106,23 @@
 .context-icon {
   width: 92rpx;
   height: 92rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* 精致矢量书本图标 (去除粗糙 CSS 多重框线，采用优雅双页立体层) */
-.vector-book-icon {
-  position: relative;
+.context-icon-svg,
+.intro-icon-svg,
+.preview-icon-svg {
+  width: 44rpx;
+  height: 44rpx;
+  display: block;
+}
+
+.perm-icon-svg {
   width: 40rpx;
-  height: 48rpx;
-}
-
-.book-cover {
-  width: 100%;
-  height: 100%;
-  border-radius: 4rpx 8rpx 8rpx 4rpx;
-  background: #926500;
-  box-shadow: 2rpx 3rpx 8rpx rgba(146, 101, 0, 0.25);
-  position: relative;
-}
-
-.book-cover::after {
-  content: '';
-  position: absolute;
-  top: 10rpx;
-  left: 8rpx;
-  right: 6rpx;
-  bottom: 10rpx;
-  border-left: 3rpx solid rgba(255, 255, 255, 0.7);
-  border-top: 2rpx solid rgba(255, 255, 255, 0.4);
-  border-bottom: 2rpx solid rgba(255, 255, 255, 0.4);
-  border-radius: 2rpx;
-}
-
-.book-spine {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 6rpx;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 4rpx 0 0 4rpx;
+  height: 40rpx;
+  display: block;
 }
 
 .context-copy {
@@ -449,23 +427,17 @@
 
 .code-ticket {
   margin: 32rpx 0 24rpx;
-  padding: 28rpx 32rpx;
-  border: 2rpx dashed var(--invite-accent);
-  border-radius: 28rpx;
-  background: #FFFDF5;
+  padding: 36rpx 36rpx;
+  border: 2rpx solid rgba(248, 201, 28, 0.55);
+  border-radius: var(--bee-radius-card, 44rpx);
+  background: linear-gradient(145deg, #FFFDF5 0%, #FFF8E1 100%);
+  box-shadow: 0 8rpx 28rpx rgba(248, 201, 28, 0.12);
   position: relative;
   overflow: hidden;
 }
 
 .ticket-notch {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24rpx;
-  height: 24rpx;
-  border-radius: 50%;
-  background: var(--invite-surface);
-  border: 1rpx solid var(--invite-line);
+  display: none;
 }
 .ticket-notch-l { left: -14rpx; }
 .ticket-notch-r { right: -14rpx; }
@@ -474,7 +446,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: var(--invite-muted);
+  color: #78350F;
   font-size: 24rpx;
   padding-bottom: 16rpx;
   border-bottom: 1rpx dashed rgba(248, 201, 28, 0.5);
@@ -484,7 +456,7 @@
   display: flex;
   align-items: center;
   gap: 10rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ticket-brand-dot {
@@ -496,8 +468,11 @@
 
 .ticket-type {
   font-size: 23rpx;
-  font-weight: 600;
-  color: #926500;
+  font-weight: 700;
+  color: #78350F;
+  background: #FEF3C7;
+  padding: 2rpx 12rpx;
+  border-radius: 9999rpx;
 }
 
 .ticket-code-row {
@@ -509,17 +484,18 @@
 }
 
 .invite-code-box {
-  background: rgba(0, 0, 0, 0.03);
-  padding: 8rpx 20rpx;
-  border-radius: 16rpx;
+  background: #FFFFFF;
+  border: 1.5rpx dashed #F59E0B;
+  padding: 10rpx 24rpx;
+  border-radius: 20rpx;
 }
 
 .invite-code {
-  color: var(--invite-ink);
+  color: #78350F;
   font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 44rpx;
+  font-size: 42rpx;
   font-weight: 800;
-  letter-spacing: 4rpx;
+  letter-spacing: 3rpx;
 }
 
 .copy-hint {

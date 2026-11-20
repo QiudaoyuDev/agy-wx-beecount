@@ -6,18 +6,12 @@ const path = require('node:path');
 const repoRoot = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
 
-test('Phase 2 - 1. about.wxss: .img-remove-btn touch target is at least 88rpx x 88rpx with role/aria-label and safe gap', () => {
+test('Phase 2 - 1. about.wxss: .brand-title-wrap touch target is at least 88rpx with role/aria-label for developer story', () => {
   const wxss = read('miniprogram/pages/settings/about.wxss');
   const wxml = read('miniprogram/pages/settings/about.wxml');
 
-  assert.match(wxss, /\.img-remove-btn\s*\{[^}]*width:\s*88rpx/);
-  assert.match(wxss, /\.img-remove-btn\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.img-remove-btn\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.img-remove-btn\s*\{[^}]*min-height:\s*88rpx/);
-  assert.match(wxss, /\.img-preview-box\s*\{[^}]*overflow:\s*visible/);
-  assert.match(wxss, /\.images-preview-row\s*\{[^}]*gap:\s*28rpx/);
-
-  assert.match(wxml, /class="img-remove-btn"[^>]*role="button"[^>]*aria-label="删除截图"/);
+  assert.match(wxss, /\.brand-title-wrap\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxml, /class="brand-title-wrap"[^>]*role="button"[^>]*aria-label="查看蜜记故事"/);
 });
 
 test('Phase 2 - 2. annual_report: .modal-close-btn & .year-nav-btn touch targets are 88rpx with a11y', () => {

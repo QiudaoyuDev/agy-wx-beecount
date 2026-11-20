@@ -83,7 +83,6 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">账本管理</text>
-            <text class="menu-subtitle">管理与切换个人或蜜巢协同账本</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -97,7 +96,6 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">成员管理</text>
-            <text class="menu-subtitle">管理当前账本成员与邀请</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -111,7 +109,19 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">数据管理</text>
-            <text class="menu-subtitle">管理分类、分类迁移与标签</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 预算管理 -->
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/budget/budget">
+          <view class="menu-icon-box icon-report">
+            <image class="menu-svg-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">预算管理</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -131,7 +141,6 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">个性化设置</text>
-            <text class="menu-subtitle">主题色、皮肤与收支颜色</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -144,7 +153,6 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">月度海报分享</text>
-            <text class="menu-subtitle">生成精美月度收支长图与分享卡片</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -158,7 +166,19 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">年度账单回顾</text>
-            <text class="menu-subtitle">年度消费总览、最高消费与洞察报告</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 帮助中心 -->
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/help_center">
+          <view class="menu-icon-box icon-category">
+            <image class="menu-svg-icon" src="/icons/ui/CircleHelp.svg" mode="aspectFit"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">帮助中心</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
@@ -172,7 +192,6 @@
           </view>
           <view class="menu-content">
             <text class="menu-title">关于蜜记</text>
-            <text class="menu-subtitle">产品简介与版本信息 (v0.0.1)</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>

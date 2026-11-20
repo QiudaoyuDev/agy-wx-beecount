@@ -311,6 +311,7 @@
   flex-shrink: 0;
 }
 
+/* 分类色标：不同菜单组使用不同淡染色，增强入口区分度 */
 .icon-ledger { background-color: rgba(250, 203, 22, 0.16); }
 .icon-category { background-color: rgba(34, 197, 94, 0.12); }
 .icon-search { background-color: rgba(139, 92, 246, 0.12); }

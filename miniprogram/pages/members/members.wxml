@@ -70,7 +70,7 @@
           <view class="avatar-box">
             <image class="avatar-img" src="{{item.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
             <view wx:if="{{item.role === 'owner'}}" class="owner-crown-badge" title="所有者">
-              <image class="owner-crown-svg" src="/icons/ui/ShieldCheck.svg" mode="aspectFit" />
+              <image class="owner-crown-svg" src="/icons/ui/Crown.svg" mode="aspectFit" />
             </view>
           </view>
           <view class="member-info-col">
@@ -117,10 +117,6 @@
         </view>
         <block wx:else>
           <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
-            <!-- 左侧：蜜记蜜蜂主图标 -->
-            <view class="invite-bee-icon">
-              <image class="invite-bee-img" src="/images/logo_216.png" mode="aspectFit" />
-            </view>
             <view class="invite-left-info">
               <view class="invite-title-row">
                 <!-- 主文案：直接显示邀请码值（等宽字体高亮） -->
@@ -235,11 +231,8 @@
   <!-- 自定义撤销确认弹窗 (统一品牌风格，替代原生 wx.showModal) -->
   <view wx:if="{{revokeConfirm.visible}}" class="custom-modal-mask" catchtap="onRevokeConfirmClose" catchtouchmove="preventTouchMove">
     <view class="custom-modal-panel" catchtap="preventBubble">
-      <!-- 顶部图标 + 标题 -->
+      <!-- 顶部标题 -->
       <view class="custom-modal-header">
-        <view class="custom-modal-icon-wrap">
-          <image class="custom-modal-bee" src="/images/logo_216.png" mode="aspectFit" />
-        </view>
         <text class="custom-modal-title">撤销邀请码</text>
       </view>
       <!-- 内容区 -->

@@ -462,7 +462,7 @@ button::after {
   color: var(--bee-text-secondary, #5F6672);
 }
 
-/* 更多操作触发器 (···) - 规避微信小程序 button 默认 184px 宽度注入 */
+/* 更多操作触发器 (···) - 规避微信小程序 button 默认 184px 宽度注入，透明底色消除沉重感，保证 88rpx 触控区 */
 button.btn-more-trigger,
 .btn-more-trigger {
   width: 88rpx !important;
@@ -478,11 +478,16 @@ button.btn-more-trigger,
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: var(--bee-soft, #F3F4F5);
+  background: transparent;
   box-sizing: border-box !important;
   flex-shrink: 0 !important;
   line-height: 1 !important;
   outline: none;
+}
+
+.btn-more-trigger:active,
+.btn-more-trigger.touch-active {
+  background: var(--bee-soft, #F3F4F5);
 }
 
 button.btn-more-trigger::after {
@@ -490,10 +495,10 @@ button.btn-more-trigger::after {
 }
 
 .more-dots-icon {
-  width: 32rpx;
-  height: 32rpx;
+  width: 28rpx;
+  height: 28rpx;
   display: block;
-  opacity: 0.68;
+  opacity: 0.65;
 }
 
 .more-dots {
@@ -521,31 +526,13 @@ button.btn-more-trigger::after {
   padding: 24rpx 28rpx;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 20rpx;
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
 .invite-item-row:last-child {
   border-bottom: 0;
-}
-
-/* 蜜蜂主图标（统一品牌图标替代 Emoji） */
-.invite-bee-icon {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 18rpx;
-  background: var(--bee-primary-light, rgba(248, 201, 28, 0.15));
-  border: 1rpx solid rgba(248, 201, 28, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.invite-bee-img {
-  width: 46rpx;
-  height: 46rpx;
 }
 
 .invite-left-info {
@@ -1314,25 +1301,7 @@ button.sheet-btn-cancel::after {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 48rpx 40rpx 24rpx;
-  gap: 16rpx;
-}
-
-.custom-modal-icon-wrap {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 24rpx;
-  background: var(--bee-primary-light, rgba(248, 201, 28, 0.15));
-  border: 1rpx solid rgba(248, 201, 28, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.custom-modal-bee {
-  width: 60rpx;
-  height: 60rpx;
+  padding: 40rpx 40rpx 16rpx;
 }
 
 .custom-modal-title {

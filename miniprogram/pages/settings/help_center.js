@@ -69,13 +69,31 @@ const HELP_TOPICS = [
   },
 ];
 
+const DEFAULT_EXPANDED_IDS = []; // 进入帮助中心时所有条目默认收起
+
+// 将整段答案按中文句读拆成编号要点，仅用于展开区结构化展示；answer 原文保留供搜索。
+function toAnswerPoints(answer) {
+  const sentences = String(answer || "").match(/[^。；？!]+[。；？!]?/g) || [];
+  return sentences
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text, index) => ({ no: index + 1, text }));
+}
+
+function enrichTopic(item) {
+  return { ...item, answerPoints: toAnswerPoints(item.answer) };
+}
+
 Page({
   data: {
     activeCategory: "all",
     searchKeyword: "",
-    allTopics: HELP_TOPICS,
-    filteredTopics: HELP_TOPICS,
-    expandedIds: ["record_1"], // 默认展开第一项
+    allTopics: HELP_TOPICS.map(enrichTopic),
+    filteredTopics: HELP_TOPICS.map((item) => ({
+      ...enrichTopic(item),
+      expanded: DEFAULT_EXPANDED_IDS.indexOf(item.id) >= 0,
+    })),
+    expandedIds: [...DEFAULT_EXPANDED_IDS],
 
     // 安全区域
     safeBottom: 0,
@@ -116,7 +134,7 @@ Page({
 
   // 过滤逻辑
   filterTopics() {
-    const { allTopics, activeCategory, searchKeyword } = this.data;
+    const { allTopics, activeCategory, searchKeyword, expandedIds } = this.data;
     let list = allTopics;
 
     if (activeCategory !== "all") {
@@ -132,13 +150,19 @@ Page({
       );
     }
 
-    this.setData({ filteredTopics: list });
+    // WXML 表达式不支持方法调用，展开状态需在 JS 侧预先计算到每个条目上。
+    this.setData({
+      filteredTopics: list.map((item) => ({
+        ...item,
+        expanded: expandedIds.indexOf(item.id) >= 0,
+      })),
+    });
   },
 
   // 展开/收起手风琴
   onToggleItem(e) {
     const id = e.currentTarget.dataset.id;
-    const { expandedIds } = this.data;
+    const { expandedIds, filteredTopics } = this.data;
     const index = expandedIds.indexOf(id);
 
     let updated = [...expandedIds];
@@ -148,13 +172,12 @@ Page({
       updated.push(id);
     }
 
-    this.setData({ expandedIds: updated });
-  },
-
-  // 前往反馈建议页面
-  onGoFeedback() {
-    wx.navigateTo({
-      url: "/pages/settings/about",
-    });
+    // 同时更新列表项的 expanded 字段，供 WXML 直接读取。
+    const topicIndex = filteredTopics.findIndex((item) => item.id === id);
+    const patch = { expandedIds: updated };
+    if (topicIndex >= 0) {
+      patch[`filteredTopics[${topicIndex}].expanded`] = index < 0;
+    }
+    this.setData(patch);
   },
 });

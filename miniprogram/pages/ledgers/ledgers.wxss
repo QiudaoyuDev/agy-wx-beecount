@@ -172,19 +172,19 @@
 }
 
 .ledger-card {
-  background-color: #FFFFFF;
-  border-radius: 32rpx;
-  padding: 30rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  padding: 32rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.04);
-  border: 2rpx solid transparent;
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
+  border: 1.5rpx solid var(--bee-border, #ECEEEF);
   transition: all var(--transition-fast);
   position: relative;
 }
 
 .ledger-card.active-card {
   border-color: rgba(248, 201, 28, 0.7);
-  background: #FFFDF8;
+  background: #FFFDF7;
   box-shadow: 0 6rpx 24rpx rgba(248, 201, 28, 0.15);
 }
 
@@ -288,7 +288,7 @@
 
 .card-divider {
   height: 1rpx;
-  background-color: #F5F5F5;
+  background-color: var(--bee-divider, #ECEEEF);
   margin: 24rpx 0 20rpx;
 }
 

@@ -21,16 +21,29 @@ test('关于页面 JS 数据包含版本信息 0.0.1 与产品简介', () => {
   assert.ok(Array.isArray(pageData.features) && pageData.features.length >= 3, '包含核心功能特性列表');
 });
 
-test('关于页面 WXML 模板正确绑定简介与版本号', () => {
+test('关于页面 WXML 模板在产品简介底部展示版本号，且移除独立版本块与反馈功能', () => {
   const wxmlPath = path.join(__dirname, '..', 'miniprogram', 'pages', 'settings', 'about.wxml');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
 
   assert.match(wxml, /class="brand-logo"/, '包含品牌 logo');
-  assert.match(wxml, /Version\s*\{\{version\}\}/, 'Hero 区展示版本号');
-  assert.match(wxml, /产品简介/, '包含产品简介卡片标题');
+  assert.match(wxml, /class="brand-name">蜜记<\/text>/, '包含蜜记品牌名');
+  assert.doesNotMatch(wxml, /BeeCount/, '已移除蜜记旁边的 BeeCount 英文副标');
+
+  assert.match(wxml, /产品简介/, '包含产品简介标题');
   assert.match(wxml, /\{\{introText\}\}/, '渲染产品简介文本');
-  assert.match(wxml, /版本信息/, '包含版本信息卡片');
-  assert.match(wxml, /v\{\{version\}\}/, '版本信息卡片中展示当前版本号');
+  assert.match(wxml, /v\{\{version\}\}/, '在产品简介底部展示版本号');
+
+  // 验证移除了独立的版本卡片模块
+  assert.doesNotMatch(wxml, /class="version-card/, '不应有独立的版本信息块卡片');
+
+  // 验证移除了反馈表单与反馈弹窗
+  assert.doesNotMatch(wxml, /class="feedback-card/, '不应有反馈表单卡片');
+  assert.doesNotMatch(wxml, /showFeedbackSuccessModal/, '不应有反馈成功弹窗');
+
+  // 验证底部不再显示 copyright，并在口号前展示品牌 logo
+  assert.doesNotMatch(wxml, /Copyright/i, '底部不应显示 copyright 这一行');
+  assert.match(wxml, /class="footer-bee-logo"[^>]*src="\/images\/logo_216\.png"/, '底部口号前展示品牌 logo');
+  assert.match(wxml, /勤劳酿蜜，见账心悦/, '展示勤劳酿蜜口号');
 });
 
 test('关于页面 JSON 配置导航栏标题为关于蜜记', () => {

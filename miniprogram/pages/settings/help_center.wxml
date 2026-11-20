@@ -67,17 +67,36 @@
     <block wx:for="{{filteredTopics}}" wx:key="id">
       <view class="faq-item bee-card">
         <!-- 问题头部 (点击切换展开) -->
-        <view class="faq-header" bindtap="onToggleItem" data-id="{{item.id}}">
+        <view
+          class="faq-header"
+          hover-class="faq-header-hover"
+          hover-stay-time="120"
+          bindtap="onToggleItem"
+          data-id="{{item.id}}"
+          role="button"
+          aria-label="{{item.question}}，{{item.expanded ? '收起指引' : '展开指引'}}"
+        >
           <view class="header-left">
             <text class="faq-badge">{{item.categoryName}}</text>
             <text class="faq-question">{{item.question}}</text>
           </view>
-          <image class="arrow-icon-svg {{expandedIds.indexOf(item.id) >= 0 ? 'rotated' : ''}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+          <image class="arrow-icon-svg {{item.expanded ? 'rotated' : ''}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
         </view>
 
-        <!-- 答案内容 (展开后展示) -->
-        <view wx:if="{{expandedIds.indexOf(item.id) >= 0}}" class="faq-body animate-fade-in">
-          <text class="faq-answer">{{item.answer}}</text>
+        <!-- 答案内容 (展开后展示)：编号要点 + 引导标签，纯文本 answer 保留于 JS 供搜索 -->
+        <view wx:if="{{item.expanded}}" class="faq-body animate-fade-in">
+          <view class="answer-panel">
+            <view class="answer-lead">
+              <image class="answer-lead-icon" src="/icons/ui/Lightbulb.svg" mode="aspectFit" aria-hidden="true" />
+              <text class="answer-lead-text">操作指引</text>
+            </view>
+            <view class="answer-steps">
+              <view class="answer-step" wx:for="{{item.answerPoints}}" wx:for-item="point" wx:key="no">
+                <text class="step-index">{{point.no}}</text>
+                <text class="step-text">{{point.text}}</text>
+              </view>
+            </view>
+          </view>
         </view>
       </view>
     </block>
@@ -87,21 +106,7 @@
   <view wx:else class="empty-state">
     <image class="empty-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
     <text class="empty-title">未找到相关帮助内容</text>
-    <text class="empty-desc">换个关键词试试，或直接在下方联系我们提交反馈</text>
-  </view>
-
-  <!-- 4. 底部反馈支持卡片 -->
-  <view class="support-card bee-card">
-    <view class="support-left">
-      <image class="support-icon-svg" src="/icons/ui/MessageSquare.svg" mode="aspectFit" />
-      <view class="support-texts">
-        <text class="support-title">仍有疑问或需要帮助？</text>
-        <text class="support-subtitle">欢迎向我们提出宝贵建议与使用反馈</text>
-      </view>
-    </view>
-    <button class="btn-primary feedback-link-btn" bindtap="onGoFeedback">
-      <text>提交反馈</text>
-    </button>
+    <text class="empty-desc">换个关键词试试，或切换上方分类查看更多指引</text>
   </view>
 
   <!-- 底部安全留白 -->
