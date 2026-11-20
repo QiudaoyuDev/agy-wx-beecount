@@ -60,6 +60,13 @@ Page({
     actionSheetSubtitle: "管理账本",
     activeLedgerItem: null,
 
+    // 智能邀请账本选择弹层
+    inviteEntryMuted: false,
+    showInvitePicker: false,
+    invitePickerTitle: "选择要发起邀请的账本",
+    invitePickerSubtitle: "",
+    invitePickerItems: [],
+
     // 统一二次确认弹层 (bee-confirm)
     showConfirmModal: false,
     confirmModalTitle: '',
@@ -168,9 +175,12 @@ Page({
       });
 
       if (seq !== this._loadSeq) return;
+      const activeItem = ledgers.find((item) => item._id === currentLedgerId);
+      const inviteEntryMuted = !!(activeItem && activeItem.role && activeItem.role !== "owner");
       this.setData({
         ledgers,
         currentLedgerId,
+        inviteEntryMuted,
         loading: false,
         refreshing: false,
         loadError: false,
@@ -236,17 +246,72 @@ Page({
       wx.showToast({ title: "请先选择当前账本", icon: "none" });
       return;
     }
-    const current = this.data.ledgers.find((item) => item._id === ledger._id);
+    const ledgers = this.data.ledgers || [];
+    const current = ledgers.find((item) => item._id === ledger._id);
     if (!current || current.role === "unknown") {
       wx.showToast({ title: "账本信息未就绪，请稍后重试", icon: "none" });
       return;
     }
-    if (current.role !== "owner") {
+    if (current.role === "owner") {
+      wx.navigateTo({
+        url: `/pages/share/invite?ledgerId=${encodeURIComponent(ledger._id)}&ledgerName=${encodeURIComponent(current.name || ledger.name || "")}`,
+      });
+      return;
+    }
+
+    const ownedLedgers = ledgers.filter((item) => item && item._id && item.role === "owner");
+    if (ownedLedgers.length > 0) {
+      const invitePickerItems = ownedLedgers.map((item) => ({
+        id: item._id,
+        label: item.name || "未命名账本",
+        description: item.isShared ? "多人协同账本 · 可邀请成员或访客" : "个人专属账本 · 仅支持只读访客",
+        icon: item.isShared ? "/icons/ui/Users.svg" : "/icons/ui/BookOpen.svg",
+        showArrow: true,
+      }));
+      this.setData({
+        showInvitePicker: true,
+        invitePickerTitle: "选择要发起邀请的账本",
+        invitePickerSubtitle: `当前「${current.name || ledger.name || "当前账本"}」为${current.roleTag || "协作身份"}，可从名下账本发起邀请`,
+        invitePickerItems,
+      });
+      return;
+    }
+
+    this.setData({
+      showInvitePicker: true,
+      invitePickerTitle: "暂无可邀请的自建账本",
+      invitePickerSubtitle: "仅账本所有者可发起邀请，新建一本即可邀请他人",
+      invitePickerItems: [
+        {
+          id: "__create__",
+          label: "新建账本",
+          description: "创建个人或多人协同账本后即可生成邀请码",
+          icon: "/icons/ui/Plus.svg",
+          showArrow: true,
+        },
+      ],
+    });
+  },
+
+  onCloseInvitePicker() {
+    this.setData({ showInvitePicker: false });
+  },
+
+  onSelectInviteLedger(e) {
+    const targetId = e && e.detail && e.detail.id;
+    this.setData({ showInvitePicker: false });
+    if (!targetId) return;
+    if (targetId === "__create__") {
+      this.openCreateDialog();
+      return;
+    }
+    const target = (this.data.ledgers || []).find((item) => item && item._id === targetId && item.role === "owner");
+    if (!target) {
       wx.showToast({ title: "仅账本所有者可发起邀请", icon: "none" });
       return;
     }
     wx.navigateTo({
-      url: `/pages/share/invite?ledgerId=${encodeURIComponent(ledger._id)}&ledgerName=${encodeURIComponent(ledger.name || "")}`,
+      url: `/pages/share/invite?ledgerId=${encodeURIComponent(target._id)}&ledgerName=${encodeURIComponent(target.name || "")}`,
     });
   },
 

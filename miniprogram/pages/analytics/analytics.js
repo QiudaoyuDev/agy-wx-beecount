@@ -13,6 +13,14 @@ Page({
     currentYear: 2026,
     currentMonth: 11,
     displayPeriod: "2026年11月",
+    pickerValue: "2026-11",
+    maxPickerDate: "2026-11-30",
+    isCurrentPeriod: true,
+    canGoNext: false,
+    showBackToCurrent: false,
+    backToCurrentLabel: "本月",
+    allRangeLabel: "全部历史",
+    modeIndex: 0,
     loading: true,
     refreshing: false,
     loadError: false,
@@ -108,14 +116,52 @@ Page({
     }
   },
 
-  onLoad() {
+  getTodayParts() {
     const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth() + 1;
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+    return {
+      year,
+      month,
+      day,
+      dateText: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+    };
+  },
+
+  clampPeriodToToday(year, month) {
+    const today = this.getTodayParts();
+    const safeYear = Number(year) || today.year;
+    const safeMonth = Math.max(1, Math.min(12, Number(month) || today.month));
+    if (safeYear > today.year || (safeYear === today.year && safeMonth > today.month)) {
+      return { year: today.year, month: today.month };
+    }
+    return { year: safeYear, month: safeMonth };
+  },
+
+  formatAllRangeLabel(recordRange) {
+    if (!recordRange || !recordRange.start || !recordRange.end) return "全部历史";
+    const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(recordRange.start));
+    const endMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(recordRange.end));
+    if (!startMatch || !endMatch) return "全部历史";
+
+    const startMs = Date.UTC(Number(startMatch[1]), Number(startMatch[2]) - 1, Number(startMatch[3]));
+    const endExclusiveMs = Date.UTC(Number(endMatch[1]), Number(endMatch[2]) - 1, Number(endMatch[3]));
+    // 后端 analysis.handler.js 返回的 recordRange.end 为开区间（末笔日期 +1 天），展示需回退一天
+    const endInclusiveDate = new Date(endExclusiveMs > startMs ? endExclusiveMs - 86400000 : startMs);
+    const startYM = `${startMatch[1]}.${startMatch[2]}`;
+    const endYM = `${endInclusiveDate.getUTCFullYear()}.${String(endInclusiveDate.getUTCMonth() + 1).padStart(2, "0")}`;
+    return startYM === endYM ? `全部 · ${startYM}` : `全部 · ${startYM}–${endYM}`;
+  },
+
+  onLoad() {
+    const today = this.getTodayParts();
+    this._savedYear = today.year;
+    this._savedMonth = today.month;
 
     this.setData({
-      currentYear,
-      currentMonth,
+      currentYear: today.year,
+      currentMonth: today.month,
     });
     this.updateDisplayPeriod();
 
@@ -130,6 +176,7 @@ Page({
 
   onShow() {
     this._hidden = false;
+    this.updateDisplayPeriod();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
     }
@@ -143,6 +190,9 @@ Page({
 
       if (isDashRevChanged || isSyncRevChanged || isLedgerChanged) {
         this.invalidateCache(ledgerId);
+      }
+      if (isLedgerChanged && this.data.allRangeLabel !== "全部历史") {
+        this.setData({ allRangeLabel: "全部历史" });
       }
 
       this._lastDashboardRevision = currentDashRev;
@@ -173,10 +223,11 @@ Page({
   },
 
   /**
-   * 更新当前周期文本描述
+   * 更新当前周期文本描述与边界控制态
    */
   updateDisplayPeriod() {
     const { mode, currentYear, currentMonth } = this.data;
+    const today = this.getTodayParts();
     let display = "";
     if (mode === "month") {
       display = `${currentYear}年${currentMonth}月`;
@@ -185,7 +236,36 @@ Page({
     } else {
       display = "全部历史";
     }
-    this.setData({ displayPeriod: display });
+    const pickerValue =
+      mode === "year"
+        ? String(currentYear)
+        : `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+    const modeIndex = mode === "month" ? 0 : mode === "year" ? 1 : 2;
+    const isCurrentPeriod =
+      mode === "month"
+        ? currentYear === today.year && currentMonth === today.month
+        : mode === "year"
+          ? currentYear === today.year
+          : false;
+    const canGoNext =
+      mode === "month"
+        ? currentYear < today.year || (currentYear === today.year && currentMonth < today.month)
+        : mode === "year"
+          ? currentYear < today.year
+          : false;
+    const showBackToCurrent = mode !== "all" && !isCurrentPeriod;
+    const backToCurrentLabel = mode === "year" ? "今年" : "本月";
+
+    this.setData({
+      displayPeriod: display,
+      pickerValue,
+      maxPickerDate: today.dateText,
+      modeIndex,
+      isCurrentPeriod,
+      canGoNext,
+      showBackToCurrent,
+      backToCurrentLabel,
+    });
   },
 
   /**
@@ -206,12 +286,40 @@ Page({
   },
 
   /**
-   * 切换时间维度 (月 / 年 / 全部)
+   * 切换时间维度 (月 / 年 / 全部)，记忆跨粒度上下文并钳位未来账期
    */
   onModeChange(e) {
     const mode = e.currentTarget.dataset.mode;
-    if (mode === this.data.mode) return;
-    this.switchPeriod({ mode, pieSelectedIndex: 0 });
+    if (!["month", "year", "all"].includes(mode) || mode === this.data.mode) return;
+    const prevMode = this.data.mode;
+    if (prevMode === "month") {
+      this._savedYear = this.data.currentYear;
+      this._savedMonth = this.data.currentMonth;
+    } else if (prevMode === "year") {
+      this._savedYear = this.data.currentYear;
+    }
+
+    const today = this.getTodayParts();
+    let nextYear = this.data.currentYear;
+    let nextMonth = this.data.currentMonth;
+
+    if (mode === "month") {
+      const targetYear = this._savedYear !== undefined ? this._savedYear : this.data.currentYear;
+      const targetMonth = this._savedMonth !== undefined ? this._savedMonth : this.data.currentMonth;
+      const clamped = this.clampPeriodToToday(targetYear, targetMonth);
+      nextYear = clamped.year;
+      nextMonth = clamped.month;
+    } else if (mode === "year") {
+      const targetYear = this._savedYear !== undefined ? this._savedYear : this.data.currentYear;
+      nextYear = Math.min(targetYear, today.year);
+    }
+
+    this.switchPeriod({
+      mode,
+      currentYear: nextYear,
+      currentMonth: nextMonth,
+      pieSelectedIndex: 0,
+    });
   },
 
   /**
@@ -261,28 +369,87 @@ Page({
         nextM = 12;
         nextY -= 1;
       }
+      this._savedYear = nextY;
+      this._savedMonth = nextM;
       this.switchPeriod({ currentYear: nextY, currentMonth: nextM, pieSelectedIndex: 0 });
     } else if (mode === "year") {
-      this.switchPeriod({ currentYear: currentYear - 1, pieSelectedIndex: 0 });
+      const nextY = currentYear - 1;
+      this._savedYear = nextY;
+      this.switchPeriod({ currentYear: nextY, pieSelectedIndex: 0 });
     }
   },
 
   /**
-   * 后一个周期 (>)
+   * 后一个周期 (>) —— 到达自然当期时禁止继续向未来翻页
    */
   onNextPeriod() {
     const { mode, currentYear, currentMonth } = this.data;
+    const today = this.getTodayParts();
     if (mode === "month") {
+      if (currentYear > today.year || (currentYear === today.year && currentMonth >= today.month)) {
+        return;
+      }
       let nextM = currentMonth + 1;
       let nextY = currentYear;
       if (nextM > 12) {
         nextM = 1;
         nextY += 1;
       }
+      this._savedYear = nextY;
+      this._savedMonth = nextM;
       this.switchPeriod({ currentYear: nextY, currentMonth: nextM, pieSelectedIndex: 0 });
     } else if (mode === "year") {
-      this.switchPeriod({ currentYear: currentYear + 1, pieSelectedIndex: 0 });
+      if (currentYear >= today.year) return;
+      const nextY = currentYear + 1;
+      this._savedYear = nextY;
+      this.switchPeriod({ currentYear: nextY, pieSelectedIndex: 0 });
     }
+  },
+
+  /**
+   * 原生日期选择器直达指定年月/年份
+   */
+  onPickerChange(e) {
+    const value = String((e && e.detail && e.detail.value) || "").trim();
+    if (!value || this.data.mode === "all") return;
+    const today = this.getTodayParts();
+
+    if (this.data.mode === "year") {
+      const match = /^(\d{4})/.exec(value);
+      if (!match) return;
+      const nextYear = Math.min(Number(match[1]), today.year);
+      if (nextYear === this.data.currentYear) return;
+      this._savedYear = nextYear;
+      this.switchPeriod({ currentYear: nextYear, pieSelectedIndex: 0 });
+      return;
+    }
+
+    const match = /^(\d{4})-(\d{1,2})/.exec(value);
+    if (!match) return;
+    const clamped = this.clampPeriodToToday(Number(match[1]), Number(match[2]));
+    if (clamped.year === this.data.currentYear && clamped.month === this.data.currentMonth) return;
+    this._savedYear = clamped.year;
+    this._savedMonth = clamped.month;
+    this.switchPeriod({
+      currentYear: clamped.year,
+      currentMonth: clamped.month,
+      pieSelectedIndex: 0,
+    });
+  },
+
+  /**
+   * 历史期一键回到本月 / 今年
+   */
+  onBackToCurrentPeriod() {
+    if (this.data.mode === "all" || this.data.isCurrentPeriod) return;
+    const today = this.getTodayParts();
+    this._savedYear = today.year;
+    this._savedMonth = today.month;
+    this.switchPeriod({
+      currentYear: today.year,
+      currentMonth: today.month,
+      pieSelectedIndex: 0,
+    });
   },
 
   /**
@@ -639,11 +806,14 @@ Page({
     }
 
     this._currentRange = res.range || null;
+    const allRangeLabel =
+      this.data.mode === "all" ? this.formatAllRangeLabel(res.recordRange) : this.data.allRangeLabel;
 
     this.setData({
       loading: false,
       refreshing: false,
       loadError: false,
+      allRangeLabel,
       totalAmount,
       totalCount,
       averageAmount,

@@ -35,8 +35,6 @@
         <text wx:else class="app-title">蜜记</text>
       </view>
     </view>
-    <!-- 状态栏与内容区渐变溶解桥接层 -->
-    <view class="header-gradient-bridge" aria-hidden="true"></view>
   </view>
 
   <!-- 页面主体滚动内容 -->
@@ -52,24 +50,26 @@
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
           <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
-            <view class="month-picker-trigger" hover-class="touch-active">
+            <view class="month-picker-trigger" hover-class="touch-active" role="button" aria-label="切换月份，当前{{displayYear}}{{displayMonth}}">
               <text class="month-picker-text">{{displayYear}} {{displayMonth}}</text>
               <image class="month-picker-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
             </view>
           </picker>
           <view class="report-entry-btn" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具与报告">
-            <image class="report-entry-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
-            <text class="report-entry-text">月报海报</text>
-            <image class="report-entry-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            <image class="report-entry-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
+            <text class="report-entry-text">账单报告</text>
           </view>
         </view>
 
-        <!-- Middle row: "当月支出" with Eye/EyeOff toggle icon for privacy amount hiding -->
+        <!-- Middle row: "当月支出" + privacy toggle left, record count & daily average right -->
         <view class="card-middle-row">
-          <text class="expense-caption">当月支出</text>
-          <view class="privacy-toggle-btn" hover-class="touch-active" bindtap="toggleHideAmounts" role="button" aria-label="{{hideAmounts ? '显示金额' : '隐藏金额'}}">
-            <image class="privacy-icon" src="{{hideAmounts ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
+          <view class="expense-label-group">
+            <text class="expense-caption">当月支出</text>
+            <view class="privacy-toggle-btn" hover-class="touch-active" bindtap="toggleHideAmounts" role="button" aria-label="{{hideAmounts ? '显示金额' : '隐藏金额'}}">
+              <image class="privacy-icon" src="{{hideAmounts ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
+            </view>
           </view>
+          <text wx:if="{{hasDashboardSnapshot}}" class="expense-aux-meta tabular-nums">{{recordCount}} 笔 · {{hideAmounts ? '隐私模式' : ('日均 ¥' + (dailyAverageFormatted || dailyAverage))}}</text>
         </view>
 
         <!-- Amount: Big tabular figure ¥ 3,450.00 -->
@@ -78,7 +78,7 @@
           <text class="amount-number {{hideAmounts ? 'amount-hidden' : ''}}">{{hideAmounts ? '••••' : (!hasDashboardSnapshot && (loading || dashboardError) ? '—' : monthExpenseFormatted)}}</text>
         </view>
 
-        <!-- Bottom row: Side-by-side metrics "当月收入" and "当月结余" with subtle divider -->
+        <!-- Bottom row: Side-by-side metrics "当月收入" and "当月结余" in inset tray -->
         <view class="card-bottom-row">
           <view class="metric-block metric-income">
             <text class="metric-label">当月收入</text>
@@ -95,19 +95,23 @@
           </view>
         </view>
 
-        <!-- 预算进度指示条 (如开启预算) -->
-        <view class="budget-section" wx:if="{{budgetEnabled}}">
+        <!-- 预算进度指示条 (如开启预算，点击跳转预算管理) -->
+        <view class="budget-section" wx:if="{{budgetEnabled}}" hover-class="touch-active" bindtap="goToBudget" role="button" aria-label="查看或管理月度预算，已使用{{budgetDisplayRate || budgetRate}}%">
           <view class="budget-header-row">
             <view class="budget-title-wrap">
               <image class="budget-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
-              <text class="budget-caption">预算已使用 {{budgetRate}}%</text>
+              <text class="budget-caption">月预算已用 {{budgetDisplayRate || budgetRate}}%</text>
             </view>
-            <text class="budget-remaining {{budgetRate >= 100 ? 'budget-overflow' : ''}}">
-              {{budgetRate >= 100 ? '超支 ' : '剩余 '}}{{hideAmounts ? '••••' : '¥' + budgetLeft}}
-            </text>
+            <view class="budget-right-wrap">
+              <text class="budget-remaining tabular-nums {{budgetStatus === 'overflow' || budgetRate >= 100 ? 'budget-overflow' : (budgetStatus === 'warning' ? 'budget-warning' : '')}}">
+                {{budgetStatus === 'overflow' || budgetRate >= 100 ? '超支 ' : '剩余 '}}{{hideAmounts ? '••••' : '¥' + (budgetLeftFormatted || budgetLeft)}}
+              </text>
+              <image class="budget-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            </view>
           </view>
           <view class="budget-bar-track">
-            <view class="budget-bar-fill {{budgetRate >= 100 ? 'overflow' : ''}}" style="width: {{budgetRate}}%;"></view>
+            <view class="budget-bar-fill {{budgetStatus === 'overflow' || budgetRate >= 100 ? 'overflow' : (budgetStatus === 'warning' ? 'warning' : '')}}" style="width: {{budgetRate}}%;"></view>
+            <view wx:if="{{monthTimeProgress > 0 && monthTimeProgress < 100}}" class="budget-time-mark" style="left: {{monthTimeProgress}}%;" aria-hidden="true"></view>
           </view>
         </view>
       </view>
@@ -125,7 +129,6 @@
           <view class="heading-action-btn calendar-link" hover-class="touch-active" bindtap="goToCalendar" role="button" aria-label="日历查看">
             <image class="heading-action-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
             <text>日历</text>
-            <image class="calendar-link-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
         </view>
       </view>
@@ -282,8 +285,8 @@
             <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.displayTime ? ' ' + deletingRecord.displayTime : ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
           </view>
         </view>
-        <view class="modal-record-amount tabular-nums {{deletingRecord.isExpense ? 'color-expense' : 'color-income'}}">
-          {{deletingRecord.displayFormattedAmount || deletingRecord.formattedAmount}}
+        <view class="modal-record-amount tabular-nums {{hideAmounts ? 'is-hidden' : (deletingRecord.isTransfer ? 'color-transfer' : (deletingRecord.isExpense ? 'color-expense' : 'color-income'))}}">
+          {{hideAmounts ? '••••' : (deletingRecord.displayFormattedAmount || deletingRecord.formattedAmount)}}
         </view>
       </view>
 

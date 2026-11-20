@@ -48,10 +48,15 @@ Page({
     balanceFormattedAbs: "0.00",
     currencyLabel: "人民币 · CNY",
     dailyAverage: "0.00",
+    dailyAverageFormatted: "0.00",
     budget: "0.00",
     budgetEnabled: false,
     budgetRate: 0,
+    budgetDisplayRate: 0,
+    budgetStatus: "normal",
     budgetLeft: "0.00",
+    budgetLeftFormatted: "0.00",
+    monthTimeProgress: 0,
     recordCount: 0,
 
     // 按日期分组的流水
@@ -428,7 +433,9 @@ Page({
         hasDashboardSnapshot: false, groupedRecords: [], hasRecords: false,
         monthExpense: '0.00', monthExpenseFormatted: '0.00', monthIncome: '0.00',
         monthIncomeFormatted: '0.00', balance: '0.00', balanceFormattedAbs: '0.00', recordCount: 0,
-        budget: '0.00', budgetEnabled: false, budgetRate: 0, budgetLeft: '0.00',
+        dailyAverage: '0.00', dailyAverageFormatted: '0.00',
+        budget: '0.00', budgetEnabled: false, budgetRate: 0, budgetDisplayRate: 0,
+        budgetStatus: 'normal', budgetLeft: '0.00', budgetLeftFormatted: '0.00', monthTimeProgress: 0,
       });
       this._dashboardDisplayCacheKey = viewKey;
     }
@@ -511,21 +518,29 @@ Page({
         if (item.type === "income") totalIncome += amt;
       });
 
-      // 计算日均支出
+      // 计算日均支出与本月时间进度
       const now = new Date();
-      let daysCount = 30;
-      if (year === now.getFullYear() && month === now.getMonth() + 1) {
-        daysCount = Math.max(1, now.getDate());
-      } else {
-        daysCount = new Date(year, month, 0).getDate();
-      }
-      const dailyAvg = (totalExpense / daysCount).toFixed(2);
+      const totalDaysInMonth = new Date(year, month, 0).getDate();
+      const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
+      const daysCount = isCurrentMonth ? Math.max(1, now.getDate()) : totalDaysInMonth;
+      const dailyAvgNum = totalExpense / daysCount;
+      const dailyAvg = dailyAvgNum.toFixed(2);
+      const dailyAverageFormatted = formatAmount(dailyAvgNum, { showSymbol: false });
+      const monthTimeProgress = isCurrentMonth
+        ? Math.min(100, Math.max(0, Math.round((now.getDate() / totalDaysInMonth) * 100)))
+        : 0;
 
       // 预算处理
       const budget = (dashRes && dashRes.budget) || 0;
       const budgetEnabled = !!(dashRes && dashRes.budgetEnabled && budget > 0);
-      const budgetRate = budgetEnabled ? Math.min(100, Math.round((totalExpense / budget) * 100)) : 0;
+      const rawBudgetRate = budgetEnabled ? Math.round((totalExpense / budget) * 100) : 0;
+      const budgetRate = budgetEnabled ? Math.min(100, Math.max(0, rawBudgetRate)) : 0;
+      const budgetDisplayRate = budgetEnabled ? Math.max(0, rawBudgetRate) : 0;
+      const budgetOverflow = budgetEnabled && totalExpense > budget;
+      const budgetStatus = !budgetEnabled ? "normal" : (budgetOverflow ? "overflow" : (rawBudgetRate >= 80 ? "warning" : "normal"));
+      const budgetDiff = budgetEnabled ? Math.abs(budget - totalExpense) : 0;
       const budgetLeft = budgetEnabled ? Math.max(0, budget - totalExpense).toFixed(2) : "0.00";
+      const budgetLeftFormatted = budgetEnabled ? formatAmount(budgetDiff, { showSymbol: false }) : "0.00";
 
       const balanceNum = totalIncome - totalExpense;
       const currCode = (currentLedger && currentLedger.currency) || "CNY";
@@ -544,10 +559,15 @@ Page({
         balanceFormattedAbs: formatAmount(Math.abs(balanceNum), { showSymbol: false }),
         currencyLabel: currLabel,
         dailyAverage: dailyAvg,
+        dailyAverageFormatted,
         budget: budget.toFixed(2),
         budgetEnabled,
         budgetRate,
+        budgetDisplayRate,
+        budgetStatus,
         budgetLeft,
+        budgetLeftFormatted,
+        monthTimeProgress,
         recordCount: rawRecords.length,
         hasRecords: rawRecords.length > 0,
         groupedRecords: grouped,
@@ -980,6 +1000,13 @@ Page({
    */
   preventTouchMove() {},
   preventBubble() {},
+
+  /**
+   * 跳转预算管理页
+   */
+  goToBudget() {
+    wx.navigateTo({ url: "/pages/budget/budget" });
+  },
 
   /**
    * 跳转搜索页

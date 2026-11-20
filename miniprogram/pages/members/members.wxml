@@ -26,7 +26,7 @@
     <view class="ledger-hero-meta">
       <text class="meta-item">共 {{members.length}} 位成员</text>
       <text class="meta-dot">·</text>
-      <text class="meta-item">{{canManage ? (invites.length ? '待加入成员 ' + invites.length + ' 位' : '暂无有效邀请') : '多人协同记账'}}</text>
+      <text class="meta-item">{{canManage ? (invites.length ? '待加入成员 ' + invites.length + ' 位' : '可邀请成员协同记账') : '多人协同记账'}}</text>
     </view>
   </view>
 
@@ -103,14 +103,29 @@
       </view>
 
       <view class="card invites-card">
-        <view wx:if="{{invitesLoading}}" class="state-box">
+        <view wx:if="{{invitesLoading}}" class="state-box invites-state-box">
           <bee-loading variant="inline" text="正在查询有效邀请…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
-        <view wx:elif="{{invitesError}}" class="state-box">
+        <view wx:elif="{{invitesError}}" class="state-box invites-state-box">
           <bee-error compact message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
         </view>
-        <view wx:elif="{{!invites.length}}" class="state-box empty-state">
-          <bee-empty compact title="暂无有效邀请" desc="可邀请成员加入，共同记账与查看报表" />
+        <view
+          wx:elif="{{!invites.length}}"
+          class="invites-empty-row"
+          hover-class="touch-active"
+          bindtap="onInvite"
+          role="button"
+          aria-label="暂无有效邀请，可邀请成员加入，共同记账与查看报表，点击去邀请"
+        >
+          <image class="invites-empty-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+          <view class="invites-empty-copy">
+            <text class="invites-empty-title">暂无有效邀请</text>
+            <text class="invites-empty-desc">可邀请成员加入，共同记账与查看报表</text>
+          </view>
+          <view class="invites-empty-action" aria-hidden="true">
+            <text class="invites-empty-action-text">去邀请</text>
+            <image class="invites-empty-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+          </view>
         </view>
         <block wx:else>
           <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
@@ -128,15 +143,33 @@
       </view>
     </block>
 
-    <!-- 底部操作区域 (页面内常驻) -->
-    <view class="members-cta-wrapper">
-      <button wx:if="{{canManage}}" class="btn-primary-main" hover-class="touch-active" disabled="{{busy}}" bindtap="onInvite">
-        <image class="btn-icon-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
+    <!-- 底部安全留白，防止固定底栏遮挡列表内容 -->
+    <view class="members-bottom-spacer" aria-hidden="true"></view>
+
+    <!-- 底部固定安全区操作栏（方案 M1） -->
+    <view class="members-cta-bar">
+      <button
+        wx:if="{{canManage}}"
+        class="btn-primary-main"
+        hover-class="touch-active"
+        disabled="{{busy}}"
+        bindtap="onInvite"
+        role="button"
+        aria-label="邀请成员加入账本"
+      >
+        <image class="btn-icon-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" aria-hidden="true" />
         <text>邀请成员加入账本</text>
       </button>
-      <block wx:if="{{!canManage}}">
-        <view class="non-owner-hint">当前为协作伙伴视角，如需邀请新成员请联系账本创建者</view>
-        <button class="btn-leave-secondary" hover-class="touch-active" disabled="{{busy}}" bindtap="onLeave">退出此账本</button>
+      <block wx:else>
+        <view class="non-owner-hint">如需邀请新成员，请联系账本创建者</view>
+        <button
+          class="btn-leave-secondary"
+          hover-class="touch-active"
+          disabled="{{busy}}"
+          bindtap="onLeave"
+          role="button"
+          aria-label="退出此账本"
+        >退出此账本</button>
       </block>
     </view>
 

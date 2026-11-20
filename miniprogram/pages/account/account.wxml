@@ -93,8 +93,10 @@
     <view class="accounts-header-row">
       <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text></view>
       <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
-        <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-        <text class="add-label">新增账户</text>
+        <view class="add-account-pill">
+          <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
+          <text class="add-label">新增账户</text>
+        </view>
       </view>
     </view>
 
@@ -193,7 +195,13 @@
       </view>
     </view>
 
-    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">{{accountSearch ? '没有找到匹配的账户' : '暂无账户'}}</view>
+    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">
+      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : '还没有添加账户'}}</text>
+      <view wx:if="{{!accountSearch}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
+        <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
+        <text class="accounts-empty-cta-text">新增第一个账户</text>
+      </view>
+    </view>
 
   </block>
 

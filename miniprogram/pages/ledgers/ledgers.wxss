@@ -59,11 +59,11 @@
 }
 
 /* =======================================================
-   2. 固定底部操作入口栏（新建、加入、邀请）
+   2. 固定底部操作入口栏（方案 A：双图标轻工具位 + 暖蜜金主 CTA）
    ======================================================= */
 
 .bottom-padding {
-  height: calc(144rpx + env(safe-area-inset-bottom));
+  height: calc(156rpx + env(safe-area-inset-bottom));
 }
 
 .ledger-entry-bar {
@@ -74,51 +74,112 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  gap: 20rpx;
+  padding: 18rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));
   background: var(--bee-surface, #FFFFFF);
-  border-top: 1rpx solid var(--bee-border, #E8EAED);
-  box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.04);
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
 }
 
+.appearance-skinned .ledger-entry-bar {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(16px));
+  backdrop-filter: var(--bee-card-blur, blur(16px));
+}
+
+.ledger-entry-tools {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+button.ledger-tool-btn,
+.ledger-tool-btn {
+  width: 124rpx !important;
+  min-width: 124rpx !important;
+  max-width: 124rpx !important;
+  height: var(--bee-button-height, 88rpx);
+  min-height: var(--bee-touch-target, 88rpx);
+  margin: 0 !important;
+  padding: 8rpx 4rpx !important;
+  border: 0;
+  border-radius: var(--bee-button-radius, 24rpx);
+  background: transparent;
+  color: var(--bee-text-primary, #111827);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.ledger-tool-btn::after {
+  border: 0;
+}
+
+.ledger-tool-btn.touch-active {
+  background: var(--bee-soft, #F3F4F5);
+}
+
+.ledger-tool-btn.tool-muted {
+  opacity: 0.62;
+}
+
+.ledger-tool-svg {
+  width: 34rpx;
+  height: 34rpx;
+  display: block;
+  flex-shrink: 0;
+}
+
+.ledger-tool-label {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.15;
+}
+
+.ledger-entry-divider {
+  width: 1rpx;
+  height: 52rpx;
+  background: var(--bee-divider, #ECEEEF);
+  flex-shrink: 0;
+}
+
+button.ledger-entry-btn,
 .ledger-entry-btn {
   flex: 1;
-  min-width: 0;
-  margin: 0;
-  height: 84rpx;
-  line-height: 84rpx;
-  border-radius: 42rpx;
-  font-size: 26rpx;
-  font-weight: 600;
+  width: auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 24rpx !important;
+  height: var(--bee-button-height, 88rpx);
+  min-height: var(--bee-touch-target, 88rpx);
+  line-height: 1;
+  border-radius: var(--bee-button-radius, 24rpx);
+  font-size: 29rpx;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8rpx;
   box-sizing: border-box;
+  border: 0;
 }
 
 .ledger-entry-btn::after {
   border: 0;
 }
 
-.join-entry {
-  background: var(--bee-soft, #F3F4F5);
-  color: var(--text-primary, #1F1F1F);
-  border: 1rpx solid var(--bee-border, #E8EAED);
-}
-
-.invite-entry {
-  background: var(--bee-soft, #F3F4F5);
-  color: var(--text-primary, #1F1F1F);
-  border: 1rpx solid var(--bee-border, #E8EAED);
-}
-
 .create-entry {
-  flex: 1.35;
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   font-weight: 700;
-  font-size: 28rpx;
-  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
+  font-size: 29rpx;
+  box-shadow: none;
 }
 
 .create-entry-plus {
@@ -129,10 +190,10 @@
 }
 
 .create-entry-plus-svg {
-  width: 28rpx;
-  height: 28rpx;
-  margin-right: 6rpx;
+  width: 30rpx;
+  height: 30rpx;
   display: block;
+  flex-shrink: 0;
 }
 
 .theme-dark .ledger-entry-bar {
@@ -141,11 +202,25 @@
   box-shadow: none;
 }
 
-.theme-dark .join-entry,
-.theme-dark .invite-entry {
-  background: #30363c;
+.appearance-skinned.theme-dark .ledger-entry-bar {
+  background: rgba(30, 34, 38, 0.88);
+}
+
+.theme-dark .ledger-tool-btn,
+.theme-dark .ledger-tool-label {
   color: #f1f2f3;
-  border-color: #3b4147;
+}
+
+.theme-dark .ledger-tool-btn.touch-active {
+  background: #30363c;
+}
+
+.theme-dark .ledger-tool-svg {
+  filter: invert(0.88);
+}
+
+.theme-dark .ledger-entry-divider {
+  background: #3b4147;
 }
 
 .theme-dark .create-entry {

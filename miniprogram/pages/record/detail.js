@@ -109,6 +109,7 @@ Page({
 
       const meta = getCategoryMeta(record.categoryIcon || record.categoryName);
       const isTransfer =
+        record.type === 'transfer' ||
         record.categoryName === '转账' ||
         (record.note && record.note.includes('转账:'));
 
@@ -116,6 +117,8 @@ Page({
       const typeMeta = accountMeta && ACCOUNT_TYPES.find((type) => type.key === accountTypeKey(accountMeta));
       const accountIcon = (accountMeta && accountMeta.icon) || (typeMeta && typeMeta.icon) ||
         (!accountMeta && ACCOUNT_ICONS[record.account]) || '/icons/account/other_account.svg';
+      const displayAccount = String(record.account || '').trim();
+      const displayToAccount = String(record.toAccount || '').trim();
       const amountNum = Number(record.amount) || 0;
       const relDate = formatRelativeDate(record.date);
       const dateLines = buildDateLines(record.date, record.time, relDate);
@@ -126,6 +129,22 @@ Page({
         res.ledgerName ||
         (app.globalData.currentLedger && app.globalData.currentLedger.name) ||
         '日常账本';
+
+      // 共享账本展示后端已返回的家庭付款/消费/收入归属，不额外发请求。
+      const isSharedLedger = Boolean(res.ledger && res.ledger.type === 'shared');
+      let familySummary = '';
+      if (isSharedLedger && !isTransfer) {
+        if (record.type === 'income') {
+          if (record.incomeOwnerName && record.incomeOwnerName !== '未指定') {
+            familySummary = `收入归属：${record.incomeOwnerName}`;
+          }
+        } else if (record.familyDisplay) {
+          const parts = [];
+          if (record.familyDisplay.payerName) parts.push(`付款：${record.familyDisplay.payerName}`);
+          if (record.familyDisplay.consumerName) parts.push(`归属：${record.familyDisplay.consumerName}`);
+          familySummary = parts.join(' · ');
+        }
+      }
 
       // 权限字段来自顶层响应；老版云函数没有 canDelete 时用 canEdit 兜底（两者判定一致）。
       // 字段缺失时一律按「无权限」处理，避免先给按钮再被后端拒绝。
@@ -143,6 +162,9 @@ Page({
           categoryIconPath: meta.iconPath || '/icons/category/category-other.svg',
           categoryColor: meta.color || '#FACB16',
           accountIcon,
+          displayAccount,
+          displayToAccount,
+          familySummary,
           amountFormatted: formatAmount(amountNum, { showSymbol: false }),
           fullDateTimeStr,
           datePrimary: dateLines.primary,
@@ -179,6 +201,20 @@ Page({
     this.setData({
       amountRevealed,
       amountMasked: this.data.hideAmounts && !amountRevealed,
+    });
+  },
+
+  /** 复制账单备注文本 */
+  onCopyNote() {
+    const note = this.data.record && this.data.record.note;
+    if (!note || typeof wx === 'undefined' || typeof wx.setClipboardData !== 'function') return;
+    wx.setClipboardData({
+      data: String(note),
+      success: () => {
+        if (typeof wx.showToast === 'function') {
+          wx.showToast({ title: '已复制备注', icon: 'none', duration: 1500 });
+        }
+      },
     });
   },
 

@@ -379,3 +379,50 @@ test('loadDashboardData(false) 静默刷新在数据未变时不触发冗余整�
   assert.ok(setDataCalls.some(patch => 'groupedRecords' in patch));
   assert.ok(setDataCalls.every(patch => !('monthExpenseFormatted' in patch)));
 });
+
+test('首页方案A升级契约：报告文案正名、预算跳转与超支精度、辅助日均、皮肤退让及删除弹窗隐私脱敏', async () => {
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
+
+  // 1. 报告按钮文案正名为「账单报告」，不再使用易混淆的「月报海报」
+  const summaryCard = wxml.slice(wxml.indexOf('<!-- 2. BeeSummaryCard -->'), wxml.indexOf('<!-- 3. 日期分组流水'));
+  assert.match(summaryCard, /<text class="report-entry-text">账单报告<\/text>/);
+  assert.doesNotMatch(summaryCard, /月报海报/);
+
+  // 2. 预算进度条可点击跳转预算管理页
+  assert.match(summaryCard, /class="budget-section"[^>]*bindtap="goToBudget"/);
+
+  // 3. 支出辅助元信息展示笔数与日均并遵守 hideAmounts 隐私脱敏
+  assert.match(summaryCard, /class="expense-aux-meta[^>]*>\{\{recordCount\}\}\s*笔\s*·\s*\{\{hideAmounts\s*\?/);
+
+  // 4. 删除确认弹窗遵守全局金额隐私脱敏（防止隐藏金额时弹窗明文泄露）
+  const deleteModal = wxml.slice(wxml.indexOf('<!-- 4. 蜜记专属自定义删除二次确认弹窗'), wxml.indexOf('<!-- 首页账本选择抽屉'));
+  assert.match(deleteModal, /class="modal-record-amount[^>]*hideAmounts[\s\S]*?\{\{hideAmounts\s*\?\s*'••••'/);
+
+  // 5. 方案 A 暖金层叠托底在皮肤模式下隐藏，汇总卡无硬编码黄色描边/发光
+  assert.match(wxss, /\.summary-card-wrapper::before\s*\{[^}]*background-color:\s*var\(--bee-primary/s);
+  assert.match(wxss, /\.appearance-skinned\s+\.summary-card-wrapper::before\s*\{\s*display:\s*none;\s*\}/);
+  const cardRule = wxss.slice(wxss.indexOf('.bee-summary-card {'), wxss.indexOf('/* 切换账本期间'));
+  assert.doesNotMatch(cardRule, /248,\s*201,\s*28/);
+
+  // 6. 行为验证：goToBudget 跳转预算页 & 预算超支时正确计算超支额与显示比例
+  const t = setup(async (route) => {
+    if (route === 'record/list') return { records: [{ _id: 'r1', type: 'expense', amount: '1250.50', date: '2024-03-10' }] };
+    if (route === 'ledger/dashboard/get') return { budget: 1000, budgetEnabled: true };
+    return {};
+  });
+  t.page.goToBudget();
+  assert.equal(t.navigations.pop(), '/pages/budget/budget');
+
+  getApp().globalData.openid = 'test-openid';
+  getApp().getDashboardCacheRevision = () => 1;
+  t.page.loadDashboardData = t.definition.loadDashboardData;
+  await t.page.loadDashboardData(true);
+  assert.equal(t.page.data.budgetEnabled, true);
+  assert.equal(t.page.data.budgetRate, 100);
+  assert.equal(t.page.data.budgetDisplayRate, 125);
+  assert.equal(t.page.data.budgetStatus, 'overflow');
+  assert.equal(t.page.data.budgetLeftFormatted, '250.50');
+  assert.equal(t.page.data.recordCount, 1);
+  assert.ok(Number(t.page.data.dailyAverage) > 0);
+});

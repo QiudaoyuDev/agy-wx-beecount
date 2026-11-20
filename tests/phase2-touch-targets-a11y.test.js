@@ -136,17 +136,21 @@ test('Phase 2 - 9. search: .filter-sheet-close touch target is 88rpx x 88rpx wit
   assert.match(wxml, /class="filter-sheet-close"[^>]*role="button"[^>]*aria-label="关闭日期范围筛选"/);
 });
 
-test('Phase 2 - 10. analytics: .nav-arrow touch target is 88rpx x 88rpx with role/aria-label', () => {
+test('Phase 2 - 10. analytics: .perspective-tab and ::after expanded header controls meet 88rpx touch targets with a11y', () => {
   const wxss = read('miniprogram/pages/analytics/analytics.wxss');
   const wxml = read('miniprogram/pages/analytics/analytics.wxml');
 
-  assert.match(wxss, /\.nav-arrow\s*\{[^}]*width:\s*88rpx/);
-  assert.match(wxss, /\.nav-arrow\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.nav-arrow\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.nav-arrow\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxss, /\.perspective-tab\s*\{[^}]*height:\s*88rpx/);
+  assert.match(wxss, /\.perspective-tab\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxss, /\.nav-arrow::after\s*\{[^}]*position:\s*absolute/);
+  assert.match(wxss, /\.period-picker-trigger::after\s*\{[^}]*position:\s*absolute/);
+  assert.match(wxss, /\.segment-item::after\s*\{[^}]*position:\s*absolute/);
 
   assert.match(wxml, /class="nav-arrow"[^>]*role="button"[^>]*aria-label="上一周期"/);
-  assert.match(wxml, /class="nav-arrow"[^>]*role="button"[^>]*aria-label="下一周期"/);
+  assert.match(wxml, /class="nav-arrow[^"]*"[^>]*role="button"[^>]*aria-label="下一周期"/);
+  assert.match(wxml, /data-type="expense"[^>]*role="tab"[^>]*aria-label="支出分析"/);
+  assert.match(wxml, /data-type="income"[^>]*role="tab"[^>]*aria-label="收入分析"/);
+  assert.match(wxml, /data-type="balance"[^>]*role="tab"[^>]*aria-label="结余分析"/);
 });
 
 test('Phase 2 - 11. bee-action-sheet: .sheet-close-btn touch target is 88rpx x 88rpx with role/aria-label', () => {

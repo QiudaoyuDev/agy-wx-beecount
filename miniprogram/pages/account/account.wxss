@@ -63,14 +63,42 @@
 .chart-header { margin-bottom:20rpx; }
 .chart-title { font-size:28rpx; font-weight:600; color:var(--bee-text-primary,#111827); }
 .accounts-title-group { display:flex; align-items:center; gap:18rpx; }
-.account-toolbar { margin:-8rpx 0 24rpx; padding:18rpx; border-radius:28rpx; background:var(--bee-surface,#fff); }
+.account-toolbar { margin:4rpx 0 24rpx; padding:18rpx; border-radius:28rpx; background:var(--bee-surface,#fff); }
 .filter-segments { display:flex; gap:10rpx; margin-bottom:14rpx; }
 .filter-segment { flex:1; display:flex; align-items:center; justify-content:center; gap:4rpx; padding:14rpx 8rpx; border-radius:999rpx; color:var(--bee-text-secondary,#667085); font-size:24rpx; }
 .sort-direction-svg { width: 22rpx; height: 22rpx; display: inline-block; vertical-align: middle; }
 .filter-segment.selected { color:var(--bee-text-primary,#222); background:var(--bee-primary-soft-20,#fff2b3); font-weight:700; }
 .account-search { height:68rpx; padding:0 20rpx; border-radius:18rpx; background:var(--bee-canvas,#f5f6f7); font-size:24rpx; }
 .group-chevron { margin-left:12rpx; color:var(--bee-text-secondary,#6b7280); font-size:30rpx; }
-.accounts-empty { padding:64rpx 24rpx; text-align:center; color:var(--bee-text-secondary,#6b7280); font-size:26rpx; }
+.accounts-empty {
+  padding: 64rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24rpx;
+  text-align: center;
+}
+.accounts-empty-text {
+  color: var(--bee-text-secondary, #6b7280);
+  font-size: 26rpx;
+}
+.accounts-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  padding: 0 36rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  box-sizing: border-box;
+}
+.accounts-empty-cta-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--bee-on-primary, #111827);
+}
 
 /* =======================================================
    1. 净资产汇总与趋势/构成切换卡片 (BeeAssetsCard)
@@ -377,7 +405,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10rpx 4rpx 18rpx;
+  padding: 0 4rpx 8rpx;
 }
 
 .accounts-main-title {
@@ -389,32 +417,35 @@
 .add-account-btn {
   display: flex;
   align-items: center;
-  gap: 6rpx;
-  background-color: var(--bee-surface, #FFFFFF);
-  padding: 0 28rpx;
-  border-radius: var(--bee-radius-control, 44rpx);
-  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+  justify-content: flex-end;
   height: 88rpx;
   min-height: 88rpx;
   box-sizing: border-box;
 }
 
-.add-icon {
-  font-size: 26rpx;
-  color: #D97706;
-  font-weight: 700;
+.add-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 56rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.20));
+  box-sizing: border-box;
 }
 
 .add-icon-svg {
-  width: 28rpx;
-  height: 28rpx;
+  width: 26rpx;
+  height: 26rpx;
   display: block;
+  flex-shrink: 0;
 }
 
 .add-label {
   font-size: 24rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
+  line-height: 1;
 }
 
 .account-section {

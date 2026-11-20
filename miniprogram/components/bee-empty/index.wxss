@@ -23,6 +23,28 @@
 .bee-empty__icon { width: 132rpx; height: 132rpx; }
 .bee-empty__icon--compact { width: 88rpx; height: 88rpx; }
 
+.bee-empty--compact {
+  padding: 40rpx 32rpx;
+}
+.bee-empty__art--compact {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 32rpx;
+  margin-bottom: 18rpx;
+}
+.bee-empty--compact .bee-empty__icon--compact {
+  width: 68rpx;
+  height: 68rpx;
+}
+.bee-empty--compact .bee-empty__title {
+  font-size: 28rpx;
+}
+.bee-empty--compact .bee-empty__desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
 .bee-empty__title {
   font-size: 32rpx;
   font-weight: 700;

@@ -4,19 +4,29 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 1. 品牌 Hero：logo 与字标横向锁定，去除彩色发光与英文副标 -->
-  <view class="brand-hero">
-    <view class="brand-lockup">
-      <view class="brand-logo-frame">
-        <image class="brand-logo" src="/images/logo2.png" mode="aspectFit" aria-hidden="true" />
+  <!-- 1. 品牌名片：暖金圆角应用图标 + 精致字标 + 显性品牌故事入口 -->
+  <view class="brand-card">
+    <view class="brand-card-top">
+      <view class="brand-card-left">
+        <view class="brand-logo-frame">
+          <image class="brand-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <view class="brand-name-row">
+          <text class="brand-name">蜜记</text>
+          <view class="brand-version-pill">v{{version}}</view>
+        </view>
       </view>
-      <view class="brand-divider" aria-hidden="true"></view>
       <view class="brand-title-wrap" bindtap="onShowDeveloperStory" role="button" aria-label="查看蜜记故事" hover-class="brand-title-hover" hover-stay-time="100">
-        <text class="brand-name">蜜记</text>
-        <image class="story-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+        <view class="brand-story-pill">
+          <image class="story-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+          <text class="story-btn-text">品牌故事</text>
+          <image class="story-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
       </view>
     </view>
-    <text class="brand-slogan">点滴采蜜 · 温暖守护每一个小家</text>
+    <view class="brand-slogan-row">
+      <text class="brand-slogan">点滴采蜜 · 温暖守护每一个小家</text>
+    </view>
   </view>
 
   <!-- 2. 产品简介卡片 -->
@@ -48,10 +58,6 @@
     </view>
 
     <view class="intro-footer-bar">
-      <view class="version-badge-wrap">
-        <text class="version-label">当前版本</text>
-        <view class="version-pill">v{{version}}</view>
-      </view>
       <view class="intro-meta-tags">
         <text class="meta-tag">微信原生</text>
         <text class="meta-dot">·</text>
