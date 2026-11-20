@@ -26,38 +26,40 @@
 .hero-amount-card {
   background: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-card-radius-compact, 32rpx);
-  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.04);
-  border: 1rpx solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10rpx 36rpx rgba(15, 23, 42, 0.05);
+  border: 1rpx solid rgba(0, 0, 0, 0.06);
   position: relative;
   overflow: hidden;
   margin-bottom: 32rpx;
 }
 
 .ticket-hero-section {
-  padding: 44rpx 32rpx 24rpx;
+  padding: 48rpx 32rpx 32rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.6) 0%, #FFFFFF 100%);
+  border-bottom: 1rpx solid #F1F5F9;
 }
 
 .ticket-cat-avatar,
 .hero-cat-avatar {
-  width: 104rpx;
-  height: 104rpx;
-  border-radius: 50%;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 36rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16rpx;
-  box-shadow: inset 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  margin-bottom: 18rpx;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.06);
 }
 
 .ticket-cat-svg,
 .hero-cat-svg {
-  width: 56rpx;
-  height: 56rpx;
+  width: 60rpx;
+  height: 60rpx;
 }
 
 .ticket-title-row,
@@ -71,12 +73,13 @@
 
 .ticket-cat-name,
 .hero-category-name {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: var(--bee-text-primary, #1F2937);
-  line-height: 1.2;
+  color: var(--bee-text-primary, #0F172A);
+  line-height: 1.25;
   display: flex;
   align-items: center;
+  letter-spacing: -0.3rpx;
 }
 
 .ticket-type-badge,
@@ -85,8 +88,8 @@
   align-items: center;
   justify-content: center;
   font-size: 20rpx;
-  font-weight: 600;
-  padding: 0 14rpx;
+  font-weight: 700;
+  padding: 0 16rpx;
   height: 38rpx;
   line-height: 38rpx;
   border-radius: 999rpx;
@@ -97,27 +100,27 @@
 
 .type-badge-text {
   font-size: 20rpx;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   text-align: center;
 }
 
 .badge-expense {
-  background: var(--bee-expense-light, rgba(34, 197, 94, 0.12));
-  color: var(--bee-expense, #22C55E);
-  border: 1rpx solid var(--bee-expense-border, rgba(34, 197, 94, 0.25));
+  background: rgba(22, 163, 74, 0.1);
+  color: var(--bee-expense, #16A34A);
+  border: 1rpx solid rgba(22, 163, 74, 0.22);
 }
 
 .badge-income {
-  background: var(--bee-income-light, rgba(239, 68, 68, 0.12));
+  background: rgba(239, 68, 68, 0.1);
   color: var(--bee-income, #EF4444);
-  border: 1rpx solid var(--bee-income-border, rgba(239, 68, 68, 0.25));
+  border: 1rpx solid rgba(239, 68, 68, 0.22);
 }
 
 .badge-transfer {
-  background: rgba(24, 144, 255, 0.1);
-  color: #1890FF;
-  border: 1rpx solid rgba(24, 144, 255, 0.25);
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563EB;
+  border: 1rpx solid rgba(37, 99, 235, 0.22);
 }
 
 .ticket-amount-val,
@@ -125,35 +128,36 @@
   display: flex;
   align-items: baseline;
   justify-content: center;
-  margin: 6rpx 0 8rpx;
+  margin: 6rpx 0 10rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Roboto-Medium", sans-serif;
 }
 
 .amount-sign {
-  font-size: 52rpx;
+  font-size: 44rpx;
   font-weight: 700;
   margin-right: 4rpx;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   line-height: 1;
 }
 
 .amount-currency {
-  font-size: 44rpx;
+  font-size: 38rpx;
   font-weight: 600;
-  margin-right: 8rpx;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  margin-right: 6rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   line-height: 1;
 }
 
 .amount-digits {
-  font-size: 88rpx;
+  font-size: 82rpx;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -2rpx;
+  letter-spacing: -1.5rpx;
   line-height: 1;
 }
 
 .color-expense {
-  color: var(--bee-expense, #22C55E);
+  color: var(--bee-expense, #16A34A);
 }
 
 .color-income {
@@ -161,7 +165,7 @@
 }
 
 .color-transfer {
-  color: #1890FF;
+  color: #2563EB;
 }
 
 /* 金额隐私：本页可临时显示，不改写全局设置 */
@@ -268,7 +272,7 @@
 
 .ticket-details-section,
 .info-card {
-  padding: 16rpx 32rpx 28rpx;
+  padding: 12rpx 36rpx 28rpx;
 }
 
 .ticket-row,
@@ -276,8 +280,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 22rpx 0;
-  border-bottom: 1rpx solid var(--bee-border, #F5F5F5);
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #F8FAFC;
 }
 
 .ticket-row:last-child {
@@ -287,7 +291,7 @@
 .row-label {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
   flex-shrink: 0;
 }
 
@@ -301,7 +305,7 @@
 
 .label-text {
   font-size: 28rpx;
-  color: var(--bee-text-secondary, #6B7280);
+  color: var(--bee-text-secondary, #64748B);
   font-weight: 500;
 }
 
@@ -323,14 +327,14 @@
   white-space: nowrap;
 }
 .date-secondary {
-  color: var(--bee-text-tertiary, #9CA3AF);
+  color: var(--bee-text-tertiary, #94A3B8);
   font-size: 22rpx;
   white-space: nowrap;
 }
 
 .val-text {
   font-size: 28rpx;
-  color: var(--bee-text-primary, #1F2937);
+  color: var(--bee-text-primary, #0F172A);
 }
 
 .account-value-icon {
@@ -370,12 +374,12 @@
 
 .note-bubble-text {
   font-size: 26rpx;
-  color: var(--bee-text-primary, #1F2937);
-  background: var(--bee-soft, #F8F9FA);
-  padding: 10rpx 18rpx;
-  border-radius: 14rpx;
-  border: 1rpx solid var(--bee-border, #EFEFF4);
-  line-height: 1.45;
+  color: var(--bee-text-primary, #0F172A);
+  background: #F8FAFC;
+  padding: 12rpx 20rpx;
+  border-radius: 16rpx;
+  border: 1rpx solid #E2E8F0;
+  line-height: 1.5;
   display: inline-block;
   text-align: right;
   word-break: break-all;

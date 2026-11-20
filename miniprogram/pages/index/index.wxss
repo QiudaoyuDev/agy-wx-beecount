@@ -124,11 +124,11 @@ page {
 }
 
 .bee-summary-card {
-  background-color: var(--bee-surface);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
   border-radius: var(--bee-radius-card);
   padding: 34rpx 36rpx 30rpx;
-  box-shadow: 0 8rpx 32rpx rgba(17, 24, 39, 0.05), 0 2rpx 6rpx rgba(17, 24, 39, 0.02);
-  border: none;
+  border: 1rpx solid rgba(248, 201, 28, 0.28);
+  box-shadow: 0 10rpx 32rpx rgba(248, 201, 28, 0.10), 0 2rpx 8rpx rgba(17, 24, 39, 0.04);
   position: relative;
   overflow: hidden;
 }
@@ -174,7 +174,7 @@ page {
   width: 22rpx;
   height: 22rpx;
   margin-left: 8rpx;
-  opacity: 0.55;
+  opacity: 0.75;
 }
 
 .currency-badge {
@@ -195,9 +195,9 @@ page {
   display: inline-flex;
   align-items: center;
   gap: 8rpx;
-  padding: 8rpx 18rpx;
-  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.14));
-  border: 1rpx solid rgba(248, 201, 28, 0.35);
+  padding: 8rpx 20rpx;
+  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.16));
+  border: 1rpx solid rgba(248, 201, 28, 0.40);
   border-radius: var(--radius-full, 9999rpx);
   box-sizing: border-box;
 }
@@ -224,7 +224,7 @@ page {
 .report-entry-arrow {
   width: 18rpx;
   height: 18rpx;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 
@@ -238,8 +238,8 @@ page {
 
 .expense-caption {
   font-size: 24rpx;
-  color: var(--bee-text-secondary);
-  font-weight: 500;
+  color: #475569;
+  font-weight: 600;
   letter-spacing: 0.5rpx;
 }
 
@@ -261,7 +261,7 @@ page {
 .privacy-icon {
   width: 28rpx;
   height: 28rpx;
-  opacity: 0.55;
+  opacity: 0.75;
 }
 
 /* 大字金额行 */
@@ -275,8 +275,8 @@ page {
 
 .currency-symbol {
   font-size: 38rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary);
+  font-weight: 800;
+  color: #0F172A;
   margin-right: 8rpx;
   line-height: 1;
 }
@@ -289,7 +289,7 @@ page {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 800;
-  color: var(--bee-text-primary);
+  color: #0F172A;
   line-height: 1.12;
   letter-spacing: -1.5rpx;
 }
@@ -297,7 +297,7 @@ page {
 .amount-hidden {
   font-size: 48rpx;
   letter-spacing: 6rpx;
-  color: var(--bee-text-secondary);
+  color: #64748B;
   font-weight: 700;
 }
 
@@ -330,7 +330,7 @@ page {
 .metric-label {
   font-size: 22rpx;
   font-weight: 500;
-  color: var(--bee-text-muted, #9CA3AF);
+  color: var(--bee-text-secondary, #6B7280);
   line-height: 1;
 }
 
@@ -437,9 +437,10 @@ page {
 }
 
 .records-heading-title {
-  color: var(--bee-text-primary);
+  color: #0F172A;
   font-size: 28rpx;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.3rpx;
 }
 
 .records-heading-actions {
@@ -455,9 +456,9 @@ page {
   gap: 8rpx;
   color: var(--bee-text-secondary, #6B7280);
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
-  padding: 6rpx 14rpx;
+  padding: 6rpx 12rpx;
   border-radius: var(--bee-radius-control, 26rpx);
   box-sizing: border-box;
 }
@@ -468,8 +469,8 @@ page {
 }
 
 .heading-action-icon {
-  width: 28rpx;
-  height: 28rpx;
+  width: 24rpx;
+  height: 24rpx;
   flex-shrink: 0;
 }
 
@@ -478,20 +479,20 @@ page {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  color: var(--bee-text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .calendar-link-icon {
-  width: 32rpx;
-  height: 32rpx;
+  width: 24rpx;
+  height: 24rpx;
 }
 
 .calendar-link-arrow {
-  width: 24rpx;
-  height: 24rpx;
+  width: 20rpx;
+  height: 20rpx;
   opacity: 0.65;
 }
 
@@ -602,15 +603,15 @@ page {
 
 .day-date-text {
   font-size: 26rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary);
+  font-weight: 800;
+  color: #0F172A;
   letter-spacing: -0.3rpx;
 }
 
 .day-weekday-text {
   font-size: 24rpx;
-  font-weight: 400;
-  color: var(--bee-text-secondary);
+  font-weight: 500;
+  color: #64748B;
   margin-left: 10rpx;
 }
 
@@ -641,7 +642,11 @@ page {
   align-items: center;
   gap: 6rpx;
   font-size: 22rpx;
-  color: var(--bee-text-secondary);
+  color: #334155;
+  background-color: rgba(255, 255, 255, 0.7);
+  border: 1rpx solid rgba(0, 0, 0, 0.04);
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
   line-height: 1;
 }
 
@@ -651,20 +656,20 @@ page {
 
 .day-summary-label {
   font-size: 20rpx;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .day-summary-num {
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* 记录列表卡片 (BeeSurface 风格：44rpx 圆角、微阴影、零外边框) */
+/* 记录列表卡片 (BeeSurface 风格：44rpx 圆角、微边框、柔阴影) */
 .records-card {
   background-color: var(--bee-surface);
   border-radius: var(--bee-radius-card);
-  box-shadow: 0 4rpx 20rpx rgba(17, 24, 39, 0.03), 0 1rpx 3rpx rgba(17, 24, 39, 0.02);
+  border: 1rpx solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 6rpx 24rpx rgba(17, 24, 39, 0.04), 0 1rpx 3rpx rgba(17, 24, 39, 0.02);
   overflow: hidden;
-  border: none;
 }
 
 /* =======================================================
@@ -751,6 +756,7 @@ page {
   flex-shrink: 0;
   margin-right: 20rpx;
   transition: transform var(--bee-transition-fast);
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.04);
 }
 
 .category-svg-icon {
@@ -774,8 +780,8 @@ page {
 
 .category-name {
   font-size: 30rpx;
-  font-weight: 600;
-  color: var(--bee-text-primary);
+  font-weight: 700;
+  color: #0F172A;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -785,11 +791,12 @@ page {
 
 .account-pill {
   font-size: 20rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary);
-  background-color: var(--bee-soft, #F3F4F5);
+  font-weight: 600;
+  color: #334155;
+  background-color: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
   padding: 2rpx 10rpx;
-  border-radius: 8rpx;
+  border-radius: 10rpx;
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1.3;
@@ -804,21 +811,22 @@ page {
 
 .record-time {
   font-size: 22rpx;
-  color: var(--bee-text-muted, #9CA3AF);
+  color: #64748B;
   white-space: nowrap;
   flex-shrink: 0;
+  font-weight: 500;
 }
 
 .record-meta-dot {
   font-size: 20rpx;
-  color: var(--bee-text-muted, #D1D5DB);
+  color: #94A3B8;
   margin: 0 8rpx;
   flex-shrink: 0;
 }
 
 .record-note {
   font-size: 23rpx;
-  color: var(--bee-text-secondary);
+  color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -833,7 +841,7 @@ page {
 .record-amount {
   font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Roboto Mono", "Segoe UI", sans-serif;
   font-size: 34rpx;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.5rpx;
   line-height: 1.2;
 }
@@ -841,7 +849,7 @@ page {
 .record-amount.is-hidden {
   font-size: 28rpx;
   letter-spacing: 4rpx;
-  color: var(--bee-text-muted, #9CA3AF);
+  color: #64748B;
   font-weight: 600;
 }
 
@@ -862,8 +870,8 @@ page {
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  padding: 24rpx 0 12rpx;
-  opacity: 0.7;
+  padding: 28rpx 0 16rpx;
+  opacity: 0.85;
 }
 
 .bottom-tip-bee {
@@ -874,8 +882,8 @@ page {
 
 .bottom-tip-text {
   font-size: 26rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 600;
+  color: #475569;
   letter-spacing: 1rpx;
   line-height: 1.4;
 }

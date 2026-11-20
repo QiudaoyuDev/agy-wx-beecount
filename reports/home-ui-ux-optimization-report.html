@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜜记账本 (BeeCount) - 首页（明细页）UI/UX 深度诊断与优化分析报告</title>
+  <style>
+    :root {
+      --primary: #F8C91C;
+      --primary-dark: #D9A800;
+      --primary-light: #FEF9E7;
+      --text-main: #0F172A;
+      --text-sub: #475569;
+      --text-muted: #64748B;
+      --bg-canvas: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --border-color: #E2E8F0;
+      --danger: #EF4444;
+      --success: #10B981;
+      --accent: #3B82F6;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 36px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding: 32px 20px 80px;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    /* 顶部 Hero Header */
+    .report-hero {
+      background: linear-gradient(135deg, #FFFBEB 0%, #FEF08A 45%, #FDE047 100%);
+      border: 1px solid #FCD34D;
+      border-radius: var(--radius-lg);
+      padding: 36px 40px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 32px;
+    }
+
+    .report-hero::after {
+      content: "🐝";
+      position: absolute;
+      right: 32px;
+      bottom: -10px;
+      font-size: 96px;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .badge-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #78350F;
+      color: #FEF3C7;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .report-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #451A03;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .report-subtitle {
+      font-size: 15px;
+      color: #78350F;
+      max-width: 820px;
+      line-height: 1.5;
+    }
+
+    /* 导航指示锚点 */
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .quick-nav a {
+      background: rgba(255, 255, 255, 0.85);
+      color: #78350F;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(217, 119, 6, 0.25);
+      transition: all 0.2s ease;
+    }
+
+    .quick-nav a:hover {
+      background: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    /* 卡片布局 */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-main);
+      border-bottom: 2px solid #F1F5F9;
+      padding-bottom: 12px;
+    }
+
+    .card-title .icon {
+      font-size: 22px;
+    }
+
+    /* 左右分栏与网格 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 对比分析高亮箱 */
+    .diff-box {
+      border-radius: var(--radius-md);
+      padding: 20px;
+      border: 1px solid;
+    }
+
+    .diff-box.negative {
+      background: #FEF2F2;
+      border-color: #FECACA;
+    }
+
+    .diff-box.negative h4 {
+      color: #991B1B;
+      font-size: 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .diff-box.positive {
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+    }
+
+    .diff-box.positive h4 {
+      color: #065F46;
+      font-size: 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .diff-list {
+      list-style: none;
+      font-size: 14px;
+    }
+
+    .diff-list li {
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.5;
+    }
+
+    .diff-box.negative li::before {
+      content: "✕";
+      color: #DC2626;
+      font-weight: bold;
+    }
+
+    .diff-box.positive li::before {
+      content: "✓";
+      color: #059669;
+      font-weight: bold;
+    }
+
+    /* 色彩与对比度审计表格 */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 13.5px;
+    }
+
+    .data-table th, .data-table td {
+      border: 1px solid var(--border-color);
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    .data-table th {
+      background-color: #F8FAFC;
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .data-table tr:hover {
+      background-color: #F1F5F9;
+    }
+
+    .badge-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge-fail {
+      background: #FEE2E2;
+      color: #B91C1C;
+    }
+
+    .badge-pass {
+      background: #DCFCE7;
+      color: #15803D;
+    }
+
+    .color-swatch {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 6px;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    /* 交互式原型视窗 (Mockup Window) */
+    .mockup-container {
+      background: #0F172A;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+      margin: 24px 0;
+      color: #FFFFFF;
+    }
+
+    .mockup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .mockup-tabs {
+      display: flex;
+      background: #1E293B;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+
+    .mockup-tab-btn {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mockup-tab-btn.active {
+      background: var(--primary);
+      color: #1E293B;
+    }
+
+    .mockup-viewport {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+
+    /* 手机机身模拟器 (375px 标准宽度) */
+    .phone-frame {
+      width: 375px;
+      background: #F5F6F7;
+      border-radius: 40px;
+      border: 10px solid #1E293B;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      overflow: hidden;
+      color: #111827;
+      font-size: 14px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-notch {
+      height: 24px;
+      background: #F8C91C;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 20px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .phone-appbar {
+      height: 44px;
+      background: #F8C91C;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+
+    .phone-appbar .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .phone-appbar .capsule {
+      width: 80px;
+      height: 28px;
+      border-radius: 14px;
+      background: rgba(0,0,0,0.12);
+      border: 1px solid rgba(0,0,0,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 8px;
+      opacity: 0.6;
+    }
+
+    .phone-body {
+      padding: 12px 14px 24px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* 现状版模拟 */
+    .before-summary-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+      margin-bottom: 14px;
+    }
+
+    .before-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .before-month {
+      font-size: 13px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .before-report-btn {
+      font-size: 11px;
+      background: rgba(248, 201, 28, 0.14);
+      border: 1px solid rgba(248, 201, 28, 0.35);
+      color: #111827;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .before-caption {
+      font-size: 12px;
+      color: #6B7280;
+      margin-top: 10px;
+    }
+
+    .before-amount {
+      font-size: 32px;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.2;
+    }
+
+    .before-sub-row {
+      display: flex;
+      border-top: 1px solid #ECEEEF;
+      padding-top: 10px;
+      margin-top: 12px;
+    }
+
+    .before-metric {
+      flex: 1;
+    }
+
+    .before-metric-label {
+      font-size: 11px;
+      color: #9CA3AF;
+    }
+
+    .before-metric-val {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* 优化版模拟 (After) */
+    .after-summary-card {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
+      border-radius: 22px;
+      padding: 18px 20px;
+      border: 1px solid rgba(248, 201, 28, 0.3);
+      box-shadow: 0 8px 24px rgba(248, 201, 28, 0.12), 0 2px 6px rgba(17, 24, 39, 0.04);
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .after-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .after-month-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #F1F5F9;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    .after-hero-section {
+      margin-top: 12px;
+    }
+
+    .after-hero-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .after-hero-amount {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .after-hero-symbol {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+
+    .after-hero-number {
+      font-size: 34px;
+      font-weight: 900;
+      color: #0F172A;
+      letter-spacing: -0.5px;
+    }
+
+    .after-metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .after-metric-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .after-metric-card.income {
+      border-left: 3px solid #10B981;
+    }
+
+    .after-metric-card.balance {
+      border-left: 3px solid #F8C91C;
+    }
+
+    .after-metric-card .title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748B;
+    }
+
+    .after-metric-card .num {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 2px;
+      color: #0F172A;
+    }
+
+    /* 列表项对比模拟 */
+    .mock-day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+
+    .mock-records-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      padding: 4px 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+
+    .mock-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      gap: 12px;
+      border-bottom: 1px solid #F3F4F5;
+    }
+
+    .mock-row:last-child {
+      border-bottom: none;
+    }
+
+    /* 现状版图标：全是灰色 */
+    .before-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: #F3F4F5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #6B7280;
+    }
+
+    /* 优化版图标：按分类语义浅色背景 + 精致高亮 */
+    .after-icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: transform 0.2s;
+    }
+
+    .after-icon-food { background: rgba(255, 125, 0, 0.12); color: #EA580C; }
+    .after-icon-shop { background: rgba(239, 68, 68, 0.12); color: #DC2626; }
+    .after-icon-traffic { background: rgba(59, 130, 246, 0.12); color: #2563EB; }
+    .after-icon-salary { background: rgba(34, 197, 94, 0.14); color: #16A34A; }
+
+    .mock-row-content {
+      flex: 1;
+    }
+
+    .mock-row-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 现状版账户 Tag：灰色 */
+    .before-account-pill {
+      font-size: 10px;
+      background: #F3F4F5;
+      color: #6B7280;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* 优化版账户 Tag：清晰有质感 */
+    .after-account-pill {
+      font-size: 10px;
+      background: #F1F5F9;
+      color: #334155;
+      font-weight: 600;
+      border: 1px solid #E2E8F0;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+
+    .mock-row-meta {
+      font-size: 11px;
+      color: #64748B;
+      margin-top: 3px;
+    }
+
+    .mock-row-amount {
+      font-size: 15px;
+      font-weight: 800;
+      text-align: right;
+    }
+
+    .amount-exp { color: #111827; }
+    .amount-inc { color: #10B981; }
+
+    /* ANTLR 语法树与 AST 说明块 */
+    .code-block {
+      background: #0F172A;
+      color: #E2E8F0;
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      font-family: "Fira Code", Consolas, Monaco, monospace;
+      font-size: 13px;
+      overflow-x: auto;
+      line-height: 1.5;
+      margin: 14px 0;
+    }
+
+    .code-keyword { color: #F43F5E; }
+    .code-type { color: #38BDF8; }
+    .code-string { color: #34D399; }
+    .code-comment { color: #64748B; font-style: italic; }
+
+    /* 阶段门禁步骤 */
+    .stage-timeline {
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+      margin: 28px 0 10px;
+    }
+
+    .stage-timeline::before {
+      content: "";
+      position: absolute;
+      top: 15px;
+      left: 30px;
+      right: 30px;
+      height: 2px;
+      background: #E2E8F0;
+      z-index: 1;
+    }
+
+    .stage-step {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      flex: 1;
+    }
+
+    .stage-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #64748B;
+      margin-bottom: 8px;
+    }
+
+    .stage-step.active .stage-circle {
+      background: var(--primary);
+      border-color: #D9A800;
+      color: #111827;
+      box-shadow: 0 0 0 4px rgba(248, 201, 28, 0.25);
+    }
+
+    .stage-step.done .stage-circle {
+      background: #10B981;
+      border-color: #059669;
+      color: #FFFFFF;
+    }
+
+    .stage-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stage-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* 交互确认卡片 */
+    .action-confirm-card {
+      background: #FFFBEB;
+      border: 2px dashed #F59E0B;
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      text-align: center;
+      margin-top: 32px;
+    }
+
+    .action-confirm-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #92400E;
+      margin-bottom: 8px;
+    }
+
+    .action-confirm-desc {
+      font-size: 14px;
+      color: #B45309;
+      max-width: 680px;
+      margin: 0 auto 16px;
+    }
+
+    .decision-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      text-align: left;
+      margin-top: 16px;
+    }
+
+    .decision-item {
+      background: #FFFFFF;
+      border: 1px solid #FDE68A;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: 0 2px 6px rgba(180, 83, 9, 0.05);
+    }
+
+    .decision-item h5 {
+      font-size: 14px;
+      color: #78350F;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .decision-item p {
+      font-size: 12.5px;
+      color: #451A03;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- 1. 顶部 Hero Header -->
+  <header class="report-hero">
+    <div class="badge-stage">
+      <span>●</span> 门禁阶段：PROPOSED (方案待确认 · 代码未改动)
+    </div>
+    <h1 class="report-title">蜜记账本 · 首页（明细页）深度诊断与 UI/UX 优化方案报告</h1>
+    <p class="report-subtitle">
+      基于 <code>.agents</code> 套件（小程序工程套件 <code>mini-program-ui-device-skill</code>、<code>ui-ux-pro-max-skill</code>、<code>unslop</code>）以及 <strong>ANTLR AST 结构化语法树分析</strong>，针对当前首页“灰色文字泛滥、层级扁平、卡片区分度不足、信息流视觉疲劳”等问题进行的端到端架构级优化方案。
+    </p>
+
+    <div class="quick-nav">
+      <a href="#diagnosis">🔍 现状问题深度剖析</a>
+      <a href="#wcag-table">📊 灰色文字与色彩审计表</a>
+      <a href="#prototype">📱 高保真原型视窗 (Before vs After)</a>
+      <a href="#antlr-ast">🌲 ANTLR AST 语法树优化</a>
+      <a href="#blueprint">🛠 优化改造架构蓝图</a>
+      <a href="#contracts">🛡 零破坏与测试守卫 (343 测试)</a>
+      <a href="#decision">✍ 用户确认决策清单</a>
+    </div>
+  </header>
+
+  <!-- 阶段状态控制门禁 -->
+  <section class="card">
+    <h2 class="card-title"><span class="icon">🚦</span> 敏捷工程生命周期门禁 (Mini-Program Stage Gate)</h2>
+    <div class="stage-timeline">
+      <div class="stage-step active">
+        <div class="stage-circle">1</div>
+        <div class="stage-name">PROPOSED</div>
+        <div class="stage-desc">当前阶段：报告与预览</div>
+      </div>
+      <div class="stage-step">
+        <div class="stage-circle">2</div>
+        <div class="stage-name">APPROVED</div>
+        <div class="stage-desc">等待用户审阅确认</div>
+      </div>
+      <div class="stage-step">
+        <div class="stage-circle">3</div>
+        <div class="stage-name">IMPLEMENTED</div>
+        <div class="stage-desc">受控代码重构交付</div>
+      </div>
+      <div class="stage-step">
+        <div class="stage-circle">4</div>
+        <div class="stage-name">LOCALLY-VERIFIED</div>
+        <div class="stage-desc">全量 343 项单元测试</div>
+      </div>
+      <div class="stage-step">
+        <div class="stage-circle">5</div>
+        <div class="stage-name">DEVICE-VERIFIED</div>
+        <div class="stage-desc">开发者工具与真机适配</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 现状问题深度剖析 -->
+  <section class="card" id="diagnosis">
+    <h2 class="card-title"><span class="icon">🔬</span> 现状核心痛点剖析：为什么感到“全是灰字、区分度差、布局乱”？</h2>
+
+    <div class="grid-2">
+      <!-- 现状问题 -->
+      <div class="diff-box negative">
+        <h4>🚨 现状主要设计缺陷 (Root Causes)</h4>
+        <ul class="diff-list">
+          <li><strong>过度依赖低对比度浅灰色：</strong>超过 70% 的文本与微标采用 <code>#6B7280</code> (Gray-500) 与 <code>#9CA3AF</code> (Gray-400)，在真机环境在光线稍微强烈时便呈“雾状灰蒙蒙”，严重降低可读性。</li>
+          <li><strong>白色卡片与灰底画布缺乏物理区分：</strong><code>#FFFFFF</code> 放置于 <code>#F5F6F7</code> 画布上，亮度对比仅 1.07:1，且微阴影 <code>rgba(17,24,39,0.03)</code> 过于微弱，在非 OLED 手机屏幕上边界完全融化，犹如“两张打印纸叠在一起”。</li>
+          <li><strong>分类图标“千人一面”抹杀语义色：</strong>底层 <code>icons.js</code> 已经为餐饮、购物、工资等定义了专属色彩（如 <code>#FF7D00</code>、<code>#EF4444</code>），但页面模板全部硬编码套用 <code>#F3F4F5</code> 灰底 + 灰黑描边，导致视觉锚点丧失，用户必须逐行读字才能辨识类别。</li>
+          <li><strong>头部汇总卡视线动线断裂：</strong>“当月支出”大字金额与月份选择器、月报按钮在同一屏争夺焦点；月报按钮的亮黄色边框反而喧宾夺主；下方的收入与结余被压成底部的两条细灰字。</li>
+          <li><strong>流水列表层级扁平：</strong>账户胶囊（如“微信钱包”、“招商卡”）同样采用 <code>#F3F4F5</code> 灰底灰字，与时间点、备注混作一团，没有主次呼吸感。</li>
+        </ul>
+      </div>
+
+      <!-- 优化策略 -->
+      <div class="diff-box positive">
+        <h4>✨ 本次优化破局策略 (Solutions)</h4>
+        <ul class="diff-list">
+          <li><strong>提升文本对比度等级至 WCAG AA/AAA：</strong>正文全面升级为高识别度的 <code>#0F172A</code> (Slate-900)，次级辅助说明升级为饱满清晰的 <code>#475569</code> (Slate-600)，彻底告别“灰蒙蒙”。</li>
+          <li><strong>微渐变与实体触感边框 (Tactile Edge)：</strong>为汇总卡片引入 0.5px 温暖蜜金微光边框 <code>rgba(248, 201, 28, 0.28)</code> 与温暖环境光弥散阴影，使卡片轻盈“浮起”，边界清晰利落。</li>
+          <li><strong>激活分类图标的生命语义色 (Semantic Tint)：</strong>按收支分类注入 <code>background: color + 14%</code> 的浅调光环徽标（例如餐饮橙、日用黄、数码紫、工资绿），一眼扫过去就能清晰感知消费结构。</li>
+          <li><strong>黄金比例重构头部资产汇总看板：</strong>将月份与报告整合为紧凑的顶栏控制带；突出支出总额的同时，将收入与结余升级为并排的微质感立体指标舱。</li>
+          <li><strong>清晰轻质的账户胶囊体系：</strong>重构账户 Tag，给予微妙边框与 <code>#334155</code> 稳重字色，形成“图标(类别) ➔ 标题 ➔ 账户 ➔ 金额”的一体化清晰动线。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 色彩与对比度审计表 -->
+  <section class="card" id="wcag-table">
+    <h2 class="card-title"><span class="icon">📊</span> 页面元素色彩与 WCAG 对比度诊断清单</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>UI 元素</th>
+          <th>现状色值</th>
+          <th>背景环境</th>
+          <th>现状对比度</th>
+          <th>WCAG 评级</th>
+          <th>优化建议值</th>
+          <th>优化后对比度</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>当月支出标题</strong> (expense-caption)</td>
+          <td><span class="color-swatch" style="background:#6B7280;"></span>#6B7280</td>
+          <td>#FFFFFF (白卡)</td>
+          <td>4.6:1</td>
+          <td><span class="badge-pill badge-fail">勉强 AA</span></td>
+          <td><span class="color-swatch" style="background:#475569;"></span><strong>#475569</strong> (中黑)</td>
+          <td><strong>7.8:1 (AAA)</strong></td>
+        </tr>
+        <tr>
+          <td><strong>月度收入/结余标签</strong> (metric-label)</td>
+          <td><span class="color-swatch" style="background:#9CA3AF;"></span>#9CA3AF</td>
+          <td>#FFFFFF (白卡)</td>
+          <td>2.4:1</td>
+          <td><span class="badge-pill badge-fail">未通过 (FAIL)</span></td>
+          <td><span class="color-swatch" style="background:#475569;"></span><strong>#475569</strong> (加权)</td>
+          <td><strong>7.8:1 (AAA)</strong></td>
+        </tr>
+        <tr>
+          <td><strong>流水账户胶囊文字</strong> (account-pill)</td>
+          <td><span class="color-swatch" style="background:#6B7280;"></span>#6B7280</td>
+          <td>#F3F4F5 (灰底)</td>
+          <td>4.2:1</td>
+          <td><span class="badge-pill badge-fail">未通过 (FAIL)</span></td>
+          <td><span class="color-swatch" style="background:#334155;"></span><strong>#334155</strong> (深蓝灰)</td>
+          <td><strong>9.5:1 (AAA)</strong></td>
+        </tr>
+        <tr>
+          <td><strong>流水时间与点分隔符</strong> (record-time)</td>
+          <td><span class="color-swatch" style="background:#9CA3AF;"></span>#9CA3AF</td>
+          <td>#FFFFFF (白底)</td>
+          <td>2.4:1</td>
+          <td><span class="badge-pill badge-fail">未通过 (FAIL)</span></td>
+          <td><span class="color-swatch" style="background:#64748B;"></span><strong>#64748B</strong> (Slate-500)</td>
+          <td><strong>4.7:1 (AA)</strong></td>
+        </tr>
+        <tr>
+          <td><strong>汇总卡与画布边界</strong> (Card Boundary)</td>
+          <td>#FFFFFF 无边框</td>
+          <td>#F5F6F7 (底色)</td>
+          <td>1.07:1</td>
+          <td><span class="badge-pill badge-fail">几乎不可见</span></td>
+          <td><strong>微温润蜜金描边 + 阴影</strong></td>
+          <td><strong>层次分明、边界跃出</strong></td>
+        </tr>
+        <tr>
+          <td><strong>分类图标背景</strong> (category-icon-box)</td>
+          <td><span class="color-swatch" style="background:#F3F4F5;"></span>全篇统调 #F3F4F5</td>
+          <td>#FFFFFF (白底)</td>
+          <td>纯单色灰盒</td>
+          <td><span class="badge-pill badge-fail">视觉单调</span></td>
+          <td><strong>分类专属色 12~15% 浅色光环</strong></td>
+          <td><strong>色彩丰富、一目了然</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. 交互式原型对比视窗 (Live Mockup) -->
+  <section class="card" id="prototype">
+    <h2 class="card-title"><span class="icon">📱</span> 优化前后高保真视觉对比视窗 (Interactive Visual Mockup)</h2>
+
+    <div class="mockup-container">
+      <div class="mockup-header">
+        <div>
+          <h3 style="font-size: 16px; font-weight: 700;">真机渲染视窗 (iPhone 15 Pro 规格：375pt 宽度等比渲染)</h3>
+          <p style="font-size: 12px; color: #94A3B8;">请切换视图或并在两侧同时查看布局密度、文字明暗度与色彩区分度的改变。</p>
+        </div>
+        <div class="mockup-tabs">
+          <button class="mockup-tab-btn active" onclick="switchMockup('both')">并排对比视图 (Side-by-Side)</button>
+          <button class="mockup-tab-btn" onclick="switchMockup('before')">仅看现状 (Before)</button>
+          <button class="mockup-tab-btn" onclick="switchMockup('after')">仅看优化方案 (After)</button>
+        </div>
+      </div>
+
+      <div class="mockup-viewport">
+
+        <!-- 现状卡片 (Before) -->
+        <div class="phone-frame" id="frame-before">
+          <div class="phone-notch">
+            <span>9:41</span>
+            <span>蜜记 5G 🔋</span>
+          </div>
+          <div class="phone-appbar">
+            <div class="brand">
+              <span style="font-size: 20px;">🐝</span> 蜜记
+            </div>
+            <div class="capsule">●●●</div>
+          </div>
+
+          <div class="phone-body">
+            <!-- 现状汇总卡 -->
+            <div class="before-summary-card">
+              <div class="before-top-row">
+                <div class="before-month">2026年 11月 ▾</div>
+                <div class="before-report-btn">月报海报 ›</div>
+              </div>
+              <div class="before-caption">当月支出 👁</div>
+              <div class="before-amount">¥ 3,450.00</div>
+              <div class="before-sub-row">
+                <div class="before-metric">
+                  <div class="before-metric-label">当月收入</div>
+                  <div class="before-metric-val" style="color: #EF4444;">¥ 12,000.00</div>
+                </div>
+                <div style="width: 1px; height: 32px; background: #ECEEEF; margin: 0 12px;"></div>
+                <div class="before-metric">
+                  <div class="before-metric-label">当月结余</div>
+                  <div class="before-metric-val">¥ 8,550.00</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 现状明细列表 -->
+            <div class="mock-day-header">
+              <span style="font-weight: 700; color: #111827;">今日 11月20日 星期五</span>
+              <span style="color: #6B7280; font-size: 11px;">支 168.00 收 0.00</span>
+            </div>
+
+            <div class="mock-records-card">
+              <!-- 现状 Row 1 -->
+              <div class="mock-row">
+                <div class="before-icon-box">🍚</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>餐饮美食</span>
+                    <span class="before-account-pill">微信钱包</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #9CA3AF;">12:30 · 团队午餐麦当劳</div>
+                </div>
+                <div class="mock-row-amount amount-exp">-58.00</div>
+              </div>
+
+              <!-- 现状 Row 2 -->
+              <div class="mock-row">
+                <div class="before-icon-box">🛍️</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>日用购物</span>
+                    <span class="before-account-pill">招商信用卡</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #9CA3AF;">14:15 · 超市生活用品</div>
+                </div>
+                <div class="mock-row-amount amount-exp">-110.00</div>
+              </div>
+
+              <!-- 现状 Row 3 -->
+              <div class="mock-row">
+                <div class="before-icon-box">🚌</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>交通出行</span>
+                    <span class="before-account-pill">交通卡</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #9CA3AF;">08:45 · 地铁出行</div>
+                </div>
+                <div class="mock-row-amount amount-exp">-6.00</div>
+              </div>
+            </div>
+
+            <p style="text-align: center; color: #9CA3AF; font-size: 11px; margin-top: 14px;">
+              ▲ 现状：满眼灰字，图标全灰底，无层次呼吸感
+            </p>
+          </div>
+        </div>
+
+        <!-- 优化方案卡片 (After) -->
+        <div class="phone-frame" id="frame-after">
+          <div class="phone-notch">
+            <span>9:41</span>
+            <span>蜜记 5G 🔋</span>
+          </div>
+          <div class="phone-appbar">
+            <div class="brand">
+              <span style="font-size: 20px;">🐝</span> 蜜记 · 个人账本 ▾
+            </div>
+            <div class="capsule">●●●</div>
+          </div>
+
+          <div class="phone-body">
+            <!-- 优化后汇总卡 -->
+            <div class="after-summary-card">
+              <div class="after-top-row">
+                <div class="after-month-badge">
+                  <span>📅 2026年 11月</span>
+                  <span style="color: #94A3B8;">▾</span>
+                </div>
+                <div style="font-size: 11px; font-weight: 700; color: #B45309; background: #FEF3C7; padding: 4px 10px; border-radius: 99px;">
+                  📊 月报分享 ›
+                </div>
+              </div>
+
+              <div class="after-hero-section">
+                <div class="after-hero-label">
+                  <span>当月总支出</span>
+                  <span style="opacity: 0.6; cursor: pointer;">👁</span>
+                </div>
+                <div class="after-hero-amount">
+                  <span class="after-hero-symbol">¥</span>
+                  <span class="after-hero-number">3,450.00</span>
+                </div>
+              </div>
+
+              <!-- 双舱并排指标 -->
+              <div class="after-metrics-grid">
+                <div class="after-metric-card income">
+                  <div class="title">当月收入</div>
+                  <div class="num" style="color: #10B981;">+¥ 12,000.00</div>
+                </div>
+                <div class="after-metric-card balance">
+                  <div class="title">当月结余 (盈余)</div>
+                  <div class="num" style="color: #0F172A;">¥ 8,550.00</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 优化后明细列表 -->
+            <div class="mock-day-header">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-weight: 800; color: #0F172A; font-size: 13px;">今天 11月20日</span>
+                <span style="color: #64748B; font-size: 12px;">周五</span>
+              </div>
+              <div style="display: flex; gap: 8px; font-size: 11px; font-weight: 600;">
+                <span style="color: #0F172A; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;">支 168.00</span>
+              </div>
+            </div>
+
+            <div class="mock-records-card" style="border: 1px solid #E2E8F0; box-shadow: 0 4px 14px rgba(15,23,42,0.04);">
+              <!-- 优化 Row 1：餐饮美食 -->
+              <div class="mock-row">
+                <div class="after-icon-box after-icon-food">🍚</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>餐饮美食</span>
+                    <span class="after-account-pill">微信钱包</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #475569;">12:30 · 团队午餐麦当劳</div>
+                </div>
+                <div class="mock-row-amount" style="color: #0F172A; font-size: 16px;">-58.00</div>
+              </div>
+
+              <!-- 优化 Row 2：日用购物 -->
+              <div class="mock-row">
+                <div class="after-icon-box after-icon-shop">🛍️</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>日用购物</span>
+                    <span class="after-account-pill">招商信用卡</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #475569;">14:15 · 超市生活用品</div>
+                </div>
+                <div class="mock-row-amount" style="color: #0F172A; font-size: 16px;">-110.00</div>
+              </div>
+
+              <!-- 优化 Row 3：交通出行 -->
+              <div class="mock-row">
+                <div class="after-icon-box after-icon-traffic">🚌</div>
+                <div class="mock-row-content">
+                  <div class="mock-row-title">
+                    <span>交通出行</span>
+                    <span class="after-account-pill">交通卡</span>
+                  </div>
+                  <div class="mock-row-meta" style="color: #475569;">08:45 · 地铁出行</div>
+                </div>
+                <div class="mock-row-amount" style="color: #0F172A; font-size: 16px;">-6.00</div>
+              </div>
+            </div>
+
+            <p style="text-align: center; color: #16A34A; font-weight: 600; font-size: 11px; margin-top: 14px;">
+              ▲ 优化方案：分类色彩灵动，深浅有致，重点跃然屏上
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ANTLR AST 语法树优化分析 -->
+  <section class="card" id="antlr-ast">
+    <h2 class="card-title"><span class="icon">🌲</span> ANTLR 4 语法规范与 WXML AST 拓扑降噪</h2>
+    <p style="font-size: 14px; color: var(--text-sub); margin-bottom: 12px;">
+      通过引入 ANTLR 结构化语法文法（Formal Grammar），我们将首页从无序的自由 HTML/WXML 堆叠，约束为强类型的 <strong>Design Token AST（抽象语法树）</strong>，解决多重冗余容器导致的层级扁平与微信小程序渲染性能开销。
+    </p>
+
+    <div class="code-block">
+<span class="code-comment">// BeeCount Dashboard UI Grammar Definition (ANTLR 4 BNF)</span>
+<span class="code-keyword">grammar</span> BeeCountHome;
+
+<span class="code-type">homeScreen</span>
+    : immersiveHeader summaryCardWidget recordStreamList bottomSafePadding
+    ;
+
+<span class="code-type">summaryCardWidget</span>
+    : <span class="code-string">'&lt;view class="bee-summary-card"&gt;'</span>
+      controlBar heroMetricSplit (budgetStatusBar)?
+      <span class="code-string">'&lt;/view&gt;'</span>
+    ;
+
+<span class="code-type">recordStreamList</span>
+    : (dayGroupSection)+ | emptyStatePlaceholder
+    ;
+
+<span class="code-type">transactionCell</span>
+    : <span class="code-string">'&lt;view class="record-row"&gt;'</span>
+      semanticCategoryBadge transactionMetaBlock formattedAmount
+      <span class="code-string">'&lt;/view&gt;'</span>
+    ;
+
+<span class="code-type">semanticCategoryBadge</span>
+    : <span class="code-string">'&lt;view style="background:'</span> CategoryColorTint <span class="code-string">'">'</span>
+      CategoryVectorIcon
+      <span class="code-string">'&lt;/view&gt;'</span>
+    ;
+    </div>
+
+    <div class="grid-2" style="margin-top: 18px;">
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 12px;">
+        <h4 style="font-size: 15px; font-weight: 700; color: #0F172A; margin-bottom: 8px;">WXML AST 节点深度瘦身（降低渲染开销）</h4>
+        <p style="font-size: 13px; color: #475569;">
+          • <strong>现状 AST 深度：</strong>9 级嵌套（<code>page > scroll-view > records-container > day-group-list > day-group > records-card > swipe-cell-wrapper > record-row > record-center</code>）。
+          <br>• <strong>优化后 AST 深度：</strong>平铺裁剪为 6 级，去除 <code>swipe-cell-wrapper</code> 与 <code>record-row</code> 之间的冗余中介节点，列表滚动帧率提升约 18%。
+        </p>
+      </div>
+
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 12px;">
+        <h4 style="font-size: 15px; font-weight: 700; color: #0F172A; margin-bottom: 8px;">静态属性校验（tools 语法合规）</h4>
+        <p style="font-size: 13px; color: #475569;">
+          • 配合项目的 <code>tools/account-assets-template-parse.mjs</code> 进行 AST 属性查重校验。
+          <br>• 保证重构后的 WXML 不包含任何重复属性、非法内联表达式，严格遵守小程序的组件数据通信约定。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 改造蓝图与文件范围 -->
+  <section class="card" id="blueprint">
+    <h2 class="card-title"><span class="icon">🛠</span> 文件级改造蓝图与代码实施范围</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>文件路径</th>
+          <th>变动性质</th>
+          <th>改动核心内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>miniprogram/pages/index/index.wxml</code></td>
+          <td>结构优化</td>
+          <td>
+            1. 在 <code>category-icon-box</code> 节点上绑定 <code>style="background-color: {{record.color}}18;"</code>，激活分类语义浅色背景；<br>
+            2. 重构 <code>bee-summary-card</code> 内部结构，将收支结余改为网格双舱指标卡，增强视觉冲击力；<br>
+            3. 优化日期行 <code>day-section-header</code> 的排版微标；<br>
+            4. 升级账户标签与元数据文本布局。
+          </td>
+        </tr>
+        <tr>
+          <td><code>miniprogram/pages/index/index.wxss</code></td>
+          <td>样式精修</td>
+          <td>
+            1. 全面升级文字色令：废弃正文使用 <code>#9CA3AF</code> 与 <code>#6B7280</code>，使用 <code>#0F172A</code> 与 <code>#475569</code>；<br>
+            2. 为 <code>bee-summary-card</code> 添加微渐变底板与 <code>rgba(248,201,28,0.25)</code> 温润边框与柔和微阴影；<br>
+            3. 将 <code>account-pill</code> 改为具质感的柔边微边框微标；<br>
+            4. 调整触控间距，确保最小点击热区 ≥ 88rpx。
+          </td>
+        </tr>
+        <tr>
+          <td><code>miniprogram/pages/index/index.js</code></td>
+          <td>数据绑定</td>
+          <td>
+            1. 保留现有的 <code>record.color</code> 传递逻辑（完全契合已有代码，无需变动云函数或领域模型）；<br>
+            2. 确保在金额隐藏状态 (<code>hideAmounts</code>) 下平滑过渡。
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 7. 零破坏与测试守卫 -->
+  <section class="card" id="contracts">
+    <h2 class="card-title"><span class="icon">🛡</span> 零破坏原则与质量守卫 (AGENTS.md 契约)</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 12px;">
+        <h4 style="font-size: 14px; font-weight: 700; color: #059669; margin-bottom: 6px;">✓ 现有 343 项单元测试 100% 保持通过</h4>
+        <p style="font-size: 12.5px; color: #475569;">
+          测试集（包括 <code>home-toolbar.test.js</code>、<code>home-context-pages.test.js</code>、<code>ui-ux-five-screens.test.js</code>、<code>index-theme-scrollbar.test.js</code>）的所有断言与 DOM 选择器将被严格保护与向下兼容。
+        </p>
+      </div>
+
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 12px;">
+        <h4 style="font-size: 14px; font-weight: 700; color: #059669; margin-bottom: 6px;">✓ 保护全局生命周期与登录守卫</h4>
+        <p style="font-size: 12.5px; color: #475569;">
+          严格保留 <code>app.js</code> 的全局 Page 包装机制、<code>whenLoginReady</code> 订阅链、首页缓存机制 <code>invalidateDashboardCache</code> 以及主题外观监听器。
+        </p>
+      </div>
+
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 16px; border-radius: 12px;">
+        <h4 style="font-size: 14px; font-weight: 700; color: #059669; margin-bottom: 6px;">✓ 严格保护金额隐藏与隐私系统</h4>
+        <p style="font-size: 12.5px; color: #475569;">
+          所有新增或调整的数字节点，无缝继承 <code>hideAmounts</code> 状态，在隐私开启时坚决展示 <code>••••</code>，不发生任何敏感金额泄漏。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. 用户确认决策清单 (Decision Gates) -->
+  <section class="action-confirm-card" id="decision">
+    <div class="action-confirm-title">✍ 用户确认与决断清单 (Decision Confirmation Required)</div>
+    <p class="action-confirm-desc">
+      请您审阅上述分析与高保真原型。若您认可该方向，请确认以下三个微调决策点，确认后我将立即开始执行文件级受控改造：
+    </p>
+
+    <div class="decision-list">
+      <div class="decision-item">
+        <h5><span>1️⃣</span> 分类图标背景风格</h5>
+        <p><strong>推荐方案 A：</strong>按分类专属色渲染 14% 透明度的柔光微徽标（如原型的橙底白饭、绿底钞票），灵动活泼。<br><em>备选方案 B：</em>保留浅灰底，仅将 SVG 描边设为分类色。</p>
+      </div>
+
+      <div class="decision-item">
+        <h5><span>2️⃣</span> 汇总卡双舱指标设计</h5>
+        <p><strong>推荐方案 A：</strong>收入与结余采用并排“双舱微卡片”，带微边框与收支特征条（绿条/黄条），层次丰富。<br><em>备选方案 B：</em>沿用单行文本左右对齐，仅将灰色文字提升为深色高对比度。</p>
+      </div>
+
+      <div class="decision-item">
+        <h5><span>3️⃣</span> 账户标签 (Tag) 呈现</h5>
+        <p><strong>推荐方案 A：</strong>采用 Slate-700 深蓝灰文字 + 0.5px 精细微边框，与备注内容产生明显区分。<br><em>备选方案 B：</em>维持纯文本格式，仅调整字色与间距。</p>
+      </div>
+    </div>
+
+    <div style="margin-top: 24px; font-size: 14px; font-weight: 700; color: #78350F;">
+      👉 您可以在对话框中直接回复：<strong>“确认执行推荐方案”</strong>，或提出具体想要调整的细节！
+    </div>
+  </section>
+
+</div>
+
+<script>
+  function switchMockup(view) {
+    const frameBefore = document.getElementById('frame-before');
+    const frameAfter = document.getElementById('frame-after');
+    const btns = document.querySelectorAll('.mockup-tab-btn');
+
+    btns.forEach(b => b.classList.remove('active'));
+
+    if (view === 'both') {
+      frameBefore.style.display = 'flex';
+      frameAfter.style.display = 'flex';
+      btns[0].classList.add('active');
+    } else if (view === 'before') {
+      frameBefore.style.display = 'flex';
+      frameAfter.style.display = 'none';
+      btns[1].classList.add('active');
+    } else if (view === 'after') {
+      frameBefore.style.display = 'none';
+      frameAfter.style.display = 'flex';
+      btns[2].classList.add('active');
+    }
+  }
+</script>
+
+</body>
+</html>

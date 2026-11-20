@@ -40,19 +40,6 @@
             <image class="amount-privacy-icon" src="{{amountRevealed ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
             <text>{{amountRevealed ? '隐藏金额' : '临时显示金额'}}</text>
           </view>
-
-          <!-- 账户微胶囊：账本名统一由下方「账本归属」行展示，避免重复 -->
-          <view class="ticket-account-capsule">
-            <image class="account-capsule-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
-            <text class="account-capsule-text">{{record.account || '默认账户'}}</text>
-          </view>
-        </view>
-
-        <!-- 票据撕裂虚线与左右微内凹齿孔 -->
-        <view class="ticket-tear-line">
-          <view class="tear-notch notch-left"></view>
-          <view class="tear-dashed-border"></view>
-          <view class="tear-notch notch-right"></view>
         </view>
 
         <!-- 票据明细信息列表 -->
