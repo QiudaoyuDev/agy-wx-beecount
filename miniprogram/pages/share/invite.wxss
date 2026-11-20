@@ -181,7 +181,6 @@
   color: var(--invite-muted);
   margin-top: 18rpx;
 }
-}
 
 .section-title {
   display: block;

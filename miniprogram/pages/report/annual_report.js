@@ -111,6 +111,7 @@ Page({
     // 海报生成与弹窗预览
     generatingPoster: false,
     showPosterModal: false,
+    activeShareTab: 'poster', // 'poster' (海报预览) | 'card' (卡片分享)
     posterPreviewUrl: '',
     hidePosterAmount: false,
     hidePosterIncome: false,
@@ -659,6 +660,7 @@ Page({
                   posterPreviewUrl: fileRes.tempFilePath,
                   showPosterModal: true,
                   generatingPoster: false,
+                  activeShareTab: 'poster',
                 });
                 // 用户即将分享，补一次生成机会，降低异步未就绪导致的回退概率。
                 this.prepareShareCard();
@@ -680,6 +682,14 @@ Page({
           wx.showToast({ title: '海报绘制异常', icon: 'none' });
         }
       });
+  },
+
+  onSwitchShareTab(e) {
+    const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
+    if (tab && (tab === 'poster' || tab === 'card') && tab !== this.data.activeShareTab) {
+      if (typeof wx.vibrateShort === 'function') wx.vibrateShort({ type: 'light' });
+      this.setData({ activeShareTab: tab });
+    }
   },
 
   /**
@@ -705,7 +715,7 @@ Page({
     this._posterPrivacyBeforeToggle = undefined;
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     if (this.data.generatingPoster) wx.hideLoading();
-    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false });
+    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false, activeShareTab: 'poster' });
   },
 
   /**
@@ -755,6 +765,14 @@ Page({
     if (id === 'save-image') this.savePosterImage();
     else if (id === 'send-image') this.sharePosterImage();
     else if (id === 'toggle-privacy') this.togglePosterPrivacy();
+  },
+
+  /** 海报金额隐私开关：仅展示支出明细，隐藏年度收入与结余。 */
+  onTogglePrivacySwitch(e) {
+    const nextVal = !!(e && e.detail && e.detail.value);
+    if (nextVal !== this.data.hidePosterIncome) {
+      this.togglePosterPrivacy();
+    }
   },
 
   /** 所见即所得：转发前控制小程序卡片是否携带账单概览。 */

@@ -300,7 +300,7 @@
   </view>
 
   <!-- 首页账本选择抽屉 -->
-  <view wx:if="{{showLedgerSheet || overlayClosing === 'ledger'}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}} {{overlayClosing === 'ledger' ? 'overlay-exit' : '}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
+  <view wx:if="{{showLedgerSheet || overlayClosing === 'ledger'}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}} {{overlayClosing === 'ledger' ? 'overlay-exit' : ''}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
     <view class="ledger-sheet-panel" role="dialog" aria-label="切换账本" catchtap="preventBubble">
       <view class="ledger-sheet-handle"></view>
       <view class="ledger-sheet-heading">

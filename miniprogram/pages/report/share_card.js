@@ -89,6 +89,7 @@ Page({
     loading: true,
     reportError: false,
     showPosterModal: false,
+    activeShareTab: 'poster', // 'poster' (海报预览) | 'card' (卡片分享)
     posterPreviewUrl: '',
     generatingPoster: false,
     // 统一分享中心：自绘 bee-action-sheet + bee-confirm，全程不拉起微信原生面板。
@@ -431,7 +432,7 @@ Page({
     this._posterCache = this._posterCache || {};
     if (this._posterCache[posterKey]) {
       this._posterKey = posterKey;
-      this.setData({ posterPreviewUrl: this._posterCache[posterKey], generatingPoster: false, showPosterModal: true });
+      this.setData({ posterPreviewUrl: this._posterCache[posterKey], generatingPoster: false, showPosterModal: true, activeShareTab: 'poster' });
       return;
     }
     const reportRequest = this._reportRequest;
@@ -487,7 +488,7 @@ Page({
                 }
                 this._posterKey = posterKey;
                 this._posterCache[posterKey] = fileRes.tempFilePath;
-                this.setData({ generatingPoster: false, posterPreviewUrl: fileRes.tempFilePath, showPosterModal: true });
+                this.setData({ generatingPoster: false, posterPreviewUrl: fileRes.tempFilePath, showPosterModal: true, activeShareTab: 'poster' });
                 // 用户即将分享，补一次生成机会，降低异步未就绪导致的回退概率。
                 this.prepareShareCard();
               },
@@ -510,6 +511,14 @@ Page({
       });
   },
 
+  onSwitchShareTab(e) {
+    const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
+    if (tab && (tab === 'poster' || tab === 'card') && tab !== this.data.activeShareTab) {
+      if (typeof wx.vibrateShort === 'function') wx.vibrateShort({ type: 'light' });
+      this.setData({ activeShareTab: tab });
+    }
+  },
+
   onPosterImageError(e) {
     const failedUrl = e.currentTarget.dataset.url;
     if (!failedUrl || failedUrl !== this.data.posterPreviewUrl) return;
@@ -526,7 +535,7 @@ Page({
   closePosterModal() {
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     if (this.data.generatingPoster) wx.hideLoading();
-    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false });
+    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false, activeShareTab: 'poster' });
   },
 
   preventDpt() {},
@@ -827,6 +836,14 @@ Page({
     if (id === 'save-image') this.savePosterImage();
     else if (id === 'send-image') this.sharePosterImage();
     else if (id === 'toggle-privacy') this.togglePrivacy();
+  },
+
+  /** 海报金额隐私开关：仅展示支出明细，隐藏收入与结余。 */
+  onTogglePrivacySwitch(e) {
+    const nextVal = !!(e && e.detail && e.detail.value);
+    if (nextVal !== this.data.hideIncome) {
+      this.togglePrivacy();
+    }
   },
 
   /** 所见即所得：转发前控制小程序卡片是否携带账单概览。 */

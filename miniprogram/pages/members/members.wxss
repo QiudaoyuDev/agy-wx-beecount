@@ -200,7 +200,6 @@ button::after {
   font-size: 25rpx;
   font-weight: 600;
 }
-}
 
 .empty-state {
   padding: 48rpx 32rpx;

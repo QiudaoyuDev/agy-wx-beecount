@@ -143,7 +143,7 @@
   </block>
 
   <!-- 底部半屏操作抽屉 (点击成员···唤起，彻底解决按钮凌乱排布问题) -->
-  <view wx:if="{{activeMemberSheet || overlayClosing === 'memberSheet'}}" class="sheet-mask {{overlayClosing === 'memberSheet' ? 'overlay-exit' : '}}" bindtap="onCloseMemberActions" catchtouchmove="preventTouchMove">
+  <view wx:if="{{activeMemberSheet || overlayClosing === 'memberSheet'}}" class="sheet-mask {{overlayClosing === 'memberSheet' ? 'overlay-exit' : ''}}" bindtap="onCloseMemberActions" catchtouchmove="preventTouchMove">
     <view class="sheet-panel" catchtap="preventBubble" role="dialog" aria-modal="true" aria-label="成员操作，{{activeMemberSheet.nickName}}">
       <view class="sheet-handle"></view>
       <view class="sheet-target-info">
@@ -228,7 +228,7 @@
   <!-- 撤销邀请确认已统一使用全局 bee-confirm（见文件底部 confirmModal） -->
 
   <!-- 账本选择器弹层 (Bottom Sheet · 卡片式单选架构) -->
-  <view wx:if="{{ledgerPickerVisible || overlayClosing === 'picker'}}" class="picker-layer {{overlayClosing === 'picker' ? 'overlay-exit' : '}}">
+  <view wx:if="{{ledgerPickerVisible || overlayClosing === 'picker'}}" class="picker-layer {{overlayClosing === 'picker' ? 'overlay-exit' : ''}}">
     <view class="picker-mask" bindtap="onCloseLedgerPicker" catchtouchmove="preventTouchMove"></view>
     <view class="picker-sheet" role="dialog" aria-label="选择账本">
       <view class="picker-heading">
