@@ -45,6 +45,10 @@
     <!-- 2. BeeSummaryCard -->
     <view class="summary-card-wrapper">
       <view class="bee-summary-card">
+        <!-- 切换账本期间遮住上一个账本的汇总，避免串账误读；与抽屉内「切换中…」同步 -->
+        <view wx:if="{{switchingLedgerId}}" class="summary-switching-mask" aria-live="polite">
+          <bee-loading variant="inline" text="正在切换账本…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        </view>
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
           <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
@@ -129,6 +133,11 @@
         <text>更新失败 · 显示最近数据（{{dashboardCacheUpdatedAt}}）</text>
         <text class="dashboard-sync-retry" bindtap="retryDashboardLoad">重试</text>
       </view>
+      <!-- 命中缓存/下拉刷新时的「更新中」反馈：refreshing 已在 JS 中维护，
+           此处只补 UI 绑定，不改变快照 setData 字段，避免旧数据静默瞬换。 -->
+      <view wx:elif="{{refreshing && hasDashboardSnapshot}}" class="dashboard-sync-note dashboard-sync-loading" aria-live="polite">
+        <bee-loading variant="inline" text="正在更新本月账单…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      </view>
 
       <!-- 加载中状态 -->
       <view class="loading-state" wx:if="{{loading && !refreshing}}">
@@ -136,21 +145,15 @@
       </view>
 
       <view class="loading-state" wx:elif="{{dashboardError && !hasDashboardSnapshot}}">
-        <text class="loading-tip">账单暂时无法加载，请检查网络后重试。</text>
-        <button class="dashboard-retry" bindtap="retryDashboardLoad">重新加载</button>
+        <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="retryDashboardLoad" />
       </view>
 
-      <!-- 空数据状态 -->
-      <view class="bee-empty fade-in" wx:elif="{{!hasRecords}}">
-        <view class="empty-icon-box">
-          <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-        </view>
-        <text class="bee-empty-title">本月还没有账单</text>
-        <text class="bee-empty-desc">记下第一笔收支，即可查看月度统计</text>
-        <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord">
+      <!-- 空数据状态：统一 bee-empty，CTA 走 slot 以保留页面级记账入口契约 -->
+      <bee-empty class="fade-in" wx:elif="{{!hasRecords}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计">
+        <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord" role="button" aria-label="随手记一笔，进入记账页">
           <text class="btn-text">随手记一笔</text>
         </view>
-      </view>
+      </bee-empty>
 
       <!-- 有记录的分组列表 -->
       <view class="day-group-list" wx:else>
@@ -185,7 +188,7 @@
                 <view class="swipe-cell-wrapper">
                   <!-- 从右往左滑动露出的右侧删除操作按钮 -->
                   <view class="swipe-actions-right" wx:if="{{record.id === openedRecordId}}">
-                    <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active">
+                    <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active" role="button" aria-label="删除该笔账单">
                       <image class="swipe-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
                       <text class="delete-text">删除</text>
                     </view>
@@ -244,9 +247,9 @@
   </scroll-view>
 
   <!-- 4. 蜜记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
-  <view class="bee-modal-overlay appearance-root {{showDeleteModal ? 'modal-show' : ''}}"
+  <view class="bee-modal-overlay appearance-root {{showDeleteModal ? 'modal-show' : ''}} {{overlayClosing === 'delete' ? 'overlay-exit' : ''}}"
         style="{{appearance.style}}"
-        wx:if="{{showDeleteModal}}"
+        wx:if="{{showDeleteModal || overlayClosing === 'delete'}}"
         catchtouchmove="preventTouchMove"
         bindtap="closeDeleteModal">
     <view class="bee-modal-card" catchtap="preventBubble">
@@ -274,7 +277,7 @@
           <view class="modal-record-info">
             <view class="modal-record-title">
               <text class="modal-cat-name">{{deletingRecord.categoryName || '日常记账'}}</text>
-              <text class="modal-acc-tag">{{deletingRecord.displayAccount || '微信支付'}}</text>
+              <text wx:if="{{deletingRecord.displayAccount}}" class="modal-acc-tag">{{deletingRecord.displayAccount}}</text>
             </view>
             <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.displayTime ? ' ' + deletingRecord.displayTime : ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
           </view>
@@ -297,7 +300,7 @@
   </view>
 
   <!-- 首页账本选择抽屉 -->
-  <view wx:if="{{showLedgerSheet}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
+  <view wx:if="{{showLedgerSheet || overlayClosing === 'ledger'}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}} {{overlayClosing === 'ledger' ? 'overlay-exit' : '}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
     <view class="ledger-sheet-panel" role="dialog" aria-label="切换账本" catchtap="preventBubble">
       <view class="ledger-sheet-handle"></view>
       <view class="ledger-sheet-heading">
@@ -327,9 +330,9 @@
   </view>
 
   <!-- 账单工具与报告 -->
-  <view class="report-sheet-mask appearance-root {{reportSheetDark ? 'report-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'report-sheet-still'}}"
+  <view class="report-sheet-mask appearance-root {{reportSheetDark ? 'report-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'report-sheet-still'}} {{overlayClosing === 'report' ? 'overlay-exit' : ''}}"
         style="{{appearance.style}}"
-        wx:if="{{showReportSheet}}"
+        wx:if="{{showReportSheet || overlayClosing === 'report'}}"
         catchtouchmove="preventTouchMove"
         bindtap="closeHomeMoreMenu">
     <view class="report-sheet-panel" catchtap="preventBubble">

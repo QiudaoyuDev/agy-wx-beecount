@@ -247,8 +247,9 @@ test('Phase 2 - 18. record/detail: .action-btn-danger & .action-btn-primary guar
   const wxss = read('miniprogram/pages/record/detail.wxss');
   const wxml = read('miniprogram/pages/record/detail.wxml');
 
-  assert.match(wxss, /\.action-btn-danger\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.action-btn-primary\s*\{[^}]*height:\s*88rpx/);
+  // 统一按钮令牌，fallback 仍锁定 88rpx 最小触控高度
+  assert.match(wxss, /\.action-btn-danger\s*\{[^}]*height:\s*var\(--bee-button-height,\s*88rpx\)/);
+  assert.match(wxss, /\.action-btn-primary\s*\{[^}]*height:\s*var\(--bee-button-height,\s*88rpx\)/);
 
   assert.match(wxml, /class="action-btn-danger"[^>]*role="button"[^>]*aria-label="删除账单"/);
   assert.match(wxml, /class="action-btn-primary"[^>]*role="button"[^>]*aria-label="编辑修改"/);

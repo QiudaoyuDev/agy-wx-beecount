@@ -135,6 +135,8 @@
 
   <!-- 隐藏的 2D Canvas 用于导出标准海报图片 (750x1334) -->
   <canvas type="2d" id="posterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1334px;"></canvas>
+  <!-- 离屏 Canvas：预生成 5:4 小程序分享卡片图（账单概览，金额按隐私开关遮蔽） -->
+  <canvas type="2d" id="shareCardCanvas" class="hidden-share-canvas" style="width: 500px; height: 400px;"></canvas>
 
   <!-- 底部固定操作栏 -->
   <view class="bottom-action-bar">
@@ -147,7 +149,11 @@
   <view class="poster-modal-mask" wx:if="{{showPosterModal}}" bindtap="closePosterModal" catchtouchmove="preventTouchMove">
     <view class="poster-modal-dialog" catchtap="preventDpt">
       <view class="modal-header">
-        <text class="modal-title">分享卡片</text>
+        <image class="modal-brand-logo" src="/images/logo_216.png" mode="aspectFit" />
+        <view class="modal-heading">
+          <text class="modal-title">月度账单海报</text>
+          <text class="modal-subtitle">{{displayYearMonth}} · 可双指缩放预览</text>
+        </view>
         <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover" role="button" aria-label="关闭海报弹窗">
           <image class="close-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
@@ -161,16 +167,68 @@
         <view wx:else class="poster-preview-placeholder"><text>{{generatingPoster ? '海报生成中…' : '海报生成失败'}}</text><button wx:if="{{!generatingPoster}}" bindtap="generatePoster">重试</button></view>
       </view>
       <view class="modal-footer">
-        <view class="privacy-action-btn" bindtap="togglePrivacy" hover-class="btn-hover">
-          <image class="privacy-icon-svg" src="{{hideIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
-          <text class="privacy-text">{{hideIncome ? '显示收入' : '隐藏收入'}}</text>
+        <!-- 小程序分享卡片预览：转发前所见即所得，账单概览由用户主动决定是否携带 -->
+        <view class="share-card-preview">
+          <view class="share-card-preview-head">
+            <text class="share-card-preview-title">小程序分享卡片</text>
+            <view class="share-card-switch-wrap">
+              <text class="share-card-switch-label">包含账单概览</text>
+              <switch class="share-card-switch" checked="{{shareCardWithBill}}" bindchange="onToggleShareCardWithBill" color="{{appearance.primaryColor || '#F8C91C'}}" />
+            </view>
+          </view>
+          <view class="share-card-preview-body">
+            <image wx:if="{{shareCardPreviewUrl && shareCardWithBill}}" class="share-card-preview-image" src="{{shareCardPreviewUrl}}" mode="aspectFit" />
+            <view wx:else class="share-card-preview-fallback">
+              <image class="share-card-preview-cover" src="/images/launcher_legacy.png" mode="aspectFit" />
+              <text class="share-card-preview-fallback-text">{{shareCardWithBill ? '账单概览生成中，暂用品牌封面' : '已关闭账单概览，仅展示品牌封面'}}</text>
+            </view>
+          </view>
+          <text class="share-card-preview-hint">{{shareCardWithBill ? '转发卡片将展示账期与账单概览，金额按隐私设置显示' : '转发卡片不会携带任何账单数据'}}</text>
         </view>
-        <button class="copy-summary-btn" bindtap="copyTextSummary" disabled="{{generatingPoster}}">复制文本</button>
+
+        <view class="share-privacy-note">
+          <image class="share-privacy-icon" src="/icons/ui/EyeOff.svg" mode="aspectFit" />
+          <text class="share-privacy-text">分享内容以上方卡片预览为准</text>
+          <text class="share-privacy-state" wx:if="{{hideAmount}}">金额已隐藏</text>
+          <text class="share-privacy-state" wx:else>金额按隐私设置显示</text>
+        </view>
+
         <view class="modal-btn-row">
-          <button class="modal-btn save-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="savePosterImage" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" /><text>保存到相册</text></button>
-          <button class="modal-btn share-btn" disabled="{{generatingPoster || !posterPreviewUrl}}" bindtap="sharePosterImage" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" /><text>分享海报图片</text></button>
+          <button class="modal-btn share-btn" open-type="share" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" /><text>分享账单卡片</text></button>
+          <button class="modal-btn more-btn" bindtap="openShareSheet" hover-class="btn-hover"><image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" /><text>保存与更多</text></button>
+        </view>
+
+        <view class="modal-aux-row">
+          <view class="privacy-action-btn" bindtap="togglePrivacy" hover-class="btn-hover">
+            <image class="privacy-icon-svg" src="{{hideIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
+            <text class="privacy-text">{{hideIncome ? '显示收入' : '隐藏收入'}}</text>
+          </view>
+          <button class="copy-summary-btn" bindtap="savePosterImage" disabled="{{generatingPoster || !posterPreviewUrl}}">保存到相册</button>
+          <button class="copy-summary-btn" bindtap="sharePosterImage" disabled="{{generatingPoster || !posterPreviewUrl}}">发送海报图片</button>
         </view>
       </view>
     </view>
   </view>
+
+  <!-- 统一自绘分享中心：替代微信原生图片菜单与 wx.showModal，风格与全站一致 -->
+  <bee-action-sheet
+    visible="{{showShareSheet}}"
+    title="分享与保存"
+    subtitle="所有操作均在当前界面内完成"
+    items="{{shareSheetItems}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onShareSheetSelect"
+    bind:cancel="closeShareSheet"
+  ></bee-action-sheet>
+
+  <bee-confirm
+    visible="{{showShareGuide}}"
+    title="{{shareGuideTitle}}"
+    content="{{shareGuideContent}}"
+    confirmText="{{shareGuideConfirmText}}"
+    showCancel="{{shareGuideShowCancel}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onShareGuideConfirm"
+    bind:cancel="closeShareGuide"
+  ></bee-confirm>
 </view>

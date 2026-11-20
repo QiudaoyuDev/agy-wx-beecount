@@ -19,6 +19,11 @@ page {
   --bee-expense: #22C55E;
   --bee-income: #EF4444;
   --bee-transfer: #3B82F6;
+  /* 负债/透支与危险操作不再复用收支语义色：收入红、支出绿是产品既定映射，且可被用户反转。 */
+  --bee-liability: #D97706;
+  --bee-liability-soft: rgba(217, 119, 6, 0.10);
+  --bee-danger: #DC2626;
+  --bee-danger-soft: rgba(220, 38, 38, 0.08);
 
   /* 尺寸与圆角规范 (Dimensions & Radii - 750rpx 设计稿标准) */
   --bee-radius-card: 44rpx;     /* 22px */
@@ -27,6 +32,13 @@ page {
   --bee-radius-sheet: 50rpx;    /* 25px */
   --bee-page-inset: 34rpx;      /* 17px */
   --bee-touch-target: 88rpx;    /* 44px 最小触控区域 */
+
+  /* 五屏统一规格（P2）：不改动全站旧令牌，供本轮优化页面显式引用。 */
+  --bee-button-height: 88rpx;
+  --bee-button-radius: 24rpx;
+  --bee-card-radius-compact: 32rpx;
+  --bee-overlay-bg: rgba(15, 23, 42, 0.48);
+  --bee-overlay-blur: blur(8px);
 
   /* 阴影规范 (Shadows: 纯色扁平风格，零外边框，柔和微阴影) */
   --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
@@ -72,10 +84,15 @@ page {
   --text-muted: #9CA3AF;
   --text-white: #FFFFFF;
 
+  /* 历史别名（已弃用）：名称与实际色值方向相反，仅为兼容 budget.wxss 等旧调用方保留。
+     新代码一律使用 --bee-income / --bee-expense，不要根据别名名称推断金额颜色；
+     负债与危险操作改用 --bee-liability / --bee-danger。 */
   --expense-red: var(--bee-expense);
   --expense-light: var(--bee-expense-light, rgba(67, 160, 71, 0.1));
   --income-green: var(--bee-income);
   --income-light: var(--bee-income-light, rgba(229, 57, 53, 0.1));
+  --danger-red: var(--bee-danger);
+  --liability-amber: var(--bee-liability);
   --transfer-blue: var(--bee-transfer);
   --transfer-light: rgba(59, 130, 246, 0.1);
 
@@ -114,6 +131,8 @@ page {
   --expense-light: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
   --income-green: var(--bee-income);
   --income-light: var(--bee-income-light, rgba(239, 68, 68, 0.1));
+  --danger-red: var(--bee-danger);
+  --liability-amber: var(--bee-liability);
 }
 
 view, text, image, input, textarea {

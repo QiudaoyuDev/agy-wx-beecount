@@ -10,8 +10,16 @@
     <bee-loading wx:if="{{loading && !refreshing}}" variant="block" text="正在加载账本列表…"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
+    <!-- 首次加载失败：整页错误态 + 重试入口（不再误显示为「没有账本」） -->
+    <bee-error wx:elif="{{loadError && !ledgers.length}}" message="账本列表加载失败" desc="请检查网络后重试"
+               retry-text="重新加载" bind:retry="retryLoadLedgers" />
+
     <!-- 账本列表 -->
     <view class="ledgers-list" wx:else>
+      <!-- 已有列表时的刷新失败：保留旧数据，顶部给出可点的重试提示 -->
+      <view wx:if="{{loadError}}" class="list-sync-error" bindtap="retryLoadLedgers" role="button" aria-label="账本列表更新失败，点击重新加载">
+        账本列表更新失败，点击重试
+      </view>
       <block wx:for="{{ledgers}}" wx:key="_id">
         <view class="ledger-card {{item.isActive ? 'active-card' : ''}} fade-in">
 
@@ -88,10 +96,12 @@
   </view>
 
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
-  <view class="modal-overlay {{showCreateDialog ? 'show' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog}}">
-    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}">
+  <view class="modal-overlay {{showCreateDialog ? 'show' : ''}} {{overlayClosing === 'create' ? 'overlay-exit' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog || overlayClosing === 'create'}}">
+    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="新建账本">
       <view class="sheet-header">
-        <text class="sheet-title">新建账本</text>
+        <view>
+          <text class="sheet-title">新建账本</text>
+        </view>
         <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog" role="button" aria-label="关闭新建账本弹窗">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
@@ -119,22 +129,32 @@
           </view>
         </view>
 
-        <!-- 账本名称输入 -->
+        <!-- 账本名称输入：按码点限制 8 个字符，实时计数 + 内联错误 -->
         <view class="form-item">
           <text class="form-label">账本名称（最多 8 个字符） <text class="req">*</text></text>
-          <input class="form-input" placeholder="例如：日常开销、旅行日记、装修" placeholder-class="input-placeholder" maxlength="20" value="{{newLedgerName}}" bindinput="onNameInput" />
+          <input class="form-input {{nameError ? 'input-invalid' : ''}}" placeholder="例如：日常开销、旅行日记、装修" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" />
+          <view class="input-meta-row">
+            <text wx:if="{{nameError}}" class="input-error-text">{{nameError}}</text>
+            <text wx:else>中文、emoji 均按 1 个字符计</text>
+            <text>{{nameLength}}/8</text>
+          </view>
         </view>
 
         <!-- 账本备注输入 -->
         <view class="form-item">
           <text class="form-label">账本描述（选填）</text>
-          <input class="form-input" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="40" value="{{newLedgerRemark}}" bindinput="onRemarkInput" />
+          <input class="form-input {{remarkError ? 'input-invalid' : ''}}" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" />
+          <view class="input-meta-row">
+            <text wx:if="{{remarkError}}" class="input-error-text">{{remarkError}}</text>
+            <text wx:else>最多 80 个字符</text>
+            <text>{{remarkLength}}/80</text>
+          </view>
         </view>
 
         <!-- 确认按钮 -->
         <view class="sheet-actions">
           <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog">取消</button>
-          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" bindtap="submitCreateLedger">立即创建</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" bindtap="submitCreateLedger">创建账本</button>
         </view>
       </view>
 
@@ -143,32 +163,46 @@
   </view>
 
   <!-- 编辑账本信息对话框 / 遮罩层 (Modal Bottom Sheet) -->
-  <view class="modal-overlay {{showEditDialog ? 'show' : ''}}" bindtap="closeEditDialog" catchtouchmove="preventTouchMove" wx:if="{{showEditDialog}}">
-    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}">
+  <view class="modal-overlay {{showEditDialog ? 'show' : ''}} {{overlayClosing === 'edit' ? 'overlay-exit' : ''}}" bindtap="closeEditDialog" catchtouchmove="preventTouchMove" wx:if="{{showEditDialog || overlayClosing === 'edit'}}">
+    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="编辑账本信息">
       <view class="sheet-header">
-        <text class="sheet-title">编辑账本信息</text>
+        <view>
+          <text class="sheet-title">编辑账本信息</text>
+          <text class="sheet-target-name">正在编辑「{{editLedgerTargetName}}」</text>
+        </view>
         <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeEditDialog" role="button" aria-label="关闭编辑账本弹窗">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
         </view>
       </view>
 
       <view class="sheet-body">
+        <text class="type-locked-note">账本类型创建后不可更改，此处仅可修改名称与描述。</text>
         <!-- 账本名称输入 -->
         <view class="form-item">
           <text class="form-label">账本名称（最多 8 个字符） <text class="req">*</text></text>
-          <input class="form-input" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="20" value="{{editLedgerName}}" bindinput="onEditNameInput" />
+          <input class="form-input {{editNameError ? 'input-invalid' : ''}}" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="16" value="{{editLedgerName}}" bindinput="onEditNameInput" />
+          <view class="input-meta-row">
+            <text wx:if="{{editNameError}}" class="input-error-text">{{editNameError}}</text>
+            <text wx:else>中文、emoji 均按 1 个字符计</text>
+            <text>{{editNameLength}}/8</text>
+          </view>
         </view>
 
         <!-- 账本备注输入 -->
         <view class="form-item">
           <text class="form-label">账本描述（选填）</text>
-          <input class="form-input" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="40" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" />
+          <input class="form-input {{editRemarkError ? 'input-invalid' : ''}}" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="160" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" />
+          <view class="input-meta-row">
+            <text wx:if="{{editRemarkError}}" class="input-error-text">{{editRemarkError}}</text>
+            <text wx:else>最多 80 个字符</text>
+            <text>{{editRemarkLength}}/80</text>
+          </view>
         </view>
 
         <!-- 确认按钮 -->
         <view class="sheet-actions">
           <button class="btn-cancel" hover-class="touch-active" bindtap="closeEditDialog">取消</button>
-          <button class="btn-submit" hover-class="touch-active" loading="{{updating}}" bindtap="submitEditLedger">保存修改</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{updating}}" bindtap="submitEditLedger">保存</button>
         </view>
       </view>
 
@@ -180,7 +214,7 @@
   <bee-action-sheet
     visible="{{showActionMenu}}"
     title="{{activeLedgerItem.name || '账本操作'}}"
-    subtitle="管理或切换当前账本"
+    subtitle="{{actionSheetSubtitle}}"
     items="{{actionMenuItems}}"
     appearanceStyle="{{appearance.style}}"
     bind:select="onActionMenuSelect"

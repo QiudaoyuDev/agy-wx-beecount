@@ -1,6 +1,6 @@
 <view
-  wx:if="{{visible}}"
-  class="bee-sheet-mask {{innerShow ? 'sheet-show' : ''}}"
+  wx:if="{{mounted}}"
+  class="bee-sheet-mask {{innerShow ? 'sheet-show' : ''}} {{innerShow ? '' : 'overlay-closing'}}"
   catchtouchmove="preventTouchMove"
   bindtap="onTapOverlay"
   style="{{appearanceStyle}}"

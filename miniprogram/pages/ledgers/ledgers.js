@@ -5,18 +5,37 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const appearance = require("../../utils/appearance");
 
+// 后端按码点校验：Array.from(trimmed).length > 8 / 备注 80。
+// 小程序 maxlength 按 UTF-16 计，故输入上限放宽到 2 倍，由 JS 按码点截断，保证 emoji 也能输入 8 个「字符」。
+const MAX_NAME_POINTS = 8;
+const MAX_REMARK_POINTS = 80;
+function countPoints(value) { return Array.from(String(value || "")).length; }
+function limitPoints(value, max) {
+  const chars = Array.from(String(value || ""));
+  return { value: chars.slice(0, max).join(""), truncated: chars.length > max };
+}
+
 Page({
   data: {
     ledgers: [],
     currentLedgerId: "",
     loading: true,
     refreshing: false,
+    // 列表加载失败标志：区分「加载失败」与「确实没有账本」，避免失败时渲染空列表。
+    loadError: false,
+    // 切换账本期间锁定重复提交，并记录正在切换的目标。
+    switchingLedgerId: "",
 
     // 创建账本弹窗
     showCreateDialog: false,
     newLedgerName: "",
     newLedgerRemark: "",
     newLedgerType: "personal", // "personal" | "shared"
+    nameLength: 0,
+    remarkLength: 0,
+    nameError: "",
+    remarkError: "",
+    createDialogDirty: false,
     creating: false,
 
     // 编辑账本弹窗
@@ -24,6 +43,12 @@ Page({
     editLedgerId: "",
     editLedgerName: "",
     editLedgerRemark: "",
+    editLedgerTargetName: "",
+    editNameLength: 0,
+    editRemarkLength: 0,
+    editNameError: "",
+    editRemarkError: "",
+    editDialogDirty: false,
     updating: false,
     appearance: {},
     appearanceVisible: false,
@@ -32,6 +57,7 @@ Page({
     // 账本更多操作弹层
     showActionMenu: false,
     actionMenuItems: [],
+    actionSheetSubtitle: "管理账本",
     activeLedgerItem: null,
 
     // 统一二次确认弹层 (bee-confirm)
@@ -42,7 +68,20 @@ Page({
     confirmModalVariant: 'danger',
     confirmModalAction: '',
     confirmModalItem: null,
+    // 弹层退出动画：关闭时保留节点播放退出，动画结束后再卸载
+    overlayClosing: "",
     confirmBusy: false,
+  },
+
+  /** 统一弹层退出：wx:if 即时卸载会让退出动画没有播放窗口。 */
+  scheduleOverlayExit(name) {
+    this.setData({ overlayClosing: name });
+    if (this._overlayExitTimer) clearTimeout(this._overlayExitTimer);
+    this._overlayExitTimer = setTimeout(() => {
+      this._overlayExitTimer = null;
+      if (this._pageUnloaded) return;
+      this.setData({ overlayClosing: "" });
+    }, 240);
   },
 
   onLoad() {
@@ -68,6 +107,8 @@ Page({
   },
 
   onUnload() {
+    this._pageUnloaded = true;
+    if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
     if (wx.offThemeChange && this._themeChangeListener) wx.offThemeChange(this._themeChangeListener);
     if (this._unsubscribeAppearance) this._unsubscribeAppearance();
   },
@@ -87,6 +128,10 @@ Page({
    * 加载账本列表
    */
   async loadLedgers(showLoading = true) {
+    // 竞态守卫：onLoad / onShow / 下拉刷新 / 切账本 / 弹窗提交都会触发本方法，
+    // 慢请求后到不能用旧列表覆盖新结果。
+    const seq = this._loadSeq = (this._loadSeq || 0) + 1;
+    this.setData({ loadError: false });
     if (showLoading) {
       this.setData({ loading: true });
     }
@@ -122,16 +167,25 @@ Page({
         };
       });
 
+      if (seq !== this._loadSeq) return;
       this.setData({
         ledgers,
         currentLedgerId,
         loading: false,
         refreshing: false,
+        loadError: false,
       });
     } catch (err) {
       console.error("loadLedgers error:", err);
-      this.setData({ loading: false, refreshing: false });
+      if (seq !== this._loadSeq) return;
+      // 失败时保留已有列表（下拉刷新场景），并置 loadError 供模板展示错误态/重试。
+      this.setData({ loading: false, refreshing: false, loadError: true });
     }
+  },
+
+  /** 错误态统一重试入口（bee-error 的 bind:retry）。 */
+  retryLoadLedgers() {
+    this.loadLedgers(true);
   },
 
   /**
@@ -140,22 +194,35 @@ Page({
   async onSelectLedger(e) {
     const item = e.currentTarget.dataset.ledger;
     if (!item) return;
+    // 同步锁写在实例字段上：setData 异步，双击时 data 尚未更新会漏锁。
+    if (this._switching) return;
 
     if (item._id === this.data.currentLedgerId) {
       wx.showToast({ title: "当前已在使用该账本", icon: "none" });
       return;
     }
 
+    this._switching = true;
+    const previousLedgerId = this.data.currentLedgerId;
+    this.setData({ switchingLedgerId: item._id });
     try {
       wx.showLoading({ title: "正在切换...", mask: true });
-      await callCloud("ledger/current/set", { ledgerId: item._id });
+      await callCloud("ledger/current/set", { ledgerId: item._id }, { showError: false });
       app.setCurrentLedger(item);
+      // 旧账本的首页缓存必须先失效，否则返回首页会短暂显示上一个账本的汇总。
+      if (previousLedgerId && app.invalidateDashboardCache) app.invalidateDashboardCache(previousLedgerId);
       wx.hideLoading();
       wx.showToast({ title: `已切换至：${item.name}`, icon: "success" });
 
       this.loadLedgers(false);
     } catch (err) {
       wx.hideLoading();
+      // 写操作超时不等于取消：不盲重试，提示失败并复核列表真实状态。
+      wx.showToast({ title: (err && err.message) || "切换失败，请重试", icon: "none" });
+      this.loadLedgers(false);
+    } finally {
+      this._switching = false;
+      this.setData({ switchingLedgerId: "" });
     }
   },
 
@@ -245,6 +312,8 @@ Page({
     this.setData({
       showActionMenu: true,
       actionMenuItems: actionItems,
+      // 副标题只承诺实际存在的能力：当前账本没有「设为当前账本」时不写「切换」。
+      actionSheetSubtitle: !item.isActive ? "管理或切换当前账本" : "管理该账本的信息与成员",
       activeLedgerItem: item,
     });
   },
@@ -290,27 +359,63 @@ Page({
    * 打开编辑账本弹窗
    */
   openEditDialog(item) {
+    this._editInitialName = item.name || "";
+    this._editInitialRemark = item.remark || "";
     this.setData({
       showEditDialog: true,
+      overlayClosing: '',
       editLedgerId: item._id,
-      editLedgerName: item.name || "",
-      editLedgerRemark: item.remark || "",
+      editLedgerName: this._editInitialName,
+      editLedgerRemark: this._editInitialRemark,
+      editLedgerTargetName: this._editInitialName,
+      editNameLength: countPoints(this._editInitialName),
+      editRemarkLength: countPoints(this._editInitialRemark),
+      editNameError: "",
+      editRemarkError: "",
+      editDialogDirty: false,
     });
   },
 
   /**
-   * 关闭编辑弹窗
+   * 关闭编辑弹窗：X 按钮与遮罩走同一路径，有未保存内容时先确认。
    */
   closeEditDialog() {
+    if (this.data.updating) return;
+    if (this.data.editDialogDirty) {
+      this.setData({
+        showConfirmModal: true,
+        confirmModalTitle: "放弃本次修改？",
+        confirmModalContent: "账本名称与描述已修改但尚未保存，关闭后会丢弃这些改动。",
+        confirmModalConfirmText: "放弃修改",
+        confirmModalVariant: "normal",
+        confirmModalAction: "discard-edit",
+        confirmModalItem: null,
+        confirmBusy: false,
+      });
+      return;
+    }
     this.setData({ showEditDialog: false });
+    this.scheduleOverlayExit("edit");
   },
 
   onEditNameInput(e) {
-    this.setData({ editLedgerName: e.detail.value });
+    const limited = limitPoints(e.detail.value, MAX_NAME_POINTS);
+    this.setData({
+      editLedgerName: limited.value,
+      editNameLength: countPoints(limited.value),
+      editNameError: limited.truncated ? `最多 ${MAX_NAME_POINTS} 个字符，已自动截断` : "",
+      editDialogDirty: true,
+    });
   },
 
   onEditRemarkInput(e) {
-    this.setData({ editLedgerRemark: e.detail.value });
+    const limited = limitPoints(e.detail.value, MAX_REMARK_POINTS);
+    this.setData({
+      editLedgerRemark: limited.value,
+      editRemarkLength: countPoints(limited.value),
+      editRemarkError: limited.truncated ? `最多 ${MAX_REMARK_POINTS} 个字符，已自动截断` : "",
+      editDialogDirty: true,
+    });
   },
 
   /**
@@ -322,32 +427,35 @@ Page({
 
     const trimmed = (editLedgerName || "").trim();
     if (!trimmed) {
+      this.setData({ editNameError: "请输入账本名称" });
       wx.showToast({ title: "请输入账本名称", icon: "none" });
       return;
     }
-
-    if (Array.from(trimmed).length > 8) {
-      wx.showToast({ title: "账本名称最多8个字符", icon: "none" });
+    if (countPoints(trimmed) > MAX_NAME_POINTS) {
+      this.setData({ editNameError: `账本名称最多 ${MAX_NAME_POINTS} 个字符` });
+      wx.showToast({ title: `账本名称最多${MAX_NAME_POINTS}个字符`, icon: "none" });
+      return;
+    }
+    if (countPoints(editLedgerRemark) > MAX_REMARK_POINTS) {
+      this.setData({ editRemarkError: `账本描述最多 ${MAX_REMARK_POINTS} 个字符` });
+      wx.showToast({ title: "账本描述过长", icon: "none" });
       return;
     }
 
-    this.setData({ updating: true });
+    this.setData({ updating: true, editNameError: "", editRemarkError: "" });
     try {
-      wx.showLoading({ title: "正在保存...", mask: true });
       await callCloud("ledger/update", {
         ledgerId: editLedgerId,
         name: trimmed,
         remark: (editLedgerRemark || "").trim(),
-      });
+      }, { showError: false });
 
-      wx.hideLoading();
-      wx.showToast({ title: "保存成功", icon: "success" });
-
-      this.setData({ showEditDialog: false, updating: false });
+      wx.showToast({ title: "已保存修改", icon: "success" });
+      this.setData({ showEditDialog: false, updating: false, editDialogDirty: false });
       this.loadLedgers(false);
     } catch (err) {
-      wx.hideLoading();
       this.setData({ updating: false });
+      wx.showToast({ title: (err && err.message) || "保存失败，请重试", icon: "none" });
     }
   },
 
@@ -395,12 +503,25 @@ Page({
 
   async onConfirmModal() {
     const { confirmModalAction, confirmModalItem, confirmBusy } = this.data;
-    if (confirmBusy || !confirmModalItem) return;
+    if (confirmBusy) return;
+
+    // 草稿丢弃确认不走业务接口，也没有 confirmModalItem。
+    if (confirmModalAction === "discard-create") {
+      this.setData({ showConfirmModal: false, showCreateDialog: false, createDialogDirty: false, confirmModalAction: "" });
+      this.scheduleOverlayExit("create");
+      return;
+    }
+    if (confirmModalAction === "discard-edit") {
+      this.setData({ showConfirmModal: false, showEditDialog: false, editDialogDirty: false, confirmModalAction: "" });
+      this.scheduleOverlayExit("edit");
+      return;
+    }
+    if (!confirmModalItem) return;
 
     this.setData({ confirmBusy: true });
     try {
       if (confirmModalAction === "leave") {
-        await callCloud("ledger/members/leave", { ledgerId: confirmModalItem._id });
+        await callCloud("ledger/members/leave", { ledgerId: confirmModalItem._id }, { showError: false });
         wx.showToast({ title: "已退出账本", icon: "success" });
 
         // 若退出的是当前账本，重新切换到第一本
@@ -408,24 +529,28 @@ Page({
           const res = await callCloud("ledger/list", {}, { showError: false });
           if (res && res.ledgers && res.ledgers.length > 0) {
             app.setCurrentLedger(res.ledgers[0]);
-            await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
+            await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id }, { showError: false });
           }
         }
       } else if (confirmModalAction === "delete") {
-        await callCloud("ledger/delete", { ledgerId: confirmModalItem._id });
+        await callCloud("ledger/delete", { ledgerId: confirmModalItem._id }, { showError: false });
         wx.showToast({ title: "已删除", icon: "success" });
 
         // 若删除的是当前账本，重新拉取并自动激活第一本
         const res = await callCloud("ledger/list", {}, { showError: false });
         if (confirmModalItem.isActive && res && res.ledgers && res.ledgers.length > 0) {
-          await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id });
+          await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id }, { showError: false });
           app.setCurrentLedger(res.ledgers[0]);
+          // 自动切换后明确告知，避免用户回到明细页才发现当前账本变了。
+          wx.showToast({ title: `已切换到：${res.ledgers[0].name || "其他账本"}`, icon: "none" });
+          if (app.invalidateDashboardCache) app.invalidateDashboardCache(confirmModalItem._id);
         }
       }
 
       this.setData({
         showConfirmModal: false,
         confirmModalItem: null,
+        confirmModalAction: "",
         confirmBusy: false,
       });
       this.loadLedgers(false);
@@ -445,39 +570,66 @@ Page({
   openCreateDialog() {
     this.setData({
       showCreateDialog: true,
+      overlayClosing: '',
       newLedgerName: "",
       newLedgerRemark: "",
       newLedgerType: "personal",
+      nameLength: 0,
+      remarkLength: 0,
+      nameError: "",
+      remarkError: "",
+      createDialogDirty: false,
     });
   },
 
   /**
-   * 关闭创建弹窗
+   * 关闭创建弹窗：X 按钮、取消按钮、遮罩统一走这里，有草稿时先确认。
    */
   closeCreateDialog() {
+    if (this.data.creating) return;
+    if (this.data.createDialogDirty) {
+      this.setData({
+        showConfirmModal: true,
+        confirmModalTitle: "放弃新建账本？",
+        confirmModalContent: "已填写的账本名称与描述尚未创建，关闭后会清空这些内容。",
+        confirmModalConfirmText: "放弃",
+        confirmModalVariant: "normal",
+        confirmModalAction: "discard-create",
+        confirmModalItem: null,
+        confirmBusy: false,
+      });
+      return;
+    }
     this.setData({ showCreateDialog: false });
+    this.scheduleOverlayExit("create");
   },
 
-  /**
-   * 输入账本名称
-   */
+  /** 输入账本名称：按码点截断并实时计数，避免「提示 8 / 可输入 20 / 后端拒 9」的三方不一致。 */
   onNameInput(e) {
-    this.setData({ newLedgerName: e.detail.value });
+    const limited = limitPoints(e.detail.value, MAX_NAME_POINTS);
+    this.setData({
+      newLedgerName: limited.value,
+      nameLength: countPoints(limited.value),
+      nameError: limited.truncated ? `最多 ${MAX_NAME_POINTS} 个字符，已自动截断` : "",
+      createDialogDirty: true,
+    });
   },
 
-  /**
-   * 输入账本备注
-   */
+  /** 输入账本备注 */
   onRemarkInput(e) {
-    this.setData({ newLedgerRemark: e.detail.value });
+    const limited = limitPoints(e.detail.value, MAX_REMARK_POINTS);
+    this.setData({
+      newLedgerRemark: limited.value,
+      remarkLength: countPoints(limited.value),
+      remarkError: limited.truncated ? `最多 ${MAX_REMARK_POINTS} 个字符，已自动截断` : "",
+      createDialogDirty: true,
+    });
   },
 
-  /**
-   * 选择账本类型
-   */
+  /** 选择账本类型 */
   onSelectType(e) {
     const type = e.currentTarget.dataset.type;
-    this.setData({ newLedgerType: type });
+    this.setData({ newLedgerType: type, createDialogDirty: true });
   },
 
   /**
@@ -489,31 +641,41 @@ Page({
 
     const trimmed = (newLedgerName || "").trim();
     if (!trimmed) {
+      this.setData({ nameError: "请输入账本名称" });
       wx.showToast({ title: "请输入账本名称", icon: "none" });
       return;
     }
-    if (Array.from(trimmed).length > 8) {
-      wx.showToast({ title: "账本名称最多8个字符", icon: "none" });
+    if (countPoints(trimmed) > MAX_NAME_POINTS) {
+      this.setData({ nameError: `账本名称最多 ${MAX_NAME_POINTS} 个字符` });
+      wx.showToast({ title: `账本名称最多${MAX_NAME_POINTS}个字符`, icon: "none" });
+      return;
+    }
+    if (countPoints(newLedgerRemark) > MAX_REMARK_POINTS) {
+      this.setData({ remarkError: `账本描述最多 ${MAX_REMARK_POINTS} 个字符` });
+      wx.showToast({ title: "账本描述过长", icon: "none" });
       return;
     }
 
-    this.setData({ creating: true });
+    this.setData({ creating: true, nameError: "", remarkError: "" });
     try {
       const created = await callCloud("ledger/create", {
         name: trimmed,
         remark: (newLedgerRemark || "").trim(),
         type: newLedgerType,
-      });
+      }, { showError: false });
 
       // 切换至新建账本
       if (created && created.ledger && created.ledger._id) {
         app.setCurrentLedger(created.ledger);
       }
 
-      this.setData({ showCreateDialog: false, creating: false });
+      // 创建成功后明确告知「已创建并切换」，避免用户不知道当前账本已变。
+      wx.showToast({ title: "已创建并切换至新账本", icon: "success" });
+      this.setData({ showCreateDialog: false, creating: false, createDialogDirty: false });
       this.loadLedgers(false);
     } catch (err) {
       this.setData({ creating: false });
+      wx.showToast({ title: (err && err.message) || "创建失败，请重试", icon: "none" });
     }
   },
 

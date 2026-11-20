@@ -8,7 +8,7 @@ function setup(callCloud) {
   let definition;
   global.getApp = () => ({});
   global.Page = value => { definition = value; };
-  global.wx = { showToast() {}, vibrateShort() {}, setClipboardData() {} };
+  global.wx = { showToast() {}, vibrateShort() {} };
   const original = Module._load;
   Module._load = function(request, parent) {
     if (parent && parent.filename === pagePath && request === '../../utils/cloud') return { callCloud };
@@ -68,20 +68,17 @@ test('乱序成功和过期失败均不能覆盖新月份', async () => {
   }
 });
 
-test('静默刷新立即失效预览并禁止复制和保存，过期请求不能结束最新刷新', async () => {
+test('静默刷新立即失效预览并禁止保存，过期请求不能结束最新刷新', async () => {
   for (const oldFails of [false, true]) {
-    const pending = [], saved = [], copied = [];
+    const pending = [], saved = [];
     const p = setup(() => new Promise((resolve, reject) => pending.push({ resolve, reject })));
-    global.wx.setClipboardData = value => copied.push(value.data);
     p.saveImageToAlbum = url => saved.push(url);
     p.setData({ loading: false, reportError: false, posterPreviewUrl: 'old.png', showPosterModal: true, monthExpenseFormatted: '42.00' });
     const old = p.loadMonthReportData({ silent: true });
     assert.equal(p.data.loading, true);
     assert.equal(p.data.posterPreviewUrl, '');
     assert.equal(p.data.showPosterModal, false);
-    p.copyTextSummary();
     p.savePosterImage();
-    assert.deepEqual(copied, []);
     assert.deepEqual(saved, []);
     const latest = p.loadMonthReportData({ silent: true });
     if (oldFails) pending[0].reject(new Error('stale')); else pending[0].resolve({ records: [record], snapshotRevision: 1, hasMore: false, nextCursor: null });
@@ -92,16 +89,13 @@ test('静默刷新立即失效预览并禁止复制和保存，过期请求不�
     await latest;
     assert.equal(p.data.loading, false);
     assert.equal(p.data.monthExpense, 9);
-    p.copyTextSummary();
-    assert.equal(copied.length, 1);
   }
 });
 
 test('最新静默刷新失败后保持错误状态并禁止旧数据操作', async () => {
   let reject;
   const p = setup(() => new Promise((_, fail) => { reject = fail; }));
-  const copied = [], saved = [];
-  global.wx.setClipboardData = value => copied.push(value.data);
+  const saved = [];
   p.saveImageToAlbum = url => saved.push(url);
   p.setData({ loading: false, posterPreviewUrl: 'old.png', showPosterModal: true });
   const request = p.loadMonthReportData({ silent: true });
@@ -109,7 +103,6 @@ test('最新静默刷新失败后保持错误状态并禁止旧数据操作', as
   await request;
   assert.equal(p.data.loading, false);
   assert.equal(p.data.reportError, true);
-  p.copyTextSummary(); p.savePosterImage();
-  assert.deepEqual(copied, []);
+  p.savePosterImage();
   assert.deepEqual(saved, []);
 });

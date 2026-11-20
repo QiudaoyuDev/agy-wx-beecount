@@ -20,6 +20,7 @@ Page({
     currentLedger: null,
     ledgers: [],
     showLedgerSheet: false,
+    overlayClosing: "",
     ledgerListLoading: false,
     ledgerListError: false,
     switchingLedgerId: "",
@@ -96,6 +97,9 @@ Page({
       const inviteCode = app.globalData.pendingInviteCode;
       if (inviteCode && !this.data.ledgerRequired && wx.navigateTo) {
         app.globalData.pendingInviteCode = '';
+        // 深链冷启动登录成功后会自动跳到邀请页，先给一条过渡说明，
+        // 避免用户「突然被跳走」而不知原因。
+        if (wx.showToast) wx.showToast({ title: '正在打开邀请…', icon: 'none', duration: 1200 });
         wx.navigateTo({ url: '/pages/share/invite?inviteCode=' + encodeURIComponent(inviteCode) });
       }
     });
@@ -215,6 +219,8 @@ Page({
   },
 
   onUnload() {
+    this._pageUnloaded = true;
+    if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
     if (typeof wx !== 'undefined' && wx.offThemeChange && this._themeChangeListener) {
       wx.offThemeChange(this._themeChangeListener);
       this._themeChangeListener = null;
@@ -679,7 +685,10 @@ Page({
         isTransfer,
         formattedAmount,
         displayFormattedAmount: formattedAmount,
-        displayAccount: record.account || "微信支付",
+        // 账户缺失时不虚构支付工具名：历史/导入记录可能没有 account 字段，
+        // 显示「微信支付」会让用户误以为这笔钱出自真实账户（数据信任）。
+        // 模板的 wx:if="{{record.displayAccount}}" 会在空串时自动隐藏账户胶囊。
+        displayAccount: record.account || "",
         displayTime,
       });
     });
@@ -706,12 +715,27 @@ Page({
   /**
    * 账单工具与报告：唤起全新精美卡片式半屏抽屉
    */
+  /**
+   * 弹层退出动画：wx:if 直接卸载会让退出动画没有播放窗口。
+   * 关闭时先置 overlayClosing 保留节点播放退出，动画结束后再真正卸载。
+   */
+  scheduleOverlayExit(name) {
+    this.setData({ overlayClosing: name });
+    if (this._overlayExitTimer) clearTimeout(this._overlayExitTimer);
+    this._overlayExitTimer = setTimeout(() => {
+      this._overlayExitTimer = null;
+      if (this._pageUnloaded) return;
+      this.setData({ overlayClosing: "" });
+    }, 240);
+  },
+
   openHomeMoreMenu() {
-    this.setData({ showReportSheet: true });
+    this.setData({ showReportSheet: true, overlayClosing: "" });
   },
 
   closeHomeMoreMenu() {
     this.setData({ showReportSheet: false });
+    this.scheduleOverlayExit("report");
   },
 
   onSelectReportItem(e) {
@@ -746,7 +770,7 @@ Page({
   },
 
   onTapLedgerSelector() {
-    this.setData({ showLedgerSheet: true });
+    this.setData({ showLedgerSheet: true, overlayClosing: "" });
     this.setLedgerSheetTabBarHidden(true);
   },
 
@@ -754,6 +778,7 @@ Page({
     if (this.data.switchingLedgerId) return;
     this.setData({ showLedgerSheet: false });
     this.setLedgerSheetTabBarHidden(false);
+    this.scheduleOverlayExit("ledger");
   },
 
   goToLedgerManagement() {
@@ -892,6 +917,7 @@ Page({
     // 唤起自定义确认弹窗
     this.setData({
       showDeleteModal: true,
+      overlayClosing: "",
       deletingRecord: item,
       deletingLoading: false,
     });
@@ -907,6 +933,7 @@ Page({
       deletingRecord: null,
       deletingLoading: false,
     });
+    this.scheduleOverlayExit("delete");
   },
 
   /**
@@ -919,7 +946,7 @@ Page({
     this.setData({ deletingLoading: true });
 
     try {
-      await callCloud("record/delete", { recordId: record.id });
+      await callCloud("record/delete", { recordId: record.id }, { showError: false });
       app.invalidateDashboardCache(this.data.currentLedger && this.data.currentLedger._id);
 
       // 重置状态与关闭弹窗

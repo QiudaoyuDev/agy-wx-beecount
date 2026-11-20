@@ -4,7 +4,17 @@ Component({
       type: Boolean,
       value: false,
       observer(val) {
-        this.setData({ innerShow: !!val });
+        // 与 bee-confirm 一致：保留节点播放退出动画后再卸载。
+        if (this._exitTimer) { clearTimeout(this._exitTimer); this._exitTimer = null; }
+        if (val) {
+          this.setData({ innerShow: true, mounted: true });
+        } else {
+          this.setData({ innerShow: false });
+          this._exitTimer = setTimeout(() => {
+            this._exitTimer = null;
+            if (!this.data.visible) this.setData({ mounted: false });
+          }, 260);
+        }
       },
     },
     title: {
@@ -46,6 +56,15 @@ Component({
   },
   data: {
     innerShow: false,
+    mounted: false,
+  },
+  lifetimes: {
+    attached() {
+      if (this.data.visible) this.setData({ innerShow: true, mounted: true });
+    },
+    detached() {
+      if (this._exitTimer) { clearTimeout(this._exitTimer); this._exitTimer = null; }
+    },
   },
   methods: {
     onSelectItem(e) {

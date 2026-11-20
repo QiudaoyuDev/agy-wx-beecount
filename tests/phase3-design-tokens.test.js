@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('Phase 3 - 1. Card border radii standardized to var(--bee-radius-card, 44rpx)', () => {
+test('Phase 3 - 1. Card border radii standardized (legacy pages 44rpx, five optimized screens 32rpx)', () => {
   const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
   const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
   const exportWxss = read('miniprogram/pages/data/export.wxss');
@@ -16,9 +16,9 @@ test('Phase 3 - 1. Card border radii standardized to var(--bee-radius-card, 44rp
   assert.match(profileEditWxss, /\.edit-card\s*\{[^}]*border-radius:\s*var\(--bee-radius-card,\s*44rpx\)/);
   assert.doesNotMatch(profileEditWxss, /\.edit-card\s*\{[^}]*border-radius:\s*24rpx/);
 
-  // account/edit
-  assert.match(accountEditWxss, /\.form-card\s*\{[^}]*border-radius:\s*var\(--bee-radius-card,\s*44rpx\)/);
-  assert.match(accountEditWxss, /\.danger-zone-card\s*\{[^}]*border-radius:\s*var\(--bee-radius-card,\s*44rpx\)/);
+  // account/edit：五屏优化后使用统一的紧凑卡片圆角令牌
+  assert.match(accountEditWxss, /\.form-card\s*\{[^}]*border-radius:\s*var\(--bee-card-radius-compact,\s*32rpx\)/);
+  assert.match(accountEditWxss, /\.danger-zone-card\s*\{[^}]*border-radius:\s*var\(--bee-card-radius-compact,\s*32rpx\)/);
   assert.doesNotMatch(accountEditWxss, /\.form-card\s*\{[^}]*border-radius:\s*32rpx/);
 
   // data/export
@@ -45,7 +45,7 @@ test('Phase 3 - 2. Page insets standardized to var(--bee-page-inset, 34rpx)', ()
   assert.match(shareCardWxss, /\.bottom-action-bar\s*\{[^}]*padding:\s*18rpx\s+var\(--bee-page-inset,\s*34rpx\)/);
 });
 
-test('Phase 3 - 3. Button radii standardized to var(--bee-radius-button, 30rpx)', () => {
+test('Phase 3 - 3. Button radii standardized (legacy 30rpx, five optimized screens 24rpx)', () => {
   const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
   const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
   const exportWxss = read('miniprogram/pages/data/export.wxss');
@@ -54,9 +54,9 @@ test('Phase 3 - 3. Button radii standardized to var(--bee-radius-button, 30rpx)'
   // profile-edit save button
   assert.match(profileEditWxss, /\.save-button\s*\{[^}]*border-radius:\s*var\(--bee-radius-button,\s*30rpx\)/);
 
-  // account/edit save & danger action buttons
-  assert.match(accountEditWxss, /\.save-button\s*\{[^}]*border-radius:\s*var\(--bee-radius-button,\s*30rpx\)/);
-  assert.match(accountEditWxss, /\.danger-action-btn\s*\{[^}]*border-radius:\s*var\(--bee-radius-button,\s*30rpx\)/);
+  // account/edit save & danger action buttons：统一按钮圆角令牌
+  assert.match(accountEditWxss, /\.save-button\s*\{[^}]*border-radius:\s*var\(--bee-button-radius,\s*24rpx\)/);
+  assert.match(accountEditWxss, /\.danger-action-btn\s*\{[^}]*border-radius:\s*var\(--bee-button-radius,\s*24rpx\)/);
 
   // export buttons
   assert.match(exportWxss, /\.export-btn\s*\{[^}]*border-radius:\s*var\(--bee-radius-button,\s*30rpx\)/);

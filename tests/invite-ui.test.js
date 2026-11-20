@@ -26,9 +26,15 @@ test('共享账本选择访客并生成，生成期间锁定选择且结果使�
   assert.equal(instance.data.generatedMode, 'member');
   instance.onSelectMode({ currentTarget: { dataset: { mode: 'member' } } });
   assert.equal(instance.data.selectedMode, 'visitor');
+
+  // 「生成新的邀请码」不再只清本地状态：必须先确认作废旧码，且旧码在确认前保持有效。
   instance.onResetInvite();
+  assert.equal(instance.data.showResetConfirm, true);
+  assert.equal(instance.data.generatedToken, 'ABCD2345');
+  instance.onCancelResetInvite();
+  assert.equal(instance.data.showResetConfirm, false);
   instance.onSelectMode({ currentTarget: { dataset: { mode: 'member' } } });
-  assert.equal(instance.data.selectedMode, 'member');
+  assert.equal(instance.data.selectedMode, 'visitor', '结果态仍锁定权限选择');
 });
 
 test('默认共享成员、个人访客，非所有者不能生成，失败后可重新选择', async () => {

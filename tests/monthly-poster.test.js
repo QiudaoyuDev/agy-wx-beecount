@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const pagePath = require.resolve('../miniprogram/pages/report/share_card');
 
 function setup(records = [], storedHidden = false) {
-  let definition, selectorCallback, exportOptions, clipboard, shareMenuOptions;
+  let definition, selectorCallback, exportOptions, shareMenuOptions, albumOptions;
   const images = [], drawnText = [];
   const ctx = new Proxy({ fillText: text => drawnText.push(String(text)) }, { get: (target, key) => target[key] || (() => {}) });
   const canvas = { getContext: () => ctx, createImage: () => { const image = {}; images.push(image); return image; } };
@@ -17,11 +17,11 @@ function setup(records = [], storedHidden = false) {
   global.wx = {
     vibrateShort() {}, showLoading() {}, hideLoading() {},
     showToast: value => toasts.push(value),
-    setClipboardData: options => { clipboard = options.data; },
     getWindowInfo: () => ({ pixelRatio: 2 }),
     createSelectorQuery: () => ({ select() { return this; }, fields() { return this; }, exec(callback) { selectorCallback = callback; } }),
     canvasToTempFilePath: options => { exportOptions = options; },
     showShareImageMenu: options => { shareMenuOptions = options; },
+    saveImageToPhotosAlbum: options => { albumOptions = options; },
   };
   const original = Module._load;
   Module._load = function(request, parent) {
@@ -42,32 +42,15 @@ function setup(records = [], storedHidden = false) {
   return {
     page, saved, toasts, images, drawnText, realDraw: () => { page.drawPosterOnCanvas = definition.drawPosterOnCanvas; },
     selectReal: () => selectorCallback([{ node: canvas }]),
-    clipboard: () => clipboard,
     shareMenuOptions: () => shareMenuOptions,
+    albumOptions: () => albumOptions,
+    useRealSave: () => { page.saveImageToAlbum = definition.saveImageToAlbum; },
     palette: value => { palette = value; },
     select: () => selectorCallback([{ node: { getContext: () => ({ scale() {} }) } }]),
     complete: url => exportOptions.success({ tempFilePath: url }),
     fail: () => exportOptions.fail(new Error('export failed')),
   };
 }
-
-test('隐藏金额的月度摘要复制时不包含原始金额或储蓄率', () => {
-  const t = setup(), p = t.page;
-  p.setData({
-    hideAmount: true, displayYearMonth: '2026年11月', ledgerName: '家庭账本',
-    monthExpenseFormatted: '1234.56', monthIncomeFormatted: '9876.54',
-    balanceFormatted: '8641.98', balanceNum: 8641.98, savingsRate: '87.5%',
-    dailyAverageFormatted: '41.15', activeDays: 12, totalRecordsCount: 23,
-    topCategories: [{ name: '餐饮', amountFormatted: '543.21', percent: 44 }],
-  });
-  p.copyTextSummary();
-  const text = t.clipboard();
-  assert.match(text, /家庭账本/);
-  assert.match(text, /餐饮：\*\*\*\* \(44%\)/);
-  assert.match(text, /记账 12 天 · 累计 23 笔/);
-  assert.equal((text.match(/\*\*\*\*/g) || []).length, 5);
-  for (const value of ['1234.56', '9876.54', '8641.98', '87.5%', '41.15', '543.21']) assert.ok(!text.includes(value), value);
-});
 
 test('导出期间隐私或主题变化时丢弃异步结果', () => {
   for (const change of ['privacy', 'theme']) {
@@ -152,17 +135,6 @@ test('月度切换失败明确提示，关闭后过期导出不能重开弹窗',
   assert.equal(p.data.posterPreviewUrl, '');
 });
 
-test('仅隐藏收入时复制保留支出并隐藏收入及结余', () => {
-  const t = setup(), p = t.page;
-  p.setData({hideIncome: true, monthExpenseFormatted: '1234.56', monthIncomeFormatted: '9876.54', balanceFormatted: '8641.98', dailyAverageFormatted: '41.15', topCategories: [{name:'餐饮',amountFormatted:'543.21',percent:44}], incomeCategories: [{name:'工资',amountFormatted:'9876.54',percent:100}]});
-  p.copyTextSummary();
-  assert.match(t.clipboard(), /1234\.56/);
-  assert.match(t.clipboard(), /543\.21/);
-  assert.match(t.clipboard(), /工资：\*\*\*\*/);
-  assert.doesNotMatch(t.clipboard(), /9876\.54|8641\.98/);
-});
-
-
 test('收入切换后再次切回使用缓存，账本及主题变化不复用', () => {
   const t = setup(), p = t.page;
   p.setData({ ledgerId: 'one', selectedMonth: '2026-11' });
@@ -183,9 +155,8 @@ test('收入切换后再次切回使用缓存，账本及主题变化不复用',
 test('首页全局隐藏不被海报收入开关解除', () => {
   const t = setup(), p = t.page;
   p.setData({hideAmount:true, hideIncome:true, monthExpenseFormatted:'1234.56', monthIncomeFormatted:'9876.54'});
-  p.togglePrivacy(); p.copyTextSummary();
+  p.togglePrivacy();
   assert.equal(p.data.hideAmount, true);
-  assert.doesNotMatch(t.clipboard(), /1234\.56|9876\.54/);
 });
 
 
@@ -206,8 +177,6 @@ test('入口省略或伪造参数不能绕过本地全局隐私', () => {
   for (const options of [{}, { hideAmount: 'false' }]) {
     const t = setup([], true); t.page.onLoad(options);
     assert.equal(t.page.data.hideAmount, true);
-    t.page.setData({ loading: false, monthExpenseFormatted: '4321.00' });
-    t.page.copyTextSummary(); assert.doesNotMatch(t.clipboard(), /4321\.00/);
   }
 });
 
@@ -224,14 +193,22 @@ test('缓存图片失效时清除缓存并允许重试，旧图片错误不影�
 });
 
 
-test('海报有效时通过 showShareImageMenu 分享临时图片路径', () => {
+test('海报有效时保存到相册并用自绘引导反馈，不再调用 showShareImageMenu', () => {
   const t = setup(), p = t.page;
+  t.useRealSave();
   p.setData({ posterPreviewUrl: 'poster.png', hideAmount: false, hideIncome: false, ledgerId: 'ledger', selectedMonth: '2025-01' });
   p._reportVersion = 2;
   p._posterKey = p.posterCacheKey();
   p.data.posterPreviewKey = p._posterKey;
   p.sharePosterImage();
-  assert.equal(t.shareMenuOptions().path, 'poster.png');
+  assert.equal(t.shareMenuOptions(), undefined, '不得再拉起微信原生图片菜单');
+  assert.equal(t.albumOptions().filePath, 'poster.png', '必须保存当前海报到相册');
+  t.albumOptions().success();
+  assert.equal(p.data.showShareGuide, true);
+  assert.equal(p.data.shareGuideTitle, '海报已保存到相册');
+  t.albumOptions().fail(new Error('auth deny'));
+  assert.equal(p.data.shareGuideAction, 'openSetting');
+  assert.equal(p.data.shareGuideConfirmText, '去设置');
 });
 
 test('同名不同分类按 ID 或旧记录父分类分别汇总，特殊名称安全', async () => {

@@ -824,3 +824,165 @@
 .appearance-skinned .modal-footer {
   background: var(--bee-surface, #FFFFFF);
 }
+
+/* =======================================================
+   分享弹层统一视觉：收敛到全站 bee-* 令牌。
+   原规则保留作兼容，以下覆盖只作用于弹窗 chrome，不动海报内容。
+   ======================================================= */
+.poster-modal-mask {
+  background: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
+  backdrop-filter: var(--bee-overlay-blur, blur(8px));
+  -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
+}
+.poster-modal-dialog {
+  background: var(--bee-surface, #FFFFFF);
+  box-shadow: var(--bee-shadow-floating, 0 8rpx 32rpx rgba(0, 0, 0, 0.08));
+}
+.modal-header {
+  gap: 16rpx;
+  padding: 20rpx 24rpx 20rpx 28rpx;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+.modal-brand-logo {
+  width: 56rpx;
+  height: 56rpx;
+  flex: none;
+  border-radius: 16rpx;
+}
+.modal-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.modal-subtitle {
+  font-size: 21rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal-close-btn {
+  flex: none;
+  background: var(--bee-soft, #F3F4F5);
+}
+.modal-preview-body {
+  background: var(--bee-soft, #F3F4F5);
+}
+.modal-footer {
+  background: var(--bee-surface, #FFFFFF);
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  gap: 14rpx;
+}
+.share-privacy-note {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 18rpx;
+  background: var(--bee-soft, #F3F4F5);
+}
+.share-privacy-icon { width: 26rpx; height: 26rpx; flex: none; opacity: 0.6; }
+.share-privacy-text { font-size: 21rpx; color: var(--bee-text-secondary, #6B7280); flex: 1; min-width: 0; }
+.share-privacy-state {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
+}
+.modal-btn {
+  height: var(--bee-button-height, 88rpx);
+  min-height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
+}
+.save-btn {
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-primary, #111827);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+.share-btn {
+  background: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
+  box-shadow: none;
+}
+.modal-aux-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36rpx;
+}
+.modal-aux-row .copy-summary-btn { width: auto; flex: none; }
+
+/* 离屏分享卡片画布：不参与布局，仅用于预生成 5:4 账单概览图。 */
+.hidden-share-canvas {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 500px;
+  height: 400px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* =======================================================
+   统一分享中心：卡片预览、账单概览开关、更多操作按钮。
+   月报/年报共用同一套 bee-* 令牌，避免两页视觉分叉。
+   ======================================================= */
+.share-card-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  padding: 16rpx 18rpx;
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+.share-card-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.share-card-preview-title {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+.share-card-switch-wrap { display: flex; align-items: center; gap: 8rpx; }
+.share-card-switch-label { font-size: 21rpx; color: var(--bee-text-secondary, #6B7280); }
+.share-card-switch { transform: scale(0.72); transform-origin: right center; }
+.share-card-preview-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150rpx;
+  border-radius: 20rpx;
+  background: var(--bee-surface, #FFFFFF);
+  overflow: hidden;
+}
+.share-card-preview-image { width: 100%; height: 200rpx; }
+.share-card-preview-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  padding: 16rpx;
+}
+.share-card-preview-cover { width: 96rpx; height: 96rpx; border-radius: 20rpx; opacity: 0.85; }
+.share-card-preview-fallback-text {
+  font-size: 20rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  text-align: center;
+}
+.share-card-preview-hint {
+  font-size: 19rpx;
+  line-height: 1.5;
+  color: var(--bee-text-secondary, #6B7280);
+}
+.more-btn {
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-primary, #111827);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+}

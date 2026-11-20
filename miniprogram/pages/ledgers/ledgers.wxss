@@ -27,6 +27,23 @@
   opacity: 0.85;
 }
 
+/* 已有列表时刷新失败：顶部可点的重试提示条，保留旧数据不误清空 */
+.list-sync-error {
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 16rpx;
+  padding: 16rpx 24rpx;
+  box-sizing: border-box;
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--bee-danger, #DC2626);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .footer-bee-logo {
   width: 36rpx;
   height: 36rpx;
@@ -140,52 +157,29 @@
   color: var(--text-secondary, #a9afb5);
 }
 
-.loading-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 100rpx 0;
-}
-
-.loading-spinner {
-  width: 50rpx;
-  height: 50rpx;
-  border: 4rpx solid rgba(248, 201, 28, 0.2);
-  border-top-color: #F8C91C;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.loading-text {
-  font-size: 26rpx;
-  color: var(--text-secondary);
-  margin-top: 18rpx;
-}
+/* 加载态统一由全局 bee-loading 组件承担（见 ledgers.wxml），
+   这里不再保留页面级的自绘 spinner 与硬编码主题色死代码。 */
 
 .ledgers-list {
   padding: 20rpx 28rpx 60rpx;
 }
 
+/* 单一选中态定义（避免被后面的同选择器规则逐层覆盖） */
 .ledger-card {
   background-color: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-card, 44rpx);
-  padding: 32rpx;
-  margin-bottom: 24rpx;
-  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
-  border: 1.5rpx solid var(--bee-border, #ECEEEF);
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  box-shadow: none;
+  border: 1rpx solid var(--bee-border, #E8EAED);
   transition: all var(--transition-fast);
   position: relative;
 }
 
 .ledger-card.active-card {
-  border-color: rgba(248, 201, 28, 0.7);
-  background: #FFFDF7;
-  box-shadow: 0 6rpx 24rpx rgba(248, 201, 28, 0.15);
+  border-color: var(--bee-primary, #F8C91C);
+  background: linear-gradient(110deg, var(--bee-primary-light, rgba(248, 201, 28, 0.12)), var(--bee-surface, #fff) 62%);
+  box-shadow: inset 5rpx 0 0 var(--bee-primary, #F8C91C);
 }
 
 .card-header-row {
@@ -276,8 +270,14 @@
 }
 
 .card-action-btn {
+  min-width: var(--bee-touch-target, 88rpx);
+  min-height: var(--bee-touch-target, 88rpx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 12rpx 16rpx;
   margin-left: 12rpx;
+  box-sizing: border-box;
 }
 
 .action-dots {
@@ -328,8 +328,9 @@
   justify-content: center;
   background-color: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #E8EAED);
+  min-height: var(--bee-touch-target, 88rpx);
   padding: 10rpx 22rpx;
-  border-radius: var(--radius-full);
+  border-radius: var(--bee-button-radius, 24rpx);
   line-height: 1;
 }
 
@@ -359,13 +360,16 @@
    3. 创建账本弹窗 (Modal Sheet)
    ======================================================= */
 
+/* 与 bee-action-sheet / bee-confirm 使用同一套遮罩规格 */
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
+  backdrop-filter: var(--bee-overlay-blur, blur(8px));
+  -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
   z-index: 1000;
   display: flex;
   align-items: flex-end;
@@ -495,18 +499,38 @@
 
 .form-input {
   width: 100%;
-  height: 84rpx;
+  height: var(--bee-button-height, 88rpx);
   background-color: var(--bee-soft, #F3F4F5);
-  border-radius: var(--bee-radius-control, 26rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   padding: 0 24rpx;
   font-size: 28rpx;
   color: var(--bee-text-primary, #111827);
   border: 1rpx solid transparent;
   box-sizing: border-box;
 }
+.form-input.input-invalid { border-color: var(--bee-danger, #DC2626); }
 
-.form-input:focus {
-  border-color: var(--bee-primary, #F8C91C);
+/* 实时字数与内联错误 */
+.input-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: var(--bee-text-tertiary, #9CA3AF);
+}
+.input-error-text { color: var(--bee-danger, #DC2626); }
+.sheet-target-name {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+.type-locked-note {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: var(--bee-text-tertiary, #9CA3AF);
 }
 
 .input-placeholder {
@@ -522,12 +546,12 @@
 
 .btn-cancel {
   flex: 1;
-  height: 84rpx;
+  height: var(--bee-button-height, 88rpx);
   background-color: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-secondary, #5F6672);
   font-size: 28rpx;
   font-weight: 600;
-  border-radius: var(--bee-radius-button, 30rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -537,12 +561,12 @@
 
 .btn-submit {
   flex: 2;
-  height: 84rpx;
+  height: var(--bee-button-height, 88rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 700;
-  border-radius: var(--bee-radius-button, 30rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -551,18 +575,13 @@
   box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
 }
 
-/* Compact semantic ledger treatment */
+/* Compact semantic ledger treatment：只保留本层独有的规则，重复覆盖已并入上方主定义 */
 .appearance-skinned .ledger-card { background: var(--bee-surface, #FFFFFF); -webkit-backdrop-filter: var(--bee-card-blur, blur(0px)); backdrop-filter: var(--bee-card-blur, blur(0px)); }
 .ledgers-list { padding: 20rpx 28rpx 40rpx; }
-.ledger-card { padding: 24rpx; margin-bottom: 16rpx; box-shadow: none; border: 1rpx solid var(--bee-border, #E8EAED); }
 .ledger-icon-box { width: 72rpx; height: 72rpx; margin-right: 16rpx; }
 .card-header-row { gap: 0; }
 .card-divider { background: var(--bee-border, #E8EAED); }
 .card-action-btn, .btn-switch-active, .current-indicator { min-height: 88rpx; }
-.modal-sheet { background: var(--bee-surface, #FFFFFF); }
-.type-option { background: var(--bee-soft, #F3F4F5); }
-.type-option.selected { background: var(--bee-primary-light, rgba(248, 201, 28, 0.12)); border-color: var(--bee-primary, #F8C91C); }
-.ledger-card.active-card { border-color: var(--bee-primary, #F8C91C); }
 
 /* Theme-aware ledger module refinement */
 .theme-dark.ledgers-page { color: #eef0f2; background-color: var(--bee-canvas, #171a1d); --text-primary: #f1f2f3; --text-secondary: #a9afb5; --border-color: #3b4147; --bee-surface: #24292e; --bee-soft: #30363c; --bee-divider: #3b4147; --bee-border: #3b4147; }
@@ -578,4 +597,16 @@
 .appearance-skinned .modal-sheet { background: var(--bee-surface, #FFFFFF); -webkit-backdrop-filter: var(--bee-card-blur, blur(16px)); backdrop-filter: var(--bee-card-blur, blur(16px)); }
 .appearance-skinned.theme-dark .modal-sheet { background: rgba(30, 34, 38, 0.88); }
 .appearance-skinned.theme-dark .ledger-card { background: rgba(30,34,38,.78); }
-.ledger-card.active-card { border-color: rgba(248,201,28,.65); background: linear-gradient(110deg, rgba(248,201,28,.10), var(--bee-surface, #fff) 62%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }
+
+/* 页面级弹层退出动画：关闭时保留节点短暂播放，避免 wx:if 即时卸载造成「啪」地消失。
+   配合各页 JS 的 closing 状态延时卸载；pointer-events:none 防止退出期间挡住下层触摸。 */
+@keyframes beeOverlayFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes beeSheetSlideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes beeCardShrink { from { transform: scale(1); opacity: 1; } to { transform: scale(0.92); opacity: 0; } }
+.overlay-exit { animation: beeOverlayFadeOut 0.22s ease both; pointer-events: none; }
+.overlay-exit .sheet-panel,
+.overlay-exit .modal-sheet,
+.overlay-exit .picker-sheet,
+.overlay-exit .report-sheet-panel,
+.overlay-exit .ledger-sheet-panel { animation: beeSheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+.overlay-exit .bee-modal-card { animation: beeCardShrink 0.22s ease both; }

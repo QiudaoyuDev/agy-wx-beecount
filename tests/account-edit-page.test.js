@@ -111,28 +111,32 @@ test('账户编辑页支持正负数(+/-)切换，负数透支保存为负余额
   assert.equal(p.data.inputBalance, '88.8');
 });
 
-test('账户编辑页按钮层次规范：保存主按钮与危险操作分区独立，危险区域位于保存下方', () => {
+// 五屏优化后主按钮统一移到内容流末尾（危险操作之后），
+// 视觉动线改为「填写 → 选择 →（编辑态）危险操作 → 保存」，此处断言随之更新。
+test('账户编辑页按钮层次规范：保存主按钮为页面最后一步，危险操作位于其上方', () => {
   const fs = require('node:fs');
   const editWxml = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxml'), 'utf8');
   const editWxss = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxss'), 'utf8');
 
-  // 验证保存主按钮与危险操作卡片
   assert.match(editWxml, /class="primary-btn-wrap"/);
   assert.match(editWxml, /class="save-button"[^>]*bindtap="onSave"/);
   assert.match(editWxml, /class="danger-zone-card"/);
   assert.match(editWxml, /class="danger-action-btn secondary-danger"[^>]*bindtap="onHideAccount"/);
   assert.match(editWxml, /class="danger-action-btn danger-button"[^>]*bindtap="onDeleteAccount"/);
 
-  // 验证保存主按钮位于危险区域之前
   const saveIdx = editWxml.indexOf('class="save-button"');
   const dangerIdx = editWxml.indexOf('class="danger-zone-card"');
-  assert.ok(saveIdx > 0 && dangerIdx > 0 && saveIdx < dangerIdx);
+  assert.ok(saveIdx > 0 && dangerIdx > 0 && dangerIdx < saveIdx);
 
-  // 验证正负切换组件
+  // 新增/编辑共用页面，主按钮文案按模式区分；危险操作改用统一 bee-confirm
+  assert.match(editWxml, /mode === 'create' \? '创建账户' : '保存'/);
+  const editJs = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.js'), 'utf8');
+  assert.match(editWxml, /<bee-confirm[\s\S]*bind:confirm="onConfirmStateConfirm"/);
+  assert.doesNotMatch(editJs, /wx\.showModal/);
+
   assert.match(editWxml, /class="sign-toggle-pill"/);
   assert.match(editWxml, /bindtap="onToggleSign"/);
 
-  // 验证 WXSS 视觉分层样式
   assert.match(editWxss, /\.save-button\s*\{[^}]*background:\s*var\(--bee-primary/);
   assert.match(editWxss, /\.danger-zone-card\s*\{/);
   assert.match(editWxss, /\.secondary-danger\s*\{/);

@@ -61,7 +61,7 @@ page {
 .ledger-pill {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  min-height: var(--bee-touch-target, 88rpx);
   padding: 0 4rpx;
   background-color: transparent;
   border: none;
@@ -131,6 +131,18 @@ page {
   border: none;
   position: relative;
   overflow: hidden;
+}
+
+/* 切换账本期间覆盖汇总卡，避免上一个账本的金额/结余被误读为新账本 */
+.summary-switching-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bee-surface, #FFFFFF);
+  opacity: 0.94;
 }
 
 /* 顶部第一行：月份选择器左，币种标签右 */
@@ -232,9 +244,10 @@ page {
 }
 
 .privacy-toggle-btn {
-  width: 44px;
-  height: 44px;
-  margin: -10px 0;
+  width: var(--bee-touch-target, 88rpx);
+  height: var(--bee-touch-target, 88rpx);
+  margin: 0;
+  flex-shrink: 0;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -256,6 +269,8 @@ page {
   display: flex;
   align-items: baseline;
   margin-top: 6rpx;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .currency-symbol {
@@ -268,6 +283,11 @@ page {
 
 .amount-number {
   font-size: 70rpx;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 800;
   color: var(--bee-text-primary);
   line-height: 1.12;
@@ -287,7 +307,7 @@ page {
   align-items: center;
   margin-top: 28rpx;
   padding-top: 22rpx;
-  border-top: 1rpx solid #F3F4F6;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
 .metric-block {
@@ -303,14 +323,14 @@ page {
 .card-metric-divider {
   width: 1rpx;
   height: 48rpx;
-  background-color: #E5E7EB;
+  background-color: var(--bee-divider, #ECEEEF);
   margin: 0 28rpx;
 }
 
 .metric-label {
   font-size: 22rpx;
   font-weight: 500;
-  color: #9CA3AF;
+  color: var(--bee-text-muted, #9CA3AF);
   line-height: 1;
 }
 
@@ -344,7 +364,7 @@ page {
 .budget-section {
   margin-top: 24rpx;
   padding-top: 20rpx;
-  border-top: 1rpx dashed #E5E7EB;
+  border-top: 1rpx dashed var(--bee-divider, #ECEEEF);
 }
 
 .budget-header-row {
@@ -375,7 +395,7 @@ page {
 .budget-remaining {
   font-size: 22rpx;
   font-weight: 600;
-  color: #D97706;
+  color: var(--bee-liability, #D97706);
 }
 
 .budget-remaining.budget-overflow {
@@ -386,7 +406,7 @@ page {
   width: 100%;
   height: 12rpx;
   border-radius: var(--radius-full);
-  background-color: #F3F4F6;
+  background-color: var(--bee-soft, #F3F4F5);
   overflow: hidden;
 }
 
@@ -542,9 +562,9 @@ page {
 
 .empty-action-btn {
   background-color: var(--bee-primary);
-  height: 80rpx;
+  height: var(--bee-button-height, 88rpx);
   padding: 0 44rpx;
-  border-radius: var(--bee-radius-button);
+  border-radius: var(--bee-button-radius, 24rpx);
   box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35);
   display: flex;
   align-items: center;
@@ -664,7 +684,7 @@ page {
   right: 0;
   bottom: 0;
   height: 1rpx;
-  background-color: #F3F4F6;
+  background-color: var(--bee-soft, #F3F4F5);
   z-index: 3;
 }
 
@@ -767,7 +787,7 @@ page {
   font-size: 20rpx;
   font-weight: 500;
   color: var(--bee-text-secondary);
-  background-color: #F3F4F6;
+  background-color: var(--bee-soft, #F3F4F5);
   padding: 2rpx 10rpx;
   border-radius: 8rpx;
   white-space: nowrap;
@@ -784,14 +804,14 @@ page {
 
 .record-time {
   font-size: 22rpx;
-  color: #9CA3AF;
+  color: var(--bee-text-muted, #9CA3AF);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .record-meta-dot {
   font-size: 20rpx;
-  color: #D1D5DB;
+  color: var(--bee-text-muted, #D1D5DB);
   margin: 0 8rpx;
   flex-shrink: 0;
 }
@@ -821,7 +841,7 @@ page {
 .record-amount.is-hidden {
   font-size: 28rpx;
   letter-spacing: 4rpx;
-  color: #9CA3AF;
+  color: var(--bee-text-muted, #9CA3AF);
   font-weight: 600;
 }
 
@@ -842,8 +862,8 @@ page {
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  padding: 44rpx 0 24rpx;
-  opacity: 0.85;
+  padding: 24rpx 0 12rpx;
+  opacity: 0.7;
 }
 
 .bottom-tip-bee {
@@ -870,9 +890,9 @@ page {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(17, 24, 39, 0.48);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
+  backdrop-filter: var(--bee-overlay-blur, blur(8px));
+  -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -1043,8 +1063,8 @@ page {
 
 .modal-btn {
   flex: 1;
-  height: 84rpx;
-  border-radius: var(--bee-radius-button);
+  height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   font-size: 30rpx;
   font-weight: 600;
   display: flex;
@@ -1064,7 +1084,7 @@ page {
 }
 
 .modal-btn-danger {
-  background-color: #EF4444;
+  background-color: var(--bee-danger, #EF4444);
   color: #FFFFFF;
 }
 
@@ -1109,18 +1129,21 @@ page {
 .login-error { width: 100%; margin-top: 24rpx; color: #b42318; text-align: left; font-size: 25rpx; line-height: 1.5; }
 .login-button { width: 100%; height: 92rpx; margin-top: 44rpx; border: 0; border-radius: 48rpx; color: #20242a; background: var(--bee-primary, #f8c91c); font-size: 30rpx; font-weight: 700; line-height: 92rpx; white-space: nowrap; }
 .login-button::after { border: 0; }
-.dashboard-retry { min-width: 240rpx; height: 72rpx; margin-top: 20rpx; border-radius: 36rpx; color: #20242a; background: var(--bee-primary, #f8c91c); font-size: 26rpx; line-height: 72rpx; }
+.dashboard-retry { min-width: 240rpx; height: var(--bee-button-height, 88rpx); margin-top: 20rpx; border-radius: var(--bee-button-radius, 24rpx); color: #20242a; background: var(--bee-primary, #f8c91c); font-size: 26rpx; line-height: 72rpx; }
 .dashboard-retry::after { border: 0; }
-.dashboard-sync-note { min-height: 56rpx; box-sizing: border-box; padding: 10rpx 24rpx; display: flex; align-items: center; justify-content: space-between; color: var(--bee-text-secondary, #68707a); font-size: 22rpx; line-height: 1.45; }
+.dashboard-sync-note { min-height: 56rpx; box-sizing: border-box; padding: 10rpx 24rpx; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; color: var(--bee-text-secondary, #68707a); font-size: 22rpx; line-height: 1.45; }
 .dashboard-sync-error { color: #9a3412; }
-.dashboard-sync-retry { min-width: 64rpx; padding: 6rpx 12rpx; color: var(--bee-text-primary, #20242a); font-weight: 650; text-align: right; }
+/* 「更新中」提示：与主色一致的中性反馈，避免缓存命中时数值静默瞬换 */
+.dashboard-sync-loading { justify-content: flex-start; color: var(--bee-text-secondary, #68707a); }
+.dashboard-sync-loading bee-loading { flex: 1; min-width: 0; }
+.dashboard-sync-retry { min-width: 88rpx; min-height: 88rpx; padding: 6rpx 12rpx; display: inline-flex; align-items: center; justify-content: flex-end; color: var(--bee-text-primary, #20242a); font-weight: 650; text-align: right; }
 
 
 /* 账单工具与报告 */
 .report-sheet-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--bee-overlay-bg, rgba(0, 0, 0, 0.45));
   z-index: 200;
   display: flex;
   align-items: flex-end;
@@ -1172,7 +1195,7 @@ page {
 
 
 /* 首页账本选择：弹层使用不透明表面，主题强调色继承外观令牌。 */
-.ledger-sheet-mask { --ledger-sheet-surface: #fff; --ledger-sheet-text: #111827; --ledger-sheet-secondary: #606975; --ledger-sheet-soft: #f3f4f5; --ledger-sheet-divider: #d9dde1; --ledger-sheet-outline: rgba(17,24,39,.2); position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; background: rgba(17,24,39,.53); animation: reportFadeIn .18s ease; }
+.ledger-sheet-mask { --ledger-sheet-surface: #fff; --ledger-sheet-text: #111827; --ledger-sheet-secondary: #606975; --ledger-sheet-soft: #f3f4f5; --ledger-sheet-divider: #d9dde1; --ledger-sheet-outline: rgba(17,24,39,.2); position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; background: var(--bee-overlay-bg, rgba(17,24,39,.53)); animation: reportFadeIn .18s ease; }
 .ledger-sheet-dark { --ledger-sheet-surface: #181b20; --ledger-sheet-text: #f3f4f5; --ledger-sheet-secondary: #b3bac4; --ledger-sheet-soft: #31363e; --ledger-sheet-divider: #4a515c; --ledger-sheet-outline: rgba(255,255,255,.35); }
 .ledger-sheet-panel { width: 100%; max-height: 70vh; box-sizing: border-box; display: flex; flex-direction: column; padding: 22rpx 34rpx calc(32rpx + env(safe-area-inset-bottom)); border-radius: 50rpx 50rpx 0 0; background: var(--ledger-sheet-surface); animation: reportSlideUp .22s cubic-bezier(.16,1,.3,1); }
 .ledger-sheet-still, .ledger-sheet-still .ledger-sheet-panel { animation: none; }
@@ -1207,3 +1230,16 @@ page {
 .ledger-sheet-dark .sheet-close-svg { filter: brightness(0) invert(1); opacity: 0.85; }
 
 .swipe-hint-text { font-size: 22rpx; color: var(--bee-text-muted, #9CA3AF); letter-spacing: 0.5rpx; }
+
+/* 页面级弹层退出动画：关闭时保留节点短暂播放，避免 wx:if 即时卸载造成「啪」地消失。
+   配合各页 JS 的 closing 状态延时卸载；pointer-events:none 防止退出期间挡住下层触摸。 */
+@keyframes beeOverlayFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes beeSheetSlideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes beeCardShrink { from { transform: scale(1); opacity: 1; } to { transform: scale(0.92); opacity: 0; } }
+.overlay-exit { animation: beeOverlayFadeOut 0.22s ease both; pointer-events: none; }
+.overlay-exit .sheet-panel,
+.overlay-exit .modal-sheet,
+.overlay-exit .picker-sheet,
+.overlay-exit .report-sheet-panel,
+.overlay-exit .ledger-sheet-panel { animation: beeSheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+.overlay-exit .bee-modal-card { animation: beeCardShrink 0.22s ease both; }

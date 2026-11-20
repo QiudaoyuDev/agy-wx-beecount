@@ -23,9 +23,30 @@ test('非所有者不请求邀请列表，不能发起管理操作', async () =>
   const calls = []; mockCloud((options) => { calls.push(options.data.route); success(options, { ledger: { type: 'shared' }, canManage: false, members: [] }); });
   const p = page(); await p.loadMembers(); p.onRemove({ currentTarget: { dataset: { openid: 'x', role: 'member' } } }); assert.deepEqual(calls, ['ledger/members/get']);
 });
+test('高危操作仅使用 bee-confirm，取消后不再执行（双确认缺陷回归）', async () => {
+  const membersJs = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.js'), 'utf8');
+  assert.doesNotMatch(membersJs, /wx\.showModal/, '不得再叠加微信原生确认框');
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
+  assert.match(wxml, /<bee-confirm[\s\S]*bind:confirm="onConfirmModalAction"/);
+
+  const calls = []; mockCloud((o) => { calls.push(o.data.route); success(o, {}); });
+  const p = page(); p.data.loading = false; p.data.ledgerId = 'a'; p.data.canManage = true;
+  p.onRevoke({ currentTarget: { dataset: { id: 'invite' } } });
+  assert.equal(p.data.confirmModal.visible, true);
+  p.onCancelModalAction();
+  assert.equal(p.data.confirmModal.visible, false);
+  assert.equal(p.data.confirmModal.execute, null, '取消必须清空待执行闭包');
+  p.onConfirmModalAction();
+  await new Promise(setImmediate);
+  assert.equal(calls.some((r) => r === 'invite/revoke'), false, '取消后不能再执行高危操作');
+});
+
 test('退出当前账本后切换失败也清除旧当前账本', async () => {
   mockCloud((options) => { if (options.data.route === 'ledger/members/leave') success(options, {}); else options.fail(new Error('offline')); });
-  const p = page(); p.data.ledgerId = 'current'; p.data.loading = false; p.onLeave(); await new Promise((resolve) => setImmediate(resolve)); assert.equal(app.globalData.currentLedger, null); assert.equal(app.globalData.user.currentLedgerId, '');
+  const p = page(); p.data.ledgerId = 'current'; p.data.loading = false; p.onLeave();
+  assert.equal(p.data.confirmModal.visible, true, '高危操作先展示 bee-confirm，不直接执行');
+  p.onConfirmModalAction();
+  await new Promise((resolve) => setImmediate(resolve)); assert.equal(app.globalData.currentLedger, null); assert.equal(app.globalData.user.currentLedgerId, '');
 });
 test('转移及角色操作遵循共享账本和目标身份', () => {
   const p = page(); p.data.canManage = true; p.data.ledger = { type: 'personal' }; let invoked = 0; p.confirmAction = () => invoked++; p.onRole({ currentTarget: { dataset: { openid: 'x', role: 'visitor' } } }); p.onTransfer({ currentTarget: { dataset: { openid: 'x', role: 'member' } } }); assert.equal(invoked, 0); p.data.ledger.type = 'shared'; p.onTransfer({ currentTarget: { dataset: { openid: 'x', role: 'visitor' } } }); assert.equal(invoked, 0);
@@ -47,10 +68,12 @@ test('切换账本丢弃旧成员和邀请响应，同账本邀请重试也只�
 });
 
 test('确认弹窗期间切换账本不会执行旧操作，邀请使用所选账本', async () => {
-  const calls = []; let modal; mockCloud((o) => { calls.push(o.data); if (o.data.route === 'ledger/members/get') success(o, { ledger: {}, canManage: true }); else if (o.data.route === 'invite/list') success(o, { invites: [] }); });
-  global.wx.showModal = (o) => { modal = o; }; let url; global.wx.navigateTo = (o) => { url = o.url; };
+  const calls = []; mockCloud((o) => { calls.push(o.data); if (o.data.route === 'ledger/members/get') success(o, { ledger: {}, canManage: true }); else if (o.data.route === 'invite/list') success(o, { invites: [] }); });
+  let url; global.wx.navigateTo = (o) => { url = o.url; };
   const p = page(); p.data.loading = false; p.data.ledgerId = 'a'; p.data.canManage = true; p.data.ledgerOptions = [{ _id: 'b' }];
-  p.onRevoke({ currentTarget: { dataset: { id: 'invite' } } }); p.onSelectLedger({ currentTarget: { dataset: { id: 'b' } } }); modal.success({ confirm: true }); await new Promise(setImmediate);
+  p.onRevoke({ currentTarget: { dataset: { id: 'invite' } } });
+  p.onSelectLedger({ currentTarget: { dataset: { id: 'b' } } });
+  p.onConfirmModalAction(); await new Promise(setImmediate);
   assert.equal(calls.some((c) => c.route === 'invite/revoke'), false); p.onInvite(); assert.equal(url, '/pages/share/invite?ledgerId=b');
 });
 

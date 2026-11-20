@@ -9,8 +9,12 @@ function setup(callCloud = async () => ({ records: [], snapshotRevision: 1, hasM
   let definition;
   global.getApp = () => ({});
   global.Page = page => { definition = page; };
-  let shareMenuOptions;
-  global.wx = { vibrateShort() {}, showToast() {}, showModal() {}, showShareImageMenu(options) { shareMenuOptions = options; } };
+  let shareMenuOptions, albumOptions;
+  global.wx = {
+    vibrateShort() {}, showToast() {}, showModal() {}, openSetting() {},
+    showShareImageMenu(options) { shareMenuOptions = options; },
+    saveImageToPhotosAlbum(options) { albumOptions = options; },
+  };
   const original = Module._load;
   Module._load = function(request, parent) {
     if (parent && parent.filename === pagePath) {
@@ -21,7 +25,7 @@ function setup(callCloud = async () => ({ records: [], snapshotRevision: 1, hasM
   };
   delete require.cache[pagePath];
   try { require(pagePath); } finally { Module._load = original; }
-  return { ...definition, data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); }, shareMenuOptions: () => shareMenuOptions };
+  return { ...definition, data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); }, shareMenuOptions: () => shareMenuOptions, albumOptions: () => albumOptions };
 }
 
 function render(page) {
@@ -174,7 +178,7 @@ test('坏游标或快照变更时报告错误，不展示部分统计', async ()
   }
 });
 
-test('当前有效的年度海报使用微信原生图片分享菜单', () => {
+test('当前有效的年度海报保存到相册并用自绘引导反馈，不再拉起微信原生图片菜单', () => {
   const p = setup();
   p.setData({ posterPreviewUrl: 'annual.png', ledgerId: 'ledger', selectedYear: '2026', hidePosterAmount: false, hidePosterIncome: false, loading: false, generatingPoster: false, annualLoadError: '' });
   p._annualRequestPending = false;
@@ -185,7 +189,16 @@ test('当前有效的年度海报使用微信原生图片分享菜单', () => {
   const palette = { primaryColor: '#111', incomeColor: '#222', expenseColor: '#333' };
   p._posterPaletteKey = `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}`;
   p.sharePosterImage();
-  assert.equal(p.shareMenuOptions().path, 'annual.png');
+  assert.equal(p.shareMenuOptions(), undefined, '不得再调用 wx.showShareImageMenu');
+  assert.equal(p.albumOptions().filePath, 'annual.png', '必须保存当前海报到相册');
+  p.albumOptions().success();
+  assert.equal(p.data.showShareGuide, true, '保存成功后用自绘 bee-confirm 引导手动发送');
+  assert.equal(p.data.shareGuideTitle, '海报已保存到相册');
+  assert.equal(p.data.shareGuideAction, '');
+  p.albumOptions().fail(new Error('auth deny'));
+  assert.equal(p.data.shareGuideAction, 'openSetting');
+  assert.equal(p.data.shareGuideConfirmText, '去设置');
+  assert.equal(p.data.shareGuideShowCancel, true);
 });
 
 test('年报页面的全部直显金额均受全局隐藏开关保护', () => {

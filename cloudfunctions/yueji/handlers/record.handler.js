@@ -525,6 +525,10 @@ async function getRecord(openid, data = {}) {
             : "其他",
   };
   const canEdit = (role === "owner" || record.ownerOpenid === openid) && role !== "readonly";
+  // 与 deleteRecord 的判定保持一致：可写角色 + (owner 或本人创建)。
+  // 前端据此隐藏「删除账单」，避免先给按钮再被后端拒绝。
+  const canDelete = ["owner", "member"].includes(role) &&
+    (role === "owner" || record.ownerOpenid === openid);
   const [recordWithAccount] = await attachRecordAccounts([record], ledger, true);
   return ok({
     record: {
@@ -548,6 +552,7 @@ async function getRecord(openid, data = {}) {
     roleText: getRoleText(role),
     readonly: role === "readonly" || !canEdit,
     canEdit,
+    canDelete,
   });
 }
 

@@ -7,6 +7,9 @@
   <bee-error wx:elif="{{loadError}}" message="{{loadError}}" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="onRetry" />
   <scroll-view wx:else class="edit-content" scroll-y>
+    <view wx:if="{{remoteUpdateHint}}" class="inline-hint warning-hint">{{remoteUpdateHint}}</view>
+    <view wx:if="{{conflictHint}}" class="inline-hint danger-hint">{{conflictHint}}</view>
+
     <view class="form-card">
       <view class="form-item">
         <text class="form-label">账户名称</text>
@@ -22,7 +25,9 @@
             </view>
           </view>
           <text class="currency {{isNegative ? 'currency-negative' : ''}}">¥</text>
-          <input class="amount-input amount-font tabular-nums {{isNegative ? 'amount-negative' : ''}}" type="digit" placeholder="0.00" value="{{inputBalance}}" bindinput="onBalanceInput" />
+          <!-- 开启「隐藏金额」时以遮蔽态替代输入框，点按可临时显示；真实值保留在 data 中不被覆盖 -->
+          <input wx:if="{{!privacyHidden}}" class="amount-input amount-font tabular-nums {{isNegative ? 'amount-negative' : ''}}" type="digit" placeholder="0.00" value="{{inputBalance}}" bindinput="onBalanceInput" />
+          <view wx:else class="amount-input amount-mask amount-font" bindtap="onTogglePrivacy" role="button" aria-label="临时显示金额">••••</view>
         </view>
         <text wx:if="{{isNegative}}" class="form-hint text-expense-hint">当前设置为负数/透支余额，将在资产汇总中按负值计算</text>
         <text wx:elif="{{mode === 'create'}}" class="form-hint">初始可用余额，可为 0 或正负数</text>
@@ -33,26 +38,39 @@
     <view class="form-card type-card">
       <view class="type-heading"><text class="form-label">账户类型</text><text class="type-current">{{selectedType.label}}</text></view>
       <view class="category-tabs">
-        <view class="category-tab {{modalCategory === 'daily' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="daily">日常账户</view>
-        <view class="category-tab {{modalCategory === 'valuation' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="valuation">估值账户</view>
+        <view class="category-tab {{modalCategory === 'daily' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="daily" hover-class="tab-hover" role="button" aria-label="日常账户，{{modalCategory === 'daily' ? '已选中' : '未选中，点击切换'}}"><image class="category-tab-icon" src="/icons/ui/Wallet.svg" mode="aspectFit" aria-hidden="true" /><text>日常账户</text></view>
+        <view class="category-tab {{modalCategory === 'valuation' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="valuation" hover-class="tab-hover" role="button" aria-label="估值账户，{{modalCategory === 'valuation' ? '已选中' : '未选中，点击切换'}}"><image class="category-tab-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" /><text>估值账户</text></view>
       </view>
       <view class="type-grid"><view wx:for="{{accountTypeChoices}}" wx:key="key" class="type-choice {{selectedTypeIndex === item.index ? 'selected' : ''}}" bindtap="onSelectAccountType" data-index="{{item.index}}"><image src="{{item.icon}}" mode="aspectFit" /><text>{{item.label}}</text></view></view>
     </view>
 
-    <view class="primary-btn-wrap">
-      <button class="save-button" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave" hover-class="btn-hover">保存</button>
+    <!-- 编辑态：删除 / 隐藏 / 保存 同排；主操作置右便于右手触达，破坏性操作置左防误触 -->
+    <view wx:if="{{mode === 'edit'}}" class="danger-zone-card">
+      <view class="danger-zone-actions">
+        <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active" role="button" aria-label="删除该账户"><image class="action-btn-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" aria-hidden="true" /><text>删除</text></button>
+        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active" role="button" aria-label="隐藏该账户"><image class="action-btn-icon" src="/icons/ui/EyeOff.svg" mode="aspectFit" aria-hidden="true" /><text>隐藏</text></button>
+        <button class="danger-action-btn save-action-btn" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave" hover-class="btn-hover" role="button" aria-label="保存账户"><image class="action-btn-icon" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" /><text>保存</text></button>
+      </view>
     </view>
 
-    <view wx:if="{{mode === 'edit'}}" class="danger-zone-card">
-      <view class="danger-zone-header">
-        <text class="danger-zone-title">账户停用与管理</text>
-      </view>
-      <view class="danger-zone-actions">
-        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active" role="button" aria-label="隐藏该账户">隐藏账户</button>
-        <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active" role="button" aria-label="删除该账户">删除账户</button>
-      </view>
-      <text class="danger-zone-hint">隐藏后常规列表中不展示，余额仍计入统计；删除后不计入资产，但保留历史账单。</text>
+    <view wx:else class="primary-btn-wrap">
+      <button class="save-button" loading="{{saving}}" disabled="{{saving}}" bindtap="onSave" hover-class="btn-hover">{{mode === 'create' ? '创建账户' : '保存'}}</button>
     </view>
+
     <view class="safe-bottom" style="height: calc(40rpx + env(safe-area-inset-bottom));"></view>
   </scroll-view>
+
+  <!-- 隐藏 / 删除账户统一二次确认（替代原生 wx.showModal） -->
+  <bee-confirm
+    visible="{{showStateConfirm}}"
+    title="{{stateConfirmTitle}}"
+    content="{{stateConfirmContent}}"
+    confirmText="{{stateConfirmConfirmText}}"
+    cancelText="取消"
+    variant="{{stateConfirmVariant}}"
+    busy="{{accountStateBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmStateConfirm"
+    bind:cancel="onCancelStateConfirm"
+  ></bee-confirm>
 </view>

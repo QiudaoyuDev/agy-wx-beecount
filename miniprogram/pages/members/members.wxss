@@ -79,7 +79,7 @@ button::after {
 }
 
 .title-touch-active {
-  background: rgba(248, 201, 28, 0.15);
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.15));
   transform: scale(0.975);
 }
 
@@ -114,7 +114,7 @@ button::after {
 
 .title-touch-active .ledger-switch-hint {
   opacity: 0.95;
-  color: #8C6200;
+  color: var(--bee-liability, #D97706);
 }
 
 .ledger-badges-row {
@@ -135,9 +135,9 @@ button::after {
 }
 
 .mode-shared {
-  background: rgba(248, 201, 28, 0.16);
-  color: #8C6200;
-  border: 1rpx solid rgba(248, 201, 28, 0.4);
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16));
+  color: var(--bee-liability, #D97706);
+  border: 1rpx solid var(--bee-primary-soft-40, rgba(248, 201, 28, 0.4));
 }
 
 .mode-personal {
@@ -200,18 +200,6 @@ button::after {
   font-size: 25rpx;
   font-weight: 600;
 }
-
-.loading-spinner {
-  width: 44rpx;
-  height: 44rpx;
-  border: 4rpx solid rgba(248, 201, 28, 0.2);
-  border-top-color: var(--bee-primary, #F8C91C);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }
 
 .empty-state {
@@ -235,8 +223,8 @@ button::after {
    ======================================================= */
 
 .transfer-banner {
-  background: #FFFDF0;
-  border: 1rpx solid rgba(248, 201, 28, 0.5);
+  background: var(--bee-liability-soft, rgba(217, 119, 6, 0.10));
+  border: 1rpx solid var(--bee-primary-soft-45, rgba(248, 201, 28, 0.5));
   padding: 28rpx 30rpx;
   margin-bottom: 24rpx;
   display: flex;
@@ -266,12 +254,12 @@ button::after {
 .transfer-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #7A5300;
+  color: var(--bee-liability, #D97706);
 }
 
 .transfer-hint {
   font-size: 24rpx;
-  color: #8C6510;
+  color: var(--bee-liability, #D97706);
   line-height: 1.45;
 }
 
@@ -284,11 +272,11 @@ button::after {
 .btn-transfer-confirm,
 .btn-transfer-cancel {
   flex: 1;
-  min-height: 72rpx;
+  min-height: var(--bee-button-height, 88rpx);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 18rpx;
+  border-radius: var(--bee-button-radius, 24rpx);
   font-size: 26rpx;
   font-weight: 600;
 }
@@ -429,17 +417,21 @@ button::after {
   flex-shrink: 0;
 }
 
-.dot-owner { background: #D97706; }
-.dot-member { background: #10B981; }
-.dot-visitor { background: #6B7280; }
+.dot-owner { background: var(--bee-liability, #D97706); }
+.dot-member { background: var(--bee-expense, #22C55E); }
+.dot-visitor { background: var(--bee-text-secondary, #6B7280); }
 
 .role-desc-text {
   font-size: 23rpx;
   color: var(--bee-text-secondary, #5F6672);
-  line-height: 1.3;
-  white-space: nowrap;
+  line-height: 1.35;
+  flex: 1;
+  min-width: 0;
+  /* 身份说明允许两行，避免 375px 机型把权限描述截断 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .member-action-col {
@@ -547,7 +539,8 @@ button.btn-more-trigger::after {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  flex-wrap: nowrap;
+  /* 凭证信息优先完整展示，权限胶囊在空间不足时换行 */
+  flex-wrap: wrap;
 }
 
 /* 邀请码值主文案（等宽字体，高辨识度） */
@@ -602,8 +595,8 @@ button.btn-more-trigger::after {
   padding: 0 20rpx;
   margin: 0;
   border-radius: 9999rpx;
-  background: rgba(224, 49, 49, 0.08);
-  color: #E03131;
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--bee-danger, #DC2626);
   font-size: 24rpx;
   font-weight: 500;
   flex-shrink: 0;
@@ -642,8 +635,8 @@ button.btn-more-trigger::after {
 
 .btn-primary-main {
   width: 100%;
-  height: 96rpx;
-  border-radius: 9999rpx;
+  height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #18191B);
   font-size: 30rpx;
@@ -652,7 +645,7 @@ button.btn-more-trigger::after {
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  box-shadow: 0 6rpx 20rpx rgba(248, 201, 28, 0.35);
+  box-shadow: 0 6rpx 20rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
 }
 
 .btn-icon-plus {
@@ -676,10 +669,11 @@ button.btn-more-trigger::after {
 
 .btn-leave-secondary {
   width: 100%;
-  height: 92rpx;
-  border-radius: 9999rpx;
-  background: var(--bee-soft, #F3F4F5);
-  color: #E03131;
+  height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
+  background: transparent;
+  border: 1rpx solid var(--bee-danger, #DC2626);
+  color: var(--bee-danger, #DC2626);
   font-size: 28rpx;
   font-weight: 600;
   display: flex;
@@ -819,11 +813,11 @@ button.sheet-action-btn::after {
 }
 
 .icon-wrap-transfer {
-  background: rgba(248, 201, 28, 0.2);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.2));
 }
 
 .icon-wrap-danger {
-  background: rgba(224, 49, 49, 0.1);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.1));
 }
 
 .action-item-icon {
@@ -841,10 +835,11 @@ button.sheet-action-btn::after {
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #18191B);
-  white-space: nowrap !important;
+  /* 长操作名允许两行，避免窄屏/大字号下被截断 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
   line-height: 1.35;
 }
 
@@ -858,12 +853,12 @@ button.sheet-action-btn::after {
 }
 
 .btn-danger-action {
-  background: rgba(224, 49, 49, 0.06) !important;
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.06)) !important;
 }
 
 .btn-danger-action .action-btn-text,
 .text-danger {
-  color: #E03131;
+  color: var(--bee-danger, #DC2626);
 }
 
 .arrow-danger {
@@ -878,8 +873,8 @@ button.sheet-btn-cancel,
   max-width: 100% !important;
   box-sizing: border-box !important;
   margin: 16rpx 0 0 !important;
-  height: 96rpx;
-  border-radius: 24rpx;
+  height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #ECEEEF) !important;
   font-size: 28rpx;
@@ -1011,7 +1006,7 @@ button.sheet-btn-cancel::after {
 .ledger-choice-card.choice-active {
   border-color: var(--bee-primary, #F8C91C);
   background: #FFFDF5;
-  box-shadow: 0 4rpx 16rpx rgba(248, 201, 28, 0.16);
+  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16));
 }
 
 .choice-icon-box {
@@ -1025,7 +1020,7 @@ button.sheet-btn-cancel::after {
 }
 
 .icon-shared {
-  background: rgba(248, 201, 28, 0.18);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.18));
 }
 
 .icon-personal {
@@ -1075,8 +1070,8 @@ button.sheet-btn-cancel::after {
 }
 
 .pill-shared {
-  background: rgba(248, 201, 28, 0.2);
-  color: #8C6200;
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.2));
+  color: var(--bee-liability, #D97706);
 }
 
 .pill-personal {
@@ -1110,7 +1105,7 @@ button.sheet-btn-cancel::after {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.4);
+  box-shadow: 0 2rpx 8rpx var(--bee-primary-soft-40, rgba(248, 201, 28, 0.4));
 }
 
 .radio-check-symbol {
@@ -1159,13 +1154,13 @@ button.sheet-btn-cancel::after {
 }
 
 .theme-dark .mode-shared {
-  background: rgba(248, 201, 28, 0.12);
+  background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12));
   color: #F8C91C;
-  border-color: rgba(248, 201, 28, 0.3);
+  border-color: var(--bee-primary-soft-30, rgba(248, 201, 28, 0.3));
 }
 
 .theme-dark .title-touch-active {
-  background: rgba(248, 201, 28, 0.2);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.2));
 }
 
 .theme-dark .ledger-switch-hint {
@@ -1207,8 +1202,8 @@ button.sheet-btn-cancel::after {
 
 .theme-dark .invite-ticket-icon,
 .theme-dark .invite-bee-icon {
-  background: rgba(248, 201, 28, 0.12);
-  border-color: rgba(248, 201, 28, 0.25);
+  background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12));
+  border-color: var(--bee-primary-soft-25, rgba(248, 201, 28, 0.25));
 }
 
 .theme-dark .btn-primary-main {
@@ -1236,7 +1231,7 @@ button.sheet-btn-cancel::after {
 }
 
 .theme-dark .sheet-action-btn.btn-danger-action {
-  background: rgba(224, 49, 49, 0.12) !important;
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.12)) !important;
 }
 
 .theme-dark .action-icon-wrap {
@@ -1248,11 +1243,11 @@ button.sheet-btn-cancel::after {
 }
 
 .theme-dark .icon-wrap-transfer {
-  background: rgba(248, 201, 28, 0.2);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.2));
 }
 
 .theme-dark .icon-wrap-danger {
-  background: rgba(224, 49, 49, 0.2);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.2));
 }
 
 .theme-dark .action-item-icon,
@@ -1380,7 +1375,7 @@ button.sheet-btn-cancel::after {
 }
 
 .custom-modal-btn-confirm {
-  color: #E03131;
+  color: var(--bee-danger, #DC2626);
   font-weight: 700;
 }
 
@@ -1405,3 +1400,15 @@ button.sheet-btn-cancel::after {
   border-color: #2C323E;
 }
 
+/* 页面级弹层退出动画：关闭时保留节点短暂播放，避免 wx:if 即时卸载造成「啪」地消失。
+   配合各页 JS 的 closing 状态延时卸载；pointer-events:none 防止退出期间挡住下层触摸。 */
+@keyframes beeOverlayFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes beeSheetSlideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes beeCardShrink { from { transform: scale(1); opacity: 1; } to { transform: scale(0.92); opacity: 0; } }
+.overlay-exit { animation: beeOverlayFadeOut 0.22s ease both; pointer-events: none; }
+.overlay-exit .sheet-panel,
+.overlay-exit .modal-sheet,
+.overlay-exit .picker-sheet,
+.overlay-exit .report-sheet-panel,
+.overlay-exit .ledger-sheet-panel { animation: beeSheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+.overlay-exit .bee-modal-card { animation: beeCardShrink 0.22s ease both; }

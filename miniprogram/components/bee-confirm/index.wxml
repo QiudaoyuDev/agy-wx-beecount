@@ -1,6 +1,6 @@
 <view
-  wx:if="{{visible}}"
-  class="bee-confirm-overlay {{innerShow ? 'confirm-show' : ''}}"
+  wx:if="{{mounted}}"
+  class="bee-confirm-overlay {{innerShow ? 'confirm-show' : ''}} {{innerShow ? '' : 'overlay-closing'}}"
   catchtouchmove="preventTouchMove"
   bindtap="onTapOverlay"
   style="{{appearanceStyle}}"

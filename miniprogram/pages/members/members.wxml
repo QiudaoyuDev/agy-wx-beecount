@@ -36,6 +36,9 @@
   </view>
   <bee-error wx:elif="{{error}}" message="成员信息加载失败" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="loadMembers" />
+  <!-- 无账本属于空态而非网络错误：给出可执行的下一步，不误报「请检查网络」 -->
+  <bee-empty wx:elif="{{noLedger}}" title="还没有可管理的账本" desc="请先创建或加入一个账本，再管理成员与邀请"
+             cta-text="去账本管理" bind:action="goToLedgerManagement" />
 
   <!-- 正常内容视图 -->
   <block wx:else>
@@ -76,7 +79,7 @@
             </view>
             <view class="role-desc-row">
               <text class="role-status-dot dot-{{item.role}}"></text>
-              <text class="role-desc-text">{{item.roleDesc || (item.role === 'owner' ? '账本所有者 · 全部管理权限' : (item.role === 'member' ? '协作成员 · 可共同记账' : '只读访客 · 仅支持查看'))}}</text>
+              <text class="role-desc-text">{{item.roleDesc}}</text>
             </view>
           </view>
         </view>
@@ -104,19 +107,17 @@
           <bee-loading variant="inline" text="正在查询有效邀请…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
         <view wx:elif="{{invitesError}}" class="state-box">
-          <text class="state-text">邀请列表加载失败</text>
-          <button class="btn-retry" hover-class="touch-active" bindtap="loadInvites">重新加载</button>
+          <bee-error compact message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
         </view>
         <view wx:elif="{{!invites.length}}" class="state-box empty-state">
-          <text class="empty-text">暂无有效邀请</text>
-          <text class="empty-subtext">可邀请成员加入，共同记账与查看报表</text>
+          <bee-empty compact title="暂无有效邀请" desc="可邀请成员加入，共同记账与查看报表" />
         </view>
         <block wx:else>
           <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
             <view class="invite-left-info">
               <view class="invite-title-row">
                 <!-- 主文案：直接显示邀请码值（等宽字体高亮） -->
-                <text class="invite-code-value">{{item.token}}</text>
+                <text class="invite-code-value">{{item.displayToken || item.token}}</text>
                 <text class="invite-permission-pill {{item.mode === 'member' ? 'pill-member' : 'pill-visitor'}}">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</text>
               </view>
               <text class="invite-expire-text">有效期至 {{item.expiresText}}</text>
@@ -142,8 +143,8 @@
   </block>
 
   <!-- 底部半屏操作抽屉 (点击成员···唤起，彻底解决按钮凌乱排布问题) -->
-  <view wx:if="{{activeMemberSheet}}" class="sheet-mask" bindtap="onCloseMemberActions" catchtouchmove="preventTouchMove">
-    <view class="sheet-panel" catchtap="preventBubble">
+  <view wx:if="{{activeMemberSheet || overlayClosing === 'memberSheet'}}" class="sheet-mask {{overlayClosing === 'memberSheet' ? 'overlay-exit' : '}}" bindtap="onCloseMemberActions" catchtouchmove="preventTouchMove">
+    <view class="sheet-panel" catchtap="preventBubble" role="dialog" aria-modal="true" aria-label="成员操作，{{activeMemberSheet.nickName}}">
       <view class="sheet-handle"></view>
       <view class="sheet-target-info">
         <image class="sheet-target-avatar" src="{{activeMemberSheet.avatarUrl || '/images/tabbar/mine.png'}}" mode="aspectFill" />
@@ -227,7 +228,7 @@
   <!-- 撤销邀请确认已统一使用全局 bee-confirm（见文件底部 confirmModal） -->
 
   <!-- 账本选择器弹层 (Bottom Sheet · 卡片式单选架构) -->
-  <view wx:if="{{ledgerPickerVisible}}" class="picker-layer">
+  <view wx:if="{{ledgerPickerVisible || overlayClosing === 'picker'}}" class="picker-layer {{overlayClosing === 'picker' ? 'overlay-exit' : '}}">
     <view class="picker-mask" bindtap="onCloseLedgerPicker" catchtouchmove="preventTouchMove"></view>
     <view class="picker-sheet" role="dialog" aria-label="选择账本">
       <view class="picker-heading">
@@ -244,11 +245,10 @@
         <bee-loading variant="inline" text="正在加载账本列表…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
       <view wx:elif="{{ledgerListError}}" class="state-box">
-        <text class="state-text">账本列表加载失败</text>
-        <button class="btn-retry" hover-class="touch-active" bindtap="loadLedgers">重新加载</button>
+        <bee-error compact message="账本列表加载失败" retry-text="重新加载" bind:retry="loadLedgers" />
       </view>
       <view wx:elif="{{!ledgerOptions.length}}" class="state-box empty-state">
-        <text class="empty-text">暂无可切换的账本</text>
+        <bee-empty compact title="暂无可切换的账本" />
       </view>
       <scroll-view wx:else scroll-y class="picker-list">
         <view class="ledger-choice-card {{item._id === ledgerId ? 'choice-active' : ''}}"

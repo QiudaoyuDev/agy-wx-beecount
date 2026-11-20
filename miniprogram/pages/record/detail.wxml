@@ -9,16 +9,20 @@
 
   <block wx:elif="{{record}}">
     <scroll-view scroll-y class="detail-scroll" enable-passive>
+      <!-- 静默刷新失败：保留原内容，只给一条可重试的轻提示 -->
+      <view wx:if="{{refreshFailed}}" class="refresh-hint" hover-class="touch-active" bindtap="onRefreshTap" role="button" aria-label="重试刷新账单详情">
+        <text>更新失败，账单内容仍是上次读取的结果</text>
+        <text class="refresh-hint-action">点击重试</text>
+      </view>
+
       <!-- 一体化小票卡片 (方案 A：温暖小票票据风) -->
       <view class="ticket-card">
-        <!-- 顶部账单 Hero 区 (分类头像 + 类型徽章 + 核心主角消费金额 + 账户微胶囊) -->
+        <!-- 顶部账单 Hero 区 -->
         <view class="ticket-hero-section">
-          <!-- 分类圆形大图标（带分类柔和背景底色） -->
           <view class="ticket-cat-avatar" style="background-color: {{record.categoryColor ? record.categoryColor + '18' : 'rgba(245, 158, 11, 0.12)'}};">
             <image class="ticket-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
           </view>
 
-          <!-- 分类名称与收支类型徽章 -->
           <view class="ticket-title-row">
             <text class="ticket-cat-name">{{record.categoryName || '其他'}}</text>
             <view class="ticket-type-badge {{record.type === 'income' ? 'badge-income' : (record.isTransfer ? 'badge-transfer' : 'badge-expense')}}">
@@ -26,17 +30,21 @@
             </view>
           </view>
 
-          <!-- 大字号消费金额展示（视觉核心主体） -->
+          <!-- 大字号金额：跟随全局「隐藏金额」，本页可临时显示 -->
           <view class="ticket-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
             <text class="amount-sign">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}</text>
             <text class="amount-currency">¥</text>
-            <text class="amount-digits font-tabular">{{record.amountFormatted}}</text>
+            <text class="amount-digits font-tabular">{{amountMasked ? '••••' : record.amountFormatted}}</text>
+          </view>
+          <view wx:if="{{hideAmounts}}" class="amount-privacy-toggle" hover-class="touch-active" bindtap="onToggleAmountReveal" role="button" aria-label="{{amountRevealed ? '隐藏金额' : '临时显示金额'}}">
+            <image class="amount-privacy-icon" src="{{amountRevealed ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
+            <text>{{amountRevealed ? '隐藏金额' : '临时显示金额'}}</text>
           </view>
 
-          <!-- 账户与账本快捷小胶囊 -->
+          <!-- 账户微胶囊：账本名统一由下方「账本归属」行展示，避免重复 -->
           <view class="ticket-account-capsule">
             <image class="account-capsule-icon" src="{{record.accountIcon}}" mode="aspectFit"></image>
-            <text class="account-capsule-text">{{record.account || '默认账户'}} · {{ledgerName || '日常账本'}}</text>
+            <text class="account-capsule-text">{{record.account || '默认账户'}}</text>
           </view>
         </view>
 
@@ -49,14 +57,15 @@
 
         <!-- 票据明细信息列表 -->
         <view class="ticket-details-section">
-          <!-- 记账时间 -->
+          <!-- 记账时间：主行完整日期时间 / 次行相对日期与星期，右对齐不再折行 -->
           <view class="ticket-row">
             <view class="row-label">
               <image class="row-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
               <text class="label-text">记账时间</text>
             </view>
-            <view class="row-val">
-              <text class="val-text font-tabular">{{record.fullDateTimeStr}}</text>
+            <view class="row-val date-val">
+              <text class="val-text font-tabular date-primary">{{record.datePrimary}}</text>
+              <text wx:if="{{record.dateSecondary}}" class="date-secondary">{{record.dateSecondary}}</text>
             </view>
           </view>
 
@@ -72,7 +81,7 @@
             </view>
           </view>
 
-          <!-- 账本归属 -->
+          <!-- 账本归属：取该账单真实所属账本，不再用当前账本名兜底 -->
           <view class="ticket-row">
             <view class="row-label">
               <image class="row-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
@@ -95,7 +104,7 @@
             </view>
           </view>
 
-          <!-- 备注说明 (按需优雅展示，无备注时不展示空白占位) -->
+          <!-- 备注说明 -->
           <view class="ticket-row note-row" wx:if="{{record.note}}">
             <view class="row-label">
               <image class="row-svg-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
@@ -106,7 +115,7 @@
             </view>
           </view>
 
-          <!-- 关联标签 (有标签才展示) -->
+          <!-- 关联标签 -->
           <view class="ticket-row tags-row" wx:if="{{record.tags && record.tags.length > 0}}">
             <view class="row-label">
               <image class="row-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
@@ -117,7 +126,7 @@
             </view>
           </view>
 
-          <!-- 票据凭证图片 (有凭证才展示，无凭证时不展示笨重大灰块) -->
+          <!-- 票据凭证图片 -->
           <view class="receipt-section" wx:if="{{record.attachmentUrl}}">
             <view class="receipt-header">
               <view class="row-label">
@@ -141,25 +150,18 @@
             </view>
           </view>
         </view>
-
-        <!-- 底部小票微印章装饰 -->
-        <view class="ticket-footer-seal">
-          <image class="footer-seal-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-          <text class="footer-seal-text">见账心悦 · 蜜记安心存据</text>
-        </view>
       </view>
 
       <view class="scroll-bottom-spacer"></view>
     </scroll-view>
 
-    <!-- 底部固定操作栏 -->
+    <!-- 底部固定操作栏：按服务端权限显隐 -->
     <view class="detail-action-bar">
-      <!-- 删除按钮 -->
       <view
         class="action-btn-danger"
         bindtap="onDeleteTap"
         hover-class="btn-danger-hover"
-        wx:if="{{record.canDelete !== false}}"
+        wx:if="{{record.canDelete}}"
         role="button"
         aria-label="删除账单"
       >
@@ -167,77 +169,60 @@
         <text class="action-btn-text">删除账单</text>
       </view>
 
-      <!-- 编辑按钮 -->
       <view
         class="action-btn-primary"
         bindtap="onEditTap"
         hover-class="btn-primary-hover"
-        wx:if="{{record.canEdit !== false}}"
+        wx:if="{{record.canEdit}}"
         role="button"
         aria-label="编辑修改"
       >
         <view class="action-btn-svg primary-action-icon"></view>
         <text class="action-btn-text">编辑修改</text>
       </view>
+
+      <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">当前权限仅可查看，无法编辑或删除这笔账单</view>
     </view>
   </block>
 
   <!-- 错误或记录不存在状态 -->
   <view class="empty-state" wx:else>
     <image class="empty-svg" src="/icons/ui/Info.svg" mode="aspectFit"></image>
-    <text class="empty-title">账单不存在或已被删除</text>
-    <button class="empty-back-btn" bindtap="goBack">返回上一页</button>
+    <text class="empty-title">{{loadError ? '账单加载失败' : '账单不存在或已被删除'}}</text>
+    <text wx:if="{{loadError}}" class="empty-desc">{{loadError}}</text>
+    <button class="empty-back-btn" bindtap="onRetryLoad">重新加载</button>
+    <button class="empty-back-btn empty-secondary" bindtap="goBack">返回上一页</button>
   </view>
 
-  <!-- 蜜记专属自定义删除二次确认弹窗 -->
-  <view class="bee-modal-overlay {{showDeleteModal ? 'modal-show' : ''}}"
-        wx:if="{{showDeleteModal}}"
-        catchtouchmove="preventTouchMove"
-        bindtap="closeDeleteModal">
-    <view class="bee-modal-card" catchtap="preventBubble">
-      <!-- 顶部警示/删除图标徽标 -->
-      <view class="modal-badge-wrapper">
-        <view class="modal-badge-outer">
-          <view class="modal-badge-inner">
-            <image class="modal-badge-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
+  <!-- 删除二次确认：统一使用 bee-confirm，保留待删除账单摘要插槽 -->
+  <bee-confirm
+    visible="{{showDeleteModal}}"
+    title="确认删除这笔账单？"
+    content="删除后该笔账单记录将无法恢复，相关月度统计与账户结余将同步更新。"
+    confirmText="确认删除"
+    cancelText="取消"
+    variant="danger"
+    busy="{{deletingLoading}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="confirmDeleteRecord"
+    bind:cancel="closeDeleteModal"
+  >
+    <view class="modal-record-card" wx:if="{{record}}">
+      <view class="modal-record-left">
+        <view class="modal-cat-icon">
+          <image class="modal-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
+        </view>
+        <view class="modal-record-info">
+          <view class="modal-record-title">
+            <text class="modal-cat-name">{{record.categoryName || '日常记账'}}</text>
+            <text class="modal-acc-tag">{{record.account || '默认账户'}}</text>
           </view>
+          <text class="modal-record-sub">{{record.date || ''}} {{record.note ? '· ' + record.note : ''}}</text>
         </view>
       </view>
-
-      <!-- 弹窗标题与描述 -->
-      <view class="modal-text-content">
-        <text class="modal-title">确认删除这笔账单？</text>
-        <text class="modal-desc">删除后该笔账单记录将无法恢复，相关月度统计与账户结余将同步更新。</text>
-      </view>
-
-      <!-- 待删除账单预览信息卡片 -->
-      <view class="modal-record-card" wx:if="{{record}}">
-        <view class="modal-record-left">
-          <view class="modal-cat-icon">
-            <image class="modal-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
-          </view>
-          <view class="modal-record-info">
-            <view class="modal-record-title">
-              <text class="modal-cat-name">{{record.categoryName || '日常记账'}}</text>
-              <text class="modal-acc-tag">{{record.account || '默认账户'}}</text>
-            </view>
-            <text class="modal-record-sub">{{record.date || ''}} {{record.note ? '· ' + record.note : ''}}</text>
-          </view>
-        </view>
-        <view class="modal-record-amount {{record.type === 'income' ? 'color-income' : 'color-expense'}} font-tabular">
-          {{record.type === 'income' ? '+' : '-'}}¥{{record.amountFormatted}}
-        </view>
-      </view>
-
-      <!-- 底部操作按钮组 -->
-      <view class="modal-btn-group">
-        <button class="modal-btn modal-btn-cancel" bindtap="closeDeleteModal" hover-class="btn-hover" disabled="{{deletingLoading}}">
-          取消
-        </button>
-        <button class="modal-btn modal-btn-danger" bindtap="confirmDeleteRecord" hover-class="btn-danger-hover" loading="{{deletingLoading}}" disabled="{{deletingLoading}}">
-          确认删除
-        </button>
+      <view class="modal-record-amount {{record.type === 'income' ? 'color-income' : 'color-expense'}} font-tabular">
+        {{amountMasked ? '••••' : (record.isTransfer ? '' : (record.type === 'income' ? '+' : '-')) + '¥' + record.amountFormatted}}
       </view>
     </view>
-  </view>
+  </bee-confirm>
 </view>

@@ -469,12 +469,34 @@ async function createLedgerInviteToken(openid, data = {}) {
   const mode = ledger.type === "shared" && data.mode === "member" ? "member" : "visitor";
   const token = createInviteCode();
   const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+
+  // 生成新码时，服务端主动作废该账本下「未领取、未撤销、未过期」的历史邀请，
+  // 避免用户连续生成后残留多枚可加入凭证。读取放在事务外（事务内 where 兼容性差），
+  // 事务内按 _id 逐个写 revokedAt；读取失败不阻断新码生成，前端仍可显式 invite/revoke。
+  let staleInviteIds = [];
+  try {
+    const stale = await db
+      .collection("ledgerInvites")
+      .where({ ledgerId: ledger._id, ownerOpenid: openid, expiresAt: _.gt(Date.now()) })
+      .orderBy("_id", "asc")
+      .limit(100)
+      .get();
+    staleInviteIds = (stale.data || [])
+      .filter((item) => !item.claimedOpenid && !item.revokedAt)
+      .map((item) => item._id)
+      .filter(Boolean);
+  } catch (error) {
+    console.warn("[invite/create] stale invite query failed:", error && error.message);
+  }
+
+  let inviteId = "";
+  let revokedCount = 0;
   await db.runTransaction(async (transaction) => {
     const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
     const currentLedger = (await ledgerRef.get()).data;
     assertLedgerActive(currentLedger);
     if (getLedgerRole(openid, currentLedger) !== "owner") throw new Error("ONLY_OWNER_CAN_INVITE");
-    await transaction.collection("ledgerInvites").add({
+    const added = await transaction.collection("ledgerInvites").add({
       data: {
         token,
         ledgerId: ledger._id,
@@ -487,9 +509,21 @@ async function createLedgerInviteToken(openid, data = {}) {
         updatedAt: now(),
       },
     });
+    inviteId = (added && added._id) || "";
+    for (const id of staleInviteIds) {
+      try {
+        await transaction.collection("ledgerInvites").doc(id).update({
+          data: { revokedAt: now(), updatedAt: now() },
+        });
+        revokedCount += 1;
+      } catch (error) {
+        // 单条旧邀请已被并发领取/撤销时跳过，不阻断本次生成。
+        console.warn("[invite/create] revoke stale invite skipped:", error && error.message);
+      }
+    }
     await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
   });
-  return ok({ token, mode, expiresAt });
+  return ok({ token, mode, expiresAt, inviteId, revokedCount });
 }
 
 async function listLedgerInvites(openid, data = {}) {

@@ -1,5 +1,5 @@
 <!-- 蜜记 - 协同邀请与成员接入 (pages/share/invite.wxml) -->
-<view class="invite-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="invite-page safe-bottom appearance-root invite-content-animated {{appearance.animationEnabled ? '' : 'invite-still'}} {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" class="appearance-backdrop">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
@@ -17,6 +17,10 @@
     </view>
     <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel">
       <text class="state-hint-text">账本不可用，请返回后重试</text>
+      <view class="state-action-row">
+        <view class="state-action-btn" hover-class="touch-active" bindtap="onRetryLedger" role="button" aria-label="重新加载账本信息">重新加载</view>
+        <view class="state-action-btn" hover-class="touch-active" bindtap="onFinishInvite" role="button" aria-label="返回首页">返回首页</view>
+      </view>
     </view>
     <block wx:else>
 
@@ -46,7 +50,6 @@
 
           <!-- 共享账本权限选项 -->
           <view wx:if="{{isShared}}" class="permission-matrix" role="radiogroup" aria-label="加入后的权限">
-            <!-- 协作成员选项 -->
             <view class="permission-card choice {{selectedMode === 'member' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="协作成员，可共同记账，查看账本收支" aria-checked="{{selectedMode === 'member'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="member">
               <view class="permission-icon-box" aria-hidden="true">
                 <image class="perm-icon-svg" src="/icons/ui/Users.svg" mode="aspectFit" />
@@ -58,12 +61,9 @@
                 </view>
                 <text class="permission-desc">可记录收支、查看账本与报表</text>
               </view>
-              <view class="choice-radio" aria-hidden="true">
-                <view class="choice-radio-inner"></view>
-              </view>
+              <view class="choice-radio" aria-hidden="true"><view class="choice-radio-inner"></view></view>
             </view>
 
-            <!-- 只读访客选项 -->
             <view class="permission-card choice {{selectedMode === 'visitor' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="只读访客，可查看账本，不可协作记账" aria-checked="{{selectedMode === 'visitor'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="visitor">
               <view class="permission-icon-box" aria-hidden="true">
                 <image class="perm-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
@@ -72,9 +72,7 @@
                 <text class="permission-title">只读访客</text>
                 <text class="permission-desc">仅支持查看账目与洞察报表，不可编辑</text>
               </view>
-              <view class="choice-radio" aria-hidden="true">
-                <view class="choice-radio-inner"></view>
-              </view>
+              <view class="choice-radio" aria-hidden="true"><view class="choice-radio-inner"></view></view>
             </view>
           </view>
 
@@ -92,14 +90,21 @@
 
           <view class="validity-row">
             <text>有效期限</text>
-            <text class="validity-value">生成后 24 小时内有效</text>
+            <text class="validity-value">{{validityText}}</text>
           </view>
 
-          <button class="primary-button" hover-class="touch-active" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{!isOwner || isGenerating}}">生成邀请码</button>
-          <text class="quiet-note">{{isOwner ? '邀请码仅限一位新成员使用' : '仅账本所有者可发起邀请'}}</text>
+          <!-- 所有者：主操作；非所有者：给出可执行的替代路径，而不是一个置灰按钮 -->
+          <block wx:if="{{isOwner}}">
+            <button class="primary-button" hover-class="touch-active" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{isGenerating}}">生成邀请码</button>
+            <text class="quiet-note">邀请码仅限一位新成员使用；重新生成会作废旧码</text>
+          </block>
+          <view wx:else class="owner-guide-card">
+            <text class="owner-guide-title">仅账本所有者可发起邀请</text>
+            <text class="owner-guide-desc">请联系「{{ledgerName}}」的所有者生成邀请码，或在「我的账本」中查看自己创建的账本。</text>
+          </view>
         </block>
 
-        <!-- 状态 2：邀请码凭证卡片 -->
+        <!-- 状态 2：邀请码凭证卡片（复制入口只保留票据整行） -->
         <block wx:else>
           <view class="code-ticket honey-card">
             <view class="ticket-header">
@@ -120,13 +125,24 @@
             <view class="ticket-footer">{{expiresAtText}} · 仅限一位新成员使用</view>
           </view>
 
+          <!-- 分享内容预览：先让用户知道对方会看到什么 -->
+          <view class="share-preview">
+            <text class="share-preview-label">好友将收到的微信邀请</text>
+            <text class="share-preview-title">{{sharePreviewTitle}}</text>
+          </view>
+
           <view class="result-actions">
-            <button class="secondary-button" hover-class="touch-active" bindtap="onCopyCode">复制邀请码</button>
-            <button class="primary-button" hover-class="touch-active" open-type="share">发送微信邀请</button>
+            <button class="secondary-button" hover-class="touch-active" open-type="share">发送微信邀请</button>
+            <button class="primary-button" hover-class="touch-active" bindtap="onFinishInvite">完成</button>
           </view>
 
           <text class="result-note">好友点击微信卡片即可申请加入该账本</text>
-          <view class="reset-action" hover-class="touch-active" bindtap="onResetInvite" role="button">生成新的邀请码</view>
+
+          <view class="result-manage-row">
+            <view class="manage-action manage-danger" hover-class="touch-active" bindtap="onRevokeInvite" role="button">撤销此邀请</view>
+            <view class="manage-action manage-danger" hover-class="touch-active" bindtap="onResetInvite" role="button">作废旧码并重新生成</view>
+            <view class="manage-action manage-wide" hover-class="touch-active" bindtap="onViewInvites" role="button">查看有效邀请</view>
+          </view>
         </block>
       </view>
     </block>
@@ -148,10 +164,19 @@
         <label class="section-title" for="invite-code-input">输入专属邀请码</label>
         <view class="paste-action" hover-class="touch-active" bindtap="onPasteCode" role="button">粘贴</view>
       </view>
-      <view class="code-entry">
-        <input id="invite-code-input" class="code-input" type="text" placeholder="请输入 8 位邀请码" placeholder-class="code-placeholder" maxlength="32" value="{{inputCode}}" bindinput="onCodeInput" bindconfirm="onPreviewInvite" confirm-type="done" disabled="{{isPreviewing || isJoining}}" />
+      <view class="code-entry {{codeInputError ? 'code-entry-error' : ''}}">
+        <input id="invite-code-input" class="code-input" type="text" placeholder="8 位邀请码" placeholder-class="code-placeholder" maxlength="9" value="{{inputCodeDisplay}}" bindinput="onCodeInput" bindconfirm="onPreviewInvite" confirm-type="done" disabled="{{isPreviewing || isJoining}}" />
       </view>
       <text class="input-hint">不区分大小写，空格和连字符会自动过滤</text>
+
+      <!-- 内联错误态：区分码本身、有效期、限流、网络，并给出下一步 -->
+      <view wx:if="{{previewErrorTitle}}" class="inline-error-box">
+        <text class="inline-error-title">{{previewErrorTitle}}</text>
+        <text class="inline-error-hint">{{previewErrorHint}}</text>
+        <view class="inline-error-retry" hover-class="touch-active" bindtap="onRetryPreview" role="button">重试验证</view>
+      </view>
+      <text wx:elif="{{codeInputError}}" class="input-error">{{codeInputError}}</text>
+
       <button class="primary-button lookup-button" hover-class="touch-active" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing}}">验证并查看邀请</button>
     </view>
 
@@ -183,15 +208,43 @@
 
   <view class="safe-bottom-holder"></view>
 
-  <!-- 加入成功提示 (bee-confirm) -->
+  <!-- 加入成功提示 -->
   <bee-confirm
     visible="{{showJoinSuccessModal}}"
     title="{{joinSuccessTitle}}"
     content="{{joinSuccessContent}}"
-    confirmText="进入账本"
+    confirmText="{{joinConfirmText}}"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
     bind:confirm="onCloseJoinSuccessModal"
     bind:cancel="onCloseJoinSuccessModal"
+  ></bee-confirm>
+
+  <!-- 作废旧码并重新生成：二次确认，避免累积多枚有效邀请 -->
+  <bee-confirm
+    visible="{{showResetConfirm}}"
+    title="作废旧码并重新生成？"
+    content="当前邀请码会立即失效，然后生成一枚新邀请码。旧码将无法再加入，请确认已通知的成员改用新码。"
+    confirmText="作废并生成"
+    cancelText="保留当前"
+    variant="danger"
+    busy="{{resetBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmResetInvite"
+    bind:cancel="onCancelResetInvite"
+  ></bee-confirm>
+
+  <!-- 仅撤销：给结果页一个可管理的出口 -->
+  <bee-confirm
+    visible="{{showRevokeConfirm}}"
+    title="撤销此邀请？"
+    content="撤销后该邀请码立即失效，未加入的成员需要重新获取邀请码。"
+    confirmText="确认撤销"
+    cancelText="暂不撤销"
+    variant="danger"
+    busy="{{revokeBusy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmRevokeInvite"
+    bind:cancel="onCancelRevokeInvite"
   ></bee-confirm>
 </view>

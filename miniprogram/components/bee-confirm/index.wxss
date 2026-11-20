@@ -8,10 +8,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(17, 24, 39, 0.48);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  z-index: 1000;
+  background-color: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
+  backdrop-filter: var(--bee-overlay-blur, blur(8px));
+  -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
+  /* 二次确认层需高于操作面板（1200）与页面海报弹层（999）。 */
+  z-index: 1300;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -25,6 +26,10 @@
 .bee-confirm-overlay.confirm-show {
   opacity: 1;
   visibility: visible;
+}
+/* 退出动画期间蒙层仍在，必须放行触摸，否则 240ms 内会挡住下层页面 */
+.bee-confirm-overlay.overlay-closing {
+  pointer-events: none;
 }
 
 .bee-confirm-card {
@@ -123,8 +128,8 @@
 
 .confirm-btn {
   flex: 1;
-  height: 84rpx;
-  border-radius: var(--bee-radius-button, 30rpx);
+  height: var(--bee-button-height, 88rpx);
+  border-radius: var(--bee-button-radius, 24rpx);
   font-size: 30rpx;
   font-weight: 600;
   display: flex;

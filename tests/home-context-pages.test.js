@@ -10,7 +10,7 @@ function setup(target) {
   const app = { globalData: { currentLedger: { _id: 'current', name: '当前账本' }, user: {} }, whenLoginReady(fn) { fn(); } };
   global.getApp = () => app;
   global.Page = value => { definition = value; };
-  global.wx = { vibrateShort() {}, switchTab() {}, showToast() {}, setClipboardData(o) { global.clipboard = o.data; } };
+  global.wx = { vibrateShort() {}, switchTab() {}, showToast() {} };
   const original = Module._load;
   Module._load = function(request, parent) {
     if (parent && parent.filename === file && request === '../../utils/cloud') return { callCloud: (action, params) => new Promise(resolve => requests.push({ params, resolve })) };
@@ -65,9 +65,6 @@ test('poster inherits privacy and validates month without mislabeling a differen
   assert.deepEqual([t.requests[0].params.start, t.requests[0].params.end, t.requests[0].params.ledgerId], ['2024-12-01', '2025-01-01', 'other']);
   t.page.onMonthChange({ detail: { value: '2024-00' } });
   assert.equal(t.page.data.selectedMonth, '2024-12');
-  t.page.setData({ loading: false, monthExpenseFormatted: '9876.54', monthIncomeFormatted: '1234.56', dailyAverageFormatted: '999.99', topCategories: [{ name: '餐饮', amountFormatted: '9876.54', percent: 100 }] });
-  t.page.copyTextSummary();
-  assert.doesNotMatch(global.clipboard, /9876\.54|1234\.56|999\.99/);
   const wxml = fs.readFileSync('miniprogram/pages/report/share_card.wxml', 'utf8');
   for (const field of ['monthExpenseFormatted', 'monthIncomeFormatted', 'balanceFormatted', 'dailyAverageFormatted', 'item.amountFormatted', 'largestExpense.amountFormatted']) assert.match(wxml, new RegExp('hideAmount[^\\n]*' + field.replace('.', '\\.')));
 });
