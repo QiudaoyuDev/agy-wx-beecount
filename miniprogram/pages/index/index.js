@@ -208,6 +208,12 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0, modalHidden: this.data.showLedgerSheet });
     }
+    if (!app.globalData.isLoggedIn) {
+      const nextPendingCode = app.globalData.pendingInviteCode || '';
+      if (this.data.pendingInviteCode !== nextPendingCode) {
+        this.setData({ pendingInviteCode: nextPendingCode });
+      }
+    }
     // 每次前台展示，同步刷新最新流水与账本状态
     if (app.globalData.isLoggedIn) {
       if (app.globalData.currentLedger) {

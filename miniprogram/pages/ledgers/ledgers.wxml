@@ -125,63 +125,112 @@
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showCreateDialog ? 'show' : ''}} {{overlayClosing === 'create' ? 'overlay-exit' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog || overlayClosing === 'create'}}">
     <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="新建账本">
+      <view class="sheet-grabber" aria-hidden="true"></view>
       <view class="sheet-header">
-        <view>
-          <text class="sheet-title">新建账本</text>
+        <view class="sheet-brand-group">
+          <image class="sheet-brand-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+          <view class="sheet-title-wrap">
+            <text class="sheet-title">新建账本</text>
+            <text class="sheet-slogan">点滴采蜜，见账心悦</text>
+          </view>
         </view>
         <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog" role="button" aria-label="关闭新建账本弹窗">
-          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
       <view class="sheet-body">
+        <!-- 实时账本名片预览卡 -->
+        <view class="live-ledger-preview {{newLedgerType === 'shared' ? 'is-shared' : ''}}">
+          <view class="live-preview-bar" aria-hidden="true"></view>
+          <view class="live-preview-main">
+            <view class="live-preview-icon" aria-hidden="true">
+              <image class="live-preview-svg" src="{{newLedgerType === 'shared' ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
+            </view>
+            <view class="live-preview-texts">
+              <text class="live-preview-name {{!newLedgerName ? 'is-placeholder' : ''}}">{{newLedgerName || '日常开销'}}</text>
+              <text class="live-preview-desc">{{newLedgerRemark || (newLedgerType === 'shared' ? '多人共同记账' : '个人独立记账')}}</text>
+            </view>
+          </view>
+          <view class="live-preview-badge">
+            <text>{{newLedgerType === 'shared' ? '共享' : '个人'}}</text>
+          </view>
+        </view>
+
         <!-- 账本类型单选 -->
         <view class="form-item">
-          <text class="form-label">账本类型</text>
-          <view class="type-selector-row">
-            <view class="type-option {{newLedgerType === 'personal' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="personal">
-
+          <view class="form-label-row">
+            <text class="form-label">账本类型</text>
+            <text class="form-meta-hint">创建后不可修改</text>
+          </view>
+          <view class="type-selector-row" role="radiogroup" aria-label="账本类型">
+            <view class="type-option {{newLedgerType === 'personal' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="personal" role="radio" aria-checked="{{newLedgerType === 'personal'}}">
+              <view class="type-option-top">
+                <image class="type-option-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+                <view class="type-check-dot" aria-hidden="true">
+                  <image wx:if="{{newLedgerType === 'personal'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+                </view>
+              </view>
               <view class="option-texts">
-                <text class="option-title">个人专属</text>
-                <text class="option-subtitle">仅自己可见与记账</text>
+                <text class="option-title">个人账本</text>
+                <text class="option-subtitle">独立记录，可邀访客</text>
               </view>
             </view>
-            <view class="type-option {{newLedgerType === 'shared' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="shared">
-
+            <view class="type-option {{newLedgerType === 'shared' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="shared" role="radio" aria-checked="{{newLedgerType === 'shared'}}">
+              <view class="type-option-top">
+                <image class="type-option-svg" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                <view class="type-check-dot" aria-hidden="true">
+                  <image wx:if="{{newLedgerType === 'shared'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+                </view>
+              </view>
               <view class="option-texts">
-                <text class="option-title">多人协同</text>
-                <text class="option-subtitle">家人伴侣好友共筑蜜巢</text>
+                <text class="option-title">共享账本</text>
+                <text class="option-subtitle">家人伴侣共同记账</text>
               </view>
             </view>
           </view>
         </view>
 
-        <!-- 账本名称输入：按码点限制 8 个字符，实时计数 + 内联错误 -->
+        <!-- 账本名称输入：按码点限制 8 个字符，实时计数 + 按需内联错误 -->
         <view class="form-item">
-          <text class="form-label">账本名称（最多 8 个字符） <text class="req">*</text></text>
-          <input class="form-input {{nameError ? 'input-invalid' : ''}}" placeholder="例如：日常开销、旅行日记、装修" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" />
-          <view class="input-meta-row">
-            <text wx:if="{{nameError}}" class="input-error-text">{{nameError}}</text>
-            <text wx:else>中文、emoji 均按 1 个字符计</text>
-            <text>{{nameLength}}/8</text>
+          <view class="form-label-row">
+            <label class="form-label" for="create-ledger-name">账本名称</label>
+            <text class="form-counter tabular-nums {{nameError ? 'is-error' : ''}}">{{nameLength}}/8</text>
+          </view>
+          <view class="form-input-wrap">
+            <input id="create-ledger-name" class="form-input {{nameError ? 'input-invalid' : ''}}" placeholder="如：日常开销、家庭账本" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" disabled="{{creating}}" confirm-type="next" cursor-spacing="24" />
+            <view wx:if="{{newLedgerName && !creating}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateName" role="button" aria-label="清空账本名称">
+              <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+            </view>
+          </view>
+          <view wx:if="{{nameError}}" class="input-error-row" role="alert" aria-live="polite">
+            <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="input-error-text">{{nameError}}</text>
           </view>
         </view>
 
-        <!-- 账本备注输入 -->
+        <!-- 用途描述输入：按码点限制 80 个字符 -->
         <view class="form-item">
-          <text class="form-label">账本描述（选填）</text>
-          <input class="form-input {{remarkError ? 'input-invalid' : ''}}" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" />
-          <view class="input-meta-row">
-            <text wx:if="{{remarkError}}" class="input-error-text">{{remarkError}}</text>
-            <text wx:else>最多 80 个字符</text>
-            <text>{{remarkLength}}/80</text>
+          <view class="form-label-row">
+            <label class="form-label" for="create-ledger-remark">用途描述 <text class="form-opt-tag">选填</text></label>
+            <text class="form-counter tabular-nums {{remarkError ? 'is-error' : ''}}">{{remarkLength}}/80</text>
+          </view>
+          <view class="form-input-wrap">
+            <input id="create-ledger-remark" class="form-input {{remarkError ? 'input-invalid' : ''}}" placeholder="一句话说明用途" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" disabled="{{creating}}" confirm-type="done" cursor-spacing="24" />
+            <view wx:if="{{newLedgerRemark && !creating}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateRemark" role="button" aria-label="清空用途描述">
+              <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+            </view>
+          </view>
+          <view wx:if="{{remarkError}}" class="input-error-row" role="alert" aria-live="polite">
+            <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="input-error-text">{{remarkError}}</text>
           </view>
         </view>
 
         <!-- 确认按钮 -->
         <view class="sheet-actions">
-          <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog">取消</button>
-          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" bindtap="submitCreateLedger">创建账本</button>
+          <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog" disabled="{{creating}}">取消</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" disabled="{{creating}}" bindtap="submitCreateLedger">{{creating ? '创建中…' : '创建并使用'}}</button>
         </view>
       </view>
 
@@ -192,44 +241,56 @@
   <!-- 编辑账本信息对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showEditDialog ? 'show' : ''}} {{overlayClosing === 'edit' ? 'overlay-exit' : ''}}" bindtap="closeEditDialog" catchtouchmove="preventTouchMove" wx:if="{{showEditDialog || overlayClosing === 'edit'}}">
     <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="编辑账本信息">
+      <view class="sheet-grabber" aria-hidden="true"></view>
       <view class="sheet-header">
-        <view>
-          <text class="sheet-title">编辑账本信息</text>
-          <text class="sheet-target-name">正在编辑「{{editLedgerTargetName}}」</text>
+        <view class="sheet-brand-group">
+          <image class="sheet-brand-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+          <view class="sheet-title-wrap">
+            <text class="sheet-title">编辑账本信息</text>
+            <text class="sheet-target-name">正在编辑「{{editLedgerTargetName}}」</text>
+          </view>
         </view>
         <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeEditDialog" role="button" aria-label="关闭编辑账本弹窗">
-          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
       <view class="sheet-body">
-        <text class="type-locked-note">账本类型创建后不可更改，此处仅可修改名称与描述。</text>
+        <text class="type-locked-note">账本类型创建后不可修改，此处可修改名称与用途描述</text>
         <!-- 账本名称输入 -->
         <view class="form-item">
-          <text class="form-label">账本名称（最多 8 个字符） <text class="req">*</text></text>
-          <input class="form-input {{editNameError ? 'input-invalid' : ''}}" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="16" value="{{editLedgerName}}" bindinput="onEditNameInput" />
-          <view class="input-meta-row">
-            <text wx:if="{{editNameError}}" class="input-error-text">{{editNameError}}</text>
-            <text wx:else>中文、emoji 均按 1 个字符计</text>
-            <text>{{editNameLength}}/8</text>
+          <view class="form-label-row">
+            <label class="form-label" for="edit-ledger-name">账本名称</label>
+            <text class="form-counter tabular-nums {{editNameError ? 'is-error' : ''}}">{{editNameLength}}/8</text>
+          </view>
+          <view class="form-input-wrap">
+            <input id="edit-ledger-name" class="form-input {{editNameError ? 'input-invalid' : ''}}" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="16" value="{{editLedgerName}}" bindinput="onEditNameInput" disabled="{{updating}}" confirm-type="next" cursor-spacing="24" />
+          </view>
+          <view wx:if="{{editNameError}}" class="input-error-row" role="alert" aria-live="polite">
+            <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="input-error-text">{{editNameError}}</text>
           </view>
         </view>
 
         <!-- 账本备注输入 -->
         <view class="form-item">
-          <text class="form-label">账本描述（选填）</text>
-          <input class="form-input {{editRemarkError ? 'input-invalid' : ''}}" placeholder="一句话记录账本用途" placeholder-class="input-placeholder" maxlength="160" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" />
-          <view class="input-meta-row">
-            <text wx:if="{{editRemarkError}}" class="input-error-text">{{editRemarkError}}</text>
-            <text wx:else>最多 80 个字符</text>
-            <text>{{editRemarkLength}}/80</text>
+          <view class="form-label-row">
+            <label class="form-label" for="edit-ledger-remark">用途描述 <text class="form-opt-tag">选填</text></label>
+            <text class="form-counter tabular-nums {{editRemarkError ? 'is-error' : ''}}">{{editRemarkLength}}/80</text>
+          </view>
+          <view class="form-input-wrap">
+            <input id="edit-ledger-remark" class="form-input {{editRemarkError ? 'input-invalid' : ''}}" placeholder="一句话说明用途" placeholder-class="input-placeholder" maxlength="160" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" disabled="{{updating}}" confirm-type="done" cursor-spacing="24" />
+          </view>
+          <view wx:if="{{editRemarkError}}" class="input-error-row" role="alert" aria-live="polite">
+            <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="input-error-text">{{editRemarkError}}</text>
           </view>
         </view>
 
         <!-- 确认按钮 -->
         <view class="sheet-actions">
-          <button class="btn-cancel" hover-class="touch-active" bindtap="closeEditDialog">取消</button>
-          <button class="btn-submit" hover-class="touch-active" loading="{{updating}}" bindtap="submitEditLedger">保存</button>
+          <button class="btn-cancel" hover-class="touch-active" bindtap="closeEditDialog" disabled="{{updating}}">取消</button>
+          <button class="btn-submit" hover-class="touch-active" loading="{{updating}}" disabled="{{updating}}" bindtap="submitEditLedger">保存</button>
         </view>
       </view>
 

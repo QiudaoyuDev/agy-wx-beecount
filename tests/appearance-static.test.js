@@ -104,7 +104,7 @@ test('cake page glow follows the cake anchor and particles traverse the artwork 
 test('anniversary cake tab has protected details and a static particle-free mode', () => {
   const root = path.join(__dirname, '../miniprogram/custom-tab-bar');
   const markup = fs.readFileSync(path.join(root, 'index.wxml'), 'utf8');
-  const css = fs.readFileSync(path.join(root, 'index.wxss'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'index.wxss'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(markup, /skinId === 'anniv_cake'/);
   assert.ok(markup.includes("tab-cake {{animationEnabled && pageVisible ? '' : 'tab-still'}}"));
   assert.ok(markup.includes('tab-cream-lobe lobe-{{item}}'));

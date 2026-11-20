@@ -1,21 +1,237 @@
-<view class="first-ledger appearance-root" style="{{appearanceStyle}};padding-top: {{topInset}}px">
-  <view class="first-nav"><view wx:if="{{stage !== 'choose'}}" class="back" bindtap="back" role="button" aria-label="返回"><image class="back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" /></view><text>{{stage === 'choose' ? '蜜记' : (stage === 'create' ? '创建账本' : '加入账本')}}</text></view>
-  <scroll-view class="first-scroll" scroll-y>
-    <view wx:if="{{stage === 'choose'}}" class="first-content">
-      <view class="hero-icon"><image src="/icons/ui/BookOpen.svg" mode="aspectFit" /></view>
-      <view class="hero-title">开启你的第一本蜜账</view><view class="hero-desc">选一本账本作为起点，点滴酿造井井有条的生活</view>
-      <view class="choices">
-        <view class="choice" bindtap="choose" data-stage="create" role="button" aria-label="创建账本"><view class="choice-icon"><image src="/icons/ui/Plus.svg" mode="aspectFit" /></view><view class="choice-text"><view class="choice-title">创建账本</view><view class="choice-desc">创建个人或共享账本</view></view><image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" /></view>
-        <view class="choice" bindtap="choose" data-stage="join" role="button" aria-label="加入账本"><view class="choice-icon"><image src="/icons/ui/UserPlus.svg" mode="aspectFit" /></view><view class="choice-text"><view class="choice-title">加入账本</view><view class="choice-desc">输入邀请码加入已有账本</view></view><image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" /></view>
-        <view class="choice" bindtap="create" data-default="yes" role="button" aria-label="使用默认账本"><view class="choice-icon"><image src="/icons/ui/BookOpen.svg" mode="aspectFit" /></view><view class="choice-text"><view class="choice-title">使用默认账本</view><view class="choice-desc">直接创建「日常账本」开始记账</view></view><image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" /></view>
-      </view><view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{busy}}" class="help">正在确认账本，请稍候</view><view class="help">以后也可以在「我的账本」中创建或加入</view>
+<view wx:if="{{visible}}" class="first-ledger appearance-root" style="{{appearanceStyle}};padding-top: {{topInset}}px">
+  <view class="first-nav">
+    <view wx:if="{{stage !== 'choose'}}" class="back" bindtap="back" role="button" aria-label="返回">
+      <image class="back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" aria-hidden="true" />
     </view>
-    <view wx:elif="{{stage === 'create'}}" class="first-content"><view class="hero-title">新建一本账本</view><view class="hero-desc">选择记录方式，为账本起个名字</view><view class="panel">
-      <view class="label">账本类型</view><view class="types"><view class="type {{type === 'personal' ? 'selected' : ''}}" bindtap="selectType" data-type="personal" role="radio" aria-checked="{{type === 'personal'}}"><view>个人账本</view><text>自己记录与管理</text></view><view class="type {{type === 'shared' ? 'selected' : ''}}" bindtap="selectType" data-type="shared" role="radio" aria-checked="{{type === 'shared'}}"><view>共享账本</view><text>可邀请他人一起记账</text></view></view>
-      <label class="label" for="first-name">账本名称</label><input id="first-name" class="input" maxlength="8" value="{{name}}" placeholder="例如：日常开销" bindinput="inputName" disabled="{{busy}}"/><view class="count">{{name.length}}/8</view>
-      <label class="label" for="first-remark">账本描述 <text class="optional">选填</text></label><input id="first-remark" class="input" maxlength="40" value="{{remark}}" placeholder="一句话记录账本用途" bindinput="inputRemark" disabled="{{busy}}"/>
-      <view wx:if="{{error}}" class="error">{{error}}</view><button class="primary" bindtap="create" loading="{{busy}}" disabled="{{busy}}">创建账本</button></view></view>
-    <view wx:elif="{{stage === 'join'}}" class="first-content"><view class="hero-title">加入已有账本</view><view class="hero-desc">输入好友分享给你的邀请码</view><view class="panel"><view class="label-row"><label class="label" for="first-code">邀请码</label><view bindtap="paste" class="paste" role="button">粘贴</view></view><input id="first-code" class="input" maxlength="32" value="{{code}}" placeholder="请输入 8 位邀请码" bindinput="inputCode" disabled="{{busy}}"/><view class="field-help">不区分大小写，自动过滤空格和连字符</view><view wx:if="{{error}}" class="error">{{error}}</view><button class="primary" bindtap="previewInvite" loading="{{busy}}" disabled="{{busy}}">验证并查看邀请</button></view></view>
-    <view wx:else class="first-content"><view class="hero-title">确认账本信息</view><view class="hero-desc">请核对账本及加入后的权限</view><view class="panel"><view class="preview-name">{{preview.ledgerName}}</view><view class="preview-owner">由 {{preview.ownerName}} 邀请你加入</view><view class="notice"><view class="notice-title">{{preview.currentRole === 'owner' ? '账本所有者' : (preview.mode === 'member' ? '协作成员' : '只读访客')}}</view><view>{{preview.mode === 'member' ? '可共同记账、查看账本收支；只能修改或删除自己创建的账单。' : '可查看账本，不可协作记账。'}}</view><view wx:if="{{preview.already}}">你已加入该账本，现有权限不会改变。</view></view><view wx:if="{{error}}" class="error">{{error}}</view><button class="primary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">{{preview.already ? '进入账本' : '确认加入账本'}}</button><button class="secondary" bindtap="back" disabled="{{busy}}">修改邀请码</button></view></view>
+    <text class="first-nav-title">{{stage === 'choose' ? '蜜记' : (stage === 'create' ? '新建账本' : '账本邀请')}}</text>
+  </view>
+
+  <scroll-view class="first-scroll" scroll-y>
+    <!-- 1. 首屏起点选择 (stage === 'choose') -->
+    <view wx:if="{{stage === 'choose'}}" class="first-content">
+      <view class="first-hero">
+        <image class="hero-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+        <view class="hero-title">开启第一本蜜账</view>
+        <view class="hero-desc">点滴采蜜，见账心悦</view>
+      </view>
+
+      <view class="choices">
+        <view class="choice choice-recommended" bindtap="create" data-default="yes" role="button" aria-label="使用默认账本">
+          <view class="choice-icon choice-icon-primary" aria-hidden="true">
+            <image src="/icons/ui/BookOpen.svg" mode="aspectFit" />
+          </view>
+          <view class="choice-text">
+            <view class="choice-title">直接用「日常账本」</view>
+            <view class="choice-desc">默认个人账本，立即记账</view>
+          </view>
+          <image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+
+        <view class="choice" bindtap="choose" data-stage="create" role="button" aria-label="创建账本">
+          <view class="choice-icon" aria-hidden="true">
+            <image src="/icons/ui/Plus.svg" mode="aspectFit" />
+          </view>
+          <view class="choice-text">
+            <view class="choice-title">自定义新建账本</view>
+            <view class="choice-desc">自选个人或共享类型</view>
+          </view>
+          <image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+
+        <view class="choice" bindtap="choose" data-stage="join" role="button" aria-label="加入账本">
+          <view class="choice-icon" aria-hidden="true">
+            <image src="/icons/ui/UserPlus.svg" mode="aspectFit" />
+          </view>
+          <view class="choice-text">
+            <view class="choice-title">输入邀请码加入</view>
+            <view class="choice-desc">加入家人或好友的账本</view>
+          </view>
+          <image class="chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+      </view>
+
+      <view wx:if="{{error}}" class="error" role="alert" aria-live="polite">
+        <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+        <text>{{error}}</text>
+      </view>
+      <view wx:if="{{busy}}" class="help">正在确认账本，请稍候</view>
+      <view class="help">后续可在「我的账本」管理</view>
+    </view>
+
+    <!-- 2. 自定义新建账本 (stage === 'create'，去重双标题，融入实时账本名片预览卡) -->
+    <view wx:elif="{{stage === 'create'}}" class="first-content">
+      <view class="panel">
+        <!-- 实时账本名片预览卡 -->
+        <view class="live-ledger-preview {{type === 'shared' ? 'is-shared' : ''}}">
+          <view class="live-preview-bar" aria-hidden="true"></view>
+          <view class="live-preview-main">
+            <view class="live-preview-icon" aria-hidden="true">
+              <image class="live-preview-svg" src="{{type === 'shared' ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
+            </view>
+            <view class="live-preview-texts">
+              <view class="live-preview-name {{!name ? 'is-placeholder' : ''}}">{{name || '日常开销'}}</view>
+              <view class="live-preview-desc">{{remark || (type === 'shared' ? '多人共同记账' : '个人独立记账')}}</view>
+            </view>
+          </view>
+          <view class="live-preview-badge">{{type === 'shared' ? '共享' : '个人'}}</view>
+        </view>
+
+        <!-- 账本类型 -->
+        <view class="label-row">
+          <text class="label">账本类型</text>
+          <text class="label-hint">创建后不可修改</text>
+        </view>
+        <view class="types" role="radiogroup" aria-label="账本类型">
+          <view class="type {{type === 'personal' ? 'selected' : ''}}" bindtap="selectType" data-type="personal" role="radio" aria-checked="{{type === 'personal'}}">
+            <view class="type-top">
+              <image class="type-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+              <view class="type-check-dot" aria-hidden="true">
+                <image wx:if="{{type === 'personal'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+              </view>
+            </view>
+            <view class="type-title">个人账本</view>
+            <text class="type-sub">独立记录，可邀访客</text>
+          </view>
+          <view class="type {{type === 'shared' ? 'selected' : ''}}" bindtap="selectType" data-type="shared" role="radio" aria-checked="{{type === 'shared'}}">
+            <view class="type-top">
+              <image class="type-svg" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+              <view class="type-check-dot" aria-hidden="true">
+                <image wx:if="{{type === 'shared'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+              </view>
+            </view>
+            <view class="type-title">共享账本</view>
+            <text class="type-sub">家人伴侣共同记账</text>
+          </view>
+        </view>
+
+        <!-- 账本名称 (1-8 码点) -->
+        <view class="label-row">
+          <label class="label" for="first-name">账本名称</label>
+          <text class="count tabular-nums {{nameError ? 'is-error' : ''}}">{{nameLength}}/8</text>
+        </view>
+        <view class="input-wrap">
+          <input id="first-name" class="input {{nameError ? 'input-invalid' : ''}}" maxlength="16" value="{{name}}" placeholder="如：日常开销、家庭账本" bindinput="inputName" disabled="{{busy}}" confirm-type="next" cursor-spacing="24" />
+          <view wx:if="{{name && !busy}}" class="input-clear-btn" bindtap="clearName" role="button" aria-label="清空账本名称">
+            <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+        </view>
+        <view wx:if="{{nameError}}" class="field-error" role="alert" aria-live="polite">
+          <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{nameError}}</text>
+        </view>
+
+        <!-- 用途描述 (0-80 码点) -->
+        <view class="label-row remark-label-row">
+          <label class="label" for="first-remark">用途描述 <text class="optional">选填</text></label>
+          <text class="count tabular-nums {{remarkError ? 'is-error' : ''}}">{{remarkLength}}/80</text>
+        </view>
+        <view class="input-wrap">
+          <input id="first-remark" class="input {{remarkError ? 'input-invalid' : ''}}" maxlength="160" value="{{remark}}" placeholder="一句话说明用途" bindinput="inputRemark" disabled="{{busy}}" confirm-type="done" cursor-spacing="24" />
+          <view wx:if="{{remark && !busy}}" class="input-clear-btn" bindtap="clearRemark" role="button" aria-label="清空用途描述">
+            <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+        </view>
+        <view wx:if="{{remarkError}}" class="field-error" role="alert" aria-live="polite">
+          <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{remarkError}}</text>
+        </view>
+
+        <view wx:if="{{error && !nameError && !remarkError}}" class="error" role="alert" aria-live="polite">
+          <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{error}}</text>
+        </view>
+
+        <button class="primary" bindtap="create" loading="{{busy}}" disabled="{{busy}}">{{busy ? '创建中…' : '创建并开始记账'}}</button>
+      </view>
+    </view>
+
+    <!-- 3. 输入邀请码加入 (stage === 'join') -->
+    <view wx:elif="{{stage === 'join'}}" class="first-content">
+      <view class="join-brand-header">
+        <image class="join-brand-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+        <view class="join-brand-texts">
+          <view class="join-brand-title">加入账本</view>
+          <view class="join-brand-sub">输入 8 位邀请码，一起采蜜记账</view>
+        </view>
+      </view>
+
+      <view class="panel">
+        <view class="label-row">
+          <label class="label" for="first-code">邀请码</label>
+          <view class="join-actions">
+            <view bindtap="paste" class="paste" role="button" aria-label="粘贴邀请码">
+              <image class="action-mini-svg" src="/icons/ui/ClipboardPlus.svg" mode="aspectFit" aria-hidden="true" />
+              <text>粘贴</text>
+            </view>
+            <view wx:if="{{code && !busy}}" bindtap="clearCode" class="paste" role="button" aria-label="清空邀请码">
+              <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+              <text>清空</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="code-slots-wrapper">
+          <input id="first-code" class="code-real-input" maxlength="32" value="{{code}}" placeholder="请输入 8 位邀请码" bindinput="inputCode" disabled="{{busy}}" confirm-type="done" aria-label="8 位账本邀请码" />
+          <view class="code-slots-grid" aria-hidden="true">
+            <block wx:for="{{[0,1,2,3]}}" wx:key="*this">
+              <view class="code-slot {{!busy && code.length < 8 && code.length === item ? 'is-active' : ''}} {{codeChars[item] ? 'is-filled' : ''}} {{error ? 'is-error' : ''}}">{{codeChars[item]}}</view>
+            </block>
+            <view class="code-slot-sep">·</view>
+            <block wx:for="{{[4,5,6,7]}}" wx:key="*this">
+              <view class="code-slot {{!busy && code.length < 8 && code.length === item ? 'is-active' : ''}} {{codeChars[item] ? 'is-filled' : ''}} {{error ? 'is-error' : ''}}">{{codeChars[item]}}</view>
+            </block>
+          </view>
+        </view>
+
+        <view wx:if="{{filterWarn}}" class="field-help is-warn" aria-live="polite">{{filterWarn}}</view>
+        <view wx:if="{{error}}" class="error" role="alert" aria-live="polite">
+          <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{error}}</text>
+        </view>
+        <button class="primary" bindtap="previewInvite" loading="{{busy}}" disabled="{{busy}}">{{busy ? '正在核验…' : '查看邀请'}}</button>
+      </view>
+    </view>
+
+    <!-- 4. 收到邀请函确认预览 (stage === 'preview') -->
+    <view wx:else class="first-content">
+      <view class="panel envelope-card">
+        <view class="pass-header-strip">
+          <view class="pass-brand-left">
+            <image class="pass-brand-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+            <view class="pass-brand-texts">
+              <view class="pass-brand-title">蜜记账本</view>
+              <view class="pass-brand-slogan">账本邀请函</view>
+            </view>
+          </view>
+          <view class="envelope-role-badge {{preview.mode === 'visitor' ? 'is-visitor' : ''}}">
+            <text>{{preview.currentRole === 'owner' ? '账本所有者' : (preview.mode === 'member' ? '协作成员' : '只读访客')}}</text>
+          </view>
+        </view>
+
+        <view class="pass-dashed-divider" aria-hidden="true"></view>
+
+        <view class="preview-owner">
+          <image class="action-mini-svg" src="/icons/ui/Mail.svg" mode="aspectFit" aria-hidden="true" />
+          <text>由 {{preview.ownerName}} 邀请你加入</text>
+        </view>
+        <view class="preview-name">{{preview.ledgerName}}</view>
+
+        <view class="notice">
+          <view class="notice-title">{{preview.currentRole === 'owner' ? '账本所有者' : (preview.mode === 'member' ? '协作成员' : '只读访客')}}</view>
+          <view>{{preview.mode === 'member' ? '可共同记账与查看收支，仅可编辑本人记录' : '仅查看账目与报表，不可编辑'}}</view>
+          <view wx:if="{{preview.already}}" class="already-tip">你已加入该账本，无需重复加入</view>
+        </view>
+
+        <view wx:if="{{formattedCode}}" class="envelope-watermark tabular-nums">邀请码 {{formattedCode}}</view>
+        <view class="envelope-slogan">点滴采蜜 · 见账心悦</view>
+
+        <view wx:if="{{error}}" class="error" role="alert" aria-live="polite">
+          <image class="error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{error}}</text>
+        </view>
+        <button class="primary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">{{preview.already ? '进入账本' : '接受邀请并加入'}}</button>
+        <button class="secondary" bindtap="back" disabled="{{busy}}">换一个邀请码</button>
+      </view>
+    </view>
   </scroll-view>
 </view>

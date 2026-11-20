@@ -4,228 +4,417 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部 Tab 切换 (Segmented Control 风格) -->
-  <view class="tab-switch" role="tablist">
+  <!-- 顶部 Tab 切换 (深链拆封模式隐藏双 Tab 防止闪屏跳变) -->
+  <view wx:if="{{!isDeepLinkMode}}" class="tab-switch" role="tablist">
     <view class="tab-option {{activeTab === 'invite' ? 'selected' : ''}}" role="tab" bindtap="onSwitchTab" data-tab="invite" aria-selected="{{activeTab === 'invite'}}">邀请成员</view>
     <view class="tab-option {{activeTab === 'join' ? 'selected' : ''}}" role="tab" bindtap="onSwitchTab" data-tab="join" aria-selected="{{activeTab === 'join'}}">加入账本</view>
   </view>
 
-  <!-- ================= Tab 1：邀请成员 ================= -->
+  <!-- ================= Tab 1：成员邀请（单层「蜜记账本 · 邀请函 / 通行证」） ================= -->
   <block wx:if="{{activeTab === 'invite'}}">
-    <view wx:if="{{loading}}" class="panel state-panel">
+    <view wx:if="{{loading}}" class="panel state-panel invite-pass-card">
       <bee-loading variant="block" text="正在加载账本信息…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
-    <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel">
+
+    <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel invite-pass-card">
       <text class="state-hint-text">账本不可用，请返回后重试</text>
       <view class="state-action-row">
         <view class="state-action-btn" hover-class="touch-active" bindtap="onRetryLedger" role="button" aria-label="重新加载账本信息">重新加载</view>
         <view class="state-action-btn" hover-class="touch-active" bindtap="onFinishInvite" role="button" aria-label="返回首页">返回首页</view>
       </view>
     </view>
+
     <block wx:else>
-
-      <!-- 账本抬头信息卡 (展现账本真实信誉与所有权状态) -->
-      <view class="ledger-context">
-        <view class="context-icon" aria-hidden="true">
-          <image class="context-icon-svg" src="{{isShared ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
+      <!-- 单层舞台：蜜记账本 · 邀请函 / 通行证 -->
+      <view class="invite-pass-card panel invite-panel">
+        <view class="pass-header-strip">
+          <view class="pass-brand-left">
+            <image class="bee-logo-transparent pass-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+            <view class="pass-brand-texts">
+              <text class="pass-brand-title">蜜记账本 · 邀请函</text>
+              <text class="pass-brand-slogan">点滴采蜜，见账心悦</text>
+            </view>
+          </view>
+          <text class="pass-type-pill">{{isShared ? '多人协同' : '个人专属'}}</text>
         </view>
-        <view class="context-copy">
-          <text class="context-label">当前邀请的账本</text>
-          <text class="context-name">{{ledgerName}}</text>
-          <text class="context-meta">{{isShared ? '多人共享账本' : '个人账本'}} · {{isOwner ? '所有者' : '非所有者'}}</text>
+
+        <view class="pass-ledger-row ledger-context">
+          <view class="pass-ledger-icon context-icon" aria-hidden="true">
+            <image class="context-icon-svg" src="{{isShared ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
+          </view>
+          <view class="context-copy">
+            <text class="pass-ledger-name context-name">{{ledgerName}}</text>
+            <text class="context-meta">{{isShared ? '共享账本' : '个人账本'}} · {{isOwner ? '创建者' : '成员'}}</text>
+          </view>
         </view>
-      </view>
 
-      <!-- 邀请卡片主体 -->
-      <view class="panel invite-panel">
-        <text class="section-title">{{generatedToken ? '邀请码已生成' : '邀请成员加入账本'}}</text>
-        <text class="section-description">{{generatedToken ? '复制邀请码或发送微信邀请，成员加入后即可协同记账' : '生成邀请码并设置权限，邀请成员共同记账'}}</text>
+        <!-- 极简虚线分界（零实心挖孔，兼容透明皮肤） -->
+        <view class="pass-dashed-divider" aria-hidden="true"></view>
 
-        <!-- 状态 1：选择权限并生成邀请码 -->
+        <!-- 状态 1：待生成态 -->
         <block wx:if="{{!generatedToken}}">
-          <view class="group-heading">
-            <text class="group-label">加入后的权限</text>
-            <text class="group-hint">{{isShared ? '请选择一种' : '个人账本仅支持访客'}}</text>
-          </view>
-
-          <!-- 共享账本权限选项 -->
-          <view wx:if="{{isShared}}" class="permission-matrix" role="radiogroup" aria-label="加入后的权限">
-            <view class="permission-card choice {{selectedMode === 'member' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="协作成员，可共同记账，查看账本收支" aria-checked="{{selectedMode === 'member'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="member">
-              <view class="permission-icon-box" aria-hidden="true">
-                <image class="perm-icon-svg" src="/icons/ui/Users.svg" mode="aspectFit" />
-              </view>
-              <view class="permission-copy">
-                <view class="permission-title-row">
-                  <text class="permission-title">协作成员</text>
-                  <text class="recommend-pill">推荐家人伴侣</text>
-                </view>
-                <text class="permission-desc">可记录收支、查看账本与报表</text>
-              </view>
-              <view class="choice-radio" aria-hidden="true"><view class="choice-radio-inner"></view></view>
-            </view>
-
-            <view class="permission-card choice {{selectedMode === 'visitor' ? 'choice-selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}" role="radio" aria-label="只读访客，可查看账本，不可协作记账" aria-checked="{{selectedMode === 'visitor'}}" aria-disabled="{{!isOwner || isGenerating}}" bindtap="onSelectMode" data-mode="visitor">
-              <view class="permission-icon-box" aria-hidden="true">
-                <image class="perm-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
-              </view>
-              <view class="permission-copy">
-                <text class="permission-title">只读访客</text>
-                <text class="permission-desc">仅支持查看账目与洞察报表，不可编辑</text>
-              </view>
-              <view class="choice-radio" aria-hidden="true"><view class="choice-radio-inner"></view></view>
-            </view>
-          </view>
-
-          <!-- 个人账本仅支持只读访客 -->
-          <view wx:else class="permission-card choice-selected">
-            <view class="permission-icon-box" aria-hidden="true">
-              <image class="perm-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
-            </view>
-            <view class="permission-copy">
-              <text class="permission-title">只读访客</text>
-              <text class="permission-desc">仅支持查看账目与洞察报表，不可编辑</text>
-            </view>
-            <text class="permission-tag">个人账本</text>
-          </view>
-
-          <view class="validity-row">
-            <text>有效期限</text>
-            <text class="validity-value">{{validityText}}</text>
-          </view>
-
-          <!-- 所有者：主操作；非所有者：给出可执行的替代路径，而不是一个置灰按钮 -->
           <block wx:if="{{isOwner}}">
-            <button class="primary-button" hover-class="touch-active" bindtap="onGenerateInvite" loading="{{isGenerating}}" disabled="{{isGenerating}}">生成邀请码</button>
-            <text class="quiet-note">邀请码仅限一位新成员使用；重新生成会作废旧码</text>
+            <!-- 共享账本：双列权限选择卡 -->
+            <block wx:if="{{isShared}}">
+              <view class="pass-section-label">加入权限</view>
+              <view class="permission-matrix" role="radiogroup" aria-label="加入权限">
+                <view
+                  class="permission-card role-choice-card choice {{selectedMode === 'member' ? 'choice-selected selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}"
+                  role="radio"
+                  aria-label="协作成员，可记账 · 查看报表"
+                  aria-checked="{{selectedMode === 'member'}}"
+                  aria-disabled="{{!isOwner || isGenerating}}"
+                  bindtap="onSelectMode"
+                  data-mode="member"
+                >
+                  <view class="role-choice-top">
+                    <view class="role-choice-title">
+                      <image class="perm-icon-svg" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                      <text class="permission-title">协作成员</text>
+                    </view>
+                    <view class="choice-radio role-radio-dot" aria-hidden="true">
+                      <view class="choice-radio-inner role-radio-inner"></view>
+                    </view>
+                  </view>
+                  <text class="permission-desc role-choice-desc">可记账 · 查看报表</text>
+                </view>
+
+                <view
+                  class="permission-card role-choice-card choice {{selectedMode === 'visitor' ? 'choice-selected selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}"
+                  role="radio"
+                  aria-label="只读访客，仅查看 · 不可编辑"
+                  aria-checked="{{selectedMode === 'visitor'}}"
+                  aria-disabled="{{!isOwner || isGenerating}}"
+                  bindtap="onSelectMode"
+                  data-mode="visitor"
+                >
+                  <view class="role-choice-top">
+                    <view class="role-choice-title">
+                      <image class="perm-icon-svg" src="/icons/ui/Eye.svg" mode="aspectFit" aria-hidden="true" />
+                      <text class="permission-title">只读访客</text>
+                    </view>
+                    <view class="choice-radio role-radio-dot" aria-hidden="true">
+                      <view class="choice-radio-inner role-radio-inner"></view>
+                    </view>
+                  </view>
+                  <text class="permission-desc role-choice-desc">仅查看 · 不可编辑</text>
+                </view>
+              </view>
+            </block>
+
+            <!-- 个人账本：单行优雅锁定条 -->
+            <view wx:else class="personal-lock-bar">
+              <view class="personal-lock-left">
+                <image class="lock-icon-svg" src="/icons/ui/LockKeyhole.svg" mode="aspectFit" aria-hidden="true" />
+                <text class="personal-lock-text">仅限只读访客 · 不可编辑账目</text>
+              </view>
+            </view>
+
+            <view class="pass-rule-line validity-row">
+              <image class="rule-clock-svg" src="/icons/ui/Clock.svg" mode="aspectFit" aria-hidden="true" />
+              <text class="validity-value">{{validityText}}</text>
+            </view>
           </block>
+
+          <!-- 非所有者引导卡 -->
           <view wx:else class="owner-guide-card">
-            <text class="owner-guide-title">仅账本所有者可发起邀请</text>
-            <text class="owner-guide-desc">请联系「{{ledgerName}}」的所有者生成邀请码，或在「我的账本」中查看自己创建的账本。</text>
+            <view class="owner-guide-title">
+              <image class="lock-icon-svg" src="/icons/ui/LockKeyhole.svg" mode="aspectFit" aria-hidden="true" />
+              <text>仅账本创建者可邀请</text>
+            </view>
+            <text class="owner-guide-desc">联系「{{ledgerName}}」创建者获取邀请码</text>
           </view>
         </block>
 
-        <!-- 状态 2：邀请码凭证卡片（复制入口只保留票据整行） -->
+        <!-- 状态 2：已生成态（大号等宽邀请码票仓） -->
         <block wx:else>
-          <view class="code-ticket honey-card">
-            <view class="ticket-header">
-              <view class="ticket-brand-row">
-                <text class="ticket-brand-dot"></text>
-                <text>蜜记 · 账本邀请码</text>
+          <view class="code-ticket">
+            <view class="pass-issued-head ticket-header">
+              <view class="pass-issued-badge {{isExpired ? 'is-expired' : ''}}">
+                <image class="badge-icon-svg" src="{{isExpired ? '/icons/ui/Clock.svg' : '/icons/ui/CircleCheck.svg'}}" mode="aspectFit" aria-hidden="true" />
+                <text class="ticket-type">{{isExpired ? '已过期' : ('邀请码已生成 · ' + (generatedMode === 'member' ? '协作成员' : '只读访客'))}}</text>
               </view>
-              <text class="ticket-type">{{generatedMode === 'member' ? '协作成员' : '只读访客'}}</text>
+              <text class="pass-single-use-tag">限 1 人使用</text>
             </view>
 
-            <view class="ticket-code-row" hover-class="touch-active" bindtap="onCopyCode" role="button" aria-label="复制邀请码">
-              <view class="invite-code-box">
-                <text class="invite-code">{{formattedCode}}</text>
-              </view>
-              <text class="copy-hint">点击复制</text>
+            <view class="pass-code-vault invite-code-box">
+              <text
+                class="pass-code-text invite-code tabular-nums {{isExpired ? 'is-expired' : ''}}"
+                user-select="{{true}}"
+                aria-label="邀请码 {{inviteSpacedAria}}"
+              >{{inviteDisplayCode || formattedCode}}</text>
             </view>
 
-            <view class="ticket-footer">{{expiresAtText}} · 仅限一位新成员使用</view>
+            <view class="pass-expiry-foot ticket-footer {{codeCopied ? 'is-copied' : ''}}" role="{{codeCopied ? 'status' : 'note'}}" aria-live="polite">
+              <block wx:if="{{codeCopied}}">
+                <image class="foot-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" />
+                <text>邀请码已复制到剪贴板</text>
+              </block>
+              <text wx:elif="{{isExpired}}">该邀请码已过期失效，请重新生成</text>
+              <text wx:else>{{expiresAtText}} · 限 1 人使用</text>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <!-- 卡外动作区：主次层级分明 -->
+      <view class="invite-actions-area">
+        <block wx:if="{{!generatedToken}}">
+          <button
+            wx:if="{{isOwner}}"
+            class="primary-button"
+            hover-class="touch-active"
+            bindtap="onGenerateInvite"
+            loading="{{isGenerating}}"
+            disabled="{{isGenerating}}"
+          >{{isGenerating ? '正在生成…' : '生成邀请码'}}</button>
+          <button
+            wx:else
+            class="secondary-button"
+            hover-class="touch-active"
+            bindtap="onSwitchMyLedgers"
+          >切换我的账本</button>
+        </block>
+
+        <block wx:else>
+          <!-- 主按钮：微信发给好友 -->
+          <button
+            class="primary-button share-primary-btn"
+            hover-class="touch-active"
+            open-type="share"
+            aria-description="{{sharePreviewTitle}}"
+            disabled="{{resetBusy || revokeBusy || isExpired}}"
+          >
+            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
+            <text>微信发给好友</text>
+          </button>
+
+          <!-- 次按钮并排：复制邀请码与重新生成 -->
+          <view class="invite-secondary-grid result-actions">
+            <button
+              class="secondary-button"
+              hover-class="touch-active"
+              bindtap="onCopyCode"
+              disabled="{{resetBusy || revokeBusy || isExpired}}"
+            >
+              <image class="btn-icon-svg" src="{{codeCopied ? '/icons/ui/Check.svg' : '/icons/ui/Copy.svg'}}" mode="aspectFit" aria-hidden="true" />
+              <text>{{codeCopied ? '已复制' : '复制邀请码'}}</text>
+            </button>
+            <button
+              class="secondary-button"
+              hover-class="touch-active"
+              bindtap="onResetInvite"
+              disabled="{{resetBusy || revokeBusy}}"
+            >
+              <image class="btn-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
+              <text>重新生成</text>
+            </button>
           </view>
 
-          <!-- 分享内容预览：先让用户知道对方会看到什么 -->
-          <view class="share-preview">
-            <text class="share-preview-label">好友将收到的微信邀请</text>
-            <text class="share-preview-title">{{sharePreviewTitle}}</text>
-          </view>
-
-          <view class="result-actions">
-            <button class="secondary-button" hover-class="touch-active" open-type="share">发送微信邀请</button>
-            <button class="primary-button" hover-class="touch-active" bindtap="onFinishInvite">完成</button>
-          </view>
-
-          <text class="result-note">好友点击微信卡片即可申请加入该账本</text>
-
-          <view class="result-manage-row">
-            <view class="manage-action manage-danger" hover-class="touch-active" bindtap="onRevokeInvite" role="button">撤销此邀请</view>
-            <view class="manage-action manage-danger" hover-class="touch-active" bindtap="onResetInvite" role="button">作废旧码并重新生成</view>
-            <view class="manage-action manage-wide" hover-class="touch-active" bindtap="onViewInvites" role="button">查看有效邀请</view>
+          <!-- 底部静音操作链：撤销邀请 · 管理有效邀请 · 完成 -->
+          <view class="invite-quiet-links result-manage-row">
+            <view class="quiet-link-btn manage-action manage-danger" hover-class="touch-active" bindtap="onRevokeInvite" role="button" aria-label="撤销邀请">撤销邀请</view>
+            <view class="quiet-link-sep" aria-hidden="true"></view>
+            <view class="quiet-link-btn manage-action" hover-class="touch-active" bindtap="onViewInvites" role="button" aria-label="管理有效邀请">管理有效邀请</view>
+            <view class="quiet-link-sep" aria-hidden="true"></view>
+            <view class="quiet-link-btn manage-action" hover-class="touch-active" bindtap="onFinishInvite" role="button" aria-label="完成">完成</view>
           </view>
         </block>
       </view>
     </block>
   </block>
 
-  <!-- ================= Tab 2：加入账本 ================= -->
+  <!-- ================= Tab 2：加入账本（路径 A 4+4 码槽 & 路径 B 收到邀请函拆封卡） ================= -->
   <block wx:else>
-    <view class="join-intro">
-      <view class="intro-icon" aria-hidden="true">
-        <image class="intro-icon-svg" src="/icons/ui/UsersRound.svg" mode="aspectFit" />
+    <!-- 路径 A 轻量品牌头（previewData 存在或深链加载时自动收起） -->
+    <view wx:if="{{!previewData && !(isDeepLinkMode && isPreviewing)}}" class="join-light-header join-intro">
+      <image class="bee-logo-transparent join-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+      <view class="join-header-texts">
+        <text class="join-header-title intro-title">凭邀请码加入账本</text>
+        <text class="join-header-sub intro-desc">点滴采蜜，见账心悦 · 协作或查阅由邀请权限决定</text>
       </view>
-      <text class="intro-title">加入共享账本</text>
-      <text class="intro-desc">输入邀请码，与成员协同记账与查看报表</text>
     </view>
 
-    <!-- 步骤 1：输入邀请码 -->
-    <view wx:if="{{!previewData}}" class="panel join-panel">
-      <view class="input-heading">
-        <label class="section-title" for="invite-code-input">输入专属邀请码</label>
-        <view class="paste-action" hover-class="touch-active" bindtap="onPasteCode" role="button">粘贴</view>
-      </view>
-      <view class="code-entry {{codeInputError ? 'code-entry-error' : ''}}">
-        <input id="invite-code-input" class="code-input" type="text" placeholder="8 位邀请码" placeholder-class="code-placeholder" maxlength="9" value="{{inputCodeDisplay}}" bindinput="onCodeInput" bindconfirm="onPreviewInvite" confirm-type="done" disabled="{{isPreviewing || isJoining}}" />
-      </view>
-      <text class="input-hint">不区分大小写，空格和连字符会自动过滤</text>
-
-      <!-- 内联错误态：区分码本身、有效期、限流、网络，并给出下一步 -->
-      <view wx:if="{{previewErrorTitle}}" class="inline-error-box">
-        <text class="inline-error-title">{{previewErrorTitle}}</text>
-        <text class="inline-error-hint">{{previewErrorHint}}</text>
-        <view class="inline-error-retry" hover-class="touch-active" bindtap="onRetryPreview" role="button">重试验证</view>
-      </view>
-      <text wx:elif="{{codeInputError}}" class="input-error">{{codeInputError}}</text>
-
-      <button class="primary-button lookup-button" hover-class="touch-active" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing}}">验证并查看邀请</button>
+    <!-- 深链自动核验加载骨架：避免先闪现手输框再跳变 -->
+    <view wx:if="{{isDeepLinkMode && isPreviewing && !previewData}}" class="envelope-card state-panel">
+      <image class="bee-logo-transparent skeleton-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+      <bee-loading variant="inline" text="正在打开邀请函…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
 
-    <!-- 步骤 2：预览并确认加入 -->
-    <view wx:else class="panel preview-panel">
-      <view class="preview-header">
-        <text>蜜记 · 账本共享邀请</text>
-        <text class="role-tag">{{previewData.currentRole === 'owner' ? '所有者' : (previewData.mode === 'member' ? '协作成员' : '只读访客')}}</text>
-      </view>
-
-      <view class="preview-ledger">
-        <view class="preview-icon" aria-hidden="true">
-          <image class="preview-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
+    <!-- 路径 A：4+4 弹性等宽邀请码输入卡 -->
+    <view wx:elif="{{!previewData}}" class="panel join-panel join-input-card">
+      <view class="join-card-top-row input-heading">
+        <label class="join-code-label section-title" for="invite-code-input">邀请码</label>
+        <view class="join-quick-actions">
+          <view class="paste-action paste-action-btn" hover-class="touch-active" bindtap="onPasteCode" role="button" aria-label="粘贴邀请码">
+            <image class="action-mini-svg" src="/icons/ui/ClipboardPlus.svg" mode="aspectFit" aria-hidden="true" />
+            <text>粘贴</text>
+          </view>
+          <view wx:if="{{inputCode.length > 0}}" class="clear-code-action paste-action-btn" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
+            <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+            <text>清空</text>
+          </view>
         </view>
-        <text class="preview-name">{{previewData.ledgerName}}</text>
-        <text class="preview-inviter">由 {{previewData.ownerName}} 邀请你加入</text>
       </view>
 
-      <view class="notice-box">
-        <text class="notice-title">{{previewData.already ? '当前权限' : '加入权限'}}</text>
-        <text class="notice-description">{{previewData.currentRole === 'owner' ? '你是该账本的所有者' : (previewData.mode === 'member' ? '可共同记账，查看账本收支' : '可查看账本，不可协作记账')}}</text>
-        <text wx:if="{{previewData.already}}" class="already-note">你已加入该账本，无需重复加入</text>
+      <!-- 4+4 等宽码槽 + 底层透明 maxlength="32" input -->
+      <view class="code-slots-wrapper code-entry {{codeInputError ? 'code-entry-error' : ''}}">
+        <input
+          id="invite-code-input"
+          class="code-slots-real-input code-input"
+          type="text"
+          maxlength="32"
+          value="{{inputCode}}"
+          aria-label="8 位账本邀请码"
+          adjust-position="{{true}}"
+          cursor-spacing="120"
+          bindinput="onCodeInput"
+          bindfocus="onCodeFocus"
+          bindblur="onCodeBlur"
+          bindconfirm="onPreviewInvite"
+          confirm-type="done"
+          disabled="{{isPreviewing || isJoining}}"
+        />
+        <view class="code-slots-grid" aria-hidden="true">
+          <view
+            wx:for="{{[0,1,2,3]}}"
+            wx:key="*this"
+            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{!isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
+          >
+            <text class="code-slot-char">{{codeSlots[item] || ''}}</text>
+          </view>
+          <view class="code-slot-sep">-</view>
+          <view
+            wx:for="{{[4,5,6,7]}}"
+            wx:key="*this"
+            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{!isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
+          >
+            <text class="code-slot-char">{{codeSlots[item] || ''}}</text>
+          </view>
+        </view>
       </view>
 
-      <button wx:if="{{!previewData.already}}" class="primary-button confirm-button" hover-class="touch-active" bindtap="onConfirmJoin" loading="{{isJoining}}" disabled="{{isJoining}}">确认加入该账本</button>
-      <button class="secondary-button edit-button" hover-class="touch-active" bindtap="onEditCode" disabled="{{isJoining}}">修改邀请码</button>
+      <!-- 0/1/I/O 自动过滤微提示槽 -->
+      <view class="code-feedback-slot {{codeFilterHint ? 'is-warn' : ''}}" aria-live="polite">
+        <text wx:if="{{codeFilterHint}}" class="code-filter-hint">{{codeFilterHint}}</text>
+      </view>
+
+      <!-- 内联错误条 (role="alert") -->
+      <view wx:if="{{previewErrorTitle}}" class="inline-error-box inline-error-banner" role="alert" aria-live="polite">
+        <view class="inline-error-main">
+          <image class="error-icon-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+          <view class="inline-error-texts">
+            <text class="inline-error-title">{{previewErrorTitle}}</text>
+            <text class="inline-error-hint">{{previewErrorHint}}</text>
+          </view>
+        </view>
+        <view class="inline-error-retry" hover-class="touch-active" bindtap="onRetryPreview" role="button" aria-label="重试验证">重试验证</view>
+      </view>
+      <view wx:elif="{{codeInputError}}" class="inline-error-row input-error" role="alert" aria-live="polite">
+        <image class="error-icon-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+        <text>{{codeInputError}}</text>
+      </view>
+
+      <button class="primary-button lookup-button" hover-class="touch-active" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing}}">{{isPreviewing ? '正在核验…' : '查看邀请'}}</button>
     </view>
+
+    <!-- 路径 B：「蜜记账本 · 收到邀请函」拆封确认卡 -->
+    <block wx:else>
+      <view class="envelope-card panel preview-panel">
+        <view class="pass-header-strip preview-header">
+          <view class="pass-brand-left">
+            <image class="bee-logo-transparent envelope-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+            <view class="pass-brand-texts">
+              <text class="pass-brand-title">蜜记账本 · 收到邀请函</text>
+              <text class="pass-brand-slogan">点滴采蜜，见账心悦</text>
+            </view>
+          </view>
+          <view class="envelope-role-badge role-tag {{previewData.mode === 'visitor' && previewData.currentRole !== 'owner' ? 'is-visitor' : ''}}">
+            <image class="badge-icon-svg" src="{{previewData.already ? '/icons/ui/CircleCheck.svg' : (previewData.mode === 'visitor' ? '/icons/ui/Eye.svg' : '/icons/ui/Users.svg')}}" mode="aspectFit" aria-hidden="true" />
+            <text>{{previewData.currentRole === 'owner' ? '所有者' : (previewData.mode === 'member' ? '协作成员' : '只读访客')}}</text>
+          </view>
+        </view>
+
+        <view class="pass-dashed-divider" aria-hidden="true"></view>
+
+        <view class="envelope-body preview-ledger">
+          <view class="envelope-inviter-row">
+            <image class="inviter-mail-svg" src="/icons/ui/Mail.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="preview-inviter">{{previewData.ownerName}} 邀请你加入</text>
+          </view>
+
+          <text class="envelope-ledger-title preview-name">{{previewData.ledgerName}}</text>
+
+          <view class="envelope-capability-bar notice-box">
+            <image class="cap-icon-svg" src="{{previewData.currentRole === 'owner' ? '/icons/ui/Crown.svg' : (previewData.mode === 'member' ? '/icons/ui/PencilLine.svg' : '/icons/ui/Eye.svg')}}" mode="aspectFit" aria-hidden="true" />
+            <text class="notice-description">{{previewData.currentRole === 'owner' ? '你是该账本的所有者' : (previewData.mode === 'member' ? '可共同记账与查看收支' : '仅查看账目与报表，不可编辑')}}</text>
+          </view>
+
+          <view wx:if="{{previewData.already}}" class="envelope-already-notice">
+            <image class="cap-icon-svg" src="/icons/ui/CircleCheck.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="already-note">你已加入该账本，无需重复加入</text>
+          </view>
+
+          <view class="envelope-footer-mark">
+            <text class="envelope-code-meta tabular-nums">邀请码 {{inputCodeDisplay}}</text>
+            <view class="envelope-watermark-brand">
+              <image class="bee-logo-transparent envelope-watermark-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+              <text class="envelope-slogan">点滴采蜜，见账心悦</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 卡外操作区：修复 previewData.already 死胡同，提供「进入该账本」主按钮 -->
+      <view class="invite-actions-area">
+        <button
+          wx:if="{{!previewData.already}}"
+          class="primary-button confirm-button"
+          hover-class="touch-active"
+          bindtap="onConfirmJoin"
+          loading="{{isJoining}}"
+          disabled="{{isJoining}}"
+        >接受邀请并加入</button>
+        <button
+          wx:else
+          class="primary-button confirm-button"
+          hover-class="touch-active"
+          bindtap="onEnterJoinedLedger"
+          loading="{{isJoining}}"
+          disabled="{{isJoining}}"
+        >进入该账本</button>
+        <button
+          class="secondary-button edit-button"
+          hover-class="touch-active"
+          bindtap="onEditCode"
+          disabled="{{isJoining}}"
+        >换一个邀请码</button>
+      </view>
+    </block>
   </block>
 
   <view class="safe-bottom-holder"></view>
 
-  <!-- 加入成功提示 -->
+  <!-- 加入成功提示：显式绑定 CircleCheck.svg 与 iconTone="primary"，消除默认警告三角误用 -->
   <bee-confirm
     visible="{{showJoinSuccessModal}}"
     title="{{joinSuccessTitle}}"
     content="{{joinSuccessContent}}"
     confirmText="{{joinConfirmText}}"
     showCancel="{{false}}"
+    icon="/icons/ui/CircleCheck.svg"
+    iconTone="primary"
     appearanceStyle="{{appearance.style}}"
     bind:confirm="onCloseJoinSuccessModal"
     bind:cancel="onCloseJoinSuccessModal"
   ></bee-confirm>
 
-  <!-- 作废旧码并重新生成：二次确认，避免累积多枚有效邀请 -->
+  <!-- 作废旧码并重新生成：二次确认 -->
   <bee-confirm
     visible="{{showResetConfirm}}"
-    title="作废旧码并重新生成？"
-    content="当前邀请码会立即失效，然后生成一枚新邀请码。旧码将无法再加入，请确认已通知的成员改用新码。"
-    confirmText="作废并生成"
+    title="重新生成邀请码？"
+    content="当前邀请码将立即失效，并生成新邀请码。已发出的旧码不可再用"
+    confirmText="重新生成"
     cancelText="保留当前"
     variant="danger"
     busy="{{resetBusy}}"
@@ -234,11 +423,11 @@
     bind:cancel="onCancelResetInvite"
   ></bee-confirm>
 
-  <!-- 仅撤销：给结果页一个可管理的出口 -->
+  <!-- 撤销邀请：二次确认 -->
   <bee-confirm
     visible="{{showRevokeConfirm}}"
-    title="撤销此邀请？"
-    content="撤销后该邀请码立即失效，未加入的成员需要重新获取邀请码。"
+    title="撤销当前邀请？"
+    content="撤销后当前邀请码与微信卡片将立即失效"
     confirmText="确认撤销"
     cancelText="暂不撤销"
     variant="danger"

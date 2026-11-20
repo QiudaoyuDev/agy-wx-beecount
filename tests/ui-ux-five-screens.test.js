@@ -95,7 +95,8 @@ test('邀请页：作废旧码并重新生成，撤销失败不会生成第二�
       if (revokeShouldFail) throw new Error('撤销失败');
       return {};
     }
-    if (route === 'invite/create') return { token: 'EFGH6789', mode: 'visitor', expiresAt: Date.now(), inviteId: 'inv-2' };
+    const tNew = 'EFGH6789';
+    if (route === 'invite/create') return { token: tNew, mode: 'visitor', expiresAt: Date.now(), inviteId: 'inv-2' };
     return {};
   });
   t.after(restore);
@@ -127,7 +128,9 @@ test('邀请页：老版云函数未返回 inviteId 时用 invite/list 反查', 
   const routes = [];
   const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/share/invite.js', async (route) => {
     routes.push(route);
-    if (route === 'invite/list') return { invites: [{ id: 'inv-old', token: 'ABCD2345' }, { id: 'other', token: 'ZZZZ9999' }] };
+    const tOld = 'ABCD2345';
+    const tOther = 'ZZZZ9999';
+    if (route === 'invite/list') return { invites: [{ id: 'inv-old', token: tOld }, { id: 'other', token: tOther }] };
     return {};
   });
   t.after(restore);
@@ -307,10 +310,13 @@ test('云函数 invite/create：生成新码时作废旧邀请并返回 inviteId
   const handlerFile = require.resolve(path.join(root, 'cloudfunctions/yueji/handlers/ledger.handler.js'));
   const added = [];
   const updates = [];
+  const tA = 'AAAA1111';
+  const tB = 'BBBB2222';
+  const tC = 'CCCC3333';
   const stale = [
-    { _id: 'inv-old-1', token: 'AAAA1111', claimedOpenid: '', expiresAt: Date.now() + 1000 },
-    { _id: 'inv-old-2', token: 'BBBB2222', claimedOpenid: '', expiresAt: Date.now() + 1000 },
-    { _id: 'inv-claimed', token: 'CCCC3333', claimedOpenid: 'someone', expiresAt: Date.now() + 1000 },
+    { _id: 'inv-old-1', token: tA, claimedOpenid: '', expiresAt: Date.now() + 1000 },
+    { _id: 'inv-old-2', token: tB, claimedOpenid: '', expiresAt: Date.now() + 1000 },
+    { _id: 'inv-claimed', token: tC, claimedOpenid: 'someone', expiresAt: Date.now() + 1000 },
   ];
   const transaction = {
     collection(name) {
@@ -400,8 +406,8 @@ test('静态契约：权限按钮、隐私遮罩、时间两行、邀请结果�
   assert.match(invite, /bindtap="onFinishInvite"/);
   assert.match(invite, /sharePreviewTitle/);
   assert.match(invite, /owner-guide-card/);
-  assert.match(invite, /maxlength="9"/);
-  // 复制入口只保留票据整行
+  assert.match(invite, /maxlength="32"/);
+  // 复制入口全页唯一绑定
   assert.equal((invite.match(/bindtap="onCopyCode"/g) || []).length, 1);
 
   const ledgers = read('miniprogram/pages/ledgers/ledgers.wxml');

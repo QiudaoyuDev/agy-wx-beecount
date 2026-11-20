@@ -426,3 +426,18 @@ test('首页方案A升级契约：报告文案正名、预算跳转与超支精�
   assert.equal(t.page.data.recordCount, 1);
   assert.ok(Number(t.page.data.dailyAverage) > 0);
 });
+
+test('未登录冷启动存在待处理邀请码时，登录门禁展示暖金提示胶囊并在 onShow 同步', () => {
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
+
+  assert.match(wxml, /class="login-invite-capsule"/);
+  assert.match(wxml, /收到好友的账本邀请 · 登录后自动打开/);
+  assert.match(wxss, /\.login-invite-capsule\s*\{[^}]*var\(--bee-primary-soft-20/);
+
+  const t = setup();
+  getApp().globalData.isLoggedIn = false;
+  getApp().globalData.pendingInviteCode = 'BEE8K2M9';
+  t.page.onShow();
+  assert.equal(t.page.data.pendingInviteCode, 'BEE8K2M9');
+});

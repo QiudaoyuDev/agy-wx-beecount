@@ -33,6 +33,26 @@ test('ledgers wxml and wxss modal sheet adapts to dynamic theme variables', () =
   // Ensure hardcoded static colors like #FAFAFA and #FFFDF5 are removed from type-option
   assert.doesNotMatch(wxss, /\.type-option\s*\{[^}]*#FAFAFA/i);
   assert.doesNotMatch(wxss, /\.type-option\.selected\s*\{[^}]*#FFFDF5/i);
+
+  // #7 新建账本 Sheet 重构契约：72×8rpx 拉手条、透明小蜜蜂头部、实时账本名片预览卡、双列类型卡图标与勾选徽标
+  assert.match(wxml, /class="sheet-grabber"/);
+  assert.match(wxml, /class="sheet-brand-bee"\s+src="\/images\/logo_216\.png"[^>]*aria-hidden="true"/);
+  assert.match(wxml, /<text class="sheet-slogan">点滴采蜜，见账心悦<\/text>/);
+  assert.match(wxml, /class="live-ledger-preview/);
+  assert.match(wxml, /role="radiogroup"/);
+  assert.match(wxml, /role="radio"/);
+  assert.match(wxml, /aria-checked="\{\{newLedgerType === 'personal'\}\}"/);
+  assert.match(wxml, /aria-checked="\{\{newLedgerType === 'shared'\}\}"/);
+  assert.match(wxml, /role="alert"/);
+
+  // 修复 .req 误用 --bee-expense、去除彩色发光阴影与 transition: all、高可读磨砂表面防低透明度透底
+  assert.match(wxss, /\.req\s*\{[^}]*var\(--bee-danger/);
+  assert.doesNotMatch(wxss, /\.req\s*\{[^}]*--bee-expense/);
+  assert.doesNotMatch(wxss, /\.type-option\s*\{[^}]*transition:\s*all/);
+  assert.match(wxss, /\.type-option\.selected\s*\{[^}]*box-shadow:\s*none/);
+  assert.match(wxss, /\.btn-submit\s*\{[^}]*box-shadow:\s*none/);
+  assert.match(wxss, /\.appearance-skinned\s+\.modal-sheet\s*\{[^}]*rgba\(255,\s*255,\s*255,\s*0\.94\)/);
+  assert.match(wxss, /\.appearance-skinned\.theme-dark\s+\.modal-sheet\s*\{[^}]*rgba\(24,\s*27,\s*32,\s*0\.94\)/);
 });
 
 test('submitCreateLedger streamlines feedback without wx.showLoading or success toast', async () => {

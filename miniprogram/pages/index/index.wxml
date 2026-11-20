@@ -11,8 +11,12 @@
 
   <view wx:elif="{{loginRequired}}" class="login-gate">
     <image class="login-logo" src="/images/logo_216.png" mode="aspectFit" />
-    <text class="login-title">开始记账</text>
-    <text class="login-description">登录后可云端同步账本，与成员共享每一笔收支记录。</text>
+    <view wx:if="{{pendingInviteCode}}" class="login-invite-capsule" role="status" aria-live="polite">
+      <image class="login-invite-svg" src="/icons/ui/Mail.svg" mode="aspectFit" aria-hidden="true" />
+      <text>收到好友的账本邀请 · 登录后自动打开</text>
+    </view>
+    <text class="login-title">{{pendingInviteCode ? '登录后查看邀请' : '开始记账'}}</text>
+    <text class="login-description">{{pendingInviteCode ? '收到好友的账本邀请，授权登录后自动打开' : '登录后可云端同步账本，与成员共享每一笔收支记录。'}}</text>
     <text wx:if="{{loginError}}" class="login-error">{{loginError}}</text>
     <button class="login-button" bindtap="onLoginTap" loading="{{loginLoading}}" disabled="{{loginLoading}}">
       {{loginLoading ? '正在登录…' : (loginErrorType === 'timeout' ? '重新检查' : (loginErrorType === 'failed' ? '重试登录' : '授权并登录'))}}

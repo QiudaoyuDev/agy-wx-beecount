@@ -675,8 +675,19 @@ Page({
     this.setData({
       newLedgerName: limited.value,
       nameLength: countPoints(limited.value),
-      nameError: limited.truncated ? `最多 ${MAX_NAME_POINTS} 个字符，已自动截断` : "",
+      nameError: limited.truncated ? `最多 ${MAX_NAME_POINTS} 字，超出已自动截断` : "",
       createDialogDirty: true,
+    });
+  },
+
+  /** 一键清空新建账本名称 */
+  clearCreateName() {
+    if (this.data.creating) return;
+    this.setData({
+      newLedgerName: "",
+      nameLength: 0,
+      nameError: "",
+      createDialogDirty: Boolean(this.data.newLedgerRemark || this.data.newLedgerType !== "personal"),
     });
   },
 
@@ -686,14 +697,27 @@ Page({
     this.setData({
       newLedgerRemark: limited.value,
       remarkLength: countPoints(limited.value),
-      remarkError: limited.truncated ? `最多 ${MAX_REMARK_POINTS} 个字符，已自动截断` : "",
+      remarkError: limited.truncated ? `最多 ${MAX_REMARK_POINTS} 字，超出已自动截断` : "",
       createDialogDirty: true,
+    });
+  },
+
+  /** 一键清空新建用途描述 */
+  clearCreateRemark() {
+    if (this.data.creating) return;
+    this.setData({
+      newLedgerRemark: "",
+      remarkLength: 0,
+      remarkError: "",
+      createDialogDirty: Boolean(this.data.newLedgerName || this.data.newLedgerType !== "personal"),
     });
   },
 
   /** 选择账本类型 */
   onSelectType(e) {
-    const type = e.currentTarget.dataset.type;
+    if (this.data.creating) return;
+    const type = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type;
+    if (!type) return;
     this.setData({ newLedgerType: type, createDialogDirty: true });
   },
 
@@ -707,20 +731,18 @@ Page({
     const trimmed = (newLedgerName || "").trim();
     if (!trimmed) {
       this.setData({ nameError: "请输入账本名称" });
-      wx.showToast({ title: "请输入账本名称", icon: "none" });
       return;
     }
     if (countPoints(trimmed) > MAX_NAME_POINTS) {
       this.setData({ nameError: `账本名称最多 ${MAX_NAME_POINTS} 个字符` });
-      wx.showToast({ title: `账本名称最多${MAX_NAME_POINTS}个字符`, icon: "none" });
       return;
     }
     if (countPoints(newLedgerRemark) > MAX_REMARK_POINTS) {
-      this.setData({ remarkError: `账本描述最多 ${MAX_REMARK_POINTS} 个字符` });
-      wx.showToast({ title: "账本描述过长", icon: "none" });
+      this.setData({ remarkError: `用途描述最多 ${MAX_REMARK_POINTS} 个字符` });
       return;
     }
 
+    const previousLedgerId = (app.globalData && app.globalData.currentLedger && app.globalData.currentLedger._id) || this.data.currentLedgerId;
     this.setData({ creating: true, nameError: "", remarkError: "" });
     try {
       const created = await callCloud("ledger/create", {
@@ -729,9 +751,15 @@ Page({
         type: newLedgerType,
       }, { showError: false });
 
-      // 切换至新建账本
+      // 切换至新建账本并同步失效旧账本首页缓存
       if (created && created.ledger && created.ledger._id) {
         app.setCurrentLedger(created.ledger);
+        if (previousLedgerId && app.invalidateDashboardCache) {
+          app.invalidateDashboardCache(previousLedgerId);
+        }
+        if (app.invalidateDashboardCache) {
+          app.invalidateDashboardCache(created.ledger._id);
+        }
       }
 
       // 创建成功后明确告知「已创建并切换」，避免用户不知道当前账本已变。
