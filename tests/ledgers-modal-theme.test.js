@@ -6,8 +6,8 @@ const path = require('node:path');
 const Module = require('node:module');
 
 test('ledgers wxml and wxss modal sheet adapts to dynamic theme variables', () => {
-  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxml'), 'utf8');
-  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxss'), 'utf8');
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/ledgers/ledgers.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/ledgers/ledgers.wxss'), 'utf8');
 
   // Modal sheets have appearance style in wxml
   assert.match(wxml, /class="modal-sheet"[^>]*style="\{\{appearance\.style\}\}"/);
@@ -103,7 +103,7 @@ test('submitCreateLedger streamlines feedback without wx.showLoading or success 
     return originalLoad.apply(this, arguments);
   };
 
-  const ledgersJsPath = require.resolve('../miniprogram/pages/ledgers/ledgers.js');
+  const ledgersJsPath = require.resolve('../miniprogram/pkg-ledger/ledgers/ledgers.js');
   delete require.cache[ledgersJsPath];
   require(ledgersJsPath);
   Module._load = originalLoad;

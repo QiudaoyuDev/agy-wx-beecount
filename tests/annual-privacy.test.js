@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const fs = require('node:fs');
-const pagePath = require.resolve('../miniprogram/pages/report/annual_report');
+const pagePath = require.resolve('../miniprogram/pkg-report/report/annual_report');
 
 function setup(callCloud = async () => ({ records: [], snapshotRevision: 1, hasMore: false, nextCursor: null })) {
   let definition;
@@ -202,7 +202,7 @@ test('当前有效的年度海报保存到相册并用自绘引导反馈，不�
 });
 
 test('年报页面的全部直显金额均受全局隐藏开关保护', () => {
-  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxml'), 'utf8');
   const directAmounts = ['annualExpenseFormatted', 'annualIncomeFormatted', 'annualBalanceFormatted', 'monthlyAverageExpenseFormatted', 'avgExpensePerRecordFormatted', 'dailyAverageExpenseFormatted', 'peakMonthExpenseFormatted', 'lowestMonthExpenseFormatted', 'savingsRate', 'item.amountFormatted', 'largestExpenseRecord.amountFormatted', 'largestIncomeRecord.amountFormatted', 'firstRecord.amountFormatted'];
   for (const value of directAmounts) {
     const lines = wxml.split(/\r?\n/).filter(line => line.includes(value));
@@ -212,15 +212,15 @@ test('年报页面的全部直显金额均受全局隐藏开关保护', () => {
 });
 
 test('页面负结余显示负号，预览使用导出的 Canvas 图片', () => {
-  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxml'), 'utf8');
   assert.match(wxml, /annualBalanceNum >= 0 \? '\+' : '-'/);
   assert.match(wxml, /src="{{posterPreviewUrl}}"/);
   assert.match(wxml, /style="width: 750px; height: {{posterCanvasHeight}}px;/);
 });
 
 test('年度记账成就徽章文本无冗余空白节点且居中对齐样式规范', () => {
-  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
-  const wxss = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxss'), 'utf8');
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxml'), 'utf8');
+  const wxss = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxss'), 'utf8');
   assert.match(wxml, /<text class="ach-badge \{\{item\.unlocked \? 'badge-yes' : 'badge-no'\}\}">\{\{item\.unlocked \? '已达成' : '待解锁'\}\}<\/text>/);
   assert.match(wxss, /\.ach-badge\s*\{[^}]*display:\s*inline-flex/);
   assert.match(wxss, /\.ach-badge\s*\{[^}]*align-items:\s*center/);

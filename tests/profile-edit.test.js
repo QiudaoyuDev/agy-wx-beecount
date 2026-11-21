@@ -7,7 +7,7 @@ const app = { globalData: { user: { _id: 'u1', nickName: '旧昵称', avatarUrl:
 global.getApp = () => app;
 let definition;
 global.Page = page => { definition = page; };
-require('../miniprogram/pages/profile-edit/profile-edit.js');
+require('../miniprogram/pkg-settings/profile-edit/profile-edit.js');
 function setup() {
   app.globalData.user = { _id: 'u1', nickName: '旧昵称', avatarUrl: 'cloud://old' };
   const calls = { requests: [], uploads: [], toasts: [], cache: [], back: 0 };
@@ -27,17 +27,19 @@ function setup() {
 
 test('页面注册且头像、昵称均进入编辑页', () => {
   const root = path.join(__dirname, '..', 'miniprogram');
-  assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'app.json'))).pages.includes('pages/profile-edit/profile-edit'));
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json')));
+  const pkgSettings = (appJson.subpackages || []).find((p) => p.root === 'pkg-settings');
+  assert.ok(pkgSettings && pkgSettings.pages.includes('profile-edit/profile-edit'));
   const mine = fs.readFileSync(path.join(root, 'pages/mine/mine.wxml'), 'utf8');
   assert.equal((mine.match(/bindtap="openProfileEdit"/g) || []).length, 3);
   assert.match(mine, /class="profile-setting" bindtap="openProfileEdit"/);
   assert.match(mine, /src="\/icons\/ui\/ProfileSettings\.svg"/);
   assert.doesNotMatch(mine, /class="edit-badge"|PencilLine/);
   assert.match(mine, /<view class="profile-setting"/);
-  const wxml = fs.readFileSync(path.join(root, 'pages/profile-edit/profile-edit.wxml'), 'utf8');
+  const wxml = fs.readFileSync(path.join(root, 'pkg-settings/profile-edit/profile-edit.wxml'), 'utf8');
   assert.match(wxml, /disabled="{{saving}}"/);
   assert.match(wxml, /class="save-button" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving}}"/);
-  const wxss = fs.readFileSync(path.join(root, 'pages/profile-edit/profile-edit.wxss'), 'utf8');
+  const wxss = fs.readFileSync(path.join(root, 'pkg-settings/profile-edit/profile-edit.wxss'), 'utf8');
   const saveStyle = wxss.match(/\.save-button\s*\{([^}]*)\}/)[1];
   assert.match(saveStyle, /height:\s*92rpx/);
   assert.match(saveStyle, /display:\s*flex/);

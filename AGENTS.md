@@ -35,15 +35,15 @@
 | 任务 | 优先阅读 | 联动关注 |
 | --- | --- | --- |
 | 启动、授权、登录、全局状态 | [app.js](<miniprogram/app.js>)、[首页逻辑](<miniprogram/pages/index/index.js>) | 全局 Page 包装、首本账本选择、登录等待者、Tab 刷新 |
-| 路由、页面注册、一级导航 | [app.json](<miniprogram/app.json>)、[custom-tab-bar/index.js](<miniprogram/custom-tab-bar/index.js>) | 五个 Tab 的路径和顺序有重复声明；草稿离开保护 |
+| 路由、页面注册、一级导航 | [app.json](<miniprogram/app.json>)、[custom-tab-bar/index.js](<miniprogram/custom-tab-bar/index.js>) | 主包保留 5 个 TabBar 页与 `pages/share/invite`；其余 21 页拆分为 `pkg-record`/`pkg-report`/`pkg-ledger`/`pkg-settings` 四个普通分包并配置 `preloadRule`；五个 Tab 路径和顺序有重复声明；草稿离开保护 |
 | 首页、缓存、月度明细 | [首页逻辑](<miniprogram/pages/index/index.js>)、[dashboard.handler.js](<cloudfunctions/yueji/handlers/dashboard.handler.js>) | 当前账本/月、revision、旧响应、缓存失效 |
-| 记账、编辑、详情、搜索 | [editor.js](<miniprogram/pages/record/editor.js>)、[detail.js](<miniprogram/pages/record/detail.js>)、[search.js](<miniprogram/pages/record/search.js>)、[record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>) | 账户引用、版本冲突、权限、首页与资产联动 |
+| 记账、编辑、详情、搜索 | [editor.js](<miniprogram/pages/record/editor.js>)、[detail.js](<miniprogram/pkg-record/record/detail.js>)、[search.js](<miniprogram/pkg-record/record/search.js>)、[record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>) | 账户引用、版本冲突、权限、首页与资产联动 |
 | 资产账户、净资产 | [资产页](<miniprogram/pages/account/account.js>)、[account.handler.js](<cloudfunctions/yueji/handlers/account.handler.js>)、[asset-accounts.js](<cloudfunctions/yueji/shared/asset-accounts.js>)、[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) | 用户级归属、负债符号、历史记录、估值型账户 |
-| 账本、成员、邀请 | [账本页](<miniprogram/pages/ledgers/ledgers.js>)、[成员页](<miniprogram/pages/members/members.js>)、[邀请页](<miniprogram/pages/share/invite.js>)、[ledger.handler.js](<cloudfunctions/yueji/handlers/ledger.handler.js>) | owner/member/readonly、ownerEpoch、当前账本、可恢复删除 |
+| 账本、成员、邀请 | [账本页](<miniprogram/pkg-ledger/ledgers/ledgers.js>)、[成员页](<miniprogram/pkg-ledger/members/members.js>)、[邀请页](<miniprogram/pages/share/invite.js>)、[ledger.handler.js](<cloudfunctions/yueji/handlers/ledger.handler.js>) | owner/member/readonly、ownerEpoch、当前账本、可恢复删除 |
 | 分类、预算、洞察 | [category.handler.js](<cloudfunctions/yueji/handlers/category.handler.js>)、[budget.handler.js](<cloudfunctions/yueji/handlers/budget.handler.js>)、[analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>)、[analysis.helpers.js](<cloudfunctions/yueji/analysis.helpers.js>) | 分类迁移、转账过滤、金额单位、统计分页 |
-| 月报、年报、金额隐私 | [share_card.js](<miniprogram/pages/report/share_card.js>)、[annual_report.js](<miniprogram/pages/report/annual_report.js>)、[日历页](<miniprogram/pages/calendar/calendar.js>) | 账本/月上下文、完整分页、Canvas 导出、旧图片失效 |
+| 月报、年报、金额隐私 | [share_card.js](<miniprogram/pkg-report/report/share_card.js>)、[annual_report.js](<miniprogram/pkg-report/report/annual_report.js>)、[日历页](<miniprogram/pkg-record/calendar/calendar.js>) | 账本/月上下文、完整分页、Canvas 导出、旧图片失效 |
 | 主题、皮肤、动效 | [appearance.js](<miniprogram/utils/appearance.js>)、[app.wxss](<miniprogram/app.wxss>)、[appearance.handler.js](<cloudfunctions/yueji/handlers/appearance.handler.js>) | 账号隔离、云同步白名单、收支语义色、组件样式隔离 |
-| 导入、导出 | [record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>)、[import-source.js](<cloudfunctions/yueji/import-source.js>)、[export.js](<miniprogram/pages/data/export.js>) | 后端有导入路由，但当前页面配置未注册导入页；不要宣称端到端可用 |
+| 导入、导出 | [record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>)、[import-source.js](<cloudfunctions/yueji/import-source.js>)、[export.js](<miniprogram/pkg-settings/data/export.js>) | 后端有导入路由，但当前页面配置未注册导入页；不要宣称端到端可用 |
 | 云调用、响应与日志 | [cloud.js](<miniprogram/utils/cloud.js>)、[云函数入口](<cloudfunctions/yueji/index.js>)、[helpers.js](<cloudfunctions/yueji/shared/helpers.js>) | 错误码、响应层次、OPENID、超时不等于取消 |
 
 其他公共领域逻辑包括 [dashboard.helpers.js](<cloudfunctions/yueji/dashboard.helpers.js>)、[family.helpers.js](<cloudfunctions/yueji/family.helpers.js>)、[invite-code.js](<cloudfunctions/yueji/invite-code.js>)。新增算法前先检查是否已有可复用实现。

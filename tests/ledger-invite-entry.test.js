@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const Module = require('node:module');
 
-const ledgersPath = require.resolve('../miniprogram/pages/ledgers/ledgers.js');
+const ledgersPath = require.resolve('../miniprogram/pkg-ledger/ledgers/ledgers.js');
 
 function createLedgersInstance(appOverrides = {}, cloudImpl = async () => ({})) {
   const previous = {

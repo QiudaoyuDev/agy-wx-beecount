@@ -5,29 +5,69 @@
     "pages/record/editor",
     "pages/account/account",
     "pages/mine/mine",
-    "pages/profile-edit/profile-edit",
-    "pages/ledgers/ledgers",
-    "pages/members/members",
-    "pages/record/search",
-    "pages/record/detail",
-    "pages/budget/budget",
-    "pages/category/category",
-    "pages/data-management/data-management",
-    "pages/category-migration/category-migration",
-    "pages/tag-management/tag-management",
-    "pages/account/detail",
-    "pages/account/edit",
-    "pages/share/invite",
-    "pages/settings/personalize",
-    "pages/settings/theme",
-    "pages/settings/skin",
-    "pages/settings/about",
-    "pages/settings/help_center",
-    "pages/calendar/calendar",
-    "pages/report/share_card",
-    "pages/report/annual_report",
-    "pages/data/export"
+    "pages/share/invite"
   ],
+  "subpackages": [
+    {
+      "root": "pkg-record",
+      "name": "pkgRecord",
+      "pages": [
+        "record/detail",
+        "record/search",
+        "calendar/calendar",
+        "account/detail",
+        "account/edit"
+      ]
+    },
+    {
+      "root": "pkg-report",
+      "name": "pkgReport",
+      "pages": [
+        "report/share_card",
+        "report/annual_report"
+      ]
+    },
+    {
+      "root": "pkg-ledger",
+      "name": "pkgLedger",
+      "pages": [
+        "ledgers/ledgers",
+        "members/members",
+        "budget/budget"
+      ]
+    },
+    {
+      "root": "pkg-settings",
+      "name": "pkgSettings",
+      "pages": [
+        "data-management/data-management",
+        "category/category",
+        "category-migration/category-migration",
+        "tag-management/tag-management",
+        "data/export",
+        "profile-edit/profile-edit",
+        "settings/personalize",
+        "settings/theme",
+        "settings/skin",
+        "settings/about",
+        "settings/help_center"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": ["pkg-record"]
+    },
+    "pages/account/account": {
+      "network": "all",
+      "packages": ["pkg-record"]
+    },
+    "pages/mine/mine": {
+      "network": "wifi",
+      "packages": ["pkg-ledger", "pkg-report"]
+    }
+  },
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#F8C91C",

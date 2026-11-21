@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const fs = require('node:fs');
-const pagePath = require.resolve('../miniprogram/pages/report/share_card');
+const pagePath = require.resolve('../miniprogram/pkg-report/report/share_card');
 
 function setup(records = [], storedHidden = false) {
   let definition, selectorCallback, exportOptions, shareMenuOptions, albumOptions;
@@ -116,7 +116,7 @@ test('旧月海报 logo 回调不能在新隐藏海报画布绘制明文', () =>
 
 test('月度模板生成中不渲染可长按图片', () => {
   for (const file of ['share_card.wxml']) {
-    const template = fs.readFileSync(require('node:path').join(__dirname, '../miniprogram/pages/report', file), 'utf8');
+    const template = fs.readFileSync(require('node:path').join(__dirname, '../miniprogram/pkg-report/report', file), 'utf8');
     assert.match(template, /wx:if="\{\{!generatingPoster && posterPreviewUrl\}\}"[^>]*[\s\S]*?wx:key="\*this"[\s\S]*?show-menu-by-longpress/);
     assert.match(template, /disabled="\{\{generatingPoster \|\| !posterPreviewUrl\}\}"/);
   }

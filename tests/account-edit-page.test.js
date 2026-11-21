@@ -28,7 +28,7 @@ global.wx = {
 global.getApp = () => mockApp;
 let definition;
 global.Page = (page) => { definition = page; };
-require('../miniprogram/pages/account/edit.js');
+require('../miniprogram/pkg-record/account/edit.js');
 
 function page() {
   const instance = { ...definition, data: structuredClone(definition.data) };
@@ -59,15 +59,16 @@ test('账户编辑保存携带打开时版本并返回上一页', async () => {
 test('账户编辑页为独立页面并由资产页和明细页注册入口', () => {
   const fs = require('node:fs');
   const app = JSON.parse(fs.readFileSync(require.resolve('../miniprogram/app.json'), 'utf8'));
-  const edit = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxml'), 'utf8');
+  const edit = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/edit.wxml'), 'utf8');
   const account = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
-  const detail = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.js'), 'utf8');
-  assert.ok(app.pages.includes('pages/account/edit'));
+  const detail = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/detail.js'), 'utf8');
+  const pkgRecord = (app.subpackages || []).find((p) => p.root === 'pkg-record');
+  assert.ok(pkgRecord && pkgRecord.pages.includes('account/edit'));
   assert.match(edit, /<bee-loading[^>]*variant="block"/);
   assert.match(account, /bindtap="onOpenAddAccountPage"/);
   assert.match(account, /bindtap="onEditAccountPage"/);
   assert.match(detail, /wx\.navigateTo/);
-  assert.match(detail, /pages\/account\/edit/);
+  assert.match(detail, /pkg-record\/account\/edit/);
 });
 
 test('账户编辑页支持正负数(+/-)切换，负数透支保存为负余额', async () => {
@@ -115,8 +116,8 @@ test('账户编辑页支持正负数(+/-)切换，负数透支保存为负余额
 // 视觉动线改为「填写 → 选择 →（编辑态）危险操作 → 保存」，此处断言随之更新。
 test('账户编辑页按钮层次规范：保存主按钮为页面最后一步，危险操作位于其上方', () => {
   const fs = require('node:fs');
-  const editWxml = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxml'), 'utf8');
-  const editWxss = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.wxss'), 'utf8');
+  const editWxml = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/edit.wxml'), 'utf8');
+  const editWxss = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/edit.wxss'), 'utf8');
 
   assert.match(editWxml, /class="primary-btn-wrap"/);
   assert.match(editWxml, /class="save-button"[^>]*bindtap="onSave"/);
@@ -130,7 +131,7 @@ test('账户编辑页按钮层次规范：保存主按钮为页面最后一步�
 
   // 新增/编辑共用页面，主按钮文案按模式区分；危险操作改用统一 bee-confirm
   assert.match(editWxml, /mode === 'create' \? '创建账户' : '保存'/);
-  const editJs = fs.readFileSync(require.resolve('../miniprogram/pages/account/edit.js'), 'utf8');
+  const editJs = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/edit.js'), 'utf8');
   assert.match(editWxml, /<bee-confirm[\s\S]*bind:confirm="onConfirmStateConfirm"/);
   assert.doesNotMatch(editJs, /wx\.showModal/);
 

@@ -500,7 +500,7 @@ Page({
     ].filter(Boolean);
 
     wx.navigateTo({
-      url: `/pages/record/search?${queryParts.join("&")}`,
+      url: `/pkg-record/record/search?${queryParts.join("&")}`,
     });
   },
 

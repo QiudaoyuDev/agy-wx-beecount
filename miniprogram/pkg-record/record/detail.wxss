@@ -1,0 +1,885 @@
+/* miniprogram/pkg-record/record/detail.wxss */
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: var(--bee-canvas, #F5F6F7);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* =======================================================
+   1. 滚动区域与方案 A-1 温暖票据卡（顶部暖金层叠托底）
+   ======================================================= */
+
+.detail-scroll {
+  flex: 1;
+  height: 0;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+.detail-scroll-inner {
+  position: relative;
+  padding: 16rpx var(--bee-page-inset, 34rpx) 0;
+  box-sizing: border-box;
+}
+
+/* 顶部暖主色圆弧托底：与首页方案 A 视觉家族统一，皮肤模式下自动退让透明 */
+.detail-scroll-inner::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2rpx;
+  height: 168rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  border-bottom-left-radius: 48rpx;
+  border-bottom-right-radius: 48rpx;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.appearance-skinned .detail-scroll-inner::before {
+  display: none;
+}
+
+/* 静默刷新失败提示：保留内容、可重试 */
+.refresh-hint {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 24rpx;
+  background: var(--bee-liability-soft, rgba(217, 119, 6, 0.10));
+  color: var(--bee-text-secondary, #6B7280);
+  font-size: 23rpx;
+}
+
+.refresh-hint-action {
+  color: var(--bee-liability, #D97706);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ticket-card {
+  position: relative;
+  z-index: 2;
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: 40rpx;
+  box-shadow: 0 12rpx 40rpx rgba(17, 24, 39, 0.05), 0 2rpx 6rpx rgba(17, 24, 39, 0.03);
+  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  overflow: hidden;
+  margin-bottom: 28rpx;
+}
+
+/* Hero 区（A-1：紧凑左对齐票头双行，不覆盖卡片材质） */
+.ticket-hero-section {
+  padding: 40rpx 38rpx 34rpx;
+  background: transparent;
+}
+
+.hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.ticket-cat-avatar {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ticket-cat-svg {
+  width: 42rpx;
+  height: 42rpx;
+}
+
+.ticket-cat-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 语义类型微标：完全走动态令牌，完美适配收入/支出红绿反转 */
+.ticket-type-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 16rpx;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.type-badge-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.type-badge-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.badge-expense {
+  background: var(--bee-expense-light, rgba(34, 197, 94, 0.12));
+  color: var(--bee-expense, #22C55E);
+}
+
+.badge-income {
+  background: var(--bee-income-light, rgba(239, 68, 68, 0.12));
+  color: var(--bee-income, #EF4444);
+}
+
+.badge-transfer {
+  background: var(--transfer-light, rgba(59, 130, 246, 0.12));
+  color: var(--bee-transfer, #3B82F6);
+}
+
+/* 第二行：居中大字等宽金额 + 可选隐私临时显示胶囊 */
+.hero-amount-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  margin-top: 28rpx;
+}
+
+.ticket-amount-val {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", sans-serif;
+}
+
+.amount-sign {
+  font-size: 46rpx;
+  font-weight: 700;
+  margin-right: 4rpx;
+  line-height: 1;
+}
+
+.amount-currency {
+  font-size: 40rpx;
+  font-weight: 700;
+  margin-right: 4rpx;
+  line-height: 1;
+}
+
+.amount-digits {
+  font-size: 74rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1.2rpx;
+  line-height: 1.08;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amount-digits.amount-masked,
+.modal-record-amount.amount-masked {
+  font-size: 48rpx;
+  letter-spacing: 6rpx;
+  color: var(--bee-text-muted, #9CA3AF);
+  font-weight: 600;
+}
+
+.color-expense {
+  color: var(--bee-expense, #22C55E);
+}
+
+.color-income {
+  color: var(--bee-income, #EF4444);
+}
+
+.color-transfer {
+  color: var(--bee-transfer, #3B82F6);
+}
+
+/* 金额隐私：本页可临时显示，不改写全局设置；伪元素保证 >=88rpx 触控热区 */
+.amount-privacy-toggle {
+  position: relative;
+  height: 56rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  color: #4B5563;
+  font-size: 24rpx;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.amount-privacy-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -16rpx -12rpx;
+}
+
+.amount-privacy-icon {
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.78;
+}
+
+/* 转账资金流向条 */
+.transfer-flow-bar {
+  margin-top: 28rpx;
+  padding: 22rpx 26rpx;
+  border-radius: 22rpx;
+  background: var(--transfer-light, rgba(59, 130, 246, 0.10));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.transfer-node {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.transfer-node-label {
+  display: block;
+  font-size: 24rpx;
+  color: #4B5563;
+  font-weight: 500;
+  margin-bottom: 4rpx;
+}
+
+.transfer-node-name {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-arrow-circle {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: var(--bee-surface, #FFFFFF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.transfer-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+/* =======================================================
+   2. 票据撕裂虚线与左右齿孔 (Ticket Tear Line)
+   ======================================================= */
+
+.ticket-tear-line {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 38rpx;
+  box-sizing: border-box;
+}
+
+.tear-notch {
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 50%;
+  background-color: var(--bee-canvas, #F5F6F7);
+  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.tear-notch.notch-left {
+  left: -16rpx;
+}
+
+.tear-notch.notch-right {
+  right: -16rpx;
+}
+
+/* 皮肤模式下隐藏实色圆孔，仅保留柔和虚线避免透明画布穿帮 */
+.appearance-skinned .tear-notch {
+  display: none;
+}
+
+.tear-dashed-border {
+  flex: 1;
+  border-top: 2rpx dashed rgba(17, 24, 39, 0.14);
+}
+
+/* =======================================================
+   3. 核心详情列表 (Ticket Details Section)
+   ======================================================= */
+
+.ticket-details-section {
+  padding: 12rpx 38rpx 34rpx;
+}
+
+.ticket-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 28rpx 0;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+
+.ticket-row:last-child {
+  border-bottom: none;
+}
+
+.row-label {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex-shrink: 0;
+}
+
+.row-svg-icon {
+  width: 34rpx;
+  height: 34rpx;
+  opacity: 0.84;
+  display: block;
+  flex-shrink: 0;
+}
+
+.label-text {
+  font-size: 29rpx;
+  color: #4B5563;
+  font-weight: 500;
+}
+
+.row-val {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+  min-width: 0;
+  max-width: 440rpx;
+}
+
+/* 记账时间单行右对齐完整日期时间，保持明细行高统一 */
+.row-val.date-val {
+  align-items: center;
+}
+
+.date-primary {
+  white-space: nowrap;
+}
+
+.val-text {
+  font-size: 30rpx;
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
+}
+
+.val-text.bold {
+  font-weight: 700;
+}
+
+.val-text.val-secondary {
+  font-size: 28rpx;
+  color: #374151;
+  font-weight: 500;
+}
+
+.val-text.val-muted {
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 400;
+}
+
+.account-value-icon {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+  margin-right: 10rpx;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.member-val {
+  gap: 12rpx;
+}
+
+.member-avatar {
+  width: 50rpx;
+  height: 50rpx;
+  border-radius: 50%;
+  background: var(--bee-soft, #F3F4F5);
+  flex-shrink: 0;
+}
+
+/* 通栏左对齐备注块 + 纯图标复制按钮 */
+.note-block {
+  margin-top: 24rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 26rpx;
+  background: var(--bee-soft, #F3F4F5);
+}
+
+.appearance-skinned .note-block {
+  background: rgba(17, 24, 39, 0.04);
+}
+
+.note-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.note-block-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #4B5563;
+}
+
+.note-label-icon {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.78;
+}
+
+.note-copy-btn {
+  position: relative;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 12rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 保证 >=88rpx 合规触控热区，外观保持精巧无文字 */
+.note-copy-btn::after {
+  content: '';
+  position: absolute;
+  inset: -20rpx;
+}
+
+.note-copy-btn.touch-active {
+  background: rgba(17, 24, 39, 0.06);
+  opacity: 0.72;
+}
+
+.note-copy-icon {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.80;
+}
+
+.note-block-text {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.65;
+  text-align: left;
+  word-break: break-word;
+}
+
+/* 关联标签 */
+.tags-row {
+  align-items: center;
+  margin-top: 8rpx;
+  border-bottom: none;
+}
+
+.tags-val {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  justify-content: flex-end;
+}
+
+.detail-tag-chip {
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16));
+  color: var(--bee-text-primary, #111827);
+  font-size: 25rpx;
+  font-weight: 600;
+  padding: 8rpx 22rpx;
+  border-radius: 14rpx;
+  line-height: 1.3;
+}
+
+/* 票据凭证部分（保持提示在图片下方，绝不覆盖图片） */
+.receipt-section {
+  padding: 26rpx 0 10rpx;
+}
+
+.receipt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.receipt-count-tip {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.receipt-preview-box {
+  width: 100%;
+  border-radius: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  background: var(--bee-soft, #F3F4F5);
+}
+
+.receipt-image {
+  width: 100%;
+  height: 360rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  display: block;
+}
+
+.receipt-zoom-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  background: var(--bee-soft, #F3F4F5);
+  padding: 16rpx 0;
+}
+
+.zoom-svg-icon {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.zoom-text {
+  font-size: 25rpx;
+  color: #4B5563;
+  font-weight: 500;
+}
+
+/* 底部小票微印章装饰 */
+.ticket-footer-seal {
+  padding: 24rpx 32rpx;
+  background: rgba(17, 24, 39, 0.018);
+  border-top: 1rpx solid rgba(17, 24, 39, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.footer-seal-logo {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.footer-seal-text {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  letter-spacing: 1rpx;
+  font-weight: 500;
+}
+
+.scroll-bottom-spacer {
+  height: calc(env(safe-area-inset-bottom) + 160rpx);
+}
+
+/* =======================================================
+   4. 底部固定操作栏（克制分层，无硬红框与彩色发光）
+   ======================================================= */
+
+.detail-action-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bee-surface, #FFFFFF);
+  padding: 20rpx var(--bee-page-inset, 34rpx) calc(env(safe-area-inset-bottom) + 20rpx);
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  z-index: 100;
+}
+
+.appearance-skinned .detail-action-bar {
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(16px));
+  backdrop-filter: var(--bee-card-blur, blur(16px));
+}
+
+.readonly-hint {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: var(--bee-soft, #F3F4F5);
+  color: #4B5563;
+  font-size: 25rpx;
+  line-height: 1.45;
+}
+
+.action-btn-danger {
+  flex: 1;
+  height: var(--bee-button-height, 88rpx);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  border-radius: var(--bee-button-radius, 24rpx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.btn-danger-hover {
+  opacity: 0.78;
+  transform: scale(0.98);
+  transition: transform var(--bee-transition-fast), opacity var(--bee-transition-fast);
+}
+
+.action-btn-danger .action-btn-text {
+  color: var(--bee-danger, #DC2626);
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.action-btn-primary {
+  flex: 2.2;
+  height: var(--bee-button-height, 88rpx);
+  background: var(--bee-primary);
+  border-radius: var(--bee-button-radius, 24rpx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  gap: 10rpx;
+}
+
+.btn-primary-hover {
+  opacity: 0.88;
+  transform: scale(0.98);
+  transition: transform var(--bee-transition-fast), opacity var(--bee-transition-fast);
+}
+
+.action-btn-primary .action-btn-text {
+  color: var(--bee-on-primary, #111827);
+  font-size: 31rpx;
+  font-weight: 700;
+}
+
+.primary-action-icon {
+  background-color: var(--bee-on-primary, #111827);
+  /* 内嵌现有编辑图标，避免 WXSS 请求本地资源并保留主题前景色。 */
+  -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNjI4MjkiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMyAyMWg4Ii8+PHBhdGggZD0ibTE1IDUgNCA0Ii8+PHBhdGggZD0iTTIxLjE3NCA2LjgxMmExIDEgMCAwIDAtMy45ODYtMy45ODdMMy44NDIgMTYuMTc0YTIgMiAwIDAgMC0uNS44M2wtMS4zMjEgNC4zNTJhLjUuNSAwIDAgMCAuNjIzLjYyMmw0LjM1My0xLjMyYTIgMiAwIDAgMCAuODMtLjQ5N3oiLz48L3N2Zz4NCg==') center / contain no-repeat;
+  mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNjI4MjkiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMyAyMWg4Ii8+PHBhdGggZD0ibTE1IDUgNCA0Ii8+PHBhdGggZD0iTTIxLjE3NCA2LjgxMmExIDEgMCAwIDAtMy45ODYtMy45ODdMMy44NDIgMTYuMTc0YTIgMiAwIDAgMC0uNS44M2wtMS4zMjEgNC4zNTJhLjUuNSAwIDAgMCAuNjIzLjYyMmw0LjM1My0xLjMyYTIgMiAwIDAgMCAuODMtLjQ5N3oiLz48L3N2Zz4NCg==') center / contain no-repeat;
+}
+
+.action-btn-svg {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+/* =======================================================
+   5. 空状态与删除确认摘要插槽
+   ======================================================= */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 70vh;
+  padding: 0 40rpx;
+}
+
+.empty-svg {
+  width: 96rpx;
+  height: 96rpx;
+  margin-bottom: 24rpx;
+  opacity: 0.8;
+}
+
+.empty-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  margin-bottom: 16rpx;
+}
+
+.empty-desc {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.empty-back-btn {
+  background: var(--bee-primary);
+  color: var(--bee-on-primary, #111827);
+  font-size: 28rpx;
+  font-weight: 600;
+  border-radius: var(--bee-button-radius, 24rpx);
+  min-height: var(--bee-button-height, 88rpx);
+  padding: 12rpx 56rpx;
+}
+
+.empty-back-btn.empty-secondary {
+  margin-top: 16rpx;
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.modal-record-card {
+  width: 100%;
+  background: var(--bee-soft, #F3F4F5);
+  border-radius: 24rpx;
+  padding: 20rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 32rpx;
+  box-sizing: border-box;
+}
+
+.modal-record-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-cat-icon {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-cat-svg {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.modal-record-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-record-title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.modal-cat-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-acc-tag {
+  font-size: 20rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  background-color: rgba(17, 24, 39, 0.06);
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  white-space: nowrap;
+}
+
+.modal-record-sub {
+  font-size: 22rpx;
+  color: var(--bee-text-muted, #9CA3AF);
+  margin-top: 4rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-record-amount {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.modal-record-amount.color-expense {
+  color: var(--bee-expense);
+}
+
+.modal-record-amount.color-income {
+  color: var(--bee-income);
+}
+
+.modal-record-amount.color-transfer {
+  color: var(--bee-transfer, #3B82F6);
+}
+
+/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .ticket-card {
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
+  backdrop-filter: var(--bee-card-blur, blur(0px));
+}

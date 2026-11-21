@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('搜索界面模板 WXML 规范验证：移除凭证、移除操作文案与二次弹窗，支持滑动删除与方向A弹层', () => {
-  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/search.wxml'), 'utf8');
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-record/record/search.wxml'), 'utf8');
 
   // 1. 移除凭证角标
   assert.equal(wxml.includes('receipt-badge'), false, 'WXML 中不应再包含 receipt-badge');
@@ -42,7 +42,7 @@ test('搜索界面模板 WXML 规范验证：移除凭证、移除操作文案�
 });
 
 test('搜索界面样式 WXSS 规范验证：包含左滑抽屉与方向 A 底部弹层样式', () => {
-  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/search.wxss'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-record/record/search.wxss'), 'utf8');
 
   assert.match(wxss, /\.swipe-cell-wrapper/, 'WXSS 应当定义 swipe-cell-wrapper');
   assert.match(wxss, /\.swipe-actions-right/, 'WXSS 应当定义 swipe-actions-right');
@@ -69,8 +69,8 @@ test('搜索界面逻辑 JS 验证：手势防误触、左滑展开与收起、�
   });
   global.Page = (val) => { definition = val; };
 
-  delete require.cache[require.resolve('../miniprogram/pages/record/search.js')];
-  require('../miniprogram/pages/record/search.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/record/search.js')];
+  require('../miniprogram/pkg-record/record/search.js');
 
   const navigations = [];
   global.wx = {
@@ -97,7 +97,7 @@ test('搜索界面逻辑 JS 验证：手势防误触、左滑展开与收起、�
   // 1. 直接点击记录：直接跳转详情页
   p.onRecordTap({ currentTarget: { dataset: { item: p.data.records[0] } } });
   assert.equal(navigations.length, 1);
-  assert.equal(navigations[0], '/pages/record/detail?id=rec-1&ledgerId=ledger-mock-123');
+  assert.equal(navigations[0], '/pkg-record/record/detail?id=rec-1&ledgerId=ledger-mock-123');
 
   // 2. 手势触摸左滑展开删除
   p.onTouchStart({
@@ -171,8 +171,8 @@ test('搜索界面重置按钮出现条件与方向 A 底部弹层选择交互�
   });
   global.Page = (val) => { definition = val; };
 
-  delete require.cache[require.resolve('../miniprogram/pages/record/search.js')];
-  require('../miniprogram/pages/record/search.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/record/search.js')];
+  require('../miniprogram/pkg-record/record/search.js');
 
   const p = {
     ...definition,

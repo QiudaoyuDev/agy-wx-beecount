@@ -44,7 +44,7 @@ test('P1 - 5. List items and menus use ChevronRight.svg instead of Unicode ›',
   const accountWxml = read('miniprogram/pages/account/account.wxml');
   const analyticsWxml = read('miniprogram/pages/analytics/analytics.wxml');
   const actionSheetWxml = read('miniprogram/components/bee-action-sheet/index.wxml');
-  const personalizeWxml = read('miniprogram/pages/settings/personalize.wxml');
+  const personalizeWxml = read('miniprogram/pkg-settings/settings/personalize.wxml');
   const editorWxml = read('miniprogram/pages/record/editor.wxml');
 
   assert.match(accountWxml, /class="type-group-chevron[^"]*"\s+src="\/icons\/ui\/ChevronRight\.svg"/);
@@ -91,7 +91,7 @@ test('P2 - 9. Account page groups net worth and charts into asset-overview-secti
 });
 
 test('P2 - 10. Personalize settings menu uses Lucide SVG icons instead of Unicode glyphs', () => {
-  const personalizeWxml = read('miniprogram/pages/settings/personalize.wxml');
+  const personalizeWxml = read('miniprogram/pkg-settings/settings/personalize.wxml');
   assert.doesNotMatch(personalizeWxml, />◉<\/text>|>▧<\/text>|>▱<\/text>|>✧<\/text>|>◐<\/text>/);
   assert.match(personalizeWxml, /src="\/icons\/ui\/Palette\.svg"/);
   assert.match(personalizeWxml, /src="\/icons\/ui\/Layers\.svg"/);

@@ -82,7 +82,7 @@
       <view class="menu-card bee-card">
 
         <!-- 账本管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/ledgers/ledgers">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/ledgers/ledgers">
           <view class="menu-icon-box icon-ledger">
             <image class="menu-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
           </view>
@@ -95,7 +95,7 @@
         <view class="menu-divider"></view>
 
         <!-- 成员管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/members/members">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/members/members">
           <view class="menu-icon-box icon-ledger">
             <image class="menu-svg-icon" src="/icons/ui/UsersRound.svg" mode="aspectFit"></image>
           </view>
@@ -108,7 +108,7 @@
         <view class="menu-divider"></view>
 
         <!-- 数据管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/data-management/data-management">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/data-management/data-management">
           <view class="menu-icon-box icon-category">
             <image class="menu-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
           </view>
@@ -121,7 +121,7 @@
         <view class="menu-divider"></view>
 
         <!-- 预算管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/budget/budget">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/budget/budget">
           <view class="menu-icon-box icon-report">
             <image class="menu-svg-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
           </view>
@@ -140,7 +140,7 @@
         <text>视图与实用工具</text>
       </view>
       <view class="menu-card bee-card">
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/personalize">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/personalize">
           <view class="menu-icon-box icon-search">
             <image class="menu-svg-icon" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
           </view>
@@ -152,7 +152,7 @@
         <view class="menu-divider"></view>
 
         <!-- 月度海报分享 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/report/share_card">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-report/report/share_card">
           <view class="menu-icon-box icon-poster">
             <image class="menu-svg-icon" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
           </view>
@@ -165,7 +165,7 @@
         <view class="menu-divider"></view>
 
         <!-- 年度账单回顾 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/report/annual_report">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-report/report/annual_report">
           <view class="menu-icon-box icon-report">
             <image class="menu-svg-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
           </view>
@@ -178,7 +178,7 @@
         <view class="menu-divider"></view>
 
         <!-- 帮助中心 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/help_center">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/help_center">
           <view class="menu-icon-box icon-category">
             <image class="menu-svg-icon" src="/icons/ui/CircleHelp.svg" mode="aspectFit"></image>
           </view>
@@ -191,7 +191,7 @@
         <view class="menu-divider"></view>
 
         <!-- 关于蜜记 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pages/settings/about">
+        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/about">
           <view class="menu-icon-box icon-about">
             <image class="menu-svg-icon" src="/icons/ui/Info.svg" mode="aspectFit"></image>
           </view>

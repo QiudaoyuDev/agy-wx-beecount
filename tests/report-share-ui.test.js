@@ -7,8 +7,8 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const root = path.join(__dirname, '..');
-const MONTHLY = 'miniprogram/pages/report/share_card';
-const ANNUAL = 'miniprogram/pages/report/annual_report';
+const MONTHLY = 'miniprogram/pkg-report/report/share_card';
+const ANNUAL = 'miniprogram/pkg-report/report/annual_report';
 const COVER = '/images/launcher_legacy.png';
 
 function loadPage(relative) {
@@ -80,7 +80,7 @@ test('分享小程序卡片优先使用账单概览图，未就绪时回退项�
 });
 
 test('分享卡片图展示账期与账单概览，金额按隐私开关遮蔽且列对齐', () => {
-  const { drawShareCard, SHARE_W, SHARE_H } = require('../miniprogram/utils/share-card-image');
+  const { drawShareCard, SHARE_W, SHARE_H } = require('../miniprogram/pkg-report/utils/share-card-image');
   assert.equal(SHARE_W / SHARE_H, 1.25, '微信分享卡片为 5:4');
   const calls = [];
   const ctx = new Proxy(
@@ -357,7 +357,7 @@ test('切换账期会清空分享卡片图缓存，避免转发上一期账单�
 });
 
 test('buildShareConfig 与 persistShareCard 统一回退与持久化语义', () => {
-  const utils = require('../miniprogram/utils/share-card-image');
+  const utils = require('../miniprogram/pkg-report/utils/share-card-image');
   assert.equal(utils.SHARE_FALLBACK_COVER, COVER);
   assert.deepEqual(utils.buildShareConfig({ title: '蜜记 · 2026 年度账单报告' }), {
     title: '蜜记 · 2026 年度账单报告',
@@ -371,7 +371,7 @@ test('buildShareConfig 与 persistShareCard 统一回退与持久化语义', () 
 });
 
 test('persistShareCard 同步持久化到用户目录并清理旧文件，避免 wxfile:// 临时路径被回收', () => {
-  const utils = require('../miniprogram/utils/share-card-image');
+  const utils = require('../miniprogram/pkg-report/utils/share-card-image');
   const previous = global.wx;
   const calls = [];
   global.wx = {

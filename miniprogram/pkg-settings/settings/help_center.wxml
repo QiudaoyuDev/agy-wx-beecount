@@ -1,0 +1,115 @@
+<!-- pkg-settings/settings/help_center.wxml -->
+<view class="help-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+
+  <!-- 1. 顶部搜索栏 -->
+  <view class="search-bar-wrap">
+    <view class="search-bar">
+      <image class="search-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
+      <input
+        type="text"
+        class="search-input"
+        placeholder="搜索使用疑问、记账指南..."
+        value="{{searchKeyword}}"
+        bindinput="onSearchInput"
+      />
+      <view wx:if="{{searchKeyword}}" class="clear-icon-wrap" bindtap="onClearSearch" role="button" aria-label="清空搜索">
+        <image class="clear-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <!-- 2. 分类标签胶囊栏 -->
+  <scroll-view class="category-scroll" scroll-x enable-flex>
+    <view class="category-bar">
+      <view
+        class="cat-chip {{activeCategory === 'all' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="all"
+      >
+        <text>全部问答</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'record' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="record"
+      >
+        <text>记账指引</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'account' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="account"
+      >
+        <text>资产管理</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'share' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="share"
+      >
+        <text>共享协作</text>
+      </view>
+      <view
+        class="cat-chip {{activeCategory === 'budget' ? 'active' : ''}}"
+        bindtap="onSelectCategory"
+        data-category="budget"
+      >
+        <text>预算与导出</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 3. 问题列表 (手风琴) -->
+  <view wx:if="{{filteredTopics.length > 0}}" class="faq-list">
+    <block wx:for="{{filteredTopics}}" wx:key="id">
+      <view class="faq-item bee-card">
+        <!-- 问题头部 (点击切换展开) -->
+        <view
+          class="faq-header"
+          hover-class="faq-header-hover"
+          hover-stay-time="120"
+          bindtap="onToggleItem"
+          data-id="{{item.id}}"
+          role="button"
+          aria-label="{{item.question}}，{{item.expanded ? '收起指引' : '展开指引'}}"
+        >
+          <view class="header-left">
+            <text class="faq-badge">{{item.categoryName}}</text>
+            <text class="faq-question">{{item.question}}</text>
+          </view>
+          <image class="arrow-icon-svg {{item.expanded ? 'rotated' : ''}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+        </view>
+
+        <!-- 答案内容 (展开后展示)：编号要点 + 引导标签，纯文本 answer 保留于 JS 供搜索 -->
+        <view wx:if="{{item.expanded}}" class="faq-body animate-fade-in">
+          <view class="answer-panel">
+            <view class="answer-lead">
+              <image class="answer-lead-icon" src="/icons/ui/Lightbulb.svg" mode="aspectFit" aria-hidden="true" />
+              <text class="answer-lead-text">操作指引</text>
+            </view>
+            <view class="answer-steps">
+              <view class="answer-step" wx:for="{{item.answerPoints}}" wx:for-item="point" wx:key="no">
+                <text class="step-index">{{point.no}}</text>
+                <text class="step-text">{{point.text}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 搜索无结果空状态 -->
+  <view wx:else class="empty-state">
+    <image class="empty-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
+    <text class="empty-title">未找到相关帮助内容</text>
+    <text class="empty-desc">换个关键词试试，或切换上方分类查看更多指引</text>
+  </view>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+</view>

@@ -1,0 +1,176 @@
+<!-- pkg-settings/data/export.wxml -->
+<view class="export-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+
+  <!-- 1. 顶部导引卡片 -->
+  <view class="header-card bee-card">
+    <view class="header-icon-wrap">
+      <image class="header-svg-icon" src="/icons/ui/FileSpreadsheet.svg" mode="aspectFit"></image>
+    </view>
+    <view class="header-content">
+      <text class="header-title">数据导出</text>
+      <text class="header-desc">支持导出 CSV 表格，兼容 Excel 及主流办公软件</text>
+    </view>
+  </view>
+
+  <!-- 2. 导出设置卡片 -->
+  <view class="config-card bee-card">
+    <!-- 当前账本 -->
+    <view class="config-row">
+      <text class="config-label">当前账本</text>
+      <view class="ledger-tag">
+        <text class="ledger-dot"></text>
+        <text class="ledger-name">{{ledgerName}}</text>
+      </view>
+    </view>
+
+    <!-- 时间范围快速选择 -->
+    <view class="config-section">
+      <text class="config-label">导出时间范围</text>
+      <view class="chip-group">
+        <view
+          class="chip-item {{rangeOption === 'current_month' ? 'active' : ''}}"
+          bindtap="onSelectRange"
+          data-range="current_month"
+        >
+          <text>本月</text>
+        </view>
+        <view
+          class="chip-item {{rangeOption === 'last_month' ? 'active' : ''}}"
+          bindtap="onSelectRange"
+          data-range="last_month"
+        >
+          <text>上月</text>
+        </view>
+        <view
+          class="chip-item {{rangeOption === 'current_year' ? 'active' : ''}}"
+          bindtap="onSelectRange"
+          data-range="current_year"
+        >
+          <text>今年</text>
+        </view>
+        <view
+          class="chip-item {{rangeOption === 'all' ? 'active' : ''}}"
+          bindtap="onSelectRange"
+          data-range="all"
+        >
+          <text>全部</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 自定义开始与结束日期 -->
+    <view class="date-picker-row">
+      <picker mode="date" value="{{startDate}}" bindchange="onStartDateChange">
+        <view class="picker-box">
+          <text class="picker-label">起始日期</text>
+          <text class="picker-val">{{startDate}}</text>
+        </view>
+      </picker>
+      <text class="date-sep">至</text>
+      <picker mode="date" value="{{endDate}}" bindchange="onEndDateChange">
+        <view class="picker-box">
+          <text class="picker-label">截止日期</text>
+          <text class="picker-val">{{endDate}}</text>
+        </view>
+      </picker>
+    </view>
+
+    <!-- 包含字段说明 (精简微提示) -->
+    <view class="fields-subtle-hint">
+      <text class="fields-hint-dot"></text>
+      <text class="fields-hint-text">包含记账日期、金额、收支分类、账户、备注及标签等字段</text>
+    </view>
+
+    <!-- 触发导出按钮 -->
+    <button
+      class="btn-primary export-btn"
+      bindtap="onExportCSV"
+      loading="{{isExporting}}"
+    >
+      <text wx:if="{{!isExporting}}">生成并导出账单</text>
+      <text wx:else>正在生成数据 ({{exportProgress}}%)...</text>
+    </button>
+  </view>
+
+  <!-- 3. 导出结果与操作卡片 -->
+  <view wx:if="{{hasExported}}" class="result-card bee-card animate-fade-in">
+    <view class="result-header">
+      <view class="success-badge">
+        <image class="badge-icon-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+        <text>数据生成成功</text>
+      </view>
+      <text class="result-count">共 {{exportedCount}} 笔明细</text>
+    </view>
+
+    <!-- 收支金额总计 -->
+    <view class="summary-grid">
+      <view class="summary-item">
+        <text class="summary-label">区间总支出</text>
+        <text class="summary-val text-expense">¥{{totalExpense}}</text>
+      </view>
+      <view class="summary-sep"></view>
+      <view class="summary-item">
+        <text class="summary-label">区间总收入</text>
+        <text class="summary-val text-income">¥{{totalIncome}}</text>
+      </view>
+    </view>
+
+    <!-- 双操作按钮：复制到剪贴板 & 保存本地文件 -->
+    <view class="action-buttons-row">
+      <button class="btn-primary copy-btn" bindtap="onCopyCSV">
+        <image class="btn-svg-icon" src="/icons/ui/Copy.svg" mode="aspectFit"></image>
+        <text>复制 CSV 内容</text>
+      </button>
+      <button class="btn-secondary save-file-btn" bindtap="onSaveFile">
+        <image class="btn-svg-icon" src="/icons/ui/Download.svg" mode="aspectFit"></image>
+        <text>保存到本地</text>
+      </button>
+    </view>
+
+    <!-- 数据前 5 行预览 -->
+    <view class="preview-box">
+      <text class="preview-title">数据预览 (前 5 条)：</text>
+      <view class="preview-content">
+        <block wx:for="{{csvPreviewLines}}" wx:key="*this">
+          <text class="preview-line">{{item}}</text>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <!-- 4. 隐私安全微提示 -->
+  <view class="privacy-tip">
+    <image class="privacy-svg-icon" src="/icons/ui/ShieldCheck.svg" mode="aspectFit"></image>
+    <text class="privacy-text">账单仅在手机本地生成与保存，守护您的数据隐私</text>
+  </view>
+
+  <!-- 底部安全留白 -->
+  <view class="safe-bottom-holder"></view>
+
+  <!-- 导出后操作菜单 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{showExportSheet}}"
+    title="文件已生成"
+    subtitle="CSV 账单已成功保存至手机沙箱目录"
+    items="{{exportSheetItems}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onExportSheetSelect"
+    bind:cancel="onCloseExportSheet"
+  ></bee-action-sheet>
+
+  <!-- 复制成功提示 (bee-confirm) -->
+  <bee-confirm
+    visible="{{showCopyModal}}"
+    title="复制成功"
+    content="CSV 文本已复制到手机剪贴板！您可以直接粘贴至微信电脑端、备忘录或 Excel 表格中使用。"
+    confirmText="知道了"
+    showCancel="{{false}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onCloseCopyModal"
+    bind:cancel="onCloseCopyModal"
+  ></bee-confirm>
+
+</view>

@@ -7,8 +7,8 @@ const path = require('node:path');
 const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
 test('calendar today marker follows the dynamic theme primary color', () => {
-  const css = read('miniprogram/pages/calendar/calendar.wxss');
-  const markup = read('miniprogram/pages/calendar/calendar.wxml');
+  const css = read('miniprogram/pkg-record/calendar/calendar.wxss');
+  const markup = read('miniprogram/pkg-record/calendar/calendar.wxml');
   const todayDot = css.match(/\.today-dot\s*\{([^}]*)\}/)?.[1];
   const todayNumber = css.match(/\.day-today \.day-number\s*\{([^}]*)\}/)?.[1];
 
@@ -22,7 +22,7 @@ test('calendar today marker follows the dynamic theme primary color', () => {
 });
 
 test('calendar income and expense colors remain semantic and distinct', () => {
-  const css = read('miniprogram/pages/calendar/calendar.wxss');
+  const css = read('miniprogram/pkg-record/calendar/calendar.wxss');
   const appCss = read('miniprogram/app.wxss');
 
   assert.match(css, /\.expense-color\s*\{\s*color:\s*var\(--bee-expense\);\s*\}/);

@@ -775,18 +775,18 @@ Page({
     const hideAmount = this.data.hideAmounts;
 
     if (type === 'monthly') {
-      wx.navigateTo({ url: `/pages/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
+      wx.navigateTo({ url: `/pkg-report/report/share_card?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${hideAmount}` });
     } else if (type === 'annual') {
-      wx.navigateTo({ url: `/pages/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
+      wx.navigateTo({ url: `/pkg-report/report/annual_report?year=${encodeURIComponent(currentYear)}&ledgerId=${encodeURIComponent(ledgerId)}` });
     } else if (type === 'ledger') {
-      wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+      wx.navigateTo({ url: "/pkg-ledger/ledgers/ledgers" });
     }
   },
 
   goToCalendar() {
     const ledgerId = (this.data.currentLedger && this.data.currentLedger._id) || "";
     const selectedMonth = this.data.selectedMonth || "";
-    wx.navigateTo({ url: `/pages/calendar/calendar?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${this.data.hideAmounts}` });
+    wx.navigateTo({ url: `/pkg-record/calendar/calendar?month=${encodeURIComponent(selectedMonth)}&ledgerId=${encodeURIComponent(ledgerId)}&hideAmount=${this.data.hideAmounts}` });
   },
 
   /**
@@ -813,7 +813,7 @@ Page({
     if (this.data.switchingLedgerId) return;
     this.setData({ showLedgerSheet: false });
     this.setLedgerSheetTabBarHidden(false);
-    wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+    wx.navigateTo({ url: "/pkg-ledger/ledgers/ledgers" });
   },
 
   async onSelectLedger(e) {
@@ -931,7 +931,7 @@ Page({
 
     // 直接跳转至明细详情页
     wx.navigateTo({
-      url: `/pages/record/detail?id=${item.id}&ledgerId=${item.ledgerId || ""}`,
+      url: `/pkg-record/record/detail?id=${item.id}&ledgerId=${item.ledgerId || ""}`,
     });
   },
 
@@ -1013,14 +1013,14 @@ Page({
    * 跳转预算管理页
    */
   goToBudget() {
-    wx.navigateTo({ url: "/pages/budget/budget" });
+    wx.navigateTo({ url: "/pkg-ledger/budget/budget" });
   },
 
   /**
    * 跳转搜索页
    */
   goToSearch() {
-    wx.navigateTo({ url: "/pages/record/search" });
+    wx.navigateTo({ url: "/pkg-record/record/search" });
   },
 
   /**

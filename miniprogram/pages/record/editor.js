@@ -891,7 +891,7 @@ Page({
 
   openCategoryManagement() {
     this._returningFromCategories = true;
-    wx.navigateTo({ url: "/pages/category/category?type=" + this.data.recordType });
+    wx.navigateTo({ url: "/pkg-settings/category/category?type=" + this.data.recordType });
   },
 
   /**
@@ -960,14 +960,14 @@ Page({
       ];
       if (tabBarPages.includes(path)) {
         wx.switchTab({ url: path, ...callbacks });
-      } else if (path === '/pages/account/detail' && app.globalData.previousTabPath === '/pages/account/account') {
+      } else if (path === '/pkg-record/account/detail' && app.globalData.previousTabPath === '/pages/account/account') {
         // 账户明细来自资产 Tab。先切回资产 Tab，再打开明细，避免明细返回时落回记账分类页。
         wx.switchTab({
           url: '/pages/account/account',
           success: () => wx.navigateTo({ url: target, ...callbacks }),
           fail: callbacks.fail,
         });
-      } else if (path === '/pages/record/detail' && returnTab) {
+      } else if (path === '/pkg-record/record/detail' && returnTab) {
         // 账单详情编辑后返回：先切回原 Tab（默认明细首页），再打开账单详情，避免详情页再返回时落回记账分类页。
         const baseTab = tabBarPages.includes(returnTab) && returnTab !== '/pages/record/editor'
           ? returnTab

@@ -7,8 +7,8 @@ const root = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('账本管理底栏方案 A：双图标轻工具位 + 暖蜜金主 CTA，统一 88rpx/24rpx 无光晕规范', () => {
-  const wxml = read('miniprogram/pages/ledgers/ledgers.wxml');
-  const wxss = read('miniprogram/pages/ledgers/ledgers.wxss');
+  const wxml = read('miniprogram/pkg-ledger/ledgers/ledgers.wxml');
+  const wxss = read('miniprogram/pkg-ledger/ledgers/ledgers.wxss');
 
   // 结构：加入 / 邀请 轻工具位 + 竖分割线 + 主新建 CTA + 专属邀请选择弹层
   assert.match(wxml, /class="ledger-entry-tools"/);
@@ -32,8 +32,8 @@ test('账本管理底栏方案 A：双图标轻工具位 + 暖蜜金主 CTA，�
 });
 
 test('成员管理方案 M1：保留透明品牌蜜蜂图标与原中文文案，零邀请态横向紧凑 + 固定底栏', () => {
-  const wxml = read('miniprogram/pages/members/members.wxml');
-  const wxss = read('miniprogram/pages/members/members.wxss');
+  const wxml = read('miniprogram/pkg-ledger/members/members.wxml');
+  const wxss = read('miniprogram/pkg-ledger/members/members.wxss');
 
   // Hero 元信息去重：零邀请时不重复打印“暂无有效邀请”
   assert.match(wxml, /待加入成员 ' \+ invites\.length \+ ' 位' : '可邀请成员协同记账'/);

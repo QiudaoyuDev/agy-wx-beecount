@@ -23,12 +23,12 @@ function setup(target) {
 }
 
 test('calendar inherits month and ledger, validates date, and supports legacy date', () => {
-  let t = setup('../miniprogram/pages/calendar/calendar');
+  let t = setup('../miniprogram/pkg-record/calendar/calendar');
   t.page.onLoad({ month: '2024-02', date: '2024-02-31', ledgerId: 'other', hideAmount: 'true' });
   assert.equal(t.page.data.selectedDate, '2024-02-01');
   assert.equal(t.page.data.hideAmount, true);
   assert.deepEqual([t.requests[0].params.ledgerId, t.requests[0].params.start, t.requests[0].params.end], ['other', '2024-02-01', '2024-03-01']);
-  t = setup('../miniprogram/pages/calendar/calendar');
+  t = setup('../miniprogram/pkg-record/calendar/calendar');
   t.page.onLoad({ date: '2024-02-29', month: 'invalid', hideAmount: 'false' });
   assert.equal(t.page.data.selectedDate, '2024-02-29');
   assert.equal(t.page.data.selectedMonth, '2024-02');
@@ -38,7 +38,7 @@ test('calendar inherits month and ledger, validates date, and supports legacy da
 });
 
 test('calendar ignores stale cross-month responses and propagates privacy on editor return', async () => {
-  const t = setup('../miniprogram/pages/calendar/calendar');
+  const t = setup('../miniprogram/pkg-record/calendar/calendar');
   t.page.onLoad({ month: '2024-12', ledgerId: 'other', hideAmount: 'true' });
   t.page.nextMonth();
   assert.equal(t.requests[1].params.start, '2025-01-01');
@@ -51,20 +51,20 @@ test('calendar ignores stale cross-month responses and propagates privacy on edi
 });
 
 test('calendar template masks every rendered amount', () => {
-  const wxml = fs.readFileSync('miniprogram/pages/calendar/calendar.wxml', 'utf8');
+  const wxml = fs.readFileSync('miniprogram/pkg-record/calendar/calendar.wxml', 'utf8');
   for (const field of ['monthExpenseFormatted', 'monthIncomeFormatted', 'item.expenseShort', 'item.incomeShort', 'selectedDayExpenseFormatted', 'selectedDayIncomeFormatted', 'item.amountFormatted']) {
     assert.match(wxml, new RegExp('hideAmount[^\\n]*' + field.replace('.', '\\.')));
   }
 });
 
 test('poster inherits privacy and validates month without mislabeling a different ledger', () => {
-  const t = setup('../miniprogram/pages/report/share_card');
+  const t = setup('../miniprogram/pkg-report/report/share_card');
   t.page.onLoad({ month: '2024-12', ledgerId: 'other', hideAmount: 'true' });
   assert.equal(t.page.data.hideAmount, true);
   assert.equal(t.page.data.ledgerName, '日常账本');
   assert.deepEqual([t.requests[0].params.start, t.requests[0].params.end, t.requests[0].params.ledgerId], ['2024-12-01', '2025-01-01', 'other']);
   t.page.onMonthChange({ detail: { value: '2024-00' } });
   assert.equal(t.page.data.selectedMonth, '2024-12');
-  const wxml = fs.readFileSync('miniprogram/pages/report/share_card.wxml', 'utf8');
+  const wxml = fs.readFileSync('miniprogram/pkg-report/report/share_card.wxml', 'utf8');
   for (const field of ['monthExpenseFormatted', 'monthIncomeFormatted', 'balanceFormatted', 'dailyAverageFormatted', 'item.amountFormatted', 'largestExpense.amountFormatted']) assert.match(wxml, new RegExp('hideAmount[^\\n]*' + field.replace('.', '\\.')));
 });

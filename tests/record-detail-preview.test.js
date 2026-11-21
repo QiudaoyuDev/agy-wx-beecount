@@ -13,7 +13,7 @@ test('账单详情分别预览真实成员头像和凭证，缺少图片时不�
     global.Page = definition => { page = definition; };
     global.getApp = () => ({ globalData: {} });
     global.wx = { previewImage: options => calls.push(options) };
-    const file = require.resolve('../miniprogram/pages/record/detail.js');
+    const file = require.resolve('../miniprogram/pkg-record/record/detail.js');
     delete require.cache[file];
     require(file);
     page.data.record = { memberAvatar: 'https://example.com/avatar.jpg', attachmentUrl: 'cloud://receipt' };
@@ -36,7 +36,7 @@ test('账单详情分别预览真实成员头像和凭证，缺少图片时不�
 });
 
 test('凭证提示图标尺寸受控且提示不覆盖图片', () => {
-  const base = path.join(__dirname, '../miniprogram/pages/record');
+  const base = path.join(__dirname, '../miniprogram/pkg-record/record');
   const wxml = fs.readFileSync(path.join(base, 'detail.wxml'), 'utf8');
   const wxss = fs.readFileSync(path.join(base, 'detail.wxss'), 'utf8');
   assert.match(wxml, /class="member-avatar"[^>]*bindtap="previewMemberAvatar"/);

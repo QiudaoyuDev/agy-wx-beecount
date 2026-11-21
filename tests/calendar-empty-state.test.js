@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 test('calendar empty day state uses factual copy and keeps brand empty state', () => {
-  const wxml = fs.readFileSync('miniprogram/pages/calendar/calendar.wxml', 'utf8');
+  const wxml = fs.readFileSync('miniprogram/pkg-record/calendar/calendar.wxml', 'utf8');
 
   // 验证不包含“随手记一笔”文案
   assert.doesNotMatch(wxml, /随手记一笔/, '日历界面无记账时不能再显示“随手记一笔”文案');

@@ -25,7 +25,7 @@ test('搜索页使用自定义 bee-confirm 删除确认与 bee-action-sheet 筛�
     whenLoginReady(fn) { fn({}); },
   });
   global.Page = (val) => { definition = val; };
-  require('../miniprogram/pages/record/search.js');
+  require('../miniprogram/pkg-record/record/search.js');
 
   const p = {
     ...definition,
@@ -72,7 +72,7 @@ test('搜索页使用自定义 bee-confirm 删除确认与 bee-action-sheet 筛�
 test('账本管理操作使用稳定动作 ID 并呼出 bee-action-sheet 与 bee-confirm', () => {
   let definition;
   global.Page = (val) => { definition = val; };
-  require('../miniprogram/pages/ledgers/ledgers.js');
+  require('../miniprogram/pkg-ledger/ledgers/ledgers.js');
 
   const p = {
     ...definition,
@@ -133,8 +133,8 @@ test('预算与分类管理删除均使用统一 bee-confirm', () => {
     if (val.onOpenAddCategoryBudgetModal) budgetDef = val;
     else if (val.onSaveCategory) categoryDef = val;
   };
-  require('../miniprogram/pages/budget/budget.js');
-  require('../miniprogram/pages/category/category.js');
+  require('../miniprogram/pkg-ledger/budget/budget.js');
+  require('../miniprogram/pkg-settings/category/category.js');
 
   // 预算
   const b = { ...budgetDef, data: structuredClone(budgetDef.data), setData(patch) { Object.assign(this.data, patch); } };

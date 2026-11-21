@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const fs = require('node:fs');
-const path = require.resolve('../miniprogram/pages/report/annual_report');
+const path = require.resolve('../miniprogram/pkg-report/report/annual_report');
 function setup() {
   let definition, selectorCallback, exportOptions, drawDone;
   const requests = [];
@@ -37,8 +37,8 @@ function setup() {
 }
 
 test('切换绘制时保留旧预览并覆盖遮罩', () => {
-  const template = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxml'), 'utf8');
-  const styles = fs.readFileSync(require.resolve('../miniprogram/pages/report/annual_report.wxss'), 'utf8');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxml'), 'utf8');
+  const styles = fs.readFileSync(require.resolve('../miniprogram/pkg-report/report/annual_report.wxss'), 'utf8');
   assert.match(template, /<movable-area wx:if="{{posterPreviewUrl}}"/);
   assert.match(template, /wx:if="{{generatingPoster}}" class="poster-busy-overlay"/);
   assert.match(template, /wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"/);

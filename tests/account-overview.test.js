@@ -169,8 +169,8 @@ test('全链路返回 URL 闭环配合：detail.js onTransferTap 与 onAddRecord
   let detailDef;
   const originalPage = global.Page;
   global.Page = (d) => { detailDef = d; };
-  delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
-  require('../miniprogram/pages/account/detail.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/account/detail.js')];
+  require('../miniprogram/pkg-record/account/detail.js');
   global.Page = originalPage;
 
   const d = { ...detailDef, data: { ...detailDef.data, accountId: 'acc_det_01', accountName: '测试招行卡', ledgerId: 'led_99' } };
@@ -182,13 +182,13 @@ test('全链路返回 URL 闭环配合：detail.js onTransferTap 与 onAddRecord
   // 1. onAddRecordTap / onAddTransaction
   d.onAddRecordTap();
   assert.equal(mockApp.globalData.previousTabPath, '/pages/account/account');
-  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pages/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
+  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pkg-record/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
   assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
 
   // 2. onTransferTap / onTransferTransaction
   d.onTransferTap();
   assert.equal(mockApp.globalData.previousTabPath, '/pages/account/account');
-  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pages/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
+  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pkg-record/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
   assert.equal(mockApp.globalData.pendingRecordContext.type, 'transfer');
   assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
 });
@@ -326,7 +326,7 @@ test('彻底删除的网络结果不明确时不自动重试或判定成功', as
 test('资产账户行进入详情，详情页保留账户设置入口并将转账放在记账左侧', () => {
   const fs = require('node:fs');
   const list = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
-  const detail = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.wxml'), 'utf8');
+  const detail = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/detail.wxml'), 'utf8');
   assert.match(list, /class="account-item type-account-item"[^>]*bindtap="onAccountTap"/);
   assert.doesNotMatch(list, /catchtap="onAccountTransfer"|catchtap="onEditAccountModal"/);
   assert.ok(detail.indexOf('bindtap="onTransferTransaction"') < detail.indexOf('bindtap="onAddTransaction"'));
@@ -338,18 +338,18 @@ test('账户详情打开设置后，进入独立账户编辑页并保留账户�
   mockApp.globalData.openid = 'user'; mockApp.globalData.currentLedger = { _id: 'ledger' };
   let detail;
   global.Page = value => { detail = value; };
-  delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
-  require('../miniprogram/pages/account/detail.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/account/detail.js')];
+  require('../miniprogram/pkg-record/account/detail.js');
   const detailPage = { ...detail, data: { ...detail.data, accountId: account.id, account } };
   detailPage.onAccountSettings();
-  assert.match(global.wx._lastNavigateTo.url, /^\/pages\/account\/edit\?id=acc-1/);
+  assert.match(global.wx._lastNavigateTo.url, /^\/pkg-record\/account\/edit\?id=acc-1/);
 });
 
 test('账户设置跳转失败提示用户并解除打开锁', async () => {
   let detail;
   global.Page = value => { detail = value; };
-  delete require.cache[require.resolve('../miniprogram/pages/account/detail.js')];
-  require('../miniprogram/pages/account/detail.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/account/detail.js')];
+  require('../miniprogram/pkg-record/account/detail.js');
   mockApp.globalData.openid = 'user';
   const detailPage = { ...detail, data: { ...detail.data, accountId: 'id-1', account: { id: 'id-1' } } };
   global.wx.navigateTo = options => { options.fail(); options.complete(); };
@@ -392,7 +392,7 @@ test('账户设置优先打开同一用户的已有数据，后台更新不改�
 });
 
 test('账户详情只保留账户设置，不再提供独立余额校准', () => {
-  const fs = require('node:fs'); const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.wxml'), 'utf8');
+  const fs = require('node:fs'); const template = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/detail.wxml'), 'utf8');
   assert.match(template, /bindtap="onAccountSettings"/); assert.doesNotMatch(template, /校准余额|onOpenEditModal|onSaveBalance/);
 });
 

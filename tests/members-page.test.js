@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('邀请列表条件分支与循环分离', () => {
-  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
+  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
   assert.doesNotMatch(template, /<[^>]*\bwx:else\b[^>]*\bwx:for\s*=/);
 });
 let definition;
 const app = { globalData: { currentLedger: { _id: 'current' }, user: { currentLedgerId: 'current' } }, setCurrentLedger(value) { this.globalData.currentLedger = value; }, whenLoginReady(fn) { fn(); } };
 global.getApp = () => app;
 global.Page = (value) => { definition = value; };
-require('../miniprogram/pages/members/members');
+require('../miniprogram/pkg-ledger/members/members');
 function page() { return { ...definition, data: { ...definition.data }, setData(value) { Object.assign(this.data, value); } }; }
 function mockCloud(handler) { global.wx = { cloud: { callFunction(options) { handler(options); } }, showToast() {}, showModal(options) { options.success({ confirm: true }); }, navigateBack() {} }; }
 function success(options, data) { options.success({ result: { ok: true, data } }); }
@@ -24,9 +24,9 @@ test('非所有者不请求邀请列表，不能发起管理操作', async () =>
   const p = page(); await p.loadMembers(); p.onRemove({ currentTarget: { dataset: { openid: 'x', role: 'member' } } }); assert.deepEqual(calls, ['ledger/members/get']);
 });
 test('高危操作仅使用 bee-confirm，取消后不再执行（双确认缺陷回归）', async () => {
-  const membersJs = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.js'), 'utf8');
+  const membersJs = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.js'), 'utf8');
   assert.doesNotMatch(membersJs, /wx\.showModal/, '不得再叠加微信原生确认框');
-  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
   assert.match(wxml, /<bee-confirm[\s\S]*bind:confirm="onConfirmModalAction"/);
 
   const calls = []; mockCloud((o) => { calls.push(o.data.route); success(o, {}); });
@@ -82,15 +82,15 @@ test('账本列表失败显示错误且非所有者不能邀请', async () => {
 });
 
 test('成员管理不显示加入其他账本，账本页仍保留加入入口', () => {
-  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
-  const ledgerTemplate = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/ledgers/ledgers.wxml'), 'utf8');
+  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
+  const ledgerTemplate = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/ledgers/ledgers.wxml'), 'utf8');
   assert.doesNotMatch(template, /onJoinLedger|加入其他账本/);
   assert.match(ledgerTemplate, /bindtap="onJoinLedger"/);
 });
 
 test('有效邀请使用更多操作触发器弹出 bee-action-sheet，支持复制、查看分享与撤销', () => {
-  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
-  const pageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.json'), 'utf8'));
+  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
+  const pageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.json'), 'utf8'));
   assert.equal(pageJson.usingComponents['bee-action-sheet'], '/components/bee-action-sheet/index');
   assert.match(template, /class="btn-more-trigger btn-invite-more"[^>]*bindtap="onOpenInviteActions"/);
   assert.match(template, /<bee-action-sheet[\s\S]*bind:select="onSelectInviteAction"/);

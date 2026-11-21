@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
-const pagePath = require.resolve('../miniprogram/pages/report/share_card');
+const pagePath = require.resolve('../miniprogram/pkg-report/report/share_card');
 
 function setup(callCloud) {
   let definition;

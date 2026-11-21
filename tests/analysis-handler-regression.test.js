@@ -109,7 +109,7 @@ test('洞察页分类排行榜点击穿透导航至搜索页并携带正确参�
   page._currentRange = { start: '2026-11-01', end: '2026-12-01' };
 
   page.onCategoryClick({ currentTarget: { dataset: { category: '餐饮' } } });
-  assert.ok(navigatedUrl.includes('/pages/record/search'));
+  assert.ok(navigatedUrl.includes('/pkg-record/record/search'));
   assert.ok(navigatedUrl.includes('ledgerId=ledger_999'));
   assert.ok(navigatedUrl.includes(`categoryName=${encodeURIComponent('餐饮')}`));
   assert.ok(navigatedUrl.includes('type=expense'));
@@ -162,8 +162,8 @@ test('搜索页 onLoad 正确解析 categoryName, type, start, end 并自动过�
   });
   global.Page = val => { searchDefinition = val; };
 
-  delete require.cache[require.resolve('../miniprogram/pages/record/search.js')];
-  require('../miniprogram/pages/record/search.js');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/record/search.js')];
+  require('../miniprogram/pkg-record/record/search.js');
 
   const page = {
     ...searchDefinition,

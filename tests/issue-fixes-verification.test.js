@@ -5,7 +5,7 @@ const path = require('node:path');
 
 // 1. 年度海报弹窗预览高度修复验证
 test('年度海报预览弹窗拥有固定视口高度，避免预览图片高度塌缩', () => {
-  const wxssPath = path.join(__dirname, '../miniprogram/pages/report/annual_report.wxss');
+  const wxssPath = path.join(__dirname, '../miniprogram/pkg-report/report/annual_report.wxss');
   const wxss = fs.readFileSync(wxssPath, 'utf8');
 
   // .poster-modal-dialog 必须具有 height: 85vh;
@@ -41,9 +41,9 @@ test('记账页面金额大字加倍醒目，且中间包含扩加的账户/日�
 
 // 3. 日历视图单条账单分类图标与明细界面统一
 test('日历视图单条账单使用 SVG 矢量图标，与首页及明细界面规范完全统一', () => {
-  const wxmlPath = path.join(__dirname, '../miniprogram/pages/calendar/calendar.wxml');
-  const wxssPath = path.join(__dirname, '../miniprogram/pages/calendar/calendar.wxss');
-  const jsPath = path.join(__dirname, '../miniprogram/pages/calendar/calendar.js');
+  const wxmlPath = path.join(__dirname, '../miniprogram/pkg-record/calendar/calendar.wxml');
+  const wxssPath = path.join(__dirname, '../miniprogram/pkg-record/calendar/calendar.wxss');
+  const jsPath = path.join(__dirname, '../miniprogram/pkg-record/calendar/calendar.js');
 
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(wxssPath, 'utf8');

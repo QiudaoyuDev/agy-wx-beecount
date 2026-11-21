@@ -181,7 +181,7 @@ test('记账页面 handleBack: 无草稿时切回 previousTabPath 或 navigateBa
   // 场景 B: 页面栈长度 > 1（由 navigateTo 打开），无草稿直接 navigateBack
   switchedUrl = '';
   navigatedBack = false;
-  global.getCurrentPages = () => [{ route: 'pages/record/detail' }, { route: 'pages/record/editor' }];
+  global.getCurrentPages = () => [{ route: 'pkg-record/record/detail' }, { route: 'pages/record/editor' }];
   const pageB = {
     ...editorDef,
     data: {
@@ -307,9 +307,9 @@ test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深�
 
   // 场景 A: 来源为账户明细 (非 TabBar 深层页面)，应当 navigateTo 返回并清空 _recordReturnUrl
   const pageA = createPage();
-  pageA._recordReturnUrl = '/pages/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91';
+  pageA._recordReturnUrl = '/pkg-record/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91';
   pageA.handleBack();
-  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91', '深层非 Tab 页面应通过 navigateTo 返回');
+  assert.equal(navigatedToUrl, '/pkg-record/account/detail?id=acc_001&name=%E7%8E%B0%E9%87%91', '深层非 Tab 页面应通过 navigateTo 返回');
   assert.equal(switchedTabUrl, '', '深层非 Tab 页面不应调用 switchTab');
   assert.equal(pageA._recordReturnUrl, '', '返回后应当清空 _recordReturnUrl');
 
@@ -317,10 +317,10 @@ test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深�
   resetSpies();
   const pageB = createPage();
   const searchState = { keyword: '晚餐', selectedType: 'expense', hasSearched: true };
-  pageB._recordReturnUrl = '/pages/record/search?ledgerId=ledger_01';
+  pageB._recordReturnUrl = '/pkg-record/record/search?ledgerId=ledger_01';
   pageB._recordReturnState = searchState;
   pageB.handleBack();
-  assert.equal(navigatedToUrl, '/pages/record/search?ledgerId=ledger_01');
+  assert.equal(navigatedToUrl, '/pkg-record/record/search?ledgerId=ledger_01');
   assert.deepEqual(app.globalData.pendingRecordSearchState, searchState, '应当恢复搜索状态');
   assert.equal(pageB._recordReturnState, null, '状态恢复后应清空');
   assert.equal(pageB._recordReturnUrl, '');
@@ -346,21 +346,21 @@ test('记账页面 handleBack / navigateAfterExit: 优先响应 returnUrl (深�
   resetSpies();
   const pageE = createPage();
   app.globalData.pendingRecordContext = {
-    returnUrl: '/pages/calendar/calendar?date=2026-11-18',
+    returnUrl: '/pkg-record/calendar/calendar?date=2026-11-18',
   };
   pageE._recordReturnUrl = '';
   pageE.handleBack();
-  assert.equal(navigatedToUrl, '/pages/calendar/calendar?date=2026-11-18');
+  assert.equal(navigatedToUrl, '/pkg-record/calendar/calendar?date=2026-11-18');
   assert.equal(app.globalData.pendingRecordContext, null, '消费后应清空 pendingRecordContext');
 
   // 场景 F: 账户明细来源于资产 Tab，先恢复资产 Tab 再打开明细，明细返回不会落回记账分类页
   resetSpies();
   app.globalData.previousTabPath = '/pages/account/account';
   const pageF = createPage();
-  pageF._recordReturnUrl = '/pages/account/detail?id=acc_001';
+  pageF._recordReturnUrl = '/pkg-record/account/detail?id=acc_001';
   pageF.handleBack();
   assert.equal(switchedTabUrl, '/pages/account/account');
-  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_001');
+  assert.equal(navigatedToUrl, '/pkg-record/account/detail?id=acc_001');
 
   delete global.getCurrentPages;
   delete global.getApp;
@@ -398,7 +398,7 @@ test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃�
     },
     setData(patch) { Object.assign(this.data, patch); },
   };
-  page._recordReturnUrl = '/pages/account/detail?id=acc_bank_01';
+  page._recordReturnUrl = '/pkg-record/account/detail?id=acc_bank_01';
 
   // 1. 触发 handleBack 应当打开确认弹窗，不立即跳转
   page.handleBack();
@@ -409,7 +409,7 @@ test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃�
   // 2. 取消放弃，依然保留页面与 returnUrl
   page.onCancelAbandon();
   assert.equal(page.data.showAbandonModal, false);
-  assert.equal(page._recordReturnUrl, '/pages/account/detail?id=acc_bank_01');
+  assert.equal(page._recordReturnUrl, '/pkg-record/account/detail?id=acc_bank_01');
 
   // 3. 再次触发 handleBack 并确认放弃，应重置表单并 navigateTo 回深层页面
   page.handleBack();
@@ -418,7 +418,7 @@ test('记账页面 handleBack: 存在草稿且有深层 returnUrl 时，放弃�
   assert.equal(page.data.showAbandonModal, false);
   assert.equal(page.data.amountStr, '299.00');
   assert.equal(page._resetOnShow, true);
-  assert.equal(navigatedToUrl, '/pages/account/detail?id=acc_bank_01', '放弃后应成功 navigateTo 返回深层页面');
+  assert.equal(navigatedToUrl, '/pkg-record/account/detail?id=acc_bank_01', '放弃后应成功 navigateTo 返回深层页面');
   assert.equal(page._recordReturnUrl, '');
 
   delete global.getCurrentPages;
@@ -458,9 +458,9 @@ test('记账页面 navigateAfterExit: 统一支持 saveRecord 与 handleBack 平
   // 分支 1: 保存成功后有非 Tab returnUrl（如从 record/detail 进入）
   global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
   const page1 = createPage();
-  page1._recordReturnUrl = '/pages/record/detail?id=rec_999&ledgerId=led_01';
+  page1._recordReturnUrl = '/pkg-record/record/detail?id=rec_999&ledgerId=led_01';
   page1.navigateAfterExit();
-  assert.equal(navigatedToUrl, '/pages/record/detail?id=rec_999&ledgerId=led_01');
+  assert.equal(navigatedToUrl, '/pkg-record/record/detail?id=rec_999&ledgerId=led_01');
   assert.equal(switchedTabUrl, '');
   assert.equal(page1._recordReturnUrl, '');
 
@@ -651,13 +651,13 @@ test('编辑账单选择分类保留草稿，返回编辑不弹放弃，保存�
   const original = { id: 'old', name: '餐饮', icon: 'food' };
   const replacement = { id: 'new', name: '交通', icon: 'car' };
   const page = { ...definition, data: { ...definition.data, isEdit: true, entryStep: 'form', recordId: 'record-1', syncVersion: 4, ledgerId: 'ledger-1', recordType: 'expense', selectedCategory: original, amountStr: '123.45', note: '原备注', date: '2025-02-15', time: '12:00:00', selectedAccountId: 'account-1', selectedAccount: '现金', receiptImage: 'cloud://attachment' }, setData(patch) { Object.assign(this.data, patch); }, getTabBar() { return { setData(value) { tab.push(value); } }; }, navigateAfterExit() {} };
-  page._recordReturnUrl = '/pages/record/detail?id=record-1';
+  page._recordReturnUrl = '/pkg-record/record/detail?id=record-1';
   page.backToCategories();
   assert.equal(page.data.entryStep, 'category'); assert.equal(page.data.showAbandonModal, false); assert.equal(tab.at(-1).modalHidden, true);
   page.handleBack(); assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.selectedCategory.id, 'old');
   page.backToCategories(); page.switchType({ currentTarget: { dataset: { type: 'income' } } }); assert.equal(page.data.recordType, 'expense');
   page.selectCategory({ currentTarget: { dataset: { category: replacement } } });
-  assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.recordId, 'record-1'); assert.equal(page.data.amountStr, '123.45'); assert.equal(page.data.note, '原备注'); assert.equal(page._recordReturnUrl, '/pages/record/detail?id=record-1');
+  assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.recordId, 'record-1'); assert.equal(page.data.amountStr, '123.45'); assert.equal(page.data.note, '原备注'); assert.equal(page._recordReturnUrl, '/pkg-record/record/detail?id=record-1');
   await page.saveRecord();
   assert.equal(calls[0].route, 'record/update'); assert.equal(calls[0].payload.recordId, 'record-1'); assert.equal(calls[0].payload.syncVersion, 4); assert.equal(calls[0].payload.categoryId, 'new'); assert.equal(calls[0].payload.attachmentUrl, 'cloud://attachment'); assert.deepEqual(invalidations, ['ledger-1']);
 });
@@ -741,12 +741,12 @@ test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回�
     navigateTo({ url, success }) { calls.push(['navigateTo', url]); if (success) success(); },
     getStorageSync: () => undefined,
   };
-  global.getCurrentPages = () => [{ route: 'pages/index/index' }, { route: 'pages/record/detail' }];
+  global.getCurrentPages = () => [{ route: 'pages/index/index' }, { route: 'pkg-record/record/detail' }];
 
   let detailDef;
   global.Page = (val) => { detailDef = val; };
-  delete require.cache[require.resolve('../miniprogram/pages/record/detail')];
-  require('../miniprogram/pages/record/detail');
+  delete require.cache[require.resolve('../miniprogram/pkg-record/record/detail')];
+  require('../miniprogram/pkg-record/record/detail');
   delete global.Page;
 
   const detailPage = {
@@ -758,7 +758,7 @@ test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回�
   detailPage.onEditTap();
   assert.equal(app.globalData.previousTabPath, '/pages/index/index');
   assert.equal(app.globalData.pendingRecordContext.returnTab, '/pages/index/index');
-  assert.equal(app.globalData.pendingRecordContext.returnUrl, '/pages/record/detail?id=rec_1&ledgerId=ledger_1');
+  assert.equal(app.globalData.pendingRecordContext.returnUrl, '/pkg-record/record/detail?id=rec_1&ledgerId=ledger_1');
   assert.deepEqual(calls, [['switchTab', '/pages/record/editor']]);
 
   calls.length = 0;
@@ -775,7 +775,7 @@ test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回�
   editorPage.navigateAfterExit();
   assert.deepEqual(calls, [
     ['switchTab', '/pages/index/index'],
-    ['navigateTo', '/pages/record/detail?id=rec_1&ledgerId=ledger_1'],
+    ['navigateTo', '/pkg-record/record/detail?id=rec_1&ledgerId=ledger_1'],
   ]);
 
   delete global.getCurrentPages;

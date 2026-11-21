@@ -112,7 +112,7 @@ function loadBudgetHandlerWithMock(mockState) {
 }
 
 test("budget.json 注册了 bee-loading、bee-action-sheet 与 bee-confirm", () => {
-  const json = JSON.parse(read("miniprogram/pages/budget/budget.json"));
+  const json = JSON.parse(read("miniprogram/pkg-ledger/budget/budget.json"));
   assert.equal(json.usingComponents["bee-loading"], "/components/bee-loading/index");
   assert.equal(json.usingComponents["bee-action-sheet"], "/components/bee-action-sheet/index");
   assert.equal(json.usingComponents["bee-confirm"], "/components/bee-confirm/index");
@@ -203,7 +203,7 @@ test("后端 upsertCategoryBudget / deleteCategoryBudget 权限校验与事务�
 });
 
 test("前端 budget.js 支持月预算/年预算切换、真实分类支出展示与保存后失效首页缓存", async () => {
-  const budgetPath = require.resolve("../miniprogram/pages/budget/budget.js");
+  const budgetPath = require.resolve("../miniprogram/pkg-ledger/budget/budget.js");
   const cloudPath = require.resolve("../miniprogram/utils/cloud.js");
   const iconsPath = require.resolve("../miniprogram/utils/icons.js");
 

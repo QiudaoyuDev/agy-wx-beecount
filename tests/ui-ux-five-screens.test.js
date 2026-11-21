@@ -169,7 +169,7 @@ test('邀请页：验证失败按错误类型给出差异化内联文案与重�
 test('账单详情：静默刷新失败保留原记录，首屏失败才进入错误态', async (t) => {
   let fail = false;
   let response;
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/record/detail.js', async () => {
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-record/record/detail.js', async () => {
     if (fail) throw new Error('云服务连接失败');
     return response;
   }, { wx: { setNavigationBarTitle() {}, showToast() {}, previewImage() {}, switchTab() {} } });
@@ -200,7 +200,7 @@ test('账单详情：静默刷新失败保留原记录，首屏失败才进入�
 
 test('账单详情：老版云函数缺 canDelete 时用 canEdit 兜底，字段缺失一律按无权限', async (t) => {
   let response;
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/record/detail.js', async () => response,
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-record/record/detail.js', async () => response,
     { wx: { setNavigationBarTitle() {}, showToast() {} } });
   t.after(restore);
   const base = { record: { _id: 'r1', amount: 1, date: '2026-11-20' }, ledger: { name: '账本B' } };
@@ -218,7 +218,7 @@ test('账单详情：老版云函数缺 canDelete 时用 canEdit 兜底，字段
 // ---------------------------------------------------------------------------
 test('账户编辑：静默重载不覆盖未保存输入，且刷新列表版本', async (t) => {
   const remote = [{ id: 'cash-1', name: '远端改名', typeKey: 'cash', balance: 200, hidden: false }];
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/account/edit.js', async () => ({ accounts: remote, revision: 9 }),
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-record/account/edit.js', async () => ({ accounts: remote, revision: 9 }),
     { wx: { getStorageInfoSync: () => ({ keys: [] }), getStorageSync: () => undefined, setStorageSync() {}, setNavigationBarTitle() {}, showToast() {} } });
   t.after(restore);
   Object.assign(p.data, {
@@ -241,7 +241,7 @@ test('账户编辑：静默重载不覆盖未保存输入，且刷新列表版�
 });
 
 test('账户编辑：切换账户分类明确提示类型变更，而非静默重置', async (t) => {
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/account/edit.js', async () => ({}),
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-record/account/edit.js', async () => ({}),
     { wx: { getStorageInfoSync: () => ({ keys: [] }), getStorageSync: () => undefined, setNavigationBarTitle() {}, showToast() {} } });
   t.after(restore);
   p.onModalCategoryChange({ currentTarget: { dataset: { category: 'valuation' } } });
@@ -254,7 +254,7 @@ test('账户编辑：切换账户分类明确提示类型变更，而非静默�
 // 5. 账本弹窗：码点字数边界、草稿保护、动态副标题
 // ---------------------------------------------------------------------------
 test('账本弹窗：名称按码点限制 8、备注 80，emoji 不误判', async (t) => {
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/ledgers/ledgers.js', async () => ({}));
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-ledger/ledgers/ledgers.js', async () => ({}));
   t.after(restore);
   p.onNameInput({ detail: { value: '一二三四五六七八九' } });
   assert.equal(Array.from(p.data.newLedgerName).length, 8);
@@ -271,7 +271,7 @@ test('账本弹窗：名称按码点限制 8、备注 80，emoji 不误判', asy
 });
 
 test('账本弹窗：点遮罩/取消不直接丢弃草稿，确认后才关闭', async (t) => {
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/ledgers/ledgers.js', async () => ({}));
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-ledger/ledgers/ledgers.js', async () => ({}));
   t.after(restore);
   p.data.showCreateDialog = true;
   p.onNameInput({ detail: { value: '未保存账本' } });
@@ -294,7 +294,7 @@ test('账本弹窗：点遮罩/取消不直接丢弃草稿，确认后才关闭'
 });
 
 test('账本操作面板：副标题按实际可选项动态生成', async (t) => {
-  const { instance: p, restore } = loadPageWithCloud('miniprogram/pages/ledgers/ledgers.js', async () => ({}));
+  const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-ledger/ledgers/ledgers.js', async () => ({}));
   t.after(restore);
   p.onLedgerActionMenu({ currentTarget: { dataset: { ledger: { _id: 'L1', name: '账本A', role: 'owner', isActive: true } } } });
   assert.doesNotMatch(p.data.actionSheetSubtitle, /切换/);
@@ -386,7 +386,7 @@ test('云函数 invite/create：生成新码时作废旧邀请并返回 inviteId
 // 7. 静态契约：五屏模板与设计令牌
 // ---------------------------------------------------------------------------
 test('静态契约：权限按钮、隐私遮罩、单行时间、邀请结果与语义令牌', () => {
-  const detail = read('miniprogram/pages/record/detail.wxml');
+  const detail = read('miniprogram/pkg-record/record/detail.wxml');
   assert.match(detail, /wx:if="\{\{record\.canDelete\}\}"/);
   assert.match(detail, /wx:if="\{\{record\.canEdit\}\}"/);
   assert.match(detail, /record\.datePrimary/);
@@ -395,7 +395,7 @@ test('静态契约：权限按钮、隐私遮罩、单行时间、邀请结果�
   assert.match(detail, /refresh-hint/);
   assert.match(detail, /<bee-confirm[\s\S]*variant="danger"/);
 
-  const editWxml = read('miniprogram/pages/account/edit.wxml');
+  const editWxml = read('miniprogram/pkg-record/account/edit.wxml');
   assert.match(editWxml, /privacyHidden/);
   assert.match(editWxml, /amount-mask/);
   assert.match(editWxml, /remoteUpdateHint/);
@@ -411,13 +411,13 @@ test('静态契约：权限按钮、隐私遮罩、单行时间、邀请结果�
   // 复制入口全页唯一绑定
   assert.equal((invite.match(/bindtap="onCopyCode"/g) || []).length, 1);
 
-  const ledgers = read('miniprogram/pages/ledgers/ledgers.wxml');
+  const ledgers = read('miniprogram/pkg-ledger/ledgers/ledgers.wxml');
   assert.match(ledgers, /maxlength="16"/);
   assert.match(ledgers, /maxlength="160"/);
   assert.match(ledgers, /\{\{nameLength\}\}\/8/);
   assert.match(ledgers, /subtitle="\{\{actionSheetSubtitle\}\}"/);
 
-  const members = read('miniprogram/pages/members/members.wxml');
+  const members = read('miniprogram/pkg-ledger/members/members.wxml');
   assert.match(members, /item\.displayToken \|\| item\.token/);
 
   const tokens = read('miniprogram/app.wxss');

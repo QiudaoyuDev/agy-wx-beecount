@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 function setupDetailPage(cloudImpl, wxOverrides = {}) {
-  const file = require.resolve('../miniprogram/pages/record/detail.js');
+  const file = require.resolve('../miniprogram/pkg-record/record/detail.js');
   const prev = { Page: global.Page, getApp: global.getApp, wx: global.wx };
   const clipCalls = [];
   const toasts = [];
@@ -55,8 +55,8 @@ function setupDetailPage(cloudImpl, wxOverrides = {}) {
 }
 
 test('账单详情 A-1 静态契约：左对齐票头、动态语义徽标、皮肤退让、纯图标复制与诚实空账户', () => {
-  const wxml = read('miniprogram/pages/record/detail.wxml');
-  const wxss = read('miniprogram/pages/record/detail.wxss');
+  const wxml = read('miniprogram/pkg-record/record/detail.wxml');
+  const wxss = read('miniprogram/pkg-record/record/detail.wxss');
 
   // 1. A-1 双行左对齐 Hero 与转账流向条
   assert.match(wxml, /class="hero-top-row"/);

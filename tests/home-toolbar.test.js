@@ -70,10 +70,10 @@ test('日历和搜索直接跳转，日历使用当前选中月份及账本', ()
   for (const hidden of [false, true]) {
     t.page.setData({ hideAmounts: hidden });
     t.page.goToCalendar();
-    assert.deepEqual(query(t.navigations.pop()), { pathname: '/pages/calendar/calendar', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
+    assert.deepEqual(query(t.navigations.pop()), { pathname: '/pkg-record/calendar/calendar', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
   }
   t.page.goToSearch();
-  assert.equal(t.navigations[0], '/pages/record/search');
+  assert.equal(t.navigations[0], '/pkg-record/record/search');
 });
 
 test('首页眼睛切换金额时不显示文字提示', () => {
@@ -104,8 +104,8 @@ test('报表菜单提供海报及年度报告，传递当前月份、账本和�
     assert.equal(t.page.data.showReportSheet, true, '打开自定义账单工具抽屉');
     t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'monthly' } } });
     t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'annual' } } });
-    assert.deepEqual(query(t.navigations[0]), { pathname: '/pages/report/share_card', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
-    assert.deepEqual(query(t.navigations[1]), { pathname: '/pages/report/annual_report', params: { year: '2024', ledgerId: 'ledger-1' } });
+    assert.deepEqual(query(t.navigations[0]), { pathname: '/pkg-report/report/share_card', params: { month: '2024-03', ledgerId: 'ledger-1', hideAmount: String(hidden) } });
+    assert.deepEqual(query(t.navigations[1]), { pathname: '/pkg-report/report/annual_report', params: { year: '2024', ledgerId: 'ledger-1' } });
   }
 });
 
@@ -114,7 +114,7 @@ test('工具菜单提供账本管理入口', () => {
   t.page.openHomeMoreMenu();
   assert.equal(t.page.data.showReportSheet, true);
   t.page.onSelectReportItem({ currentTarget: { dataset: { type: 'ledger' } } });
-  assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
+  assert.equal(t.navigations.pop(), '/pkg-ledger/ledgers/ledgers');
   t.page.openHomeMoreMenu();
   t.page.closeHomeMoreMenu();
   assert.equal(t.page.data.showReportSheet, false);
@@ -167,7 +167,7 @@ test('账本抽屉展示完整列表并支持管理入口', () => {
   assert.equal(t.page.data.ledgers.length, 8);
   t.page.goToLedgerManagement();
   assert.equal(t.page.data.showLedgerSheet, false);
-  assert.equal(t.navigations.pop(), '/pages/ledgers/ledgers');
+  assert.equal(t.navigations.pop(), '/pkg-ledger/ledgers/ledgers');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
   assert.doesNotMatch(header, /ChevronDown/);
@@ -412,7 +412,7 @@ test('首页方案A升级契约：报告文案正名、预算跳转与超支精�
     return {};
   });
   t.page.goToBudget();
-  assert.equal(t.navigations.pop(), '/pages/budget/budget');
+  assert.equal(t.navigations.pop(), '/pkg-ledger/budget/budget');
 
   getApp().globalData.openid = 'test-openid';
   getApp().getDashboardCacheRevision = () => 1;

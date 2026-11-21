@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
-const path = require.resolve('../miniprogram/pages/settings/appearance-page');
+const path = require.resolve('../miniprogram/pkg-settings/settings/appearance-page');
 function setup() {
   let definition, listener, unsubscribed = false;
   const patches = [], toasts = [];
@@ -19,7 +19,7 @@ function setup() {
   Module._load = function(request, parent) { if (parent && parent.filename === path && request === '../../utils/appearance') return appearance; return original.apply(this, arguments); };
   delete require.cache[path];
   try { definition = require(path); } finally { Module._load = original; }
-  const page = { ...definition, route: 'pages/settings/personalize', data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); } };
+  const page = { ...definition, route: 'pkg-settings/settings/personalize', data: structuredClone(definition.data), setData(patch) { Object.assign(this.data, patch); } };
   return { page, patches, toasts, notify: value => listener(value), unsubscribed: () => unsubscribed };
 }
 const hsv = (page, key, value) => page.onHsv({ currentTarget: { dataset: { key } }, detail: { value } });

@@ -425,13 +425,13 @@ Page({
   onViewInvites() {
     const { ledgerId } = this.data;
     if (ledgerId && wx.navigateTo) {
-      wx.navigateTo({ url: `/pages/members/members?ledgerId=${encodeURIComponent(ledgerId)}` });
+      wx.navigateTo({ url: `/pkg-ledger/members/members?ledgerId=${encodeURIComponent(ledgerId)}` });
     }
   },
 
   onSwitchMyLedgers() {
     if (wx.navigateTo) {
-      wx.navigateTo({ url: "/pages/ledgers/ledgers" });
+      wx.navigateTo({ url: "/pkg-ledger/ledgers/ledgers" });
     }
   },
 

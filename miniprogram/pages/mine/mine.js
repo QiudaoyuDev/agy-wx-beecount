@@ -283,7 +283,7 @@ Page({
   },
 
   openProfileEdit() {
-    wx.navigateTo({ url: "/pages/profile-edit/profile-edit" });
+    wx.navigateTo({ url: "/pkg-settings/profile-edit/profile-edit" });
   },
 
   preventBubble() {},

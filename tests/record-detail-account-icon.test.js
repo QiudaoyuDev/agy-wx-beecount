@@ -4,7 +4,7 @@ const Module = require('node:module');
 const { ACCOUNT_TYPES } = require('../miniprogram/utils/account-types');
 
 test('详情页按账户元数据使用资产页相同的图标并兼容旧记录', async () => {
-  const file = require.resolve('../miniprogram/pages/record/detail.js');
+  const file = require.resolve('../miniprogram/pkg-record/record/detail.js');
   const originalLoad = Module._load;
   const oldPage = global.Page, oldGetApp = global.getApp, oldWx = global.wx;
   let page, record;

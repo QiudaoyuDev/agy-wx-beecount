@@ -5,8 +5,8 @@ const path = require('node:path');
 
 test('账单详情编辑图标使用内嵌资源并保留主题前景色', () => {
   const root = path.join(__dirname, '..', 'miniprogram');
-  const wxss = fs.readFileSync(path.join(root, 'pages', 'record', 'detail.wxss'), 'utf8');
-  const wxml = fs.readFileSync(path.join(root, 'pages', 'record', 'detail.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(root, 'pkg-record', 'record', 'detail.wxss'), 'utf8');
+  const wxml = fs.readFileSync(path.join(root, 'pkg-record', 'record', 'detail.wxml'), 'utf8');
   const style = wxss.match(/\.primary-action-icon\s*\{([^}]*)\}/);
   assert.ok(style, '编辑操作图标样式存在');
   assert.match(wxml, /class="[^"]*primary-action-icon/);

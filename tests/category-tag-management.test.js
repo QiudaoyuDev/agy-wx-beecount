@@ -7,15 +7,17 @@ const Module = require('node:module');
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 test('数据管理入口与页面注册', () => {
-  const app = read('miniprogram/app.json');
+  const app = JSON.parse(read('miniprogram/app.json'));
+  const pkgSettings = (app.subpackages || []).find((p) => p.root === 'pkg-settings');
+  assert.ok(pkgSettings, 'pkg-settings subpackage registered');
   for (const page of [
-    'pages/data-management/data-management',
-    'pages/category-migration/category-migration',
-    'pages/tag-management/tag-management',
+    'data-management/data-management',
+    'category-migration/category-migration',
+    'tag-management/tag-management',
   ]) {
-    assert.match(app, new RegExp(page.replaceAll('/', '\\/')));
+    assert.ok(pkgSettings.pages.includes(page), `registered ${page}`);
   }
-  const page = read('miniprogram/pages/data-management/data-management.wxml');
+  const page = read('miniprogram/pkg-settings/data-management/data-management.wxml');
   assert.match(page, /分类管理/);
   assert.match(page, /分类迁移/);
   assert.match(page, /标签管理/);
@@ -103,9 +105,9 @@ test('TagSeedService 规范对齐：24个预设标签与20色预设调色板', (
 });
 
 test('分类管理交互：移除card-chevron，支持直接长按拖拽调序与设计系统token', () => {
-  const wxml = read('miniprogram/pages/category/category.wxml');
-  const wxss = read('miniprogram/pages/category/category.wxss');
-  const js = read('miniprogram/pages/category/category.js');
+  const wxml = read('miniprogram/pkg-settings/category/category.wxml');
+  const wxss = read('miniprogram/pkg-settings/category/category.wxss');
+  const js = read('miniprogram/pkg-settings/category/category.js');
 
   // 确保没有 squeezed card-chevron
   assert.doesNotMatch(wxml, /<image[^>]*class="card-chevron"/);
@@ -130,9 +132,9 @@ test('分类管理交互：移除card-chevron，支持直接长按拖拽调序�
 });
 
 test('分类迁移契约：修复属性插值，支持底部抽屉选择器，禁用同源目标与二次确认', () => {
-  const wxml = read('miniprogram/pages/category-migration/category-migration.wxml');
-  const json = read('miniprogram/pages/category-migration/category-migration.json');
-  const js = read('miniprogram/pages/category-migration/category-migration.js');
+  const wxml = read('miniprogram/pkg-settings/category-migration/category-migration.wxml');
+  const json = read('miniprogram/pkg-settings/category-migration/category-migration.json');
+  const js = read('miniprogram/pkg-settings/category-migration/category-migration.js');
 
   // 确保修复了未插值的原生 picker bug
   assert.doesNotMatch(wxml, /range="fromNames"/);
@@ -158,9 +160,9 @@ test('分类迁移契约：修复属性插值，支持底部抽屉选择器，�
 });
 
 test('标签管理契约：支持20色调色板、24默认标签、编辑弹层、未用清理与二次确认', () => {
-  const wxml = read('miniprogram/pages/tag-management/tag-management.wxml');
-  const json = read('miniprogram/pages/tag-management/tag-management.json');
-  const js = read('miniprogram/pages/tag-management/tag-management.js');
+  const wxml = read('miniprogram/pkg-settings/tag-management/tag-management.wxml');
+  const json = read('miniprogram/pkg-settings/tag-management/tag-management.json');
+  const js = read('miniprogram/pkg-settings/tag-management/tag-management.js');
 
   // 注册 bee-confirm
   assert.match(json, /bee-confirm/);
@@ -200,10 +202,10 @@ test('严格视觉规范：data-management、category-migration、tag-management
   }
 
   const dirs = [
-    'miniprogram/pages/data-management',
-    'miniprogram/pages/category-migration',
-    'miniprogram/pages/tag-management',
-    'miniprogram/pages/category',
+    'miniprogram/pkg-settings/data-management',
+    'miniprogram/pkg-settings/category-migration',
+    'miniprogram/pkg-settings/tag-management',
+    'miniprogram/pkg-settings/category',
   ];
 
   for (const dir of dirs) {
@@ -220,10 +222,10 @@ test('严格视觉规范：data-management、category-migration、tag-management
 test('所有相关配置文件 JSON 语法合法性', () => {
   for (const file of [
     'miniprogram/app.json',
-    'miniprogram/pages/data-management/data-management.json',
-    'miniprogram/pages/category-migration/category-migration.json',
-    'miniprogram/pages/tag-management/tag-management.json',
-    'miniprogram/pages/category/category.json',
+    'miniprogram/pkg-settings/data-management/data-management.json',
+    'miniprogram/pkg-settings/category-migration/category-migration.json',
+    'miniprogram/pkg-settings/tag-management/tag-management.json',
+    'miniprogram/pkg-settings/category/category.json',
   ]) {
     assert.doesNotThrow(() => JSON.parse(read(file)), `JSON 文件 ${file} 语法非法`);
   }

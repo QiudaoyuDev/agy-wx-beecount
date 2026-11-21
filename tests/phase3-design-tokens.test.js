@@ -7,10 +7,10 @@ const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Phase 3 - 1. Card border radii standardized (legacy pages 44rpx, five optimized screens 32rpx)', () => {
-  const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
-  const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
-  const exportWxss = read('miniprogram/pages/data/export.wxss');
-  const shareCardWxss = read('miniprogram/pages/report/share_card.wxss');
+  const profileEditWxss = read('miniprogram/pkg-settings/profile-edit/profile-edit.wxss');
+  const accountEditWxss = read('miniprogram/pkg-record/account/edit.wxss');
+  const exportWxss = read('miniprogram/pkg-settings/data/export.wxss');
+  const shareCardWxss = read('miniprogram/pkg-report/report/share_card.wxss');
 
   // profile-edit
   assert.match(profileEditWxss, /\.edit-card\s*\{[^}]*border-radius:\s*var\(--bee-radius-card,\s*44rpx\)/);
@@ -31,10 +31,10 @@ test('Phase 3 - 1. Card border radii standardized (legacy pages 44rpx, five opti
 });
 
 test('Phase 3 - 2. Page insets standardized to var(--bee-page-inset, 34rpx)', () => {
-  const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
-  const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
-  const exportWxss = read('miniprogram/pages/data/export.wxss');
-  const shareCardWxss = read('miniprogram/pages/report/share_card.wxss');
+  const profileEditWxss = read('miniprogram/pkg-settings/profile-edit/profile-edit.wxss');
+  const accountEditWxss = read('miniprogram/pkg-record/account/edit.wxss');
+  const exportWxss = read('miniprogram/pkg-settings/data/export.wxss');
+  const shareCardWxss = read('miniprogram/pkg-report/report/share_card.wxss');
 
   assert.match(profileEditWxss, /\.profile-edit-page\s*\{[^}]*padding:\s*var\(--bee-page-inset,\s*34rpx\)/);
   assert.match(accountEditWxss, /\.account-edit-page\s*\{[^}]*padding:\s*28rpx\s+var\(--bee-page-inset,\s*34rpx\)\s+0/);
@@ -46,10 +46,10 @@ test('Phase 3 - 2. Page insets standardized to var(--bee-page-inset, 34rpx)', ()
 });
 
 test('Phase 3 - 3. Button radii standardized (legacy 30rpx, five optimized screens 24rpx)', () => {
-  const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
-  const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
-  const exportWxss = read('miniprogram/pages/data/export.wxss');
-  const shareCardWxss = read('miniprogram/pages/report/share_card.wxss');
+  const profileEditWxss = read('miniprogram/pkg-settings/profile-edit/profile-edit.wxss');
+  const accountEditWxss = read('miniprogram/pkg-record/account/edit.wxss');
+  const exportWxss = read('miniprogram/pkg-settings/data/export.wxss');
+  const shareCardWxss = read('miniprogram/pkg-report/report/share_card.wxss');
 
   // profile-edit save button
   assert.match(profileEditWxss, /\.save-button\s*\{[^}]*border-radius:\s*var\(--bee-radius-button,\s*30rpx\)/);
@@ -70,11 +70,11 @@ test('Phase 3 - 3. Button radii standardized (legacy 30rpx, five optimized scree
 });
 
 test('Phase 3 - 4. Appearance root & theme penetration for profile-edit, account/edit, and share_card', () => {
-  const profileEditWxml = read('miniprogram/pages/profile-edit/profile-edit.wxml');
-  const profileEditWxss = read('miniprogram/pages/profile-edit/profile-edit.wxss');
-  const accountEditWxml = read('miniprogram/pages/account/edit.wxml');
-  const accountEditWxss = read('miniprogram/pages/account/edit.wxss');
-  const shareCardWxss = read('miniprogram/pages/report/share_card.wxss');
+  const profileEditWxml = read('miniprogram/pkg-settings/profile-edit/profile-edit.wxml');
+  const profileEditWxss = read('miniprogram/pkg-settings/profile-edit/profile-edit.wxss');
+  const accountEditWxml = read('miniprogram/pkg-record/account/edit.wxml');
+  const accountEditWxss = read('miniprogram/pkg-record/account/edit.wxss');
+  const shareCardWxss = read('miniprogram/pkg-report/report/share_card.wxss');
   const appWxss = read('miniprogram/app.wxss');
 
   // app.wxss establishes unified --bee-border token
@@ -116,7 +116,7 @@ test('Phase 3 - 4. Appearance root & theme penetration for profile-edit, account
 });
 
 test('Phase 3 - 5. Export icon CSS filter cleanup and clean SVG styling', () => {
-  const exportWxss = read('miniprogram/pages/data/export.wxss');
+  const exportWxss = read('miniprogram/pkg-settings/data/export.wxss');
   const svg = read('miniprogram/icons/ui/FileSpreadsheet.svg');
 
   // Verify complex CSS filter was removed from .header-svg-icon
