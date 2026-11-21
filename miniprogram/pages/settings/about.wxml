@@ -58,21 +58,10 @@
     </view>
 
     <view class="intro-footer-bar">
-      <view class="intro-meta-tags">
-        <text class="meta-tag">微信原生</text>
-        <text class="meta-dot">·</text>
-        <text class="meta-tag">云开发</text>
-        <text class="meta-dot">·</text>
-        <text class="meta-tag">纯净无干扰</text>
+      <view class="footer-motto-wrap">
+        <image class="footer-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
+        <text class="footer-motto">勤劳酿蜜，见账心悦</text>
       </view>
-    </view>
-  </view>
-
-  <!-- 3. 底部标语与品牌Logo -->
-  <view class="about-footer">
-    <view class="footer-motto-wrap">
-      <image class="footer-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
-      <text class="footer-motto">勤劳酿蜜，见账心悦</text>
     </view>
   </view>
 
@@ -83,7 +72,7 @@
   <bee-confirm
     visible="{{showStoryModal}}"
     title="关于蜜记"
-    content="蜜记的灵感源于勤劳的小蜜蜂——穿梭花丛、点滴汇聚，酿出最甜的蜜。生活与财务亦是如此。\n\n我们希望用纯净温暖的体验，帮你与家人理清每一笔资产与收支，在日常记录中积存看得见的踏实与甜蜜。\n\n项目完全开源，感谢所有陪伴蜜记成长的朋友与用户！"
+    content="蜜记的灵感源于勤劳的小蜜蜂——穿梭花丛、点滴汇聚，酿出最甜的蜜。生活与财务亦是如此。\n\n我们希望用纯净温暖的体验，帮你与家人理清每一笔资产与收支，在日常记录中积存看得见的踏实与甜蜜。"
     confirmText="温暖前行"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"

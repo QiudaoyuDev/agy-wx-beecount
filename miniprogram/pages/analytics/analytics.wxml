@@ -167,7 +167,6 @@
     <view class="pie-section fade-in" wx:if="{{type !== 'balance' && hasPieData}}">
       <view class="section-title-row">
         <text class="section-title">{{type === 'expense' ? '支出分类占比' : (type === 'income' ? '收入分类占比' : '分类支出占比')}}</text>
-        <text class="section-subtitle">轻触分类查看占比</text>
       </view>
 
       <view class="pie-card bee-card">
