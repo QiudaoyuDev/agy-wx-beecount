@@ -7,7 +7,7 @@
       wx:if="{{show}}"
       style="{{appearanceStyle}}"
       role="status"
-      aria-label="{{title || text || '加载中'}}"
+      aria-label="{{title || text || '蜜记小蜂正在赶来…'}}"
       aria-live="polite">
 
   <!-- 1. brand：全屏品牌启动/同步态 -->
@@ -41,16 +41,15 @@
     </view>
   </block>
 
-  <!-- 3. inline：行内迷你品牌加载 -->
+  <!-- 3. inline：行内迷你品牌加载（纯图标，不显示文字） -->
   <block wx:elif="{{variant === 'inline'}}">
     <view class="bee-loading__ring-wrap bee-loading__ring-wrap--inline" aria-hidden="true">
       <view class="bee-loading__ring bee-loading__ring--inline"></view>
       <image class="bee-loading__logo bee-loading__logo--inline" src="{{logoSrc}}" mode="aspectFit" />
     </view>
-    <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
   </block>
 
-  <!-- 4. block：默认块级品牌加载 -->
+  <!-- 4. block：默认块级品牌加载（统一品牌专用文案） -->
   <block wx:else>
     <view class="bee-loading__body">
       <view class="bee-loading__ring-wrap bee-loading__ring-wrap--block" aria-hidden="true">
@@ -59,7 +58,7 @@
           <image class="bee-loading__logo bee-loading__logo--block" src="{{logoSrc}}" mode="aspectFit" />
         </view>
       </view>
-      <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
+      <text class="bee-loading__text">{{text || '蜜记小蜂正在赶来…'}}</text>
       <text class="bee-loading__subtext" wx:if="{{subText}}">{{subText}}</text>
     </view>
   </block>

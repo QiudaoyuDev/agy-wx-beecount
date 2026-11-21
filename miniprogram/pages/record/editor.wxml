@@ -8,7 +8,6 @@
   <view class="edit-loading-stage" wx:if="{{editLoading}}">
     <bee-loading
       variant="block"
-      text="正在加载账单信息…"
       appearance-style="{{appearance.style}}"
       animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
     />

@@ -104,7 +104,7 @@
     enable-passive
   >
     <!-- 正在加载状态（统一 bee-loading） -->
-    <bee-loading wx:if="{{isLoading}}" variant="block" text="搜索账单中…"
+    <bee-loading wx:if="{{isLoading}}" variant="block"
                  appearance-style="{{appearance.style}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 

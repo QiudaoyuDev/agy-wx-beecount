@@ -32,7 +32,7 @@
   </view>
 
   <!-- 加载状态 -->
-  <bee-loading wx:if="{{loading}}" variant="block" text="正在加载分类…"
+  <bee-loading wx:if="{{loading}}" variant="block"
                appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 

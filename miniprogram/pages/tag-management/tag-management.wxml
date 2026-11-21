@@ -23,7 +23,7 @@
 
   <!-- 骨架/加载状态 -->
   <view wx:if="{{loading}}" class="state-container">
-    <bee-loading variant="block" text="正在加载标签…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <bee-loading variant="block" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
 
   <!-- 空状态 -->

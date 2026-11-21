@@ -32,7 +32,7 @@
 
   <!-- 全局加载与异常状态（统一组件） -->
   <view wx:if="{{loading}}" class="card state-box page-state">
-    <bee-loading variant="inline" text="正在加载账本成员信息…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
   <bee-error wx:elif="{{error}}" message="成员信息加载失败" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="loadMembers" />
@@ -104,7 +104,7 @@
 
       <view class="card invites-card">
         <view wx:if="{{invitesLoading}}" class="state-box invites-state-box">
-          <bee-loading variant="inline" text="正在查询有效邀请…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
         <view wx:elif="{{invitesError}}" class="state-box invites-state-box">
           <bee-error compact message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
@@ -277,7 +277,7 @@
       </view>
 
       <view wx:if="{{ledgerListLoading}}" class="state-box">
-        <bee-loading variant="inline" text="正在加载账本列表…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
       <view wx:elif="{{ledgerListError}}" class="state-box">
         <bee-error compact message="账本列表加载失败" retry-text="重新加载" bind:retry="loadLedgers" />

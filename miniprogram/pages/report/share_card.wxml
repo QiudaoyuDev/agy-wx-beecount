@@ -15,7 +15,7 @@
   </view>
 
   <!-- 海报卡片滚动预览区域（统一组件） -->
-  <bee-loading wx:if="{{loading}}" variant="block" text="正在盘点 {{displayYearMonth}} 账单…"
+  <bee-loading wx:if="{{loading}}" variant="block"
                appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   <bee-error wx:elif="{{reportError}}" message="月度报告加载失败" desc="请检查网络后重试"

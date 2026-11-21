@@ -52,6 +52,10 @@ test('bee-loading component defaults: show=true, 4 variants, appearanceStyle, lo
   assert.match(wxml, /variant === 'brand'/);
   assert.match(wxml, /variant === 'overlay'/);
   assert.match(wxml, /variant === 'inline'/);
+  assert.match(wxml, /蜜记小蜂正在赶来…/);
+  const inlineBlock = wxml.match(/<block wx:elif="\{\{variant === 'inline'\}\}">([\s\S]*?)<\/block>/);
+  assert.ok(inlineBlock);
+  assert.doesNotMatch(inlineBlock[1], /<text/);
   assert.match(wxml, /catchtouchmove="noop"/);
   assert.match(wxml, /src="\{\{logoSrc\}\}"/);
   assert.match(wxml, /bee-loading__subtext/);

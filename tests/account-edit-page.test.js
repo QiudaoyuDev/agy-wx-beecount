@@ -63,7 +63,7 @@ test('账户编辑页为独立页面并由资产页和明细页注册入口', ()
   const account = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
   const detail = fs.readFileSync(require.resolve('../miniprogram/pages/account/detail.js'), 'utf8');
   assert.ok(app.pages.includes('pages/account/edit'));
-  assert.match(edit, /正在加载账户信息/);
+  assert.match(edit, /<bee-loading[^>]*variant="block"/);
   assert.match(account, /bindtap="onOpenAddAccountPage"/);
   assert.match(account, /bindtap="onEditAccountPage"/);
   assert.match(detail, /wx\.navigateTo/);

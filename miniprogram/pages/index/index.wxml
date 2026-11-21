@@ -49,7 +49,7 @@
       <view class="bee-summary-card">
         <!-- 切换账本期间遮住上一个账本的汇总，避免串账误读；与抽屉内「切换中…」同步 -->
         <view wx:if="{{switchingLedgerId}}" class="summary-switching-mask" aria-live="polite">
-          <bee-loading variant="inline" text="正在切换账本…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
@@ -143,7 +143,7 @@
       <!-- 命中缓存/下拉刷新时的「更新中」反馈：refreshing 已在 JS 中维护，
            此处只补 UI 绑定，不改变快照 setData 字段，避免旧数据静默瞬换。 -->
       <view wx:elif="{{refreshing && hasDashboardSnapshot}}" class="dashboard-sync-note dashboard-sync-loading" aria-live="polite">
-        <bee-loading variant="inline" text="正在更新本月账单…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
       <!-- 加载中状态 -->

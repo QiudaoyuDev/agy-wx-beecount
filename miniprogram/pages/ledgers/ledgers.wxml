@@ -7,7 +7,7 @@
   <scroll-view class="ledgers-scroll" scroll-y enable-passive>
 
     <!-- 加载中（统一 bee-loading） -->
-    <bee-loading wx:if="{{loading && !refreshing}}" variant="block" text="正在加载账本列表…"
+    <bee-loading wx:if="{{loading && !refreshing}}" variant="block"
                  appearance-style="{{appearance.style}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
