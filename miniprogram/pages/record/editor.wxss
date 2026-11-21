@@ -467,52 +467,123 @@
   flex-shrink: 0;
 }
 
-/* 凭证缩略图展示 */
-.receipt-preview-wrap {
-  position: relative;
-  display: inline-block;
-  margin-bottom: 16rpx;
+/* 凭证附件条（紧凑横排：缩略图 + 信息 + 更换/删除操作） */
+.receipt-card {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 12rpx 14rpx;
+  margin-bottom: 14rpx;
+  border-radius: 20rpx;
+  background: var(--bee-canvas, #F5F6F7);
+  border: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.06));
+  box-sizing: border-box;
 }
 
 .receipt-thumb {
-  width: 140rpx;
-  height: 140rpx;
-  border-radius: var(--bee-radius-control);
-  border: 2rpx solid var(--bee-primary);
-  box-shadow: var(--bee-shadow-subtle);
-}
-
-.receipt-del-badge {
-  position: absolute;
-  top: -24rpx;
-  right: -24rpx;
-  width: 88rpx;
-  height: 88rpx;
-  min-width: 88rpx;
-  min-height: 88rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  box-sizing: border-box;
-  z-index: 2;
-}
-
-.badge-del-svg {
-  width: 40rpx;
-  height: 40rpx;
-  background: #EF4444;
-  border-radius: 50%;
-  padding: 9rpx;
-  box-sizing: border-box;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 14rpx;
+  border: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.08));
+  flex-shrink: 0;
   display: block;
+  background: var(--bee-surface, #FFFFFF);
 }
 
-.receipt-hint {
+.receipt-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.receipt-card-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary);
+  line-height: 1.3;
+}
+
+.receipt-card-meta {
   font-size: 22rpx;
   color: var(--bee-text-secondary);
-  margin-left: 16rpx;
-  vertical-align: middle;
+  line-height: 1.25;
+}
+
+.receipt-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.receipt-action-btn {
+  min-width: 88rpx;
+  min-height: 68rpx;
+  padding: 0 20rpx;
+  border-radius: 14rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1;
+  box-sizing: border-box;
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.receipt-action-replace {
+  background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.08));
+  color: var(--bee-text-secondary);
+}
+
+.receipt-action-delete {
+  background: rgba(220, 38, 38, 0.08);
+  color: #DC2626;
+}
+
+.receipt-del-svg {
+  width: 24rpx;
+  height: 24rpx;
+  display: block;
+  flex-shrink: 0;
+}
+
+.receipt-action-hover {
+  opacity: 0.78;
+  transform: scale(0.97);
+}
+
+/* 有凭证时收紧卡片垂直节奏，避免挤占备注、快捷便签与标签区 */
+.form-content-card--has-receipt {
+  padding: 18rpx 22rpx 18rpx;
+}
+
+.form-content-card--has-receipt .aux-btn-row {
+  margin-bottom: 14rpx;
+}
+
+.form-content-card--has-receipt .aux-btn-card {
+  height: 80rpx;
+}
+
+.form-content-card--has-receipt .note-input-wrap {
+  padding: 14rpx 20rpx;
+  margin-bottom: 14rpx;
+}
+
+.form-content-card--has-receipt .quick-tag-item {
+  padding: 10rpx 0;
+  font-size: 24rpx;
+}
+
+.form-content-card--has-receipt .record-tags-section {
+  margin-top: 0;
+  margin-bottom: 14rpx;
+  padding: 12rpx 18rpx;
 }
 
 /* 备注输入框 */
@@ -1267,7 +1338,8 @@
    ======================================================= */
 
 .record-tags-section {
-  margin-top: 18rpx;
+  margin-top: 0;
+  margin-bottom: 18rpx;
   padding: 15rpx 20rpx;
   background-color: var(--bee-soft, #F8F9FA);
   border-radius: var(--bee-radius-control, 20rpx);

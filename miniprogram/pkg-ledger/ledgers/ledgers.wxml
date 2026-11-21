@@ -82,12 +82,12 @@
     </view>
 
     <!-- 底部留白 -->
-    <view class="bottom-padding safe-bottom"></view>
+    <view wx:if="{{!(loading && !refreshing) && !(loadError && !ledgers.length)}}" class="bottom-padding safe-bottom"></view>
 
   </scroll-view>
 
-  <!-- 底部固定操作入口（方案 A：双图标轻工具位 + 暖蜜金主 CTA） -->
-  <view class="ledger-entry-bar">
+  <!-- 底部固定操作入口（加载与整页错误态隐藏；横向等高胶囊工具位 + 暖蜜金主 CTA） -->
+  <view wx:if="{{!(loading && !refreshing) && !(loadError && !ledgers.length)}}" class="ledger-entry-bar">
     <view class="ledger-entry-tools">
       <button
         class="ledger-tool-btn join-entry"
@@ -110,7 +110,6 @@
         <text class="ledger-tool-label">邀请</text>
       </button>
     </view>
-    <view class="ledger-entry-divider" aria-hidden="true"></view>
     <button
       class="ledger-entry-btn create-entry"
       hover-class="touch-active"
@@ -125,7 +124,7 @@
 
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showCreateDialog ? 'show' : ''}} {{overlayClosing === 'create' ? 'overlay-exit' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog || overlayClosing === 'create'}}">
-    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="新建账本">
+    <view class="modal-sheet {{createPhase === 'loading' ? 'is-create-loading' : ''}}" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="新建账本">
       <view class="sheet-grabber" aria-hidden="true"></view>
       <view class="sheet-header">
         <view class="sheet-brand-group">
@@ -135,103 +134,119 @@
             <text class="sheet-slogan">点滴采蜜，见账心悦</text>
           </view>
         </view>
-        <view class="sheet-close-btn" hover-class="touch-active" bindtap="closeCreateDialog" role="button" aria-label="关闭新建账本弹窗">
+        <view class="sheet-close-btn" hover-class="{{createPhase === 'loading' ? '' : 'touch-active'}}" bindtap="closeCreateDialog" role="button" aria-label="关闭新建账本弹窗">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
-      <view class="sheet-body">
-        <!-- 实时账本名片预览卡 -->
-        <view class="live-ledger-preview {{newLedgerType === 'shared' ? 'is-shared' : ''}}">
-          <view class="live-preview-bar" aria-hidden="true"></view>
-          <view class="live-preview-main">
-            <view class="live-preview-icon" aria-hidden="true">
-              <image class="live-preview-svg" src="{{newLedgerType === 'shared' ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
+      <view class="sheet-body create-stage">
+        <!-- 表单主体（方向 1：胶囊分段 + 一体化分组白卡） -->
+        <view class="create-form-layer {{createPhase !== 'idle' ? 'is-dimmed' : ''}}">
+          <!-- 1. 账本类型：胶囊分段控制器 + 动态权限说明条 -->
+          <view class="form-item">
+            <view class="form-label-row">
+              <text class="form-label">账本类型</text>
+              <text class="form-meta-hint">创建后不可修改</text>
             </view>
-            <view class="live-preview-texts">
-              <text class="live-preview-name {{!newLedgerName ? 'is-placeholder' : ''}}">{{newLedgerName || '日常开销'}}</text>
-              <text class="live-preview-desc">{{newLedgerRemark || (newLedgerType === 'shared' ? '多人共同记账' : '个人独立记账')}}</text>
+            <view class="type-segmented" role="radiogroup" aria-label="账本类型">
+              <view class="type-segmented-thumb {{newLedgerType === 'shared' ? 'is-shared' : ''}}" aria-hidden="true"></view>
+              <view class="type-segment-item {{newLedgerType === 'personal' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="personal" role="radio" aria-checked="{{newLedgerType === 'personal'}}">
+                <image class="type-segment-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+                <text class="type-segment-label">个人账本</text>
+              </view>
+              <view class="type-segment-item {{newLedgerType === 'shared' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="shared" role="radio" aria-checked="{{newLedgerType === 'shared'}}">
+                <image class="type-segment-svg" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                <text class="type-segment-label">共享账本</text>
+              </view>
+            </view>
+            <view class="type-hint-banner">
+              <view class="type-hint-dot" aria-hidden="true"></view>
+              <text class="type-hint-text">{{newLedgerType === 'shared' ? '邀请家人或伴侣加入，多人协同记账与查看家庭预算' : '独立记录日常收支，支持邀请好友作为只读访客查看'}}</text>
             </view>
           </view>
-          <view class="live-preview-badge">
-            <text>{{newLedgerType === 'shared' ? '共享' : '个人'}}</text>
-          </view>
-        </view>
 
-        <!-- 账本类型单选 -->
-        <view class="form-item">
-          <view class="form-label-row">
-            <text class="form-label">账本类型</text>
-            <text class="form-meta-hint">创建后不可修改</text>
-          </view>
-          <view class="type-selector-row" role="radiogroup" aria-label="账本类型">
-            <view class="type-option {{newLedgerType === 'personal' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="personal" role="radio" aria-checked="{{newLedgerType === 'personal'}}">
-              <view class="type-option-top">
-                <image class="type-option-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
-                <view class="type-check-dot" aria-hidden="true">
-                  <image wx:if="{{newLedgerType === 'personal'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+          <!-- 2. 一体化分组白卡：账本名称 + 用途描述 -->
+          <view class="form-group-card {{createFocusedField ? 'is-focused' : ''}} {{(nameError || remarkError) ? 'is-invalid' : ''}}">
+            <!-- 账本名称：按码点限制 8 个字符，实时计数 -->
+            <view class="form-group-row">
+              <view class="form-group-header">
+                <label class="form-group-label" for="create-ledger-name">账本名称</label>
+                <text class="form-counter tabular-nums {{nameError ? 'is-error' : ''}}">{{nameLength}}/8</text>
+              </view>
+              <view class="form-input-wrap">
+                <input wx:if="{{createPhase === 'idle'}}" id="create-ledger-name" class="form-group-input" placeholder="如：日常开销、家庭账本" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="name" disabled="{{creating}}" confirm-type="next" cursor-spacing="24" />
+                <text wx:else class="form-group-static {{!newLedgerName ? 'is-placeholder' : ''}}">{{newLedgerName || '如：日常开销、家庭账本'}}</text>
+                <view wx:if="{{newLedgerName && !creating && createPhase === 'idle'}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateName" role="button" aria-label="清空账本名称">
+                  <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
                 </view>
               </view>
-              <view class="option-texts">
-                <text class="option-title">个人账本</text>
-                <text class="option-subtitle">独立记录，可邀访客</text>
-              </view>
             </view>
-            <view class="type-option {{newLedgerType === 'shared' ? 'selected' : ''}}" hover-class="touch-active" bindtap="onSelectType" data-type="shared" role="radio" aria-checked="{{newLedgerType === 'shared'}}">
-              <view class="type-option-top">
-                <image class="type-option-svg" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
-                <view class="type-check-dot" aria-hidden="true">
-                  <image wx:if="{{newLedgerType === 'shared'}}" class="type-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+
+            <view class="form-group-divider" aria-hidden="true"></view>
+
+            <!-- 用途描述：按码点限制 80 个字符，选填 -->
+            <view class="form-group-row">
+              <view class="form-group-header">
+                <view class="form-group-label-wrap">
+                  <label class="form-group-label" for="create-ledger-remark">用途描述</label>
+                  <text class="form-opt-pill">选填</text>
+                </view>
+                <text class="form-counter tabular-nums {{remarkError ? 'is-error' : ''}}">{{remarkLength}}/80</text>
+              </view>
+              <view class="form-input-wrap is-textarea-wrap">
+                <textarea wx:if="{{createPhase === 'idle'}}" id="create-ledger-remark" class="form-group-textarea" placeholder="一句话说明用途，例如：买菜、水电与日常家庭开销" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="remark" disabled="{{creating}}" show-confirm-bar="{{false}}" cursor-spacing="24" />
+                <text wx:else class="form-group-static is-multiline {{!newLedgerRemark ? 'is-placeholder' : ''}}">{{newLedgerRemark || '一句话说明用途'}}</text>
+                <view wx:if="{{newLedgerRemark && !creating && createPhase === 'idle'}}" class="input-clear-btn is-textarea-clear" hover-class="touch-active" catchtap="clearCreateRemark" role="button" aria-label="清空用途描述">
+                  <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
                 </view>
               </view>
-              <view class="option-texts">
-                <text class="option-title">共享账本</text>
-                <text class="option-subtitle">家人伴侣共同记账</text>
-              </view>
             </view>
           </view>
-        </view>
 
-        <!-- 账本名称输入：按码点限制 8 个字符，实时计数 + 按需内联错误 -->
-        <view class="form-item">
-          <view class="form-label-row">
-            <label class="form-label" for="create-ledger-name">账本名称</label>
-            <text class="form-counter tabular-nums {{nameError ? 'is-error' : ''}}">{{nameLength}}/8</text>
-          </view>
-          <view class="form-input-wrap">
-            <input id="create-ledger-name" class="form-input {{nameError ? 'input-invalid' : ''}}" placeholder="如：日常开销、家庭账本" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" disabled="{{creating}}" confirm-type="next" cursor-spacing="24" />
-            <view wx:if="{{newLedgerName && !creating}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateName" role="button" aria-label="清空账本名称">
-              <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
-            </view>
-          </view>
+          <!-- 内联错误提示 -->
           <view wx:if="{{nameError}}" class="input-error-row" role="alert" aria-live="polite">
             <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
             <text class="input-error-text">{{nameError}}</text>
-          </view>
-        </view>
-
-        <!-- 用途描述输入：按码点限制 80 个字符 -->
-        <view class="form-item">
-          <view class="form-label-row">
-            <label class="form-label" for="create-ledger-remark">用途描述 <text class="form-opt-tag">选填</text></label>
-            <text class="form-counter tabular-nums {{remarkError ? 'is-error' : ''}}">{{remarkLength}}/80</text>
-          </view>
-          <view class="form-input-wrap">
-            <input id="create-ledger-remark" class="form-input {{remarkError ? 'input-invalid' : ''}}" placeholder="一句话说明用途" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" disabled="{{creating}}" confirm-type="done" cursor-spacing="24" />
-            <view wx:if="{{newLedgerRemark && !creating}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateRemark" role="button" aria-label="清空用途描述">
-              <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
-            </view>
           </view>
           <view wx:if="{{remarkError}}" class="input-error-row" role="alert" aria-live="polite">
             <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
             <text class="input-error-text">{{remarkError}}</text>
           </view>
+
+          <!-- 确认按钮 -->
+          <view class="sheet-actions">
+            <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog" disabled="{{creating || createPhase !== 'idle'}}">取消</button>
+            <button class="btn-submit" hover-class="touch-active" disabled="{{creating || createPhase !== 'idle'}}" bindtap="submitCreateLedger">创建并使用</button>
+          </view>
         </view>
 
-        <!-- 确认按钮 -->
-        <view class="sheet-actions">
-          <button class="btn-cancel" hover-class="touch-active" bindtap="closeCreateDialog" disabled="{{creating}}">取消</button>
-          <button class="btn-submit" hover-class="touch-active" loading="{{creating}}" disabled="{{creating}}" bindtap="submitCreateLedger">{{creating ? '创建中…' : '创建并使用'}}</button>
+        <!-- 方向 2：新建中（小蜜蜂绕环装订动效） -->
+        <view wx:if="{{createPhase === 'loading'}}" class="create-status-overlay {{!appearance.animationEnabled ? 'is-reduced-motion' : ''}}" role="status" aria-live="polite">
+          <view class="bee-binding-stage" aria-hidden="true">
+            <view class="bee-orbit-ring"></view>
+            <view class="bee-orbit-track">
+              <view class="bee-orbit-dot"></view>
+            </view>
+            <image class="bee-binding-logo" src="/images/logo_216.png" mode="aspectFit" />
+          </view>
+          <text class="create-status-title">正在装订「{{creatingLedgerName}}」…</text>
+          <text class="create-status-desc">正在初始化账本分类与权限配置</text>
+        </view>
+
+        <!-- 方向 2：新建成功（蜜金印章落印确认） -->
+        <view wx:if="{{createPhase === 'success'}}" class="create-status-overlay {{!appearance.animationEnabled ? 'is-reduced-motion' : ''}}" role="status" aria-live="polite">
+          <view class="bee-stamp-stage" aria-hidden="true">
+            <view class="bee-stamp-ripple"></view>
+            <view class="bee-stamp-seal">
+              <image class="bee-stamp-check" src="/icons/ui/Check.svg" mode="aspectFit" />
+            </view>
+          </view>
+          <text class="create-status-title">新账本已启用</text>
+          <view wx:if="{{createdLedgerSummary}}" class="create-success-pill">
+            <text>{{createdLedgerSummary.isShared ? '共享账本' : '个人账本'}} · {{createdLedgerSummary.name}}</text>
+          </view>
+          <text class="create-status-desc">已设为当前账本，即将返回列表…</text>
+          <button class="create-success-btn" hover-class="touch-active" bindtap="finishCreateSuccess">立即使用</button>
         </view>
       </view>
 
@@ -299,12 +314,13 @@
     </view>
   </view>
 
-  <!-- 账本更多操作弹层 (bee-action-sheet) -->
+  <!-- 账本更多操作弹层 (方向 3：说明式操作菜单，去底部冗余取消按钮，仅保留右上角×与遮罩关闭) -->
   <bee-action-sheet
     visible="{{showActionMenu}}"
     title="{{activeLedgerItem.name || '账本操作'}}"
     subtitle="{{actionSheetSubtitle}}"
     items="{{actionMenuItems}}"
+    showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
     bind:select="onActionMenuSelect"
     bind:cancel="onCloseActionMenu"

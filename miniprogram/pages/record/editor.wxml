@@ -173,7 +173,7 @@
 
     <!-- 辅助工具栏：账户、日期、凭证、备注、精选快捷便签 -->
     <view class="auxiliary-section" wx:if="{{entryStep === 'form'}}">
-      <view class="form-content-card">
+      <view class="form-content-card {{receiptImage ? 'form-content-card--has-receipt' : ''}}">
         <!-- 账户、日期、凭证 3个大功能按钮 (普通收支模式，平分整行，触摸面积加大) -->
         <view class="aux-btn-row" wx:if="{{recordType !== 'transfer'}}">
           <view class="aux-btn-card aux-chip" bindtap="openAccountPicker" data-target="normal" hover-class="btn-card-hover">
@@ -212,13 +212,72 @@
           </view>
         </view>
 
-        <!-- 凭证缩略图展示 -->
-        <view class="receipt-preview-wrap" wx:if="{{receiptImage}}">
-          <image class="receipt-thumb" src="{{receiptImage}}" mode="aspectFill" bindtap="previewReceipt"></image>
-          <view class="receipt-del-badge" catchtap="removeReceipt" role="button" aria-label="删除凭证">
-            <image class="badge-del-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        <!-- 凭证附件条（紧凑横排：缩略图可点大图，右侧提供更换与删除操作） -->
+        <view class="receipt-card" wx:if="{{receiptImage}}">
+          <image
+            class="receipt-thumb"
+            src="{{receiptImage}}"
+            mode="aspectFill"
+            bindtap="previewReceipt"
+            role="button"
+            aria-label="查看账单凭证"
+          ></image>
+          <view class="receipt-card-info" bindtap="previewReceipt">
+            <text class="receipt-card-title">账单凭证</text>
+            <text class="receipt-card-meta">已附图片</text>
           </view>
-          <text class="receipt-hint">点击可全屏预览</text>
+          <view class="receipt-card-actions">
+            <view
+              class="receipt-action-btn receipt-action-replace"
+              catchtap="chooseReceiptImage"
+              hover-class="receipt-action-hover"
+              role="button"
+              aria-label="更换凭证"
+            >
+              <text>更换</text>
+            </view>
+            <view
+              class="receipt-action-btn receipt-action-delete"
+              catchtap="removeReceipt"
+              hover-class="receipt-action-hover"
+              role="button"
+              aria-label="删除凭证"
+            >
+              <image class="receipt-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit" aria-hidden="true"></image>
+              <text>删除</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉：已选标签直接行内流式展示，位于备注上方) -->
+        <view class="record-tags-section">
+          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover" role="button" aria-label="{{selectedTags.length ? '修改标签，已选' + selectedTags.length + '个' : '添加标签'}}">
+            <view class="tags-header-left">
+              <image class="tags-icon-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
+              <text class="tags-section-title">标签</text>
+            </view>
+            <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
+              <view
+                wx:for="{{selectedTags}}"
+                wx:key="_id"
+                class="selected-tag-pill"
+                style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
+                catchtap="toggleTag"
+                data-id="{{item._id}}"
+                hover-class="tag-pill-hover"
+                role="button"
+                aria-label="取消标签 {{item.name}}"
+              >
+                <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
+                <text class="tag-pill-name">{{item.name}}</text>
+                <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
+              </view>
+            </view>
+            <view class="tags-header-right">
+              <text class="tags-action-hint" wx:if="{{!selectedTags.length}}">添加标签</text>
+              <image class="tags-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            </view>
+          </view>
         </view>
 
         <!-- 备注输入框 -->
@@ -249,36 +308,6 @@
             hover-class="quick-tag-hover"
           >
             {{item}}
-          </view>
-        </view>
-        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉：已选标签直接行内流式展示) -->
-        <view class="record-tags-section">
-          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover" role="button" aria-label="{{selectedTags.length ? '修改标签，已选' + selectedTags.length + '个' : '添加标签'}}">
-            <view class="tags-header-left">
-              <image class="tags-icon-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
-              <text class="tags-section-title">标签</text>
-            </view>
-            <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
-              <view
-                wx:for="{{selectedTags}}"
-                wx:key="_id"
-                class="selected-tag-pill"
-                style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
-                catchtap="toggleTag"
-                data-id="{{item._id}}"
-                hover-class="tag-pill-hover"
-                role="button"
-                aria-label="取消标签 {{item.name}}"
-              >
-                <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
-                <text class="tag-pill-name">{{item.name}}</text>
-                <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
-              </view>
-            </view>
-            <view class="tags-header-right">
-              <text class="tags-action-hint" wx:if="{{!selectedTags.length}}">添加标签</text>
-              <image class="tags-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-            </view>
           </view>
         </view>
       </view>

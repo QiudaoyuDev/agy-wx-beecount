@@ -46,7 +46,6 @@ Page({
     monthIncomeFormatted: "0.00",
     balance: "0.00",
     balanceFormattedAbs: "0.00",
-    currencyLabel: "人民币 · CNY",
     dailyAverage: "0.00",
     dailyAverageFormatted: "0.00",
     budget: "0.00",
@@ -551,8 +550,6 @@ Page({
       const budgetLeftFormatted = budgetEnabled ? formatAmount(budgetDiff, { showSymbol: false }) : "0.00";
 
       const balanceNum = totalIncome - totalExpense;
-      const currCode = (currentLedger && currentLedger.currency) || "CNY";
-      const currLabel = currCode === "USD" ? "美元 · USD" : "人民币 · CNY";
 
       const snapshot = {
         loading: false,
@@ -565,7 +562,6 @@ Page({
         monthIncomeFormatted: formatAmount(totalIncome, { showSymbol: false }),
         balance: balanceNum.toFixed(2),
         balanceFormattedAbs: formatAmount(Math.abs(balanceNum), { showSymbol: false }),
-        currencyLabel: currLabel,
         dailyAverage: dailyAvg,
         dailyAverageFormatted,
         budget: budget.toFixed(2),

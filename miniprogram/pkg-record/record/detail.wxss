@@ -186,20 +186,6 @@
   font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", sans-serif;
 }
 
-.amount-sign {
-  font-size: 46rpx;
-  font-weight: 700;
-  margin-right: 4rpx;
-  line-height: 1;
-}
-
-.amount-currency {
-  font-size: 40rpx;
-  font-weight: 700;
-  margin-right: 4rpx;
-  line-height: 1;
-}
-
 .amount-digits {
   font-size: 74rpx;
   font-weight: 700;
@@ -538,7 +524,6 @@
 /* 关联标签 */
 .tags-row {
   align-items: center;
-  margin-top: 8rpx;
   border-bottom: none;
 }
 

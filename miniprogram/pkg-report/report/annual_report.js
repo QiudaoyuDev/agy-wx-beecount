@@ -953,7 +953,7 @@ Page({
       drawRoundRect(ctx, 60, 250, 6, 82, 3, palette.primaryColor, null);
       ctx.font = '20px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('年度总支出 · CNY', LEFT, 265);
+      ctx.fillText('年度总支出', LEFT, 265);
 
       ctx.font = 'bold 64px -apple-system, sans-serif';
       ctx.fillStyle = palette.expenseColor;

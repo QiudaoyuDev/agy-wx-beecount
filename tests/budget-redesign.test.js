@@ -325,6 +325,16 @@ test("前端 budget.js 支持月预算/年预算切换、真实分类支出展�
     assert.equal(upsertCall.payload.monthlyBudget, 800);
     assert.equal(upsertCall.payload.annualBudget, 9600);
     assert.ok(invalidated.includes("ledger_1"));
+
+    // 键盘高度联动与失焦复位
+    page.onOpenAddCategoryBudgetModal();
+    assert.equal(page.data.keyboardHeight, 0);
+    page.onAmountFocus({ detail: { height: 296 } });
+    assert.equal(page.data.keyboardHeight, 296);
+    page.onKeyboardHeightChange({ detail: { height: 312 } });
+    assert.equal(page.data.keyboardHeight, 312);
+    page.onAmountBlur();
+    assert.equal(page.data.keyboardHeight, 0);
   } finally {
     global.Page = origPage;
     global.getApp = origGetApp;
@@ -332,4 +342,12 @@ test("前端 budget.js 支持月预算/年预算切换、真实分类支出展�
     Module._load = origLoad;
     delete require.cache[budgetPath];
   }
+});
+
+test("budget.wxml 弹窗输入框移除 auto-focus 并通过 keyboardHeight 适配键盘高度", () => {
+  const wxml = read("miniprogram/pkg-ledger/budget/budget.wxml");
+  assert.doesNotMatch(wxml, /\bauto-focus\b/);
+  assert.match(wxml, /adjust-position="\{\{false\}\}"/);
+  assert.match(wxml, /bindkeyboardheightchange="onKeyboardHeightChange"/);
+  assert.match(wxml, /modal-sheet--keyboard/);
 });

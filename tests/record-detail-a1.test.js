@@ -94,12 +94,17 @@ test('账单详情 A-1 静态契约：左对齐票头、动态语义徽标、皮
   assert.match(wxml, /<text class="action-btn-text">编辑账单<\/text>/);
   assert.match(wxml, /modal-record-amount[^>]*color-transfer/);
 
-  // 7. 方案 1 舒适充实版字阶、字重与单行时间契约
+  // 7. 方案 1 舒适充实版字阶、字重、纯净金额与单行时间契约
   assert.match(wxss, /\.amount-digits\s*\{[^}]*font-size:\s*74rpx;/);
   assert.match(wxss, /\.label-text\s*\{[^}]*font-size:\s*29rpx;/);
   assert.match(wxss, /\.val-text\s*\{[^}]*font-size:\s*30rpx;/);
   assert.match(wxss, /\.note-block-text\s*\{[^}]*font-size:\s*29rpx;/);
   assert.doesNotMatch(wxml, /date-secondary/, '记账时间改为单行展示，不再渲染次行');
+  assert.doesNotMatch(wxml, /class="amount-sign"/, '账单详情顶部金额不再显示正负号');
+  assert.doesNotMatch(wxml, /class="amount-currency"/, '账单详情顶部金额不再显示 ¥ 货币前缀');
+  const tagsRowIdx = wxml.indexOf('class="ticket-row tags-row"');
+  const noteBlockIdx = wxml.indexOf('class="note-block"');
+  assert.ok(tagsRowIdx > 0 && noteBlockIdx > 0 && tagsRowIdx < noteBlockIdx, '账单详情关联标签应位于备注说明上方');
 });
 
 test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与备注复制', async (t) => {

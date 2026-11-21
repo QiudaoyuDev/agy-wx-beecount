@@ -46,7 +46,7 @@
 
       <!-- 核心重点：当月总支出 -->
       <view class="poster-hero-section">
-        <text class="hero-label">当月总支出 · CNY</text>
+        <text class="hero-label">当月总支出</text>
         <view class="hero-amount-row font-tabular">
           <text class="hero-currency">¥</text>
           <text class="hero-val">{{hideAmount ? '****' : monthExpenseFormatted}}</text>

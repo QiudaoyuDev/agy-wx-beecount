@@ -85,8 +85,12 @@ Page({
         roleText: item.role === 'owner' ? '所有者' : item.role === 'member' ? '协作成员' : '只读访客',
         roleDesc: item.role === 'owner' ? '账本所有者 · 拥有全部管理权限' : item.role === 'member' ? '协作成员 · 可共同记账与查看' : '只读访客 · 仅支持查看账目'
       }));
-      this.setData({ loading: false, ledger: result.ledger || {}, members, canManage: !!result.canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: !!result.canManage });
-      if (result.canManage) await this.loadInvites(ledgerId, sequence);
+      const canManage = !!result.canManage;
+      this.setData({ loading: canManage, ledger: result.ledger || {}, members, canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: canManage });
+      if (canManage) {
+        await this.loadInvites(ledgerId, sequence);
+        if (!this._unloaded && sequence === this._loadSequence) this.setData({ loading: false });
+      }
     } catch (_) { if (!this._unloaded && sequence === this._loadSequence) this.setData({ loading: false, error: true, canManage: false, members: [] }); }
   },
   async loadInvites(ledgerId = this.data.ledgerId, sequence = this._loadSequence) {

@@ -444,6 +444,28 @@ test('标签行直接在标题行内展示已选标签胶囊，支持流式换�
   assert.doesNotMatch(wxss, /\.record-tags-pills\s*\{[^}]*border-top:/s);
 });
 
+test('账单编辑凭证条：移除“点击可全屏预览”文案，采用紧凑横排卡片与更换/删除按钮', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxss'), 'utf8');
+
+  assert.doesNotMatch(wxml, /点击可全屏预览/);
+  assert.doesNotMatch(wxml, /receipt-del-badge/);
+  assert.match(wxml, /class="receipt-card" wx:if="\{\{receiptImage\}\}"/);
+  assert.match(wxml, /class="receipt-action-btn receipt-action-replace"[\s\S]*catchtap="chooseReceiptImage"/);
+  assert.match(wxml, /class="receipt-action-btn receipt-action-delete"[\s\S]*catchtap="removeReceipt"/);
+  assert.match(wxml, /form-content-card--has-receipt/);
+  assert.match(wxss, /\.receipt-card\s*\{/);
+  assert.match(wxss, /\.form-content-card--has-receipt\s*\{/);
+
+  // 信息层级：标签区位于备注输入框与快捷便签上方（新建与编辑共用同一表单）
+  const tagsIdx = wxml.indexOf('class="record-tags-section"');
+  const noteIdx = wxml.indexOf('class="note-input-wrap"');
+  const quickNotesIdx = wxml.indexOf('class="quick-notes-wrap"');
+  assert.ok(tagsIdx > 0 && noteIdx > 0 && quickNotesIdx > 0);
+  assert.ok(tagsIdx < noteIdx, '标签区应位于备注输入框上方');
+  assert.ok(noteIdx < quickNotesIdx, '快捷备注便签应位于备注输入框下方');
+});
+
 test('editor.js 账户图标解析与资产页/account-types/详情页保持一致（含普通账户与转账编辑）', async () => {
   let editorDef;
   global.Page = (def) => { editorDef = def; };

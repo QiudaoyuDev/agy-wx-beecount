@@ -42,7 +42,7 @@
 
         <view class="hero-title-group">
           <text class="hero-main-title">年度财务账单总览</text>
-          <text class="hero-subtitle">记录这一年的收支点滴 · 人民币 CNY</text>
+          <text class="hero-subtitle">记录这一年的收支点滴</text>
         </view>
 
         <!-- 核心重点：年度总支出 -->

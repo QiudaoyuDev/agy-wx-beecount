@@ -228,7 +228,11 @@
 
   <!-- 5. 预算编辑抽屉/弹窗 -->
   <view wx:if="{{showEditModal}}" class="modal-mask" bindtap="onCloseModal" catchtouchmove="preventTouchMove">
-    <view class="modal-sheet" catchtap="preventBubble">
+    <view
+      class="modal-sheet {{keyboardHeight > 0 ? 'modal-sheet--keyboard' : ''}}"
+      style="{{keyboardHeight > 0 ? 'margin-bottom:' + keyboardHeight + 'px;max-height:calc(100vh - ' + keyboardHeight + 'px - 40rpx);' : ''}}"
+      catchtap="preventBubble"
+    >
       <view class="modal-header">
         <text class="modal-title">{{modalTitle}}</text>
         <view class="modal-close" bindtap="onCloseModal" role="button" aria-label="关闭预算弹窗">
@@ -236,58 +240,65 @@
         </view>
       </view>
 
-      <view class="modal-body">
-        <!-- 新增分类预算：直观4列分类网格（支持快速切换，已设分类置灰防重） -->
-        <view wx:if="{{modalType === 'category' && !editingCategoryBudget}}" class="form-item">
-          <view class="form-label-row">
-            <text class="form-label">选择支出分类</text>
-            <text class="form-label-link" bindtap="openCategorySheet">全部列表</text>
+      <scroll-view scroll-y class="modal-body-scroll" enable-passive>
+        <view class="modal-body">
+          <!-- 新增分类预算：直观4列分类网格（支持快速切换，已设分类置灰防重） -->
+          <view wx:if="{{modalType === 'category' && !editingCategoryBudget}}" class="form-item">
+            <view class="form-label-row">
+              <text class="form-label">选择支出分类</text>
+              <text class="form-label-link" bindtap="openCategorySheet">全部列表</text>
+            </view>
+            <scroll-view scroll-y class="cat-grid-scroll {{keyboardHeight > 0 ? 'cat-grid-scroll--compact' : ''}}">
+              <view class="cat-pick-grid">
+                <view
+                  wx:for="{{availableCategories}}"
+                  wx:key="_id"
+                  class="cat-pick-chip {{index === selectedCategoryIndex ? 'selected' : ''}} {{item.alreadyBudgeted ? 'disabled' : ''}}"
+                  data-index="{{index}}"
+                  bindtap="onPickCategoryGrid"
+                >
+                  <image class="cat-pick-svg" wx:if="{{item.iconPath}}" src="{{item.iconPath}}" mode="aspectFit" />
+                  <text class="cat-pick-emoji" wx:elif="{{item.emoji}}">{{item.emoji}}</text>
+                  <text class="cat-pick-name">{{item.name}}</text>
+                </view>
+              </view>
+            </scroll-view>
           </view>
-          <scroll-view scroll-y class="cat-grid-scroll">
-            <view class="cat-pick-grid">
+
+          <!-- 金额输入 -->
+          <view class="form-item form-item--last">
+            <text class="form-label">{{period === 'month' ? '月度预算限额' : '年度预算限额'}}</text>
+            <view class="amount-input-box">
+              <text class="input-currency">¥</text>
+              <input
+                type="digit"
+                class="amount-input tabular-nums"
+                placeholder="0.00"
+                placeholder-class="amount-input-placeholder"
+                value="{{inputAmount}}"
+                adjust-position="{{false}}"
+                cursor-spacing="24"
+                bindinput="onAmountInput"
+                bindfocus="onAmountFocus"
+                bindblur="onAmountBlur"
+                bindkeyboardheightchange="onKeyboardHeightChange"
+              />
+            </view>
+            <view wx:if="{{quickAmountChips.length > 0}}" class="quick-chips-row">
               <view
-                wx:for="{{availableCategories}}"
-                wx:key="_id"
-                class="cat-pick-chip {{index === selectedCategoryIndex ? 'selected' : ''}} {{item.alreadyBudgeted ? 'disabled' : ''}}"
-                data-index="{{index}}"
-                bindtap="onPickCategoryGrid"
+                wx:for="{{quickAmountChips}}"
+                wx:key="label"
+                class="quick-chip"
+                data-value="{{item.value}}"
+                bindtap="onTapQuickChip"
               >
-                <image class="cat-pick-svg" wx:if="{{item.iconPath}}" src="{{item.iconPath}}" mode="aspectFit" />
-                <text class="cat-pick-emoji" wx:elif="{{item.emoji}}">{{item.emoji}}</text>
-                <text class="cat-pick-name">{{item.name}}</text>
+                {{item.label}}
               </view>
             </view>
-          </scroll-view>
-        </view>
-
-        <!-- 金额输入 -->
-        <view class="form-item">
-          <text class="form-label">{{period === 'month' ? '月度预算限额' : '年度预算限额'}}</text>
-          <view class="amount-input-box">
-            <text class="input-currency">¥</text>
-            <input
-              type="digit"
-              class="amount-input"
-              placeholder="0.00"
-              value="{{inputAmount}}"
-              bindinput="onAmountInput"
-              auto-focus
-            />
+            <text class="input-tip">{{period === 'month' ? '支持设置 1 ~ 999,999 元' : '支持设置 1 ~ 9,999,999 元'}}</text>
           </view>
-          <view wx:if="{{quickAmountChips.length > 0}}" class="quick-chips-row">
-            <view
-              wx:for="{{quickAmountChips}}"
-              wx:key="label"
-              class="quick-chip"
-              data-value="{{item.value}}"
-              bindtap="onTapQuickChip"
-            >
-              {{item.label}}
-            </view>
-          </view>
-          <text class="input-tip">{{period === 'month' ? '支持设置 1 ~ 999,999 元' : '支持设置 1 ~ 9,999,999 元'}}</text>
         </view>
-      </view>
+      </scroll-view>
 
       <view class="modal-footer">
         <button

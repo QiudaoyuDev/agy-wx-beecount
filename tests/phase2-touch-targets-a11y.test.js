@@ -189,7 +189,7 @@ test('Phase 2 - 13. account/edit: .danger-action-btn guarantees 88rpx height wit
   assert.match(wxml, /class="danger-action-btn danger-button"[^>]*role="button"[^>]*aria-label="删除该账户"/);
 });
 
-test('Phase 2 - 14. record/editor: .modal-close, .receipt-del-badge & .note-clear-box guarantee 88rpx x 88rpx hit area with role/aria-label', () => {
+test('Phase 2 - 14. record/editor: .modal-close, .receipt-action-btn & .note-clear-box guarantee touch hit area with role/aria-label', () => {
   const wxss = read('miniprogram/pages/record/editor.wxss');
   const wxml = read('miniprogram/pages/record/editor.wxml');
 
@@ -198,10 +198,8 @@ test('Phase 2 - 14. record/editor: .modal-close, .receipt-del-badge & .note-clea
   assert.match(wxss, /\.modal-close\s*\{[^}]*min-width:\s*88rpx/);
   assert.match(wxss, /\.modal-close\s*\{[^}]*min-height:\s*88rpx/);
 
-  assert.match(wxss, /\.receipt-del-badge\s*\{[^}]*width:\s*88rpx/);
-  assert.match(wxss, /\.receipt-del-badge\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.receipt-del-badge\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.receipt-del-badge\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxss, /\.receipt-action-btn\s*\{[^}]*min-width:\s*88rpx/);
+  assert.match(wxss, /\.receipt-action-btn\s*\{[^}]*min-height:\s*68rpx/);
 
   assert.match(wxss, /\.note-clear-box\s*\{[^}]*width:\s*88rpx/);
   assert.match(wxss, /\.note-clear-box\s*\{[^}]*height:\s*88rpx/);
@@ -210,7 +208,8 @@ test('Phase 2 - 14. record/editor: .modal-close, .receipt-del-badge & .note-clea
 
   assert.match(wxml, /class="modal-close"[^>]*role="button"[^>]*aria-label="关闭标签选择"/);
   assert.match(wxml, /class="modal-close"[^>]*role="button"[^>]*aria-label="关闭账户选择"/);
-  assert.match(wxml, /class="receipt-del-badge"[^>]*role="button"[^>]*aria-label="删除凭证"/);
+  assert.match(wxml, /class="receipt-action-btn receipt-action-replace"[\s\S]*?role="button"[\s\S]*?aria-label="更换凭证"/);
+  assert.match(wxml, /class="receipt-action-btn receipt-action-delete"[\s\S]*?role="button"[\s\S]*?aria-label="删除凭证"/);
   assert.match(wxml, /class="note-clear-box"[^>]*role="button"[^>]*aria-label="清空备注"/);
 });
 

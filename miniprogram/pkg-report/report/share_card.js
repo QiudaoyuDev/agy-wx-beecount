@@ -675,7 +675,7 @@ Page({
       drawRoundRect(ctx, 60, 260, 6, 90, 3, palette.primaryColor, null);
       ctx.font = '20px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('当月总支出 · CNY', LEFT, 276);
+      ctx.fillText('当月总支出', LEFT, 276);
 
       ctx.font = 'bold 66px -apple-system, sans-serif';
       ctx.fillStyle = palette.expenseColor;

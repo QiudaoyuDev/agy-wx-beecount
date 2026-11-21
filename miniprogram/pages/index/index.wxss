@@ -203,20 +203,6 @@ page {
   opacity: 0.65;
 }
 
-.currency-badge {
-  background-color: rgba(0, 0, 0, 0.04);
-  padding: 4rpx 14rpx;
-  border-radius: var(--radius-full);
-  display: inline-flex;
-  align-items: center;
-}
-
-.currency-label {
-  font-size: 20rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary);
-}
-
 .report-entry-btn {
   position: relative;
   display: inline-flex;

@@ -299,8 +299,10 @@ test('两张海报统一内缩栅格，装饰竖条与混排硬编码坐标已�
     assert.match(js, /const LEFT = 76;/);
     assert.match(js, /const RIGHT = 674;/);
     assert.match(js, /drawRoundRect\(ctx, 60,/, `${relative} 装饰竖条须内移，避免压住文字`);
-    assert.match(js, /ctx\.fillText\('(?:当月|年度)总支出 · CNY', LEFT,/);
-    assert.doesNotMatch(js, /ctx\.fillText\('(?:当月|年度)总支出 · CNY', 48,/);
+    assert.match(js, /ctx\.fillText\('(?:当月|年度)总支出', LEFT,/);
+    assert.doesNotMatch(js, /ctx\.fillText\('(?:当月|年度)总支出', 48,/);
+    assert.doesNotMatch(js, /人民币|CNY/, `${relative}.js 不应出现多余的人民币/CNY文案`);
+    assert.doesNotMatch(read(`${relative}.wxml`), /人民币|CNY/, `${relative}.wxml 不应出现多余的人民币/CNY文案`);
   }
   const monthly = read(`${MONTHLY}.js`);
   const annual = read(`${ANNUAL}.js`);

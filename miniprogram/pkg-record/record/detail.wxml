@@ -35,11 +35,9 @@
               </view>
             </view>
 
-            <!-- 居中大字金额：跟随全局「隐藏金额」，本页可临时显示 -->
+            <!-- 居中大字金额：跟随全局「隐藏金额」，本页可临时显示（分类旁已有收支徽标，此处仅展示纯净数字） -->
             <view class="hero-amount-row">
               <view class="ticket-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
-                <text class="amount-sign" wx:if="{{!amountMasked}}">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}</text>
-                <text class="amount-currency" wx:if="{{!amountMasked}}">¥</text>
                 <text class="amount-digits font-tabular {{amountMasked ? 'amount-masked' : ''}}">{{amountMasked ? '••••' : record.amountFormatted}}</text>
               </view>
 
@@ -131,6 +129,17 @@
               </view>
             </view>
 
+            <!-- 关联标签（位于备注上方，与记账页信息层级保持一致） -->
+            <view class="ticket-row tags-row" wx:if="{{record.tags && record.tags.length > 0}}">
+              <view class="row-label">
+                <image class="row-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
+                <text class="label-text">关联标签</text>
+              </view>
+              <view class="row-val tags-val">
+                <view class="detail-tag-chip" wx:for="{{record.tags}}" wx:key="*this">{{item}}</view>
+              </view>
+            </view>
+
             <!-- 通栏左对齐备注说明块 + 纯图标复制按钮 -->
             <view class="note-block" wx:if="{{record.note}}">
               <view class="note-block-header">
@@ -143,17 +152,6 @@
                 </view>
               </view>
               <text class="note-block-text">{{record.note}}</text>
-            </view>
-
-            <!-- 关联标签 -->
-            <view class="ticket-row tags-row" wx:if="{{record.tags && record.tags.length > 0}}">
-              <view class="row-label">
-                <image class="row-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
-                <text class="label-text">关联标签</text>
-              </view>
-              <view class="row-val tags-val">
-                <view class="detail-tag-chip" wx:for="{{record.tags}}" wx:key="*this">{{item}}</view>
-              </view>
             </view>
 
             <!-- 票据凭证图片（提示栏位于图片下方不遮挡票据内容） -->

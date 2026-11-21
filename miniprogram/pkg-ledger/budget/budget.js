@@ -98,6 +98,7 @@ Page({
     selectedCategoryIndex: 0,
     editingCategoryBudget: null,
     quickAmountChips: [],
+    keyboardHeight: 0,
     saving: false,
 
     // 分类选择与删除确认弹层
@@ -500,6 +501,7 @@ Page({
       inputAmount: currentAmt > 0 ? String(currentAmt) : "",
       editingCategoryBudget: null,
       quickAmountChips,
+      keyboardHeight: 0,
     });
   },
 
@@ -526,6 +528,7 @@ Page({
       selectedCategoryIndex: idx,
       editingCategoryBudget: null,
       quickAmountChips: this.buildCategoryQuickChips(picked),
+      keyboardHeight: 0,
     });
   },
 
@@ -552,6 +555,7 @@ Page({
       selectedCategoryIndex: catIndex >= 0 ? catIndex : 0,
       editingCategoryBudget: target,
       quickAmountChips: this.buildCategoryQuickChips(cat),
+      keyboardHeight: 0,
     });
   },
 
@@ -601,6 +605,28 @@ Page({
     this.setData({ inputAmount: e.detail.value });
   },
 
+  onAmountFocus(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+
+  onKeyboardHeightChange(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+
+  onAmountBlur() {
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 });
+    }
+  },
+
   openCategorySheet() {
     const items = (this.data.availableCategories || []).map((c) => ({
       id: c._id || c.id || c.name,
@@ -610,6 +636,7 @@ Page({
     this.setData({
       showCategorySheet: true,
       categorySheetItems: items,
+      keyboardHeight: 0,
     });
   },
 
@@ -639,6 +666,7 @@ Page({
     this.setData({
       showEditModal: false,
       editingCategoryBudget: null,
+      keyboardHeight: 0,
     });
   },
 
@@ -763,7 +791,7 @@ Page({
         app.invalidateDashboardCache(ledgerId);
       }
       hideOverlay(this, loadingToken);
-      this.setData({ saving: false, showEditModal: false, editingCategoryBudget: null });
+      this.setData({ saving: false, showEditModal: false, editingCategoryBudget: null, keyboardHeight: 0 });
       wx.showToast({ title: "预算保存成功", icon: "success" });
       this.loadBudgetData(false);
     } catch (err) {

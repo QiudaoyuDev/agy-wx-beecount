@@ -53,6 +53,10 @@ Page({
     remarkError: "",
     createDialogDirty: false,
     creating: false,
+    createPhase: "idle", // "idle" | "loading" | "success"
+    createFocusedField: "",
+    creatingLedgerName: "",
+    createdLedgerSummary: null,
 
     // 编辑账本弹窗
     showEditDialog: false,
@@ -132,6 +136,7 @@ Page({
   onUnload() {
     this._pageUnloaded = true;
     if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
+    if (this._createSuccessTimer) { clearTimeout(this._createSuccessTimer); this._createSuccessTimer = null; }
     if (wx.offThemeChange && this._themeChangeListener) wx.offThemeChange(this._themeChangeListener);
     if (this._unsubscribeAppearance) this._unsubscribeAppearance();
   },
@@ -346,7 +351,9 @@ Page({
       actionItems.push({
         id: "edit",
         label: "编辑账本信息",
+        description: "修改账本名称与用途描述",
         icon: "/icons/ui/PencilLine.svg",
+        showArrow: true,
       });
     }
 
@@ -355,7 +362,9 @@ Page({
       actionItems.push({
         id: "invite",
         label: "邀请访问账本",
+        description: item.isShared ? "生成邀请码，邀家人或伴侣共同记账" : "生成只读邀请，分享给访客查看",
         icon: "/icons/ui/UserPlus.svg",
+        showArrow: true,
       });
     }
 
@@ -364,7 +373,9 @@ Page({
       actionItems.push({
         id: "activate",
         label: "设为当前账本",
+        description: "首页与记账页将默认切至该账本",
         icon: "/icons/ui/Check.svg",
+        showArrow: true,
       });
     }
 
@@ -373,8 +384,10 @@ Page({
       actionItems.push({
         id: "leave",
         label: "退出账本",
+        description: "退出后将无法继续查看该账本账单",
         icon: "/icons/ui/LogOut.svg",
         danger: true,
+        showArrow: true,
       });
     }
 
@@ -383,8 +396,10 @@ Page({
       actionItems.push({
         id: "delete",
         label: "删除账本",
+        description: "移除该账本及其账单记录，需二次确认",
         icon: "/icons/ui/Trash2.svg",
         danger: true,
+        showArrow: true,
       });
     }
 
@@ -649,6 +664,10 @@ Page({
    * 打开创建账本弹窗
    */
   openCreateDialog() {
+    if (this._createSuccessTimer) {
+      clearTimeout(this._createSuccessTimer);
+      this._createSuccessTimer = null;
+    }
     this.setData({
       showCreateDialog: true,
       overlayClosing: '',
@@ -660,14 +679,42 @@ Page({
       nameError: "",
       remarkError: "",
       createDialogDirty: false,
+      creating: false,
+      createPhase: "idle",
+      createFocusedField: "",
+      creatingLedgerName: "",
+      createdLedgerSummary: null,
     });
+  },
+
+  /**
+   * 结束创建成功展示态并平滑收起弹层
+   */
+  finishCreateSuccess() {
+    if (this._createSuccessTimer) {
+      clearTimeout(this._createSuccessTimer);
+      this._createSuccessTimer = null;
+    }
+    if (this._pageUnloaded || !this.data.showCreateDialog) return;
+    this.setData({
+      showCreateDialog: false,
+      createPhase: "idle",
+      creatingLedgerName: "",
+      createdLedgerSummary: null,
+      createDialogDirty: false,
+    });
+    this.scheduleOverlayExit("create");
   },
 
   /**
    * 关闭创建弹窗：X 按钮、取消按钮、遮罩统一走这里，有草稿时先确认。
    */
   closeCreateDialog() {
-    if (this.data.creating) return;
+    if (this.data.creating || this.data.createPhase === "loading") return;
+    if (this.data.createPhase === "success") {
+      this.finishCreateSuccess();
+      return;
+    }
     if (this.data.createDialogDirty) {
       this.setData({
         showConfirmModal: true,
@@ -681,8 +728,17 @@ Page({
       });
       return;
     }
-    this.setData({ showCreateDialog: false });
+    this.setData({ showCreateDialog: false, createFocusedField: "" });
     this.scheduleOverlayExit("create");
+  },
+
+  onCreateFieldFocus(e) {
+    const field = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.field;
+    if (field) this.setData({ createFocusedField: field });
+  },
+
+  onCreateFieldBlur() {
+    this.setData({ createFocusedField: "" });
   },
 
   /** 输入账本名称：按码点截断并实时计数，避免「提示 8 / 可输入 20 / 后端拒 9」的三方不一致。 */
@@ -738,11 +794,11 @@ Page({
   },
 
   /**
-   * 提交创建新账本
+   * 提交创建新账本（方向 2：小蜜蜂装订 Loading + 蜜金印章落印成功确认）
    */
   async submitCreateLedger() {
-    const { newLedgerName, newLedgerRemark, newLedgerType, creating } = this.data;
-    if (creating) return;
+    const { newLedgerName, newLedgerRemark, newLedgerType, creating, createPhase } = this.data;
+    if (creating || createPhase === "loading" || createPhase === "success") return;
 
     const trimmed = (newLedgerName || "").trim();
     if (!trimmed) {
@@ -759,7 +815,14 @@ Page({
     }
 
     const previousLedgerId = (app.globalData && app.globalData.currentLedger && app.globalData.currentLedger._id) || this.data.currentLedgerId;
-    this.setData({ creating: true, nameError: "", remarkError: "" });
+    this.setData({
+      creating: true,
+      createPhase: "loading",
+      creatingLedgerName: trimmed,
+      createFocusedField: "",
+      nameError: "",
+      remarkError: "",
+    });
     try {
       const created = await callCloud("ledger/create", {
         name: trimmed,
@@ -778,12 +841,26 @@ Page({
         }
       }
 
-      // 创建成功后明确告知「已创建并切换」，避免用户不知道当前账本已变。
-      wx.showToast({ title: "已创建并切换至新账本", icon: "success" });
-      this.setData({ showCreateDialog: false, creating: false, createDialogDirty: false });
+      if (this._pageUnloaded) return;
+      this.setData({
+        creating: false,
+        createPhase: "success",
+        createDialogDirty: false,
+        createdLedgerSummary: {
+          name: trimmed,
+          isShared: newLedgerType === "shared",
+        },
+      });
       this.loadLedgers(false);
+
+      if (this._createSuccessTimer) clearTimeout(this._createSuccessTimer);
+      this._createSuccessTimer = setTimeout(() => {
+        this._createSuccessTimer = null;
+        this.finishCreateSuccess();
+      }, 1350);
     } catch (err) {
-      this.setData({ creating: false });
+      if (this._pageUnloaded) return;
+      this.setData({ creating: false, createPhase: "idle", creatingLedgerName: "" });
       wx.showToast({ title: (err && err.message) || "创建失败，请重试", icon: "none" });
     }
   },
