@@ -1,8 +1,11 @@
 <!-- 统一骨架屏：first-screen 结构化占位，形态由 variant 决定
      dashboard —— 首页月度明细（汇总卡 + 分组流水）
      list      —— 通用列表（标题 + 若干行）
-     profile   —— 个人中心（头像卡 + 统计栏 + 菜单组） -->
-<view class="bee-skeleton {{animationEnabled ? '' : 'bee-skeleton--still'}}" role="status" aria-label="{{ariaLabel}}">
+     profile   —— 个人中心（头像卡 + 统计栏 + 菜单组）
+     analytics —— 统计分析（环形图卡 + 分类排行）
+     assets    —— 资产总览（净资产汇总卡 + 分组账户）
+     calendar  —— 日历账单（月份栏 + 7×4 日历网格 + 日流水卡） -->
+<view class="bee-skeleton {{animationEnabled ? '' : 'bee-skeleton--still'}}" style="{{appearanceStyle}}" role="status" aria-label="{{ariaLabel}}">
 
   <!-- 首页明细骨架 -->
   <block wx:if="{{variant === 'dashboard'}}">
@@ -58,6 +61,78 @@
     </view>
     <view class="bs-menu" wx:for="{{[1,2,3,4]}}" wx:key="*this">
       <view class="bs-icon"></view><view class="bs-line bs-menu-line"></view>
+    </view>
+  </block>
+
+  <!-- 统计分析骨架 -->
+  <block wx:elif="{{variant === 'analytics'}}">
+    <view class="bs-chart-card">
+      <view class="bs-donut-wrap">
+        <view class="bs-donut">
+          <view class="bs-donut-hole"></view>
+        </view>
+      </view>
+      <view class="bs-legend-row">
+        <view class="bs-pill bs-legend-pill" wx:for="{{[1,2,3]}}" wx:key="*this"></view>
+      </view>
+    </view>
+    <view class="bs-section-title"></view>
+    <view class="bs-record-card">
+      <view class="bs-record-row" wx:for="{{[1,2,3]}}" wx:key="*this">
+        <view class="bs-icon"></view>
+        <view class="bs-record-copy">
+          <view class="bs-line bs-rank-title"></view>
+          <view class="bs-line bs-rank-bar"></view>
+        </view>
+        <view class="bs-line bs-record-amount"></view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 资产总览骨架 -->
+  <block wx:elif="{{variant === 'assets'}}">
+    <view class="bs-summary bs-assets-summary">
+      <view class="bs-line bs-assets-label"></view>
+      <view class="bs-line bs-assets-net"></view>
+      <view class="bs-metrics">
+        <view class="bs-metric"></view>
+        <view class="bs-metric"></view>
+      </view>
+    </view>
+    <view class="bs-record-card" wx:for="{{[1,2]}}" wx:key="*this">
+      <view class="bs-record-date"></view>
+      <view class="bs-record-row" wx:for="{{[1,2]}}" wx:for-item="row" wx:key="*this">
+        <view class="bs-icon"></view>
+        <view class="bs-record-copy">
+          <view class="bs-line bs-record-title"></view>
+          <view class="bs-line bs-record-note"></view>
+        </view>
+        <view class="bs-line bs-record-amount"></view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 日历账单骨架 -->
+  <block wx:elif="{{variant === 'calendar'}}">
+    <view class="bs-cal-header">
+      <view class="bs-line bs-cal-month"></view>
+      <view class="bs-pill bs-cal-action"></view>
+    </view>
+    <view class="bs-cal-card">
+      <view class="bs-cal-row" wx:for="{{[1,2,3,4]}}" wx:key="*this">
+        <view class="bs-cal-cell" wx:for="{{[1,2,3,4,5,6,7]}}" wx:for-item="col" wx:key="*this"></view>
+      </view>
+    </view>
+    <view class="bs-record-card">
+      <view class="bs-record-date"></view>
+      <view class="bs-record-row" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="bs-icon"></view>
+        <view class="bs-record-copy">
+          <view class="bs-line bs-record-title"></view>
+          <view class="bs-line bs-record-note"></view>
+        </view>
+        <view class="bs-line bs-record-amount"></view>
+      </view>
     </view>
   </block>
 

@@ -6,6 +6,7 @@
   "enablePullDownRefresh": true,
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
+    "bee-loading": "/components/bee-loading/index",
     "bee-action-sheet": "/components/bee-action-sheet/index",
     "bee-confirm": "/components/bee-confirm/index"
   }

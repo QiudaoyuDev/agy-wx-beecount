@@ -68,8 +68,8 @@ Page({
     totalExpenseFormatted: '¥0.00',
     totalIncomeFormatted: '¥0.00',
 
-    // 交互状态
-    isLoading: false,
+    // 交互状态（进入搜索页首帧直接展示 loading，避免先闪现空态文案）
+    isLoading: true,
     isRefreshing: false,
     hasSearched: false,
     openedRecordId: '',
@@ -136,9 +136,11 @@ Page({
         }
       }
 
-      this.setData(initialData);
-      await this.fetchAccountOptions(ledgerId);
-      await this.fetchRecords();
+      this.setData({ ...initialData, isLoading: true });
+      await Promise.all([
+        this.fetchAccountOptions(ledgerId),
+        this.fetchRecords(),
+      ]);
     });
   },
 
@@ -248,7 +250,10 @@ Page({
    */
   async fetchRecords({ silent = false } = {}) {
     const ledgerId = this.data.ledgerId;
-    if (!ledgerId) return;
+    if (!ledgerId) {
+      this.setData({ isLoading: false, isRefreshing: false, hasSearched: true });
+      return;
+    }
 
     if (!silent) {
       this.setData({ isLoading: true });
@@ -276,17 +281,17 @@ Page({
       const res = await callCloud('record/list', queryPayload, { showError: false });
       const rawList = res.records || [];
 
-      this.setData({
+      this.data.rawRecords = rawList;
+      this.applyFilterAndSearch({
         rawRecords: rawList,
         hasSearched: true,
         isLoading: false,
         isRefreshing: false,
       });
-
-      this.applyFilterAndSearch();
     } catch (err) {
       console.warn('[Search] fetchRecords failed:', err);
       this.setData({
+        hasSearched: true,
         isLoading: false,
         isRefreshing: false,
       });
@@ -296,7 +301,7 @@ Page({
   /**
    * 客户端组合多条件过滤（关键词、类型、账户）
    */
-  applyFilterAndSearch() {
+  applyFilterAndSearch(extraPatch = null) {
     const { rawRecords, keyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
     const kw = (keyword || '').trim().toLowerCase();
 
@@ -366,6 +371,7 @@ Page({
     const showResetBtn = checkResetBtnVisible(selectedType, selectedAccount, this.data.selectedDateRange);
 
     this.setData({
+      ...(extraPatch || {}),
       records: mappedRecords,
       totalExpense: expenseSum,
       totalIncome: incomeSum,

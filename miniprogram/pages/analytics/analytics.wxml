@@ -70,7 +70,8 @@
   <scroll-view class="content-scroll" scroll-y enable-passive>
 
     <!-- 统一骨架屏（bee-skeleton，替代原先页内重复的内联骨架） -->
-    <bee-skeleton wx:if="{{loading}}" variant="list" list-rows="{{4}}"
+    <bee-skeleton wx:if="{{loading}}" variant="analytics"
+                  appearance-style="{{appearance.style}}"
                   animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
                   aria-label="正在加载统计数据" />
     <bee-error wx:elif="{{loadError}}" message="统计数据加载失败" desc="请检查网络后重试"

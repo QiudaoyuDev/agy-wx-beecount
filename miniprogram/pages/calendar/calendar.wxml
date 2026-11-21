@@ -29,7 +29,7 @@
   </view>
 
   <!-- 首屏骨架：正在加载时覆盖数据区域，避免空统计/空网格/伪空态暴露 -->
-  <bee-skeleton wx:if="{{loading}}" variant="list" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在加载日历账单" />
+  <bee-skeleton wx:if="{{loading}}" variant="calendar" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在加载日历账单" />
 
   <block wx:else>
 

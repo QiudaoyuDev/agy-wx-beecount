@@ -7,6 +7,26 @@ const appearance = require('../../utils/appearance');
 const { readMigratedStorage } = require('../../utils/storage-migration');
 const { SHARE_W, SHARE_H, drawShareCard, persistShareCard, buildShareConfig } = require('../../utils/share-card-image');
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === 'function') {
+    return page.$showLoading(opts);
+  }
+  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
+  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
+    wx.showLoading({ title, mask: true });
+  }
+  return '__wx_fallback__';
+}
+
+function hideOverlay(page, token) {
+  if (token === undefined || token === null) return;
+  if (page && typeof page.$hideLoading === 'function') {
+    page.$hideLoading(token);
+  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
+    wx.hideLoading();
+  }
+}
+
 function globalAmountsHidden() {
   try { return !!readMigratedStorage('hideAmounts'); }
   catch (_) { return true; } // 无法读取时按隐藏处理
@@ -141,7 +161,10 @@ Page({
     if (this.data.showShareSheet || this.data.showShareGuide) this.setData({ showShareSheet: false, showShareGuide: false });
     if (globalAmountsHidden() && !this.data.hideAmount) {
       this._posterGenerationId = (this._posterGenerationId || 0) + 1;
-      if (this.data.generatingPoster) wx.hideLoading();
+      if (this.data.generatingPoster) {
+        hideOverlay(this, this._posterLoadingToken);
+        this._posterLoadingToken = null;
+      }
       this.setData({ hideAmount: true, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
     }
     if (this.data.ledgerId) {
@@ -440,7 +463,14 @@ Page({
     const isCurrent = () => this._posterGenerationId === generationId;
     this.setData({ generatingPoster: true, posterPreviewUrl: '' });
 
-    if (!this.data.showPosterModal) wx.showLoading({ title: '正在生成海报...', mask: true });
+    const loadingToken = !this.data.showPosterModal
+      ? showOverlay(this, { text: '正在生成海报…', slowText: '账单较多，正在仔细排版中…', delayMs: 150 })
+      : null;
+    this._posterLoadingToken = loadingToken;
+    const clearPosterLoading = () => {
+      if (this._posterLoadingToken === loadingToken) this._posterLoadingToken = null;
+      hideOverlay(this, loadingToken);
+    };
 
     const query = wx.createSelectorQuery();
     query
@@ -449,7 +479,7 @@ Page({
       .exec((res) => {
         if (!isCurrent()) return;
         if (!res || !res[0] || !res[0].node) {
-          wx.hideLoading();
+          clearPosterLoading();
           this.setData({ generatingPoster: false });
           wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
           return;
@@ -478,7 +508,7 @@ Page({
               destHeight: height * 2,
               success: (fileRes) => {
                 if (!isCurrent()) return;
-                wx.hideLoading();
+                clearPosterLoading();
                 const current = appearance.getResolvedAppearance();
                 const currentKey = `${current.primaryColor}:${current.incomeColor}:${current.expenseColor}:${this.data.hideAmount}:${this.data.hideIncome}:${this.data.ledgerId}:${this.data.selectedMonth}:${this._reportVersion}`;
                 if (currentKey !== posterKey || reportRequest !== this._reportRequest || this.data.loading || this.data.reportError) {
@@ -494,7 +524,7 @@ Page({
               },
               fail: (err) => {
                 if (!isCurrent()) return;
-                wx.hideLoading();
+                clearPosterLoading();
                 console.error('canvasToTempFilePath fail:', err);
                 this.setData({ generatingPoster: false });
                 wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
@@ -503,7 +533,7 @@ Page({
           }, isCurrent);
         } catch (e) {
           if (!isCurrent()) return;
-          wx.hideLoading();
+          clearPosterLoading();
           console.error('drawPosterOnCanvas error:', e);
           this.setData({ generatingPoster: false });
           wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
@@ -534,7 +564,10 @@ Page({
 
   closePosterModal() {
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
-    if (this.data.generatingPoster) wx.hideLoading();
+    if (this.data.generatingPoster) {
+      hideOverlay(this, this._posterLoadingToken);
+      this._posterLoadingToken = null;
+    }
     this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false, activeShareTab: 'poster' });
   },
 

@@ -32,7 +32,7 @@
 
   <!-- 全局加载与异常状态（统一组件） -->
   <view wx:if="{{loading}}" class="card state-box page-state">
-    <bee-loading variant="inline" text="正在加载账本成员信息…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <bee-loading variant="inline" text="正在加载账本成员信息…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
   <bee-error wx:elif="{{error}}" message="成员信息加载失败" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="loadMembers" />
@@ -104,7 +104,7 @@
 
       <view class="card invites-card">
         <view wx:if="{{invitesLoading}}" class="state-box invites-state-box">
-          <bee-loading variant="inline" text="正在查询有效邀请…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <bee-loading variant="inline" text="正在查询有效邀请…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
         <view wx:elif="{{invitesError}}" class="state-box invites-state-box">
           <bee-error compact message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
@@ -137,7 +137,9 @@
               </view>
               <text class="invite-expire-text">有效期至 {{item.expiresText}}</text>
             </view>
-            <view class="btn-revoke-pill" hover-class="touch-active-revoke" data-id="{{item.id}}" data-code="{{item.token}}" bindtap="onRevoke" role="button" aria-label="撤销邀请">撤销</view>
+            <button class="btn-more-trigger btn-invite-more" hover-class="touch-active" disabled="{{busy}}" data-invite="{{item}}" bindtap="onOpenInviteActions" role="button" aria-label="更多邀请操作">
+              <image class="more-dots-icon" src="/icons/ui/more.svg" mode="aspectFit" aria-hidden="true" />
+            </button>
           </view>
         </block>
       </view>
@@ -275,7 +277,7 @@
       </view>
 
       <view wx:if="{{ledgerListLoading}}" class="state-box">
-        <bee-loading variant="inline" text="正在加载账本列表…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" text="正在加载账本列表…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
       <view wx:elif="{{ledgerListError}}" class="state-box">
         <bee-error compact message="账本列表加载失败" retry-text="重新加载" bind:retry="loadLedgers" />
@@ -315,6 +317,18 @@
       </scroll-view>
     </view>
   </view>
+
+  <!-- 有效邀请二次操作弹层 (bee-action-sheet) -->
+  <bee-action-sheet
+    visible="{{inviteActionSheetVisible}}"
+    title="{{activeInviteItem ? ('邀请码 ' + (activeInviteItem.displayToken || activeInviteItem.token)) : '邀请操作'}}"
+    subtitle="{{activeInviteSubtitle}}"
+    items="{{inviteActionItems}}"
+    busy="{{busy}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onSelectInviteAction"
+    bind:cancel="onCloseInviteActions"
+  ></bee-action-sheet>
 
   <!-- 统一成员操作确认弹层 (bee-confirm) -->
   <bee-confirm

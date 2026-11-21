@@ -1,18 +1,67 @@
-<!-- 统一加载组件：形态由 variant 决定
-     inline  —— 行内转圈 + 文案，用于区块/局部加载，不阻断
-     block   —— 块级居中转圈 + 文案，用于页面内容区占高，不阻断
-     overlay —— 全屏遮罩 + 转圈 + 文案，用于需要阻断的操作 -->
+<!-- 统一品牌加载组件：形态由 variant 决定
+     brand   —— 全屏品牌启动/同步态（透明小蜜蜂 + 双轨旋转 + 脉动光点 + 进度条）
+     block   —— 次级页面块级加载（96rpx 白色圆徽 + 主色单环 + 单行文案，不阻断）
+     inline  —— 行内微加载（36rpx 主色环包裹 22rpx 小蜜蜂 + 文案，不阻断）
+     overlay —— 全屏毛玻璃遮罩 + 浮起白卡 + 小蜜蜂转环 + 文案/慢请求副文案（阻断触摸） -->
 <view class="bee-loading bee-loading--{{variant}} {{animationEnabled ? '' : 'bee-loading--still'}}"
       wx:if="{{show}}"
+      style="{{appearanceStyle}}"
       role="status"
-      aria-label="{{text || '加载中'}}"
+      aria-label="{{title || text || '加载中'}}"
       aria-live="polite">
 
-  <view class="bee-loading__mask" wx:if="{{variant === 'overlay'}}" catchtouchmove="noop"></view>
+  <!-- 1. brand：全屏品牌启动/同步态 -->
+  <block wx:if="{{variant === 'brand'}}">
+    <view class="bee-loading__brand-visual" aria-hidden="true">
+      <view class="bee-loading__orbit bee-loading__orbit--outer"></view>
+      <view class="bee-loading__orbit bee-loading__orbit--inner"></view>
+      <view class="bee-loading__dot bee-loading__dot--one"></view>
+      <view class="bee-loading__dot bee-loading__dot--two"></view>
+      <image class="bee-loading__brand-logo" src="{{logoSrc}}" mode="aspectFit" />
+    </view>
+    <text class="bee-loading__brand-title" wx:if="{{title || text}}">{{title || text}}</text>
+    <text class="bee-loading__brand-subtitle" wx:if="{{subtitle || subText}}">{{subtitle || subText}}</text>
+    <view class="bee-loading__progress" aria-hidden="true">
+      <view class="bee-loading__progress-fill"></view>
+    </view>
+  </block>
 
-  <view class="bee-loading__body">
-    <view class="bee-loading__spinner" aria-hidden="true"></view>
+  <!-- 2. overlay：全屏阻断浮层 -->
+  <block wx:elif="{{variant === 'overlay'}}">
+    <view class="bee-loading__mask" catchtouchmove="noop"></view>
+    <view class="bee-loading__card" catchtouchmove="noop">
+      <view class="bee-loading__ring-wrap bee-loading__ring-wrap--overlay" aria-hidden="true">
+        <view class="bee-loading__ring bee-loading__ring--overlay"></view>
+        <view class="bee-loading__badge bee-loading__badge--overlay">
+          <image class="bee-loading__logo bee-loading__logo--overlay" src="{{logoSrc}}" mode="aspectFit" />
+        </view>
+      </view>
+      <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
+      <text class="bee-loading__subtext" wx:if="{{subText}}">{{subText}}</text>
+    </view>
+  </block>
+
+  <!-- 3. inline：行内迷你品牌加载 -->
+  <block wx:elif="{{variant === 'inline'}}">
+    <view class="bee-loading__ring-wrap bee-loading__ring-wrap--inline" aria-hidden="true">
+      <view class="bee-loading__ring bee-loading__ring--inline"></view>
+      <image class="bee-loading__logo bee-loading__logo--inline" src="{{logoSrc}}" mode="aspectFit" />
+    </view>
     <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
-  </view>
+  </block>
+
+  <!-- 4. block：默认块级品牌加载 -->
+  <block wx:else>
+    <view class="bee-loading__body">
+      <view class="bee-loading__ring-wrap bee-loading__ring-wrap--block" aria-hidden="true">
+        <view class="bee-loading__ring bee-loading__ring--block"></view>
+        <view class="bee-loading__badge bee-loading__badge--block">
+          <image class="bee-loading__logo bee-loading__logo--block" src="{{logoSrc}}" mode="aspectFit" />
+        </view>
+      </view>
+      <text class="bee-loading__text" wx:if="{{text}}">{{text}}</text>
+      <text class="bee-loading__subtext" wx:if="{{subText}}">{{subText}}</text>
+    </view>
+  </block>
 
 </view>

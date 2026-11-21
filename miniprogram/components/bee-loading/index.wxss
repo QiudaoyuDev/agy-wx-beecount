@@ -1,65 +1,344 @@
-:host { display: block; width: 100%; }
-:host(.bee-loading-inline-host) { display: inline-block; width: auto; }
+:host {
+  display: block;
+  width: 100%;
+}
+:host(.bee-loading-inline-host) {
+  display: inline-block;
+  width: auto;
+}
 
-.bee-loading { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.bee-loading {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
 
-/* 形态：行内（区块加载，占高很小） */
+/* =======================================================
+   1. brand：全屏品牌启动 / 同步态（对齐 auth-restore-state）
+   ======================================================= */
+.bee-loading--brand {
+  width: 100%;
+  min-height: 100%;
+  padding: 120rpx 56rpx 96rpx;
+  background: var(--bee-canvas, #F5F6F7);
+  color: var(--bee-text-primary, #111827);
+  text-align: center;
+}
+
+.bee-loading__brand-visual {
+  position: relative;
+  width: 232rpx;
+  height: 232rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bee-loading__brand-logo {
+  position: relative;
+  z-index: 2;
+  width: 128rpx;
+  height: 128rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--bee-surface, #FFFFFF);
+}
+
+.bee-loading__orbit {
+  position: absolute;
+  border: 3rpx solid var(--bee-primary, #F8C91C);
+  border-radius: 50%;
+  box-sizing: border-box;
+  opacity: 0.35;
+}
+
+.bee-loading__orbit--outer {
+  width: 220rpx;
+  height: 220rpx;
+  border-top-color: transparent;
+  animation: bee-loading-spin 2.4s linear infinite;
+}
+
+.bee-loading__orbit--inner {
+  width: 178rpx;
+  height: 178rpx;
+  border-bottom-color: transparent;
+  opacity: 0.18;
+  animation: bee-loading-spin-reverse 1.8s linear infinite;
+}
+
+.bee-loading__dot {
+  position: absolute;
+  z-index: 3;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--bee-primary, #F8C91C);
+  animation: bee-loading-pulse 1.8s ease-in-out infinite;
+}
+
+.bee-loading__dot--one {
+  top: 18rpx;
+  right: 42rpx;
+}
+
+.bee-loading__dot--two {
+  bottom: 30rpx;
+  left: 32rpx;
+  animation-delay: -0.9s;
+  opacity: 0.6;
+}
+
+.bee-loading__brand-title {
+  margin-top: 42rpx;
+  font-size: 38rpx;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.bee-loading__brand-subtitle {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.bee-loading__progress {
+  position: relative;
+  overflow: hidden;
+  width: 280rpx;
+  height: 8rpx;
+  margin-top: 42rpx;
+  border-radius: 8rpx;
+  background: var(--bee-soft, #F3F4F5);
+}
+
+.bee-loading__progress-fill {
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bee-primary, #F8C91C);
+  animation: bee-loading-progress 1.5s ease-in-out infinite;
+}
+
+/* =======================================================
+   2. block：次级页面块级品牌加载（96rpx 白色圆徽 + 单环）
+   ======================================================= */
+.bee-loading--block {
+  padding: 120rpx 32rpx;
+}
+
+.bee-loading__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.bee-loading__ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.bee-loading__ring-wrap--block {
+  width: 112rpx;
+  height: 112rpx;
+}
+
+.bee-loading__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: var(--bee-spinner-border, 4rpx) solid var(--bee-primary-soft-20, var(--bee-soft-20, rgba(248, 201, 28, 0.20)));
+  border-top-color: var(--bee-primary, #F8C91C);
+  animation: bee-loading-spin var(--bee-spinner-duration, 0.85s) linear infinite;
+}
+
+.bee-loading__badge {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bee-surface, #FFFFFF);
+  box-shadow: 0 2rpx 10rpx rgba(17, 24, 39, 0.05);
+}
+
+.bee-loading__badge--block {
+  width: 96rpx;
+  height: 96rpx;
+}
+
+.bee-loading__logo {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.bee-loading__logo--block {
+  width: 56rpx;
+  height: 56rpx;
+}
+
+/* =======================================================
+   3. inline：行内迷你品牌加载（36rpx 主色环包裹 22rpx 小蜜蜂）
+   ======================================================= */
 .bee-loading--inline {
   flex-direction: row;
   gap: 14rpx;
   padding: 18rpx 0;
 }
 
-/* 形态：块级（页面内容区占高） */
-.bee-loading--block { padding: 120rpx 0; }
+.bee-loading__ring-wrap--inline {
+  width: 36rpx;
+  height: 36rpx;
+}
 
-/* 形态：全屏遮罩（阻断操作） */
+.bee-loading__ring--inline {
+  border-width: 3rpx;
+}
+
+.bee-loading__logo--inline {
+  position: relative;
+  z-index: 1;
+  width: 22rpx;
+  height: 22rpx;
+}
+
+/* =======================================================
+   4. overlay：全屏阻断浮层（毛玻璃遮罩 + 浮起白卡）
+   ======================================================= */
 .bee-loading--overlay {
   position: fixed;
   inset: 0;
   z-index: var(--bee-z-action-overlay, 600);
+  padding: 48rpx;
 }
+
 .bee-loading__mask {
   position: absolute;
   inset: 0;
-  background: rgba(17, 24, 39, 0.5);
+  background: var(--bee-overlay-bg, rgba(15, 23, 42, 0.42));
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
-.bee-loading--overlay .bee-loading__body {
+
+.bee-loading__card {
   position: relative;
-  min-width: 220rpx;
-  padding: 36rpx 40rpx;
-  border-radius: var(--bee-radius-control, 26rpx);
+  z-index: 1;
+  min-width: 240rpx;
+  max-width: 520rpx;
+  padding: 36rpx 44rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
   background: var(--bee-surface, #FFFFFF);
-  box-shadow: var(--bee-shadow-floating, 0 8rpx 32rpx rgba(0,0,0,.08));
+  box-shadow: var(--bee-shadow-floating, 0 8rpx 32rpx rgba(0, 0, 0, 0.08));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
-.bee-loading__spinner {
-  width: var(--bee-spinner-size, 56rpx);
-  height: var(--bee-spinner-size, 56rpx);
-  border: var(--bee-spinner-border, 4rpx) solid var(--bee-soft-20, rgba(248,201,28,.2));
-  border-top-color: var(--bee-primary, #F8C91C);
-  border-radius: 50%;
-  animation: bee-loading-spin var(--bee-spinner-duration, 0.8s) linear infinite;
-  flex: 0 0 auto;
-}
-.bee-loading--inline .bee-loading__spinner {
-  width: 36rpx;
-  height: 36rpx;
-  border-width: 3rpx;
+.bee-loading__ring-wrap--overlay {
+  width: 88rpx;
+  height: 88rpx;
 }
 
+.bee-loading__badge--overlay {
+  width: 74rpx;
+  height: 74rpx;
+}
+
+.bee-loading__logo--overlay {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+/* =======================================================
+   5. 公共文案样式
+   ======================================================= */
 .bee-loading__text {
   margin-top: 20rpx;
   font-size: 26rpx;
+  line-height: 1.45;
   color: var(--bee-text-secondary, #6B7280);
+  text-align: center;
 }
-.bee-loading--inline .bee-loading__text { margin-top: 0; }
 
-/* 动效降级：跟随 appearance.animationEnabled */
-.bee-loading--still .bee-loading__spinner { animation: none; }
+.bee-loading--overlay .bee-loading__text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+}
+
+.bee-loading--inline .bee-loading__text {
+  margin-top: 0;
+}
+
+.bee-loading__subtext {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  line-height: 1.45;
+  color: var(--bee-text-secondary, #6B7280);
+  text-align: center;
+}
+
+/* =======================================================
+   6. 动效降级：跟随 animationEnabled 与系统减少动态效果
+   ======================================================= */
+.bee-loading--still .bee-loading__ring,
+.bee-loading--still .bee-loading__orbit,
+.bee-loading--still .bee-loading__dot,
+.bee-loading--still .bee-loading__progress-fill {
+  animation: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .bee-loading__spinner { animation: none; }
+  .bee-loading__ring,
+  .bee-loading__orbit,
+  .bee-loading__dot,
+  .bee-loading__progress-fill {
+    animation: none;
+  }
 }
 
-@keyframes bee-loading-spin { to { transform: rotate(360deg); } }
+@keyframes bee-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bee-loading-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes bee-loading-pulse {
+  0%, 100% {
+    transform: scale(0.7);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes bee-loading-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}

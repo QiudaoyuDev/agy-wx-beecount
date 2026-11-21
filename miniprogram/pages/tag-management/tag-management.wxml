@@ -23,7 +23,7 @@
 
   <!-- 骨架/加载状态 -->
   <view wx:if="{{loading}}" class="state-container">
-    <bee-loading variant="block" text="正在加载标签…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <bee-loading variant="block" text="正在加载标签…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
 
   <!-- 空状态 -->
@@ -178,5 +178,7 @@
     bind:confirm="onConfirmGenerateDefaults"
     bind:cancel="onCancelGenerateDefaults"
   />
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

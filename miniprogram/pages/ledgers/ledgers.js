@@ -15,6 +15,22 @@ function limitPoints(value, max) {
   return { value: chars.slice(0, max).join(""), truncated: chars.length > max };
 }
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
+  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
+  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
+    wx.showLoading({ title, mask: true });
+  }
+  return null;
+}
+
+function hideOverlay(page, token) {
+  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
+  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
+    wx.hideLoading();
+  }
+}
+
 Page({
   data: {
     ledgers: [],
@@ -215,18 +231,18 @@ Page({
     this._switching = true;
     const previousLedgerId = this.data.currentLedgerId;
     this.setData({ switchingLedgerId: item._id });
+    const loadingToken = showOverlay(this, "正在切换…");
     try {
-      wx.showLoading({ title: "正在切换...", mask: true });
       await callCloud("ledger/current/set", { ledgerId: item._id }, { showError: false });
       app.setCurrentLedger(item);
       // 旧账本的首页缓存必须先失效，否则返回首页会短暂显示上一个账本的汇总。
       if (previousLedgerId && app.invalidateDashboardCache) app.invalidateDashboardCache(previousLedgerId);
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       wx.showToast({ title: `已切换至：${item.name}`, icon: "success" });
 
       this.loadLedgers(false);
     } catch (err) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       // 写操作超时不等于取消：不盲重试，提示失败并复核列表真实状态。
       wx.showToast({ title: (err && err.message) || "切换失败，请重试", icon: "none" });
       this.loadLedgers(false);

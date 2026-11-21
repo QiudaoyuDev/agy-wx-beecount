@@ -520,12 +520,50 @@
 }
 
 .pass-code-vault {
+  position: relative;
   border-radius: 20rpx;
-  padding: 32rpx 24rpx;
+  padding: 36rpx 96rpx;
   background: rgba(17, 24, 39, 0.04);
   border: 1rpx solid rgba(17, 24, 39, 0.07);
   text-align: center;
   margin-bottom: 20rpx;
+}
+
+button.pass-copy-icon-btn,
+.pass-copy-icon-btn {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  width: 88rpx !important;
+  min-width: 88rpx !important;
+  max-width: 88rpx !important;
+  height: 88rpx !important;
+  min-height: 88rpx !important;
+  max-height: 88rpx !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+
+button.pass-copy-icon-btn::after {
+  border: 0;
+}
+
+.pass-copy-icon-btn[disabled] {
+  opacity: 0.35;
+}
+
+.pass-copy-icon-svg {
+  width: 34rpx;
+  height: 34rpx;
+  display: block;
+  opacity: 0.72;
 }
 
 .pass-code-text {
@@ -1057,8 +1095,10 @@
 }
 
 .primary-button[disabled],
+.primary-button.is-disabled,
 .secondary-button[disabled] {
-  opacity: 0.55;
+  opacity: 0.48;
+  pointer-events: none;
 }
 
 /* =======================================================

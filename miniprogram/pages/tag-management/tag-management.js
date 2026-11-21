@@ -8,6 +8,26 @@ const PRESET_COLORS = [
   '#607D8B', '#F44336', '#00E676', '#FF4081', '#536DFE'
 ];
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === 'function') {
+    return page.$showLoading(opts);
+  }
+  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
+  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
+    wx.showLoading({ title, mask: true });
+  }
+  return '__wx_fallback__';
+}
+
+function hideOverlay(page, token) {
+  if (token === undefined || token === null) return;
+  if (page && typeof page.$hideLoading === 'function') {
+    page.$hideLoading(token);
+  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
+    wx.hideLoading();
+  }
+}
+
 Page({
   data: {
     ledgerId: '',
@@ -89,11 +109,12 @@ Page({
   },
 
   async generateDefaults() {
+    let loadingToken = null;
     try {
       this.setData({ actionBusy: true });
-      wx.showLoading({ title: '正在生成…', mask: true });
+      loadingToken = showOverlay(this, '正在生成…');
       const res = await callCloud('tag/generate-default', { ledgerId: this.data.ledgerId });
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       this.setData({ actionBusy: false });
       this.load();
       const count = res.created || 0;
@@ -104,7 +125,7 @@ Page({
         duration: 1500,
       });
     } catch (e) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       this.setData({ actionBusy: false });
       wx.showToast({ title: e.message || '生成失败', icon: 'none' });
     }
@@ -162,21 +183,22 @@ Page({
       return;
     }
 
+    let loadingToken = null;
     try {
-      wx.showLoading({ title: '正在保存…', mask: true });
+      loadingToken = showOverlay(this, '正在保存…');
       await callCloud('tag/save', {
         ledgerId: this.data.ledgerId,
         tagId: this.data.editingId || undefined,
         name,
         color: this.data.color,
       });
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       this.closeModal();
       this.load();
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({ title: '保存成功', icon: 'none', duration: 1500 });
     } catch (e) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       const msg = e.code === 'TAG_NAME_EXISTS' || e.message === 'TAG_NAME_EXISTS'
         ? '标签名称已存在'
         : (e.message || '保存失败');

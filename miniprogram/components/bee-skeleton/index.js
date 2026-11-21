@@ -1,8 +1,10 @@
 Component({
   externalClasses: ['class'],
   properties: {
-    // 形态：dashboard | list | profile
+    // 形态：dashboard | list | profile | analytics | assets | calendar
     variant: { type: String, value: 'dashboard' },
+    // 主题外观样式变量（组件样式隔离时由宿主页面透传）
+    appearanceStyle: { type: String, value: '' },
     // 是否启用动效
     animationEnabled: { type: Boolean, value: true },
     // 无障碍标签

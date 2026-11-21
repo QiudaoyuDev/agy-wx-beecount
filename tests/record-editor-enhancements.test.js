@@ -427,3 +427,108 @@ test('editor.js loadRecordForEdit: 正确加载并回显标签，无 rawTagIds R
     delete global.wx;
   }
 });
+
+test('标签行直接在标题行内展示已选标签胶囊，支持流式换行与点击取消/打开选择器', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxss'), 'utf8');
+
+  // .record-tags-pills 位于 .record-tags-header 内部（.tags-header-left 与 .tags-header-right 之间）
+  const headerMatch = wxml.match(/<view class="record-tags-header"[\s\S]*?<view class="tags-header-right">/);
+  assert.ok(headerMatch, 'should find record-tags-header block');
+  assert.match(headerMatch[0], /class="record-tags-pills"/);
+  assert.match(headerMatch[0], /class="selected-tag-pill"/);
+  assert.match(headerMatch[0], /catchtap="toggleTag"/);
+
+  // 紧凑流式换行样式
+  assert.match(wxss, /\.record-tags-pills\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*flex-wrap:\s*wrap;/s);
+  assert.doesNotMatch(wxss, /\.record-tags-pills\s*\{[^}]*border-top:/s);
+});
+
+test('editor.js 账户图标解析与资产页/account-types/详情页保持一致（含普通账户与转账编辑）', async () => {
+  let editorDef;
+  global.Page = (def) => { editorDef = def; };
+  global.getApp = () => ({
+    globalData: { currentLedger: { _id: 'ledger_acc_test' } },
+  });
+  global.wx = {
+    showLoading() {},
+    hideLoading() {},
+    showToast() {},
+    setNavigationBarTitle() {},
+  };
+
+  const cloudModule = require('../miniprogram/utils/cloud');
+  const originalCallCloud = cloudModule.callCloud;
+  cloudModule.callCloud = async (route) => {
+    if (route === 'asset/accounts/get') {
+      return {
+        accounts: [
+          { id: 'acc_bank', name: '招商工资卡', typeKey: 'debit', icon: '' },
+          { id: 'acc_cc', name: '招行白金卡', type: 'credit_card', icon: '' },
+          { id: 'acc_wx', name: '零钱通', typeKey: 'wechat', icon: '/icons/account/wechat.svg' },
+        ],
+      };
+    }
+    if (route === 'record/get') {
+      return {
+        record: {
+          _id: 'rec_transfer_01',
+          type: 'transfer',
+          amount: 200,
+          accountId: 'acc_bank',
+          account: '招商工资卡',
+          accountMeta: { typeKey: 'debit', icon: '' },
+          toAccountId: 'acc_cc',
+          toAccount: '招行白金卡',
+          date: '2026-11-20',
+          syncVersion: 1,
+        },
+      };
+    }
+    if (route === 'tag/list') return { tags: [] };
+    if (route === 'category/list') return { categories: [] };
+    return {};
+  };
+
+  delete require.cache[require.resolve('../miniprogram/pages/record/editor')];
+  require('../miniprogram/pages/record/editor');
+
+  const page = {
+    ...editorDef,
+    data: {
+      ...editorDef.data,
+      ledgerId: 'ledger_acc_test',
+    },
+    setData(patch) { Object.assign(this.data, patch); },
+    syncTabBarForStep() {},
+  };
+
+  try {
+    await page.fetchAssetAccounts('ledger_acc_test');
+    assert.equal(page.data.selectedAccountIcon, '/icons/account/bank_card.svg');
+    assert.equal(page.data.fromAccountIcon, '/icons/account/bank_card.svg');
+    assert.equal(page.data.toAccountIcon, '/icons/account/credit_card.svg');
+
+    // 切换选中零钱通
+    page.data.pickingAccountTarget = 'normal';
+    page.onAccountSelected({
+      currentTarget: { dataset: { account: page.data.accountOptions[2], name: '零钱通' } },
+    });
+    assert.equal(page.data.selectedAccountIcon, '/icons/account/wechat.svg');
+
+    // 编辑转账账单时同时解析 fromAccountIcon 与 toAccountIcon
+    await page.loadRecordForEdit('rec_transfer_01');
+    assert.equal(page.data.fromAccountIcon, '/icons/account/bank_card.svg');
+    assert.equal(page.data.toAccountIcon, '/icons/account/credit_card.svg');
+
+    // 互换转账账户时同步互换图标
+    page.swapTransferAccounts();
+    assert.equal(page.data.fromAccountIcon, '/icons/account/credit_card.svg');
+    assert.equal(page.data.toAccountIcon, '/icons/account/bank_card.svg');
+  } finally {
+    cloudModule.callCloud = originalCallCloud;
+    delete global.Page;
+    delete global.getApp;
+    delete global.wx;
+  }
+});

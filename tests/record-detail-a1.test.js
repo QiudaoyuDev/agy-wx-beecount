@@ -94,14 +94,12 @@ test('账单详情 A-1 静态契约：左对齐票头、动态语义徽标、皮
   assert.match(wxml, /<text class="action-btn-text">编辑账单<\/text>/);
   assert.match(wxml, /modal-record-amount[^>]*color-transfer/);
 
-  // 7. 方案 1 舒适充实版字阶、字重与可读对比度契约
+  // 7. 方案 1 舒适充实版字阶、字重与单行时间契约
   assert.match(wxss, /\.amount-digits\s*\{[^}]*font-size:\s*74rpx;/);
   assert.match(wxss, /\.label-text\s*\{[^}]*font-size:\s*29rpx;/);
   assert.match(wxss, /\.val-text\s*\{[^}]*font-size:\s*30rpx;/);
   assert.match(wxss, /\.note-block-text\s*\{[^}]*font-size:\s*29rpx;/);
-  const dateSecRule = wxss.match(/\.date-secondary\s*\{([^}]*)\}/);
-  assert.ok(dateSecRule, '存在 .date-secondary 规则');
-  assert.doesNotMatch(dateSecRule[1], /#9CA3AF/);
+  assert.doesNotMatch(wxml, /date-secondary/, '记账时间改为单行展示，不再渲染次行');
 });
 
 test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与备注复制', async (t) => {

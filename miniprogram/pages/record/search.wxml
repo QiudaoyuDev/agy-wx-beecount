@@ -105,6 +105,7 @@
   >
     <!-- 正在加载状态（统一 bee-loading） -->
     <bee-loading wx:if="{{isLoading}}" variant="block" text="搜索账单中…"
+                 appearance-style="{{appearance.style}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 搜索结果列表 -->
@@ -170,11 +171,6 @@
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
       <button class="empty-reset-btn" bindtap="resetFilters" wx:if="{{isFiltered}}">清除所有筛选</button>
     </bee-empty>
-
-    <!-- 初始待搜索状态 -->
-    <bee-empty wx:else icon="/icons/ui/ReceiptText.svg" compact
-               title="搜索账单明细" desc="支持搜索备注关键词、分类名称、金额"
-               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </scroll-view>
 
   <!-- 自定义删除确认弹窗 (bee-confirm) -->

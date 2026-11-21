@@ -3,6 +3,7 @@
   "navigationBarBackgroundColor": "#F8C91C",
   "navigationBarTextStyle": "black",
   "usingComponents": {
-    "appearance": "/components/appearance/appearance"
+    "appearance": "/components/appearance/appearance",
+    "bee-action-sheet": "/components/bee-action-sheet/index"
   }
 }

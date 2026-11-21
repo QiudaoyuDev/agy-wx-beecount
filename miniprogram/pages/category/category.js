@@ -7,6 +7,26 @@ const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, g
 
 const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === "function") {
+    return page.$showLoading(opts);
+  }
+  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
+  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
+    wx.showLoading({ title, mask: true });
+  }
+  return "__wx_fallback__";
+}
+
+function hideOverlay(page, token) {
+  if (token === undefined || token === null) return;
+  if (page && typeof page.$hideLoading === "function") {
+    page.$hideLoading(token);
+  } else if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
+    wx.hideLoading();
+  }
+}
+
 Page({
   data: {
     loading: true,
@@ -396,7 +416,7 @@ Page({
       return;
     }
 
-    wx.showLoading({ title: "保存中...", mask: true });
+    const loadingToken = showOverlay(this, "保存中…");
 
     try {
       const payload = {
@@ -412,12 +432,12 @@ Page({
 
       await callCloud("category/save", payload);
 
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
       this.onCloseModal();
       this.loadCategories(false);
     } catch (err) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       console.error("[CategoryPage] onSaveCategory error:", err);
       const msg = err.message === "CATEGORY_NAME_EXISTS" ? "该分类名称已存在" : (err.message || "保存失败");
       wx.showToast({ title: msg, icon: "none" });

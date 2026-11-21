@@ -3,6 +3,7 @@
  */
 const { callCloud } = require("./utils/cloud");
 const appearance = require("./utils/appearance");
+const { createPageLoadingController } = require("./utils/loading");
 
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
@@ -38,7 +39,29 @@ Page = function (options) {
   const originalShow = options.onShow;
   const originalHide = options.onHide;
   const originalUnload = options.onUnload;
-  options.data = { ...(options.data || {}), appearance: appearance.getResolvedAppearance(), appearanceVisible: false };
+  options.data = {
+    ...(options.data || {}),
+    appearance: appearance.getResolvedAppearance(),
+    appearanceVisible: false,
+    globalLoading: { show: false, text: '', subText: '' },
+  };
+  function ensureLoadingController(page) {
+    if (!page._loadingController) {
+      page._loadingController = createPageLoadingController(page);
+    }
+    return page._loadingController;
+  }
+  if (typeof options.$showLoading !== 'function') {
+    options.$showLoading = function (loadingOptions) {
+      return ensureLoadingController(this).show(loadingOptions);
+    };
+  }
+  if (typeof options.$hideLoading !== 'function') {
+    options.$hideLoading = function (token, hideOptions) {
+      if (!this._loadingController) return;
+      return this._loadingController.hide(token, hideOptions);
+    };
+  }
   function requireLogin(page) {
     const app = getApp();
     if (page.route === 'pages/index/index' || (app && app.globalData && app.globalData.isLoggedIn)) return false;
@@ -73,7 +96,14 @@ Page = function (options) {
     page.setData({ appearanceVisible: false });
   }
   options.onHide = function (...args) { detach(this); if (originalHide) return originalHide.apply(this, args); };
-  options.onUnload = function (...args) { detach(this); if (originalUnload) return originalUnload.apply(this, args); };
+  options.onUnload = function (...args) {
+    detach(this);
+    if (this._loadingController) {
+      this._loadingController.destroy();
+      this._loadingController = null;
+    }
+    if (originalUnload) return originalUnload.apply(this, args);
+  };
   return registerPage(options);
 };
 

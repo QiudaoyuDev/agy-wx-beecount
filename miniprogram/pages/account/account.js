@@ -13,6 +13,22 @@ function accountTypeChoices(category) {
     .filter((type) => type.category === category);
 }
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
+  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
+  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
+    wx.showLoading({ title, mask: true });
+  }
+  return null;
+}
+
+function hideOverlay(page, token) {
+  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
+  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
+    wx.hideLoading();
+  }
+}
+
 // 内存级净资产走势缓存，避免跨 Tab / 切回资产页时折线/柱状图重新加载闪烁
 let _trendMemoryCache = {
   openid: "",
@@ -656,7 +672,7 @@ Page({
 
     const balanceNum = isNegative ? -Math.abs(rawBalance) : (rawBalance < 0 ? rawBalance : Math.abs(rawBalance));
 
-    wx.showLoading({ title: "保存中...", mask: true });
+    const loadingToken = showOverlay(this, "保存中…");
 
     try {
       let updatedList = [...allAccounts];
@@ -684,7 +700,7 @@ Page({
         });
       } else {
         if (updatedList.filter((account) => !account.hidden).length >= 16) {
-          wx.hideLoading();
+          hideOverlay(this, loadingToken);
           wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
           return;
         }
@@ -711,11 +727,11 @@ Page({
       wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
       await this.loadAccounts(false);
 
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
       this.onCloseModal();
     } catch (err) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       console.error("[AccountPage] onSaveAccount error:", err);
       wx.showToast({ title: err.message || "保存失败", icon: "none" });
     }

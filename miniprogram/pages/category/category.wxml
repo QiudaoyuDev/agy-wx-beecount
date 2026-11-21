@@ -33,6 +33,7 @@
 
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block" text="正在加载分类…"
+               appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
@@ -141,5 +142,7 @@
     bind:confirm="onConfirmDeleteCategory"
     bind:cancel="onCancelDeleteConfirm"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

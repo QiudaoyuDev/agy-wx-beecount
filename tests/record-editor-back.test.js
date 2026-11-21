@@ -730,3 +730,55 @@ test('保存中不可切换分类或收支类型', () => {
   page.backToCategories(); page.selectCategory({ currentTarget: { dataset: { category: { id: 'x' } } } }); page.switchType({ currentTarget: { dataset: { type: 'income' } } });
   assert.equal(page.data.entryStep, 'form'); assert.equal(page.data.recordType, 'expense'); assert.equal(page.data.selectedCategory.id, undefined);
 });
+
+test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回应回到明细首页而非分类页', () => {
+  const app = { globalData: { previousTabPath: '', pendingRecordContext: null } };
+  const calls = [];
+
+  global.getApp = () => app;
+  global.wx = {
+    switchTab({ url, success }) { calls.push(['switchTab', url]); if (success) success(); },
+    navigateTo({ url, success }) { calls.push(['navigateTo', url]); if (success) success(); },
+    getStorageSync: () => undefined,
+  };
+  global.getCurrentPages = () => [{ route: 'pages/index/index' }, { route: 'pages/record/detail' }];
+
+  let detailDef;
+  global.Page = (val) => { detailDef = val; };
+  delete require.cache[require.resolve('../miniprogram/pages/record/detail')];
+  require('../miniprogram/pages/record/detail');
+  delete global.Page;
+
+  const detailPage = {
+    ...detailDef,
+    data: { ...detailDef.data, ledgerId: 'ledger_1', record: { id: 'rec_1', ledgerId: 'ledger_1', canEdit: true } },
+    setData(patch) { Object.assign(this.data, patch); },
+  };
+
+  detailPage.onEditTap();
+  assert.equal(app.globalData.previousTabPath, '/pages/index/index');
+  assert.equal(app.globalData.pendingRecordContext.returnTab, '/pages/index/index');
+  assert.equal(app.globalData.pendingRecordContext.returnUrl, '/pages/record/detail?id=rec_1&ledgerId=ledger_1');
+  assert.deepEqual(calls, [['switchTab', '/pages/record/editor']]);
+
+  calls.length = 0;
+  const editorDef = loadEditorDefinition(app);
+  const editorPage = {
+    ...editorDef,
+    data: { ...editorDef.data, isEdit: true, entryStep: 'form', isSaving: false },
+    setData(patch) { Object.assign(this.data, patch); },
+  };
+  editorPage._recordReturnUrl = app.globalData.pendingRecordContext.returnUrl;
+  editorPage._recordReturnTab = app.globalData.pendingRecordContext.returnTab;
+  app.globalData.pendingRecordContext = null;
+
+  editorPage.navigateAfterExit();
+  assert.deepEqual(calls, [
+    ['switchTab', '/pages/index/index'],
+    ['navigateTo', '/pages/record/detail?id=rec_1&ledgerId=ledger_1'],
+  ]);
+
+  delete global.getCurrentPages;
+  delete global.getApp;
+  delete global.wx;
+});

@@ -538,7 +538,9 @@ Page({
 
       // 预算处理
       const budget = (dashRes && dashRes.budget) || 0;
-      const budgetEnabled = !!(dashRes && dashRes.budgetEnabled && budget > 0);
+      const localShowBudget = wx.getStorageSync(`bee_show_budget_home_${currentLedger._id}`);
+      const showBudgetOnHome = !(dashRes && dashRes.showBudgetOnHome === false) && localShowBudget !== false;
+      const budgetEnabled = !!(dashRes && dashRes.budgetEnabled && budget > 0 && showBudgetOnHome);
       const rawBudgetRate = budgetEnabled ? Math.round((totalExpense / budget) * 100) : 0;
       const budgetRate = budgetEnabled ? Math.min(100, Math.max(0, rawBudgetRate)) : 0;
       const budgetDisplayRate = budgetEnabled ? Math.max(0, rawBudgetRate) : 0;

@@ -13,7 +13,7 @@
   <!-- ================= Tab 1：成员邀请（单层「蜜记账本 · 邀请函 / 通行证」） ================= -->
   <block wx:if="{{activeTab === 'invite'}}">
     <view wx:if="{{loading}}" class="panel state-panel invite-pass-card">
-      <bee-loading variant="block" text="正在加载账本信息…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      <bee-loading variant="block" text="正在加载账本信息…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
 
     <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel invite-pass-card">
@@ -36,16 +36,6 @@
             </view>
           </view>
           <text class="pass-type-pill">{{isShared ? '多人协同' : '个人专属'}}</text>
-        </view>
-
-        <view class="pass-ledger-row ledger-context">
-          <view class="pass-ledger-icon context-icon" aria-hidden="true">
-            <image class="context-icon-svg" src="{{isShared ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" />
-          </view>
-          <view class="context-copy">
-            <text class="pass-ledger-name context-name">{{ledgerName}}</text>
-            <text class="context-meta">{{isShared ? '共享账本' : '个人账本'}} · {{isOwner ? '创建者' : '成员'}}</text>
-          </view>
         </view>
 
         <!-- 极简虚线分界（零实心挖孔，兼容透明皮肤） -->
@@ -138,6 +128,16 @@
             </view>
 
             <view class="pass-code-vault invite-code-box">
+              <button
+                class="pass-copy-icon-btn"
+                hover-class="touch-active"
+                bindtap="onCopyCode"
+                disabled="{{resetBusy || revokeBusy || isExpired}}"
+                role="button"
+                aria-label="{{codeCopied ? '已复制邀请码' : '复制邀请码'}}"
+              >
+                <image class="pass-copy-icon-svg" src="{{codeCopied ? '/icons/ui/Check.svg' : '/icons/ui/Copy.svg'}}" mode="aspectFit" aria-hidden="true" />
+              </button>
               <text
                 class="pass-code-text invite-code tabular-nums {{isExpired ? 'is-expired' : ''}}"
                 user-select="{{true}}"
@@ -151,7 +151,7 @@
                 <text>邀请码已复制到剪贴板</text>
               </block>
               <text wx:elif="{{isExpired}}">该邀请码已过期失效，请重新生成</text>
-              <text wx:else>{{expiresAtText}} · 限 1 人使用</text>
+              <text wx:else>{{expiresAtText}}</text>
             </view>
           </view>
         </block>
@@ -189,36 +189,16 @@
             <text>微信发给好友</text>
           </button>
 
-          <!-- 次按钮并排：复制邀请码与重新生成 -->
-          <view class="invite-secondary-grid result-actions">
-            <button
-              class="secondary-button"
-              hover-class="touch-active"
-              bindtap="onCopyCode"
-              disabled="{{resetBusy || revokeBusy || isExpired}}"
-            >
-              <image class="btn-icon-svg" src="{{codeCopied ? '/icons/ui/Check.svg' : '/icons/ui/Copy.svg'}}" mode="aspectFit" aria-hidden="true" />
-              <text>{{codeCopied ? '已复制' : '复制邀请码'}}</text>
-            </button>
-            <button
-              class="secondary-button"
-              hover-class="touch-active"
-              bindtap="onResetInvite"
-              disabled="{{resetBusy || revokeBusy}}"
-            >
-              <image class="btn-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
-              <text>重新生成</text>
-            </button>
-          </view>
-
-          <!-- 底部静音操作链：撤销邀请 · 管理有效邀请 · 完成 -->
-          <view class="invite-quiet-links result-manage-row">
-            <view class="quiet-link-btn manage-action manage-danger" hover-class="touch-active" bindtap="onRevokeInvite" role="button" aria-label="撤销邀请">撤销邀请</view>
-            <view class="quiet-link-sep" aria-hidden="true"></view>
-            <view class="quiet-link-btn manage-action" hover-class="touch-active" bindtap="onViewInvites" role="button" aria-label="管理有效邀请">管理有效邀请</view>
-            <view class="quiet-link-sep" aria-hidden="true"></view>
-            <view class="quiet-link-btn manage-action" hover-class="touch-active" bindtap="onFinishInvite" role="button" aria-label="完成">完成</view>
-          </view>
+          <!-- 次按钮：重新生成 -->
+          <button
+            class="secondary-button"
+            hover-class="touch-active"
+            bindtap="onResetInvite"
+            disabled="{{resetBusy || revokeBusy}}"
+          >
+            <image class="btn-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
+            <text>重新生成</text>
+          </button>
         </block>
       </view>
     </block>
@@ -238,7 +218,7 @@
     <!-- 深链自动核验加载骨架：避免先闪现手输框再跳变 -->
     <view wx:if="{{isDeepLinkMode && isPreviewing && !previewData}}" class="envelope-card state-panel">
       <image class="bee-logo-transparent skeleton-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
-      <bee-loading variant="inline" text="正在打开邀请函…" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      <bee-loading variant="inline" text="正在打开邀请函…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
 
     <!-- 路径 A：4+4 弹性等宽邀请码输入卡 -->
@@ -246,10 +226,6 @@
       <view class="join-card-top-row input-heading">
         <label class="join-code-label section-title" for="invite-code-input">邀请码</label>
         <view class="join-quick-actions">
-          <view class="paste-action paste-action-btn" hover-class="touch-active" bindtap="onPasteCode" role="button" aria-label="粘贴邀请码">
-            <image class="action-mini-svg" src="/icons/ui/ClipboardPlus.svg" mode="aspectFit" aria-hidden="true" />
-            <text>粘贴</text>
-          </view>
           <view wx:if="{{inputCode.length > 0}}" class="clear-code-action paste-action-btn" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
             <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
             <text>清空</text>
@@ -315,7 +291,7 @@
         <text>{{codeInputError}}</text>
       </view>
 
-      <button class="primary-button lookup-button" hover-class="touch-active" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing}}">{{isPreviewing ? '正在核验…' : '查看邀请'}}</button>
+      <button class="primary-button lookup-button {{!hasInputCode ? 'is-disabled' : ''}}" hover-class="{{!hasInputCode || isPreviewing ? '' : 'touch-active'}}" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing || !hasInputCode}}" aria-disabled="{{isPreviewing || !hasInputCode}}">{{isPreviewing ? '正在核验…' : '查看邀请'}}</button>
     </view>
 
     <!-- 路径 B：「蜜记账本 · 收到邀请函」拆封确认卡 -->

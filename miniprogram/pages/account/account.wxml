@@ -3,9 +3,10 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
-  <!-- 加载状态（统一 bee-loading） -->
-  <bee-loading wx:if="{{loading}}" variant="block" text="正在统计资产账户…"
-               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <!-- 加载状态（资产骨架屏） -->
+  <bee-skeleton wx:if="{{loading}}" variant="assets" appearance-style="{{appearance.style}}"
+                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+                aria-label="正在统计资产账户" />
 
   <block wx:else>
     <!-- 1. 净资产汇总与趋势/构成概览区 (视觉统一分区) -->
@@ -366,3 +367,5 @@
     bind:confirm="onConfirmPurgeAccount"
     bind:cancel="onCancelPurgeAccount"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />

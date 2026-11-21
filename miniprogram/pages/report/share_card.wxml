@@ -16,6 +16,7 @@
 
   <!-- 海报卡片滚动预览区域（统一组件） -->
   <bee-loading wx:if="{{loading}}" variant="block" text="正在盘点 {{displayYearMonth}} 账单…"
+               appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   <bee-error wx:elif="{{reportError}}" message="月度报告加载失败" desc="请检查网络后重试"
              retry-text="重试" bind:retry="loadMonthReportData" />
@@ -265,4 +266,6 @@
     bind:confirm="onShareGuideConfirm"
     bind:cancel="closeShareGuide"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

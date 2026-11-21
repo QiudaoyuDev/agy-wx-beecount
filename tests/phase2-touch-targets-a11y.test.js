@@ -43,7 +43,7 @@ test('Phase 2 - 3. share_card: .modal-close-btn touch target is 88rpx with a11y'
   assert.match(wxml, /class="modal-close-btn"[^>]*role="button"[^>]*aria-label="关闭海报弹窗"/);
 });
 
-test('Phase 2 - 4. members: .btn-revoke-pill, .picker-close-circle, and .btn-more-trigger guarantee 88rpx hit area', () => {
+test('Phase 2 - 4. members & invite: .btn-more-trigger, .picker-close-circle, and .pass-copy-icon-btn guarantee 88rpx hit area', () => {
   const wxss = read('miniprogram/pages/members/members.wxss');
   const wxml = read('miniprogram/pages/members/members.wxml');
 
@@ -52,18 +52,21 @@ test('Phase 2 - 4. members: .btn-revoke-pill, .picker-close-circle, and .btn-mor
   assert.match(wxss, /\.btn-more-trigger\s*\{[^}]*height:\s*88rpx/);
   assert.match(wxss, /\.member-action-col\s*\{[^}]*min-width:\s*88rpx/);
 
-  // .btn-revoke-pill
-  assert.match(wxss, /\.btn-revoke-pill\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.btn-revoke-pill::after\s*\{[^}]*position:\s*absolute/);
-
   // .picker-close-circle
   assert.match(wxss, /\.picker-close-circle\s*\{[^}]*width:\s*88rpx/);
   assert.match(wxss, /\.picker-close-circle\s*\{[^}]*height:\s*88rpx/);
 
   // a11y
   assert.match(wxml, /class="btn-more-trigger"[^>]*role="button"[^>]*aria-label="更多成员操作"/);
-  assert.match(wxml, /class="btn-revoke-pill"[^>]*role="button"[^>]*aria-label="撤销邀请"/);
+  assert.match(wxml, /class="btn-more-trigger btn-invite-more"[^>]*role="button"[^>]*aria-label="更多邀请操作"/);
   assert.match(wxml, /class="picker-close-circle"[^>]*role="button"[^>]*aria-label="关闭账本选择"/);
+
+  // share/invite copy icon button
+  const inviteWxss = read('miniprogram/pages/share/invite.wxss');
+  const inviteWxml = read('miniprogram/pages/share/invite.wxml');
+  assert.match(inviteWxss, /\.pass-copy-icon-btn\s*\{[^}]*width:\s*88rpx/);
+  assert.match(inviteWxss, /\.pass-copy-icon-btn\s*\{[^}]*height:\s*88rpx/);
+  assert.match(inviteWxml, /class="pass-copy-icon-btn"[^>]*role="button"[^>]*aria-label="/);
 });
 
 test('Phase 2 - 5. calendar: .month-nav-arrow & .today-btn touch targets are min 88rpx with role/aria-label', () => {

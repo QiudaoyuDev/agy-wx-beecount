@@ -166,11 +166,12 @@
   color: var(--bee-transfer, #3B82F6);
 }
 
-/* 第二行：左对齐大字等宽金额 + 可选隐私临时显示胶囊 */
+/* 第二行：居中大字等宽金额 + 可选隐私临时显示胶囊 */
 .hero-amount-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 16rpx;
   margin-top: 28rpx;
 }
@@ -178,6 +179,8 @@
 .ticket-amount-val {
   display: inline-flex;
   align-items: baseline;
+  justify-content: center;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", sans-serif;
@@ -406,21 +409,12 @@
   max-width: 440rpx;
 }
 
-/* 时间两行结构：主行右对齐完整日期时间，次行相对日期，不再出现括号折行断裂 */
+/* 记账时间单行右对齐完整日期时间，保持明细行高统一 */
 .row-val.date-val {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4rpx;
+  align-items: center;
 }
 
 .date-primary {
-  white-space: nowrap;
-}
-
-.date-secondary {
-  color: var(--bee-text-secondary, #6B7280);
-  font-size: 24rpx;
-  font-weight: 500;
   white-space: nowrap;
 }
 

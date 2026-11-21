@@ -23,7 +23,9 @@
 
   <scroll-view scroll-y class="report-scroll-container" enable-passive>
     <!-- 正在加载状态（统一组件） -->
-    <bee-loading wx:if="{{loading}}" variant="block" text="正在盘点 {{selectedYear}} 年度账单…"
+    <bee-loading wx:if="{{loading}}" variant="brand" title="正在盘点 {{selectedYear}} 年度账单"
+                 subtitle="汇总全年收支与消费足迹，请稍候…"
+                 appearance-style="{{appearance.style}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <bee-error wx:elif="{{annualLoadError}}" message="{{annualLoadError}}"
@@ -379,7 +381,7 @@
             <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit" show-menu-by-longpress></image>
           </movable-view>
         </movable-area>
-        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
+        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
         <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button bindtap="retryPoster">重试</button></view>
       </view>
 
@@ -469,4 +471,6 @@
     bind:confirm="onShareGuideConfirm"
     bind:cancel="closeShareGuide"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

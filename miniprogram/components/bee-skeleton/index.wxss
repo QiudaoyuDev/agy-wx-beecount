@@ -8,7 +8,8 @@
 
 /* 所有占位块的公共底材 + 扫光 */
 .bs-line, .bs-pill, .bs-icon, .bs-metric, .bs-section-title,
-.bs-record-date, .bs-avatar, .bs-stat, .bs-menu-line {
+.bs-record-date, .bs-avatar, .bs-stat, .bs-menu-line,
+.bs-donut, .bs-cal-cell {
   position: relative;
   overflow: hidden;
   background: var(--bee-soft, #F3F4F5);
@@ -16,12 +17,13 @@
 }
 .bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
 .bs-section-title::after, .bs-record-date::after, .bs-avatar::after,
-.bs-stat::after, .bs-menu-line::after {
+.bs-stat::after, .bs-menu-line::after,
+.bs-donut::after, .bs-cal-cell::after {
   content: "";
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.68) 45%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 52%, rgba(255, 255, 255, 0.68) 59%, transparent 100%);
   animation: bee-skeleton-shimmer var(--bee-shimmer-duration, 1.3s) ease-in-out infinite;
 }
 
@@ -69,6 +71,53 @@
 .bs-menu .bs-icon { width: 48rpx; height: 48rpx; flex: 0 0 48rpx; }
 .bs-menu-line { flex: 1; height: 24rpx; }
 
+/* analytics 骨架 */
+.bs-chart-card {
+  padding: 36rpx 32rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
+  background: var(--bee-surface, #FFFFFF);
+}
+.bs-donut-wrap { display: flex; align-items: center; justify-content: center; }
+.bs-donut {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bs-donut-hole {
+  position: relative;
+  z-index: 1;
+  width: 136rpx;
+  height: 136rpx;
+  border-radius: 50%;
+  background: var(--bee-surface, #FFFFFF);
+}
+.bs-legend-row { display: flex; align-items: center; justify-content: center; gap: 18rpx; margin-top: 30rpx; }
+.bs-legend-pill { width: 132rpx; height: 34rpx; border-radius: 999rpx; }
+.bs-rank-title { width: 44%; height: 24rpx; border-radius: 12rpx; }
+.bs-rank-bar { width: 78%; height: 16rpx; margin-top: 16rpx; border-radius: 999rpx; }
+
+/* assets 骨架 */
+.bs-assets-summary { margin-top: 0; margin-bottom: 24rpx; }
+.bs-assets-label { width: 144rpx; height: 24rpx; border-radius: 14rpx; }
+.bs-assets-net { width: 320rpx; height: 68rpx; margin-top: 24rpx; border-radius: 20rpx; }
+
+/* calendar 骨架 */
+.bs-cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; }
+.bs-cal-month { width: 200rpx; height: 32rpx; border-radius: 16rpx; }
+.bs-cal-action { width: 96rpx; height: 42rpx; border-radius: 999rpx; }
+.bs-cal-card {
+  padding: 24rpx 20rpx;
+  margin-bottom: 24rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
+  background: var(--bee-surface, #FFFFFF);
+}
+.bs-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14rpx; margin-bottom: 14rpx; }
+.bs-cal-row:last-child { margin-bottom: 0; }
+.bs-cal-cell { height: 68rpx; border-radius: 16rpx; }
+
 /* 动效降级 */
 .bee-skeleton--still .bs-line::after,
 .bee-skeleton--still .bs-pill::after,
@@ -78,10 +127,12 @@
 .bee-skeleton--still .bs-record-date::after,
 .bee-skeleton--still .bs-avatar::after,
 .bee-skeleton--still .bs-stat::after,
-.bee-skeleton--still .bs-menu-line::after { animation: none; }
+.bee-skeleton--still .bs-menu-line::after,
+.bee-skeleton--still .bs-donut::after,
+.bee-skeleton--still .bs-cal-cell::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
   .bs-section-title::after, .bs-record-date::after, .bs-avatar::after,
-  .bs-stat::after, .bs-menu-line::after { animation: none; }
+  .bs-stat::after, .bs-menu-line::after, .bs-donut::after, .bs-cal-cell::after { animation: none; }
 }
 @keyframes bee-skeleton-shimmer { to { transform: translateX(100%); } }

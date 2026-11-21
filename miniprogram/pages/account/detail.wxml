@@ -6,6 +6,7 @@
 
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block" text="正在查询账户明细…"
+               appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>

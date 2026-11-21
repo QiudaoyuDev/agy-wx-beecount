@@ -9,7 +9,7 @@ function formatGroupedCode(value) {
 }
 
 Page({
-  data: { loading: true, error: false, noLedger: false, overlayClosing: "", ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
+  data: { loading: true, error: false, noLedger: false, overlayClosing: "", ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, inviteActionSheetVisible: false, activeInviteItem: null, activeInviteSubtitle: '', inviteActionItems: [], confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
     this._themeListener = () => this.applyTheme();
@@ -64,7 +64,7 @@ Page({
   onSelectLedger(e) {
     const id = String(e.currentTarget.dataset.id || '');
     if (this.data.busy || !this.data.ledgerOptions.some((item) => String(item._id) === id)) return;
-    this.setData({ ledgerPickerVisible: false });
+    this.setData({ ledgerPickerVisible: false, inviteActionSheetVisible: false, activeInviteItem: null, activeInviteSubtitle: '', inviteActionItems: [] });
     if (id === this.data.ledgerId) return;
     this._selectedId = id;
     this.loadMembers();
@@ -74,7 +74,7 @@ Page({
     const sequence = this._loadSequence = (this._loadSequence || 0) + 1;
     this._inviteSequence = (this._inviteSequence || 0) + 1;
     const selectedLedger = this.data.ledgerOptions.find((item) => String(item._id) === ledgerId);
-    this.setData({ loading: true, error: false, noLedger: false, ledger: selectedLedger ? { name: selectedLedger.name } : {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, ledgerId });
+    this.setData({ loading: true, error: false, noLedger: false, ledger: selectedLedger ? { name: selectedLedger.name } : {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, inviteActionSheetVisible: false, activeInviteItem: null, activeInviteSubtitle: '', inviteActionItems: [], ledgerId });
     // 「还没有账本」不是网络错误：单独用空态承接，避免误报并给出真实下一步。
     if (!ledgerId) { this.setData({ loading: false, noLedger: true, error: false }); return; }
     try {
@@ -178,6 +178,64 @@ Page({
   onLeave() { if (this.data.canManage || this.data.loading || this.data.error) return; this.confirmAction('退出账本', '退出后将无法访问账本，历史记录及创建者信息保留。确认退出？', 'ledger/members/leave', {}, true, '已退出账本'); },
   onInvite() { if (!this.data.canManage || !this.data.ledgerId || this.data.busy || this.data.loading || this.data.error) return; wx.navigateTo({ url: `/pages/share/invite?ledgerId=${encodeURIComponent(this.data.ledgerId)}` }); },
   goToLedgerManagement() { wx.navigateTo({ url: '/pages/ledgers/ledgers' }); },
+  onOpenInviteActions(e) {
+    if (this.data.busy || !this.data.canManage) return;
+    const invite = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.invite;
+    if (!invite || !invite.id) return;
+    const roleLabel = invite.mode === 'member' ? '协作成员' : '只读访客';
+    const subtitle = invite.expiresText ? `${roleLabel} · 有效期至 ${invite.expiresText}` : roleLabel;
+    this.setData({
+      inviteActionSheetVisible: true,
+      activeInviteItem: invite,
+      activeInviteSubtitle: subtitle,
+      inviteActionItems: [
+        { id: 'copy', label: '复制邀请码', icon: '/icons/ui/Copy.svg' },
+        { id: 'view', label: '查看与分享邀请', icon: '/icons/ui/Share2.svg' },
+        { id: 'revoke', label: '撤销邀请', icon: '/icons/ui/Trash2.svg', danger: true },
+      ],
+    });
+  },
+  onCloseInviteActions() {
+    if (this.data.busy) return;
+    this.setData({
+      inviteActionSheetVisible: false,
+      activeInviteItem: null,
+      activeInviteSubtitle: '',
+      inviteActionItems: [],
+    });
+  },
+  onSelectInviteAction(e) {
+    const id = e && e.detail && e.detail.id;
+    const invite = this.data.activeInviteItem;
+    this.setData({
+      inviteActionSheetVisible: false,
+      activeInviteItem: null,
+      activeInviteSubtitle: '',
+      inviteActionItems: [],
+    });
+    if (!invite || !this.data.canManage) return;
+    if (id === 'copy') {
+      const code = invite.token || invite.displayToken || '';
+      if (!code || !wx.setClipboardData) return;
+      wx.setClipboardData({
+        data: String(code),
+        success: () => {
+          if (!this._unloaded) wx.showToast({ title: '邀请码已复制', icon: 'success', duration: 1800 });
+        },
+        fail: () => {
+          if (!this._unloaded) wx.showToast({ title: '复制失败', icon: 'none' });
+        },
+      });
+      return;
+    }
+    if (id === 'view') {
+      this.onInvite();
+      return;
+    }
+    if (id === 'revoke') {
+      this.onRevoke({ currentTarget: { dataset: { id: invite.id, code: invite.displayToken || invite.token } } });
+    }
+  },
   onRevoke(e) { const { id, code } = e.currentTarget.dataset; if (!this.data.canManage || !id) return; this.confirmAction('撤销邀请', `邀请码 ${code || id} 撤销后，该邀请码及分享链接将立即失效。`, 'invite/revoke', { inviteId: id }, false, '已撤销邀请'); },
   preventBubble() {},
   preventTouchMove() {},

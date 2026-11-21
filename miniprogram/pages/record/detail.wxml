@@ -5,6 +5,7 @@
   </view>
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block" text="正在加载账单详情…"
+               appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:elif="{{record}}">
@@ -34,7 +35,7 @@
               </view>
             </view>
 
-            <!-- 左对齐大字金额：跟随全局「隐藏金额」，本页可临时显示 -->
+            <!-- 居中大字金额：跟随全局「隐藏金额」，本页可临时显示 -->
             <view class="hero-amount-row">
               <view class="ticket-amount-val {{record.type === 'income' ? 'color-income' : (record.isTransfer ? 'color-transfer' : 'color-expense')}}">
                 <text class="amount-sign" wx:if="{{!amountMasked}}">{{record.type === 'income' ? '+' : (record.isTransfer ? '' : '-')}}</text>
@@ -73,7 +74,7 @@
 
           <!-- 票据明细信息列表 -->
           <view class="ticket-details-section">
-            <!-- 记账时间：主行完整日期时间 / 次行相对日期与星期，右对齐不再折行 -->
+            <!-- 记账时间：单行右对齐完整日期时间，与下方明细行高一致 -->
             <view class="ticket-row">
               <view class="row-label">
                 <image class="row-svg-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
@@ -81,7 +82,6 @@
               </view>
               <view class="row-val date-val">
                 <text class="val-text font-tabular date-primary">{{record.datePrimary}}</text>
-                <text wx:if="{{record.dateSecondary}}" class="date-secondary">{{record.dateSecondary}}</text>
               </view>
             </view>
 

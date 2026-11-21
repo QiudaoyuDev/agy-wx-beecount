@@ -7,6 +7,26 @@ const appearance = require('../../utils/appearance');
 const { readMigratedStorage } = require('../../utils/storage-migration');
 const { SHARE_W, SHARE_H, drawShareCard, persistShareCard, buildShareConfig } = require('../../utils/share-card-image');
 
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === 'function') {
+    return page.$showLoading(opts);
+  }
+  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
+  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
+    wx.showLoading({ title, mask: true });
+  }
+  return '__wx_fallback__';
+}
+
+function hideOverlay(page, token) {
+  if (token === undefined || token === null) return;
+  if (page && typeof page.$hideLoading === 'function') {
+    page.$hideLoading(token);
+  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
+    wx.hideLoading();
+  }
+}
+
 /**
  * 辅助绘制圆角矩形
  */
@@ -156,7 +176,10 @@ Page({
     const hidePosterAmount = readPosterAmountPrivacy();
     if (hidePosterAmount !== this.data.hidePosterAmount) {
       this._posterGenerationId = (this._posterGenerationId || 0) + 1;
-      if (this.data.generatingPoster) wx.hideLoading();
+      if (this.data.generatingPoster) {
+        hideOverlay(this, this._posterLoadingToken);
+        this._posterLoadingToken = null;
+      }
       this._posterPrivacyBeforeToggle = undefined;
       this.setData({ hidePosterAmount, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
     }
@@ -200,7 +223,10 @@ Page({
     this._shareCardImage = '';
     this.setData({ shareCardPreviewUrl: '' });
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
-    if (this.data.generatingPoster) wx.hideLoading();
+    if (this.data.generatingPoster) {
+      hideOverlay(this, this._posterLoadingToken);
+      this._posterLoadingToken = null;
+    }
     const rollbackIncome = this._posterPrivacyBeforeToggle;
     this._posterPrivacyBeforeToggle = undefined;
     this.setData({
@@ -600,7 +626,14 @@ Page({
       this.setData(patch);
     };
     this.setData({ generatingPoster: true });
-    if (!isRegen) wx.showLoading({ title: '正在绘制年度海报...', mask: true });
+    const loadingToken = !isRegen
+      ? showOverlay(this, { text: '正在绘制年度海报…', slowText: '账单较多，正在仔细排版中…', delayMs: 150 })
+      : null;
+    this._posterLoadingToken = loadingToken;
+    const clearPosterLoading = () => {
+      if (this._posterLoadingToken === loadingToken) this._posterLoadingToken = null;
+      hideOverlay(this, loadingToken);
+    };
 
     const query = wx.createSelectorQuery();
     query
@@ -609,7 +642,7 @@ Page({
       .exec((res) => {
         if (!isCurrent()) return;
         if (!res || !res[0] || !res[0].node) {
-          wx.hideLoading();
+          clearPosterLoading();
           rollback();
           wx.showToast({ title: '无法获取画布，请重试', icon: 'none' });
           return;
@@ -640,7 +673,7 @@ Page({
               quality: 1,
               success: (fileRes) => {
                 if (!isCurrent()) return;
-                wx.hideLoading();
+                clearPosterLoading();
                 const latest = appearance.getResolvedAppearance();
                 if (`${latest.primaryColor}:${latest.incomeColor}:${latest.expenseColor}` !== paletteKey || posterPrivacy !== this.data.hidePosterAmount || posterIncomePrivacy !== this.data.hidePosterIncome) {
                   this.setData({ posterPreviewUrl: '' });
@@ -667,7 +700,7 @@ Page({
               },
               fail: (err) => {
                 if (!isCurrent()) return;
-                wx.hideLoading();
+                clearPosterLoading();
                 rollback();
                 console.error('[AnnualReport] canvasToTempFilePath fail:', err);
                 wx.showToast({ title: '海报导出失败，请重试', icon: 'none' });
@@ -676,7 +709,7 @@ Page({
           }, isCurrent);
         } catch (e) {
           if (!isCurrent()) return;
-          wx.hideLoading();
+          clearPosterLoading();
           rollback();
           console.error('[AnnualReport] drawPosterOnCanvas error:', e);
           wx.showToast({ title: '海报绘制异常', icon: 'none' });
@@ -714,7 +747,10 @@ Page({
     if (this.data.generatingPoster) return;
     this._posterPrivacyBeforeToggle = undefined;
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
-    if (this.data.generatingPoster) wx.hideLoading();
+    if (this.data.generatingPoster) {
+      hideOverlay(this, this._posterLoadingToken);
+      this._posterLoadingToken = null;
+    }
     this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false, activeShareTab: 'poster' });
   },
 

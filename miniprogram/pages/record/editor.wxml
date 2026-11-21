@@ -3,6 +3,28 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
+
+  <!-- 编辑账单数据加载中：先展示统一品牌 loading，待全部数据就绪后整体渲染编辑布局 -->
+  <view class="edit-loading-stage" wx:if="{{editLoading}}">
+    <bee-loading
+      variant="block"
+      text="正在加载账单信息…"
+      appearance-style="{{appearance.style}}"
+      animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+    />
+  </view>
+
+  <view class="edit-loading-stage" wx:elif="{{editLoadError}}">
+    <bee-error
+      message="{{editLoadError}}"
+      desc="请检查网络后重试，或返回上一页"
+      retry-text="重新加载"
+      bind:retry="retryLoadEditRecord"
+    />
+    <view class="edit-error-back" bindtap="handleBack" role="button" hover-class="touch-active">返回</view>
+  </view>
+
+  <block wx:else>
   <!-- 顶部主色卡片：分类切换与金额大字展示 -->
   <view class="header-card {{entryStep === 'category' ? 'header-category' : 'header-form'}}">
     <!-- 类型切换分段器：支出 / 收入 / 转账 与 返回/取消按钮 -->
@@ -217,7 +239,7 @@
           </view>
         </view>
 
-        <!-- 常用快捷场景备注便签 (精选 8 个核心便签，清爽规整排布) -->
+        <!-- 常用快捷场景备注便签 (精选 5 个核心便签，单行等宽排布) -->
         <view class="quick-notes-wrap">
           <view
             wx:for="{{frequentNotes}}"
@@ -230,32 +252,33 @@
             {{item}}
           </view>
         </view>
-        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉) -->
+        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉：已选标签直接行内流式展示) -->
         <view class="record-tags-section">
-          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover">
+          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover" role="button" aria-label="{{selectedTags.length ? '修改标签，已选' + selectedTags.length + '个' : '添加标签'}}">
             <view class="tags-header-left">
               <image class="tags-icon-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
               <text class="tags-section-title">标签</text>
-              <text class="tags-count-badge" wx:if="{{selectedTags.length}}">{{selectedTags.length}}</text>
+            </view>
+            <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
+              <view
+                wx:for="{{selectedTags}}"
+                wx:key="_id"
+                class="selected-tag-pill"
+                style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
+                catchtap="toggleTag"
+                data-id="{{item._id}}"
+                hover-class="tag-pill-hover"
+                role="button"
+                aria-label="取消标签 {{item.name}}"
+              >
+                <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
+                <text class="tag-pill-name">{{item.name}}</text>
+                <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
+              </view>
             </view>
             <view class="tags-header-right">
-              <text class="tags-action-hint">{{selectedTags.length ? '修改' : '添加标签'}}</text>
+              <text class="tags-action-hint" wx:if="{{!selectedTags.length}}">添加标签</text>
               <image class="tags-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-            </view>
-          </view>
-          <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
-            <view
-              wx:for="{{selectedTags}}"
-              wx:key="_id"
-              class="selected-tag-pill"
-              style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
-              catchtap="toggleTag"
-              data-id="{{item._id}}"
-              hover-class="tag-pill-hover"
-            >
-              <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
-              <text class="tag-pill-name">{{item.name}}</text>
-              <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
             </view>
           </view>
         </view>
@@ -353,6 +376,7 @@
       </view>
     </view>
   </view>
+  </block>
 
   <!-- 账户选择底部弹窗 (Action Sheet) -->
   <view class="account-modal-mask" wx:if="{{showAccountModal}}" bindtap="closeAccountModal" catchtouchmove="stopPropagation">
@@ -438,4 +462,6 @@
       </view>
     </view>
   </view>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

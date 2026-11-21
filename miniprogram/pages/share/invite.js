@@ -114,6 +114,7 @@ Page({
     selectedMode: "member",
     isGenerating: false,
     inputCode: "",
+    hasInputCode: false,
     inputCodeDisplay: "",
     codeSlots: ["", "", "", "", "", "", "", ""],
     codeFocused: false,
@@ -155,6 +156,7 @@ Page({
       activeTab: isDeepLink || options.tab === "join" ? "join" : "invite",
       isDeepLinkMode: isDeepLink,
       inputCode: code,
+      hasInputCode: Boolean(String(code || "").trim()),
       inputCodeDisplay: formatGroupedCode(code),
       codeSlots: buildCodeSlots(code),
     });
@@ -482,6 +484,7 @@ Page({
     const { code, hadExcluded } = extractInviteCode(rawValue);
     this.setData({
       inputCode: code,
+      hasInputCode: Boolean(String(code || "").trim()),
       inputCodeDisplay: formatGroupedCode(code),
       codeSlots: buildCodeSlots(code),
       codeFilterHint: hadExcluded ? "已自动过滤 0、1、I、O 等易混淆字符" : "",
@@ -496,6 +499,7 @@ Page({
     if (this.data.isPreviewing || this.data.isJoining) return;
     this.setData({
       inputCode: "",
+      hasInputCode: false,
       inputCodeDisplay: "",
       codeSlots: buildCodeSlots(""),
       codeFilterHint: "",
@@ -536,6 +540,7 @@ Page({
         }
         this.setData({
           inputCode: code,
+          hasInputCode: Boolean(String(code || "").trim()),
           inputCodeDisplay: formatGroupedCode(code),
           codeSlots: buildCodeSlots(code),
           codeFilterHint: hadExcluded ? "已自动过滤 0、1、I、O 等易混淆字符" : "",
@@ -554,6 +559,7 @@ Page({
   async onPreviewInvite() {
     const { inputCode, isPreviewing, isJoining } = this.data;
     if (isPreviewing || isJoining) return;
+    if (!String(inputCode || "").trim()) return;
     if (!validCode(inputCode)) {
       this.setData({ codeInputError: "请输入 8 位有效邀请码（不含易混淆字符）" });
       safeToast("请输入有效的8位邀请码");

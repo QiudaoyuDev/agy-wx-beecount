@@ -133,6 +133,58 @@ function assertBudgetInput({ budgetEnabled, monthlyBudget }) {
   };
 }
 
+function assertAnnualBudgetInput({ annualBudgetEnabled, annualBudget }) {
+  const enabled = Boolean(annualBudgetEnabled);
+  const requested = Number(annualBudget);
+  if (enabled && (!Number.isFinite(requested) || requested < 1 || requested > 9999999)) {
+    const error = new Error("年度预算金额需为 1-9999999");
+    error.code = ERR.INVALID_ANNUAL_BUDGET;
+    throw error;
+  }
+  return {
+    enabled,
+    annualBudget:
+      enabled && Number.isFinite(requested)
+        ? Math.min(9999999, Math.max(1, Math.round(requested * 100) / 100))
+        : 0,
+  };
+}
+
+function assertCategoryBudgetInput({ categoryId, categoryName, monthlyBudget, annualBudget }) {
+  const cid = String(categoryId || "").trim();
+  const cname = String(categoryName || "").trim();
+  if (!cid && !cname) {
+    const error = new Error("请选择有效分类");
+    error.code = ERR.INVALID_CATEGORY_BUDGET;
+    throw error;
+  }
+  const mReq = monthlyBudget !== undefined && monthlyBudget !== null ? Number(monthlyBudget) : null;
+  const aReq = annualBudget !== undefined && annualBudget !== null ? Number(annualBudget) : null;
+  if (mReq !== null && (!Number.isFinite(mReq) || mReq < 0 || mReq > 999999)) {
+    const error = new Error("分类月预算需为 0-999999");
+    error.code = ERR.INVALID_CATEGORY_BUDGET;
+    throw error;
+  }
+  if (aReq !== null && (!Number.isFinite(aReq) || aReq < 0 || aReq > 9999999)) {
+    const error = new Error("分类年预算需为 0-9999999");
+    error.code = ERR.INVALID_CATEGORY_BUDGET;
+    throw error;
+  }
+  const cleanMonthly = mReq !== null ? Math.round(mReq * 100) / 100 : 0;
+  const cleanAnnual = aReq !== null ? Math.round(aReq * 100) / 100 : Math.round(cleanMonthly * 12 * 100) / 100;
+  if (cleanMonthly <= 0 && cleanAnnual <= 0) {
+    const error = new Error("预算金额需大于 0");
+    error.code = ERR.INVALID_CATEGORY_BUDGET;
+    throw error;
+  }
+  return {
+    categoryId: cid,
+    categoryName: cname,
+    monthlyBudget: cleanMonthly,
+    annualBudget: cleanAnnual,
+  };
+}
+
 // --- profile ---
 
 function assertProfileInput({ nickName, avatarUrl, systemNickName }) {
@@ -185,6 +237,8 @@ module.exports = {
   assertRecordCursor,
   assertCategoryInput,
   assertBudgetInput,
+  assertAnnualBudgetInput,
+  assertCategoryBudgetInput,
   assertProfileInput,
   assertInviteInput,
 };

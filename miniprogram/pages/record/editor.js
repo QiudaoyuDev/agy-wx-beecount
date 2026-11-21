@@ -7,22 +7,76 @@ const {
   getCategoryMeta,
 } = require('../../utils/icons');
 const { formatDate, formatRelativeDate } = require('../../utils/format');
+const { ACCOUNT_TYPES, accountTypeKey } = require('../../utils/account-types');
 
-// 账户选项定义及矢量 SVG 图标
+// 账户选项定义及矢量 SVG 图标（与资产页、账单详情统一）
+const DEFAULT_ACCOUNT_ICON = '/icons/account/other_account.svg';
+const LEGACY_ACCOUNT_ICONS = {
+  '微信': '/icons/account/wechat.svg',
+  '微信支付': '/icons/account/wechat.svg',
+  '支付宝': '/icons/account/alipay.svg',
+  '银行卡': '/icons/account/bank_card.svg',
+  '储蓄卡': '/icons/account/bank_card.svg',
+  '信用卡': '/icons/account/credit_card.svg',
+  '现金': '/icons/account/cash.svg',
+};
+
 function getAccountIcon(name) {
-  const icons = {
-    '微信': '/icons/account/wechat.svg', '支付宝': '/icons/account/alipay.svg',
-    '银行卡': '/icons/account/bank_card.svg', '信用卡': '/icons/account/credit_card.svg',
-    '现金': '/icons/account/cash.svg',
-  };
-  return icons[name] || '/icons/account/other_account.svg';
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) return DEFAULT_ACCOUNT_ICON;
+  if (LEGACY_ACCOUNT_ICONS[trimmed]) return LEGACY_ACCOUNT_ICONS[trimmed];
+  const labelMatch = ACCOUNT_TYPES.find((type) => type.label === trimmed);
+  return (labelMatch && labelMatch.icon) || DEFAULT_ACCOUNT_ICON;
+}
+
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === 'function') return page.$showLoading(opts);
+  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
+  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
+    wx.showLoading({ title, mask: true });
+  }
+  return null;
+}
+
+function hideOverlay(page, token) {
+  if (page && typeof page.$hideLoading === 'function') return page.$hideLoading(token);
+  if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
+    wx.hideLoading();
+  }
+}
+
+function resolveAccountIcon(accountOrName, accountOptions = []) {
+  if (!accountOrName) return DEFAULT_ACCOUNT_ICON;
+  if (typeof accountOrName === 'object') {
+    if (accountOrName.iconPath) return accountOrName.iconPath;
+    if (accountOrName.icon) return accountOrName.icon;
+    if (accountOrName.typeKey || accountOrName.type) {
+      const key = accountTypeKey(accountOrName);
+      const typeMeta = ACCOUNT_TYPES.find((type) => type.key === key);
+      if (typeMeta && typeMeta.icon) return typeMeta.icon;
+    }
+    const byId = accountOrName.id && Array.isArray(accountOptions)
+      ? accountOptions.find((item) => item && item.id === accountOrName.id)
+      : null;
+    if (byId && byId.iconPath) return byId.iconPath;
+    const byName = accountOrName.name && Array.isArray(accountOptions)
+      ? accountOptions.find((item) => item && item.name === accountOrName.name)
+      : null;
+    if (byName && byName.iconPath) return byName.iconPath;
+    return getAccountIcon(accountOrName.name || '');
+  }
+  const byName = Array.isArray(accountOptions)
+    ? accountOptions.find((item) => item && item.name === accountOrName)
+    : null;
+  if (byName && byName.iconPath) return byName.iconPath;
+  return getAccountIcon(accountOrName);
 }
 
 function accountFields(prefix, account) {
   return {
     [prefix]: account ? account.name : '',
     [prefix + 'Id']: account ? account.id || '' : '',
-    [prefix + 'Icon']: account ? account.iconPath || getAccountIcon(account.name) : getAccountIcon(''),
+    [prefix + 'Icon']: resolveAccountIcon(account),
   };
 }
 
@@ -103,9 +157,11 @@ Page({
     // 备注与凭证
     note: '',
     receiptImage: '',
-    frequentNotes: ['早餐', '午餐', '晚餐', '咖啡奶茶', '高铁', '超市买菜', '水果零食', '日常用品'],
+    frequentNotes: ['早餐', '午餐', '晚餐', '咖啡', '高铁'],
 
     // 状态标识
+    editLoading: false,
+    editLoadError: '',
     isSaving: false,
     showAccountModal: false,
     showAbandonModal: false,
@@ -138,12 +194,22 @@ Page({
 
     const initialType = options.type || 'expense';
 
+    const isEditEntry = Boolean(options && options.id);
+    if (isEditEntry) {
+      this._pendingEditRecordId = options.id;
+    }
+
     this.setData({
       date: todayStr,
       time: timeStr,
       displayDate: formatRelativeDate(todayStr),
       dateKeyLabel: '今天',
       recordType: initialType,
+      isEdit: isEditEntry,
+      recordId: isEditEntry ? options.id : '',
+      entryStep: isEditEntry ? 'form' : (initialType === 'transfer' ? 'form' : 'category'),
+      editLoading: isEditEntry,
+      editLoadError: '',
       selectedAccountIcon: getAccountIcon(this.data.selectedAccount),
       fromAccountIcon: getAccountIcon(this.data.fromAccount),
       toAccountIcon: getAccountIcon(this.data.toAccount),
@@ -269,6 +335,7 @@ Page({
     this.invalidateEntryRequests();
     const requestId = this._entryContextRequestId;
     this._recordReturnUrl = context.returnUrl || '';
+    this._recordReturnTab = context.returnTab || '';
     this._recordReturnState = context.returnState || null;
     this._draftDirty = false;
     const now = new Date();
@@ -281,6 +348,9 @@ Page({
     const accountHint = context.defaultAccount ? { name: context.defaultAccount, iconPath: context.defaultAccountIcon } : null;
     this._quickTransfer = quickTransfer ? { ledgerId, fromId, toId } : null;
 
+    const isEditEntry = Boolean(context.id);
+    this._pendingEditRecordId = isEditEntry ? context.id : '';
+
     this.setData({
       ...this.getInitialCategories(type, ledgerId),
       ...accountFields('selectedAccount'),
@@ -289,10 +359,12 @@ Page({
       accountOptions: [], accounts: [],
       transferAccountsState: quickTransfer ? 'loading' : 'ready',
       returnLabel: quickTransfer && context.returnUrl === '/pages/account/account' ? '返回资产' : '返回',
-      isEdit: false, recordId: '', syncVersion: 1, isSaving: false,
+      isEdit: isEditEntry, recordId: isEditEntry ? context.id : '', syncVersion: 1, isSaving: false,
+      editLoading: isEditEntry,
+      editLoadError: '',
       showAbandonModal: false, showAccountModal: false,
       recordType: type,
-      entryStep: (context.id || type === 'transfer') ? 'form' : 'category',
+      entryStep: (isEditEntry || type === 'transfer') ? 'form' : 'category',
       categoryReturnToForm: false,
       ledgerId,
       amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
@@ -302,20 +374,22 @@ Page({
       displayDate: formatRelativeDate(date),
       dateKeyLabel: formatRelativeDate(date),
     });
-    wx.setNavigationBarTitle({ title: context.id ? '编辑账单' : '记账' });
+    wx.setNavigationBarTitle({ title: isEditEntry ? '编辑账单' : '记账' });
     this.syncTabBarForStep();
 
     if (quickTransfer) {
       await this.loadQuickTransferAccounts();
       return;
     }
+    if (isEditEntry) {
+      await this.loadRecordForEdit(context.id, requestId, ledgerId, context.defaultAccountId);
+      return;
+    }
     if (ledgerId) {
       await this.fetchAssetAccounts(ledgerId, context.defaultAccountId);
       if (requestId !== this._entryContextRequestId) return;
     }
-    if (context.id) {
-      await this.loadRecordForEdit(context.id, requestId);
-    } else if (ledgerId && type !== 'transfer' && this.data.recordType === type) {
+    if (ledgerId && type !== 'transfer' && this.data.recordType === type) {
       this.fetchCustomCategories(ledgerId, type);
       this.fetchTags(ledgerId);
     }
@@ -364,6 +438,8 @@ Page({
       isEdit: false,
       recordId: '',
       syncVersion: 1,
+      editLoading: false,
+      editLoadError: '',
       entryStep: 'category',
       categoryReturnToForm: false,
       amountStr: '0',
@@ -406,15 +482,17 @@ Page({
         }
       }
 
+      if (options.id) {
+        await this.loadRecordForEdit(options.id, requestId, ledgerId, options.defaultAccountId);
+        return;
+      }
+
       if (ledgerId) await this.fetchAssetAccounts(ledgerId, options.defaultAccountId);
       if (requestId !== this._entryContextRequestId) return;
 
-      if (ledgerId && !options.id) {
+      if (ledgerId) {
         this.fetchCustomCategories(ledgerId, this.data.recordType);
         this.fetchTags(ledgerId);
-      }
-      if (options.id) {
-        await this.loadRecordForEdit(options.id);
       }
     });
   },
@@ -513,7 +591,11 @@ Page({
   async loadAssetAccountOptions(ledgerId, timeoutMs) {
     const result = await callCloud('asset/accounts/get', { ledgerId, scope: 'ledger', forTransactions: true }, { showError: false, timeoutMs });
     return (result.accounts || []).map((account) => ({
-      id: account.id, name: account.name, iconPath: account.icon || getAccountIcon(account.name),
+      id: account.id,
+      name: account.name,
+      type: account.type || '',
+      typeKey: account.typeKey || '',
+      iconPath: resolveAccountIcon(account),
     }));
   },
 
@@ -624,22 +706,48 @@ Page({
   },
 
   /**
-   * 加载待编辑的记录数据
+   * 加载待编辑的记录数据（先展示整页品牌 loading，待全部数据就绪后整体渲染表单与键盘）
    */
-  async loadRecordForEdit(recordId, requestId) {
-    wx.showLoading({ title: '加载记录中...' });
+  async loadRecordForEdit(recordId, requestId, ledgerIdArg, defaultAccountId) {
+    if (!recordId) return;
+    this._pendingEditRecordId = recordId;
+    const activeRequestId = requestId || this._entryContextRequestId;
+    const targetLedgerId = ledgerIdArg || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+
+    this.setData({
+      isEdit: true,
+      recordId,
+      editLoading: true,
+      editLoadError: '',
+    });
+
     try {
-      const res = await callCloud('record/get', { recordId }, { showError: true });
-      if (requestId && requestId !== this._entryContextRequestId) return;
-      const record = res.record;
+      const [res] = await Promise.all([
+        callCloud('record/get', { recordId }, { showError: false }),
+        targetLedgerId ? this.fetchAssetAccounts(targetLedgerId, defaultAccountId) : Promise.resolve(),
+      ]);
+      if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
+
+      const record = res && res.record;
       if (!record) {
-        wx.hideLoading();
-        wx.showToast({ title: '记录未找到', icon: 'none' });
+        this.setData({
+          editLoading: false,
+          editLoadError: '未找到该账单，可能已被删除',
+        });
         return;
       }
 
+      const finalLedgerId = record.ledgerId || targetLedgerId;
       const recType = record.type === 'transfer' ? 'transfer' : (record.type === 'income' ? 'income' : 'expense');
-      this.initCategories(recType);
+
+      // 若记录归属账本与初始账本不同，补拉真实账本下的账户选项
+      if (finalLedgerId && finalLedgerId !== targetLedgerId) {
+        this.setData({ ledgerId: finalLedgerId });
+        await this.fetchAssetAccounts(finalLedgerId, record.accountId);
+        if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
+      }
+
+      this.setData(this.getInitialCategories(recType, finalLedgerId));
 
       // 匹配分类
       const catMeta = getCategoryMeta(record.categoryIcon || record.categoryName);
@@ -680,12 +788,27 @@ Page({
               })
             : []);
 
+      const accountOptions = this.data.accountOptions || [];
+      const selectedAccountIcon = resolveAccountIcon(
+        record.accountMeta
+          ? { ...record.accountMeta, id: record.accountId, name: record.account }
+          : { id: record.accountId, name: record.account || '' },
+        accountOptions
+      );
+      const toAccountIcon = resolveAccountIcon(
+        record.toAccountMeta
+          ? { ...record.toAccountMeta, id: record.toAccountId, name: record.toAccount }
+          : { id: record.toAccountId, name: record.toAccount || '' },
+        accountOptions
+      );
+
+      // 先写入完整业务字段（此时仍保持 editLoading: true，避免中间态闪烁）
       this.setData({
         isEdit: true,
         entryStep: 'form',
         recordId: record._id || recordId,
         syncVersion: record.syncVersion || 1,
-        ledgerId: record.ledgerId || this.data.ledgerId,
+        ledgerId: finalLedgerId,
         recordType: recType,
         selectedCategory,
         amountStr: String(record.amount || 0),
@@ -695,7 +818,9 @@ Page({
         fromAccountId: record.accountId || '',
         toAccount: record.toAccount || '',
         toAccountId: record.toAccountId || '',
-        selectedAccountIcon: getAccountIcon(record.account || ''),
+        selectedAccountIcon,
+        fromAccountIcon: selectedAccountIcon,
+        toAccountIcon,
         date: dateStr,
         time: record.time || '',
         displayDate: formatRelativeDate(dateStr),
@@ -706,16 +831,40 @@ Page({
         selectedTags: initialSelectedTags,
         tagOptions,
       });
-      this.syncTabBarForStep();
 
-      this.fetchCustomCategories(record.ledgerId || this.data.ledgerId, recType);
-      this.fetchTags(record.ledgerId || this.data.ledgerId, rawTagNames);
+      // 并行等待分类与标签就绪后再整体揭幕渲染
+      const extraTasks = [];
+      if (finalLedgerId && recType !== 'transfer') {
+        extraTasks.push(this.fetchCustomCategories(finalLedgerId, recType));
+      }
+      if (finalLedgerId && typeof this.fetchTags === 'function') {
+        extraTasks.push(this.fetchTags(finalLedgerId, rawTagNames));
+      }
+      if (extraTasks.length > 0) {
+        await Promise.allSettled(extraTasks);
+        if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
+      }
+
+      this.setData({
+        editLoading: false,
+        editLoadError: '',
+      });
+      this.syncTabBarForStep();
       wx.setNavigationBarTitle({ title: '编辑账单' });
     } catch (err) {
+      if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
       console.error('[Editor] loadRecordForEdit error:', err);
-    } finally {
-      wx.hideLoading();
+      this.setData({
+        editLoading: false,
+        editLoadError: (err && err.message) || '账单加载失败，请重试',
+      });
     }
+  },
+
+  retryLoadEditRecord() {
+    const id = this._pendingEditRecordId || this.data.recordId;
+    if (!id || this.data.editLoading) return;
+    return this.loadRecordForEdit(id, this._entryContextRequestId, this.data.ledgerId);
   },
 
   /**
@@ -767,6 +916,7 @@ Page({
     this._leaving = true;
     const pending = app.globalData.pendingRecordContext;
     const returnUrl = targetTab || this._recordReturnUrl || (pending && pending.returnUrl);
+    const returnTab = !targetTab && (this._recordReturnTab || (pending && pending.returnTab));
     const returnState = !targetTab && (this._recordReturnState || (pending && pending.returnState));
     const previousSearch = app.globalData.pendingRecordSearchState;
     if (returnState) app.globalData.pendingRecordSearchState = returnState;
@@ -774,6 +924,7 @@ Page({
     const callbacks = {
       success: () => {
         this._recordReturnUrl = '';
+        this._recordReturnTab = '';
         this._recordReturnState = null;
         if (pending && pending.returnUrl && app.globalData.pendingRecordContext === pending) {
           app.globalData.pendingRecordContext = null;
@@ -813,6 +964,16 @@ Page({
         // 账户明细来自资产 Tab。先切回资产 Tab，再打开明细，避免明细返回时落回记账分类页。
         wx.switchTab({
           url: '/pages/account/account',
+          success: () => wx.navigateTo({ url: target, ...callbacks }),
+          fail: callbacks.fail,
+        });
+      } else if (path === '/pages/record/detail' && returnTab) {
+        // 账单详情编辑后返回：先切回原 Tab（默认明细首页），再打开账单详情，避免详情页再返回时落回记账分类页。
+        const baseTab = tabBarPages.includes(returnTab) && returnTab !== '/pages/record/editor'
+          ? returnTab
+          : '/pages/index/index';
+        wx.switchTab({
+          url: baseTab,
           success: () => wx.navigateTo({ url: target, ...callbacks }),
           fail: callbacks.fail,
         });
@@ -1159,26 +1320,32 @@ Page({
     const name = account.name || e.currentTarget.dataset.name;
     this._draftDirty = true;
 
+    const resolvedIcon = resolveAccountIcon(
+      account && (account.name || account.id || account.iconPath || account.icon)
+        ? account
+        : name,
+      this.data.accountOptions
+    );
     const target = this.data.pickingAccountTarget;
     if (target === 'from') {
       this.setData({
         fromAccount: name,
         fromAccountId: account.id || '',
-        fromAccountIcon: account.iconPath || getAccountIcon(name),
+        fromAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
     } else if (target === 'to') {
       this.setData({
         toAccount: name,
         toAccountId: account.id || '',
-        toAccountIcon: account.iconPath || getAccountIcon(name),
+        toAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
     } else {
       this.setData({
         selectedAccount: name,
         selectedAccountId: account.id || '',
-        selectedAccountIcon: account.iconPath || getAccountIcon(name),
+        selectedAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
     }
@@ -1190,14 +1357,14 @@ Page({
   swapTransferAccounts() {
     if (this.data.transferAccountsState === 'loading' || this.data.transferAccountsState === 'error') return;
     this._draftDirty = true;
-    const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon } = this.data;
+    const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon, accountOptions } = this.data;
     this.setData({
       fromAccount: toAccount,
       toAccount: fromAccount,
       fromAccountId: toAccountId,
       toAccountId: fromAccountId,
-      fromAccountIcon: toAccountIcon || getAccountIcon(toAccount),
-      toAccountIcon: fromAccountIcon || getAccountIcon(fromAccount),
+      fromAccountIcon: toAccountIcon || resolveAccountIcon({ id: toAccountId, name: toAccount }, accountOptions),
+      toAccountIcon: fromAccountIcon || resolveAccountIcon({ id: fromAccountId, name: fromAccount }, accountOptions),
     });
   },
 
@@ -1272,7 +1439,7 @@ Page({
     }
 
     this.setData({ isSaving: true });
-    wx.showLoading({ title: '正在保存...', mask: true });
+    const loadingToken = showOverlay(this, '正在保存…');
 
     try {
       // 4. 若有本地凭证图片，先上传至云存储
@@ -1353,7 +1520,7 @@ Page({
       }
 
       app.invalidateDashboardCache(ledgerId);
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
 
       if (continueAdding) {
         wx.showToast({ title: '已保存', icon: 'success' });
@@ -1383,7 +1550,7 @@ Page({
         this.navigateAfterExit();
       }
     } catch (err) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
       this.setData({ isSaving: false });
       console.error('[Editor] saveRecord error:', err);
       wx.showToast({

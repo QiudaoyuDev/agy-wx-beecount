@@ -11,21 +11,65 @@
 /** 建议的读请求超时（毫秒）。页面可显式传入 timeoutMs: DEFAULT_READ_TIMEOUT_MS。 */
 const DEFAULT_READ_TIMEOUT_MS = 8000;
 
+function getBrandLoadingPage(options) {
+  if (options && options.useNativeLoading) return null;
+  if (typeof getCurrentPages !== "function") return null;
+  try {
+    const pages = getCurrentPages();
+    const page = Array.isArray(pages) && pages.length > 0 ? pages[pages.length - 1] : null;
+    if (!page || typeof page.$showLoading !== "function") return null;
+    const supportsBrand = Boolean(
+      page._brandLoadingMounted ||
+      page.$supportsBrandLoading ||
+      (page.data && page.data.hasGlobalLoadingOverlay === true) ||
+      (options && options.useBrandOverlay === true)
+    );
+    return supportsBrand ? page : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * 调用 yueji 统一云函数
  * @param {string} route 路由名称，如 "auth/login", "ledger/list"
  * @param {object} payload 负载数据
  * @param {object} options 附加选项
  *        { showError: true, loadingText: "", timeoutMs: 0 }
- *        - loadingText: 非空时显示原生 wx.showLoading(mask)，成功/失败/超时都会隐藏
+ *        - loadingText: 非空时显示加载态（页面已挂载品牌 overlay 时走 $showLoading，否则降级原生 wx.showLoading），成功/失败/超时都会隐藏
  *        - timeoutMs: >0 时启用客户端超时（Promise.race，不取消云端操作）
  * @returns {Promise<any>}
  */
 function callCloud(route, payload = {}, options = {}) {
   const { showError = true, loadingText = "", timeoutMs = 0 } = options;
 
+  const brandPage = loadingText ? getBrandLoadingPage(options) : null;
+  let loadingToken = null;
+  let loadingFinished = false;
+
   if (loadingText) {
-    wx.showLoading({ title: loadingText, mask: true });
+    if (brandPage) {
+      loadingToken = brandPage.$showLoading({
+        text: loadingText,
+        slowText: options.slowText || "",
+        delayMs: options.loadingDelayMs,
+        minDurationMs: options.loadingMinDurationMs,
+      });
+    } else if (typeof wx !== "undefined" && wx && typeof wx.showLoading === "function") {
+      wx.showLoading({ title: loadingText, mask: true });
+    }
+  }
+
+  function finishLoading() {
+    if (!loadingText || loadingFinished) return;
+    loadingFinished = true;
+    if (brandPage && loadingToken !== null) {
+      if (typeof brandPage.$hideLoading === "function") {
+        brandPage.$hideLoading(loadingToken);
+      }
+    } else if (typeof wx !== "undefined" && wx && typeof wx.hideLoading === "function") {
+      wx.hideLoading();
+    }
   }
 
   const requestId = "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
@@ -40,9 +84,7 @@ function callCloud(route, payload = {}, options = {}) {
         requestId,
       },
       success: (res) => {
-        if (loadingText) {
-          wx.hideLoading();
-        }
+        finishLoading();
 
         const result = res.result;
         if (!result) {
@@ -78,9 +120,7 @@ function callCloud(route, payload = {}, options = {}) {
         }
       },
       fail: (err) => {
-        if (loadingText) {
-          wx.hideLoading();
-        }
+        finishLoading();
         console.error(`[CloudNetworkError] ${route}:`, err);
         if (showError) {
           wx.showToast({ title: "云服务连接失败", icon: "none" });
@@ -98,11 +138,10 @@ function callCloud(route, payload = {}, options = {}) {
     }, timeoutMs);
   });
   // 超时路径不经过 callFunction 的 success/fail 回调，需在此补一次隐藏，
-  // 避免 loadingText 触发的原生转圈在弱网下永久停留。请求迟到时其回调内的
-  // hideLoading 可能再次触达；重复 hideLoading 无副作用。
+  // 避免 loadingText 触发的遮罩在弱网下永久停留。finishLoading 幂等防重复隐藏。
   return Promise.race([request, timeout]).finally(() => {
     clearTimeout(timeoutId);
-    if (loadingText) wx.hideLoading();
+    finishLoading();
   });
 }
 

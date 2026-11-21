@@ -237,8 +237,16 @@ Page({
     if (!record || record.canEdit !== true) return;
 
     const ledgerId = record.ledgerId || this.data.ledgerId;
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    const rootRoute = pages[0] && pages[0].route ? `/${pages[0].route.replace(/^\//, '')}` : '';
+    const tabBarRoots = ['/pages/index/index', '/pages/analytics/analytics', '/pages/account/account', '/pages/mine/mine'];
+    const returnTab = tabBarRoots.includes(rootRoute)
+      ? rootRoute
+      : (tabBarRoots.includes(app.globalData.previousTabPath) ? app.globalData.previousTabPath : '/pages/index/index');
+    app.globalData.previousTabPath = returnTab;
     app.globalData.pendingRecordContext = {
       id: record.id, ledgerId,
+      returnTab,
       returnUrl: `/pages/record/detail?id=${encodeURIComponent(record.id)}&ledgerId=${encodeURIComponent(ledgerId)}`,
     };
     wx.switchTab({ url: '/pages/record/editor' });

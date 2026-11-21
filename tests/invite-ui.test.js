@@ -172,3 +172,36 @@ test('主题色与皮肤适配：invite.wxss 无硬编码棕色/深底，深色�
   assert.match(wxss, /\.theme-dark\.appearance-skinned\.invite-page\s*\{[^}]*background:\s*transparent/);
   assert.match(wxss, /\.bee-logo-transparent\s*\{[^}]*background:\s*transparent\s*!important/);
 });
+
+test('生成/展示态精简：移除账本名与底部三按钮、右上角复制图标、限1人使用唯一展示', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/share/invite.wxml'), 'utf8');
+  assert.doesNotMatch(wxml, /pass-ledger-row|pass-ledger-name/);
+  assert.doesNotMatch(wxml, /invite-quiet-links|>撤销邀请<|>管理有效邀请<|onRevokeInvite|onViewInvites/);
+  assert.match(wxml, /class="pass-copy-icon-btn"[\s\S]*\/icons\/ui\/Copy\.svg/);
+  assert.equal((wxml.match(/限 1 人使用/g) || []).length, 1);
+});
+
+test('加入账本态：移除粘贴按钮，空输入或仅空白时查看邀请按钮禁用且点击拦截', async () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/share/invite.wxml'), 'utf8');
+  assert.doesNotMatch(wxml, /bindtap="onPasteCode"|paste-action-btn[\s\S]*粘贴/);
+  assert.match(wxml, /lookup-button \{\{!hasInputCode \? 'is-disabled' : ''\}\}"[\s\S]*disabled="\{\{isPreviewing \|\| !hasInputCode\}\}"/);
+
+  let called = false;
+  global.wx = { cloud: { callFunction() { called = true; } }, showToast() {} };
+  const instance = page();
+  assert.equal(instance.data.hasInputCode, false);
+
+  await instance.onPreviewInvite();
+  assert.equal(called, false);
+  assert.equal(instance.data.codeInputError, '');
+
+  instance.data.inputCode = '   ';
+  await instance.onPreviewInvite();
+  assert.equal(called, false);
+  assert.equal(instance.data.codeInputError, '');
+
+  instance.onCodeInput({ detail: { value: 'BEE8K2M9' } });
+  assert.equal(instance.data.hasInputCode, true);
+  instance.onClearCode();
+  assert.equal(instance.data.hasInputCode, false);
+});

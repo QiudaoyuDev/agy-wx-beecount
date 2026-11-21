@@ -185,7 +185,6 @@ test('账单详情：静默刷新失败保留原记录，首屏失败才进入�
   assert.equal(p.data.record.canEdit, true);
   assert.equal(p.data.record.canDelete, false);
   assert.equal(p.data.record.datePrimary, '2026-11-20 12:30:00');
-  assert.match(p.data.record.dateSecondary, /11月20日/);
   assert.doesNotMatch(p.data.record.datePrimary, /\(|\)/, '主行不再拼接括号相对日期');
 
   fail = true;
@@ -386,11 +385,12 @@ test('云函数 invite/create：生成新码时作废旧邀请并返回 inviteId
 // ---------------------------------------------------------------------------
 // 7. 静态契约：五屏模板与设计令牌
 // ---------------------------------------------------------------------------
-test('静态契约：权限按钮、隐私遮罩、时间两行、邀请结果与语义令牌', () => {
+test('静态契约：权限按钮、隐私遮罩、单行时间、邀请结果与语义令牌', () => {
   const detail = read('miniprogram/pages/record/detail.wxml');
   assert.match(detail, /wx:if="\{\{record\.canDelete\}\}"/);
   assert.match(detail, /wx:if="\{\{record\.canEdit\}\}"/);
-  assert.match(detail, /record\.dateSecondary/);
+  assert.match(detail, /record\.datePrimary/);
+  assert.doesNotMatch(detail, /record\.dateSecondary/);
   assert.match(detail, /amountMasked \? '••••'/);
   assert.match(detail, /refresh-hint/);
   assert.match(detail, /<bee-confirm[\s\S]*variant="danger"/);
@@ -402,7 +402,8 @@ test('静态契约：权限按钮、隐私遮罩、时间两行、邀请结果�
   assert.match(editWxml, /conflictHint/);
 
   const invite = read('miniprogram/pages/share/invite.wxml');
-  assert.match(invite, /bindtap="onRevokeInvite"/);
+  assert.doesNotMatch(invite, /bindtap="onRevokeInvite"/);
+  assert.doesNotMatch(invite, /bindtap="onViewInvites"/);
   assert.match(invite, /bindtap="onFinishInvite"/);
   assert.match(invite, /sharePreviewTitle/);
   assert.match(invite, /owner-guide-card/);

@@ -1,10 +1,46 @@
 /**
  * 蜜记 - 预算管理页面 (budget.js)
+ * 支持月度总预算、年度总预算、分类预算（云端持久化 + 真实支出聚合）与首页展示联动。
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
-const { formatAmount } = require("../../utils/format");
 const { DEFAULT_EXPENSE_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
+
+function getCurrentBeijingYM() {
+  const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return {
+    year: now.getUTCFullYear(),
+    month: now.getUTCMonth() + 1,
+    day: now.getUTCDate(),
+  };
+}
+
+function getStatusByPercent(rawPct) {
+  if (rawPct >= 100) return "danger";
+  if (rawPct >= 80) return "warning";
+  return "normal";
+}
+
+function formatMoneyText(val) {
+  const num = Number(val || 0);
+  return Number.isFinite(num) ? num.toFixed(2) : "0.00";
+}
+
+function showOverlay(page, opts) {
+  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
+  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
+  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
+    wx.showLoading({ title, mask: true });
+  }
+  return null;
+}
+
+function hideOverlay(page, token) {
+  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
+  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
+    wx.hideLoading();
+  }
+}
 
 Page({
   data: {
@@ -14,32 +50,57 @@ Page({
     isOwner: true,
     isShared: false,
 
-    // 总预算数据
+    // 周期与日期导航
+    period: "month", // 'month' | 'year'
+    selectedYear: 2026,
+    selectedMonth: 1,
+    isCurrentPeriod: true,
+    periodLabel: "",
+    timeProgressPercent: 0,
+
+    // 月度 / 年度总预算状态
     budgetEnabled: false,
     monthlyBudget: 0,
-    usedAmount: 0,
-    remainingAmount: 0,
+    monthExpense: 0,
+    annualBudgetEnabled: false,
+    annualBudget: 0,
+    yearExpense: 0,
+    monthlyTrendBars: [],
+
+    // 当前激活周期的展示汇总
+    activeTotalEnabled: false,
+    activeTotalBudget: 0,
+    activeUsedAmount: 0,
+    activeRemainingAmount: 0,
+    activeRemainingAbs: "0.00",
     progressPercent: 0,
-    progressStatus: "normal", // 'normal' | 'warning' | 'danger'
+    rawProgressPercent: 0,
+    progressStatus: "normal",
     daysRemaining: 0,
     dailyAvailable: "0.00",
+    monthsRemaining: 0,
+    monthlyAvailable: "0.00",
 
-    // 分类预算列表
+    // 分类预算列表与可选分类
     categoryBudgets: [],
+    categoryBudgetSum: 0,
     availableCategories: [],
+    rawCategoryBudgets: [],
 
     // 首页展示开关
     showOnHome: true,
 
-    // 模态弹窗状态
+    // 编辑抽屉状态
     showEditModal: false,
     modalType: "total", // 'total' | 'category'
     modalTitle: "设置月度总预算",
     inputAmount: "",
     selectedCategoryIndex: 0,
     editingCategoryBudget: null,
+    quickAmountChips: [],
+    saving: false,
 
-    // 自定义分类选择与删除确认弹层
+    // 分类选择与删除确认弹层
     showCategorySheet: false,
     categorySheetItems: [],
     showDeleteConfirm: false,
@@ -51,7 +112,13 @@ Page({
     safeBottom: 0,
   },
 
-  onLoad(options) {
+  onLoad() {
+    const ym = getCurrentBeijingYM();
+    this.setData({
+      selectedYear: ym.year,
+      selectedMonth: ym.month,
+      periodLabel: `${ym.year}年${ym.month}月`,
+    });
     this.initSafeArea();
     this.initLedgerAndLoad();
   },
@@ -85,7 +152,11 @@ Page({
       }
 
       const ledgerId = currentLedger._id || "";
-      const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
+      const isOwner =
+        !currentLedger.type ||
+        currentLedger.type !== "shared" ||
+        currentLedger.role === "owner" ||
+        currentLedger.myRole === "owner";
       const isShared = currentLedger.type === "shared";
       const showOnHome = wx.getStorageSync(`bee_show_budget_home_${ledgerId}`) !== false;
 
@@ -101,8 +172,46 @@ Page({
     });
   },
 
+  onSwitchPeriod(e) {
+    const nextPeriod = e.currentTarget.dataset.period;
+    if (!nextPeriod || nextPeriod === this.data.period) return;
+    this.setData({ period: nextPeriod }, () => {
+      this.recomputePresentation();
+    });
+  },
+
+  onPrevPeriod() {
+    const { period, selectedYear, selectedMonth } = this.data;
+    if (period === "year") {
+      this.setData({ selectedYear: selectedYear - 1 }, () => this.loadBudgetData(true));
+      return;
+    }
+    let y = selectedYear;
+    let m = selectedMonth - 1;
+    if (m < 1) {
+      y -= 1;
+      m = 12;
+    }
+    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true));
+  },
+
+  onNextPeriod() {
+    const { period, selectedYear, selectedMonth } = this.data;
+    if (period === "year") {
+      this.setData({ selectedYear: selectedYear + 1 }, () => this.loadBudgetData(true));
+      return;
+    }
+    let y = selectedYear;
+    let m = selectedMonth + 1;
+    if (m > 12) {
+      y += 1;
+      m = 1;
+    }
+    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true));
+  },
+
   async loadBudgetData(showLoading = false) {
-    const { ledgerId } = this.data;
+    const { ledgerId, selectedYear, selectedMonth } = this.data;
     if (!ledgerId) return;
 
     if (showLoading) {
@@ -110,25 +219,13 @@ Page({
     }
 
     try {
-      // 1. 获取账本月度聚合数据
-      const dashboard = await callCloud("ledger/dashboard/get", { ledgerId }, { showError: false });
+      const overview = await callCloud(
+        "ledger/budget/overview/get",
+        { ledgerId, year: selectedYear, month: selectedMonth },
+        { showError: false }
+      );
 
-      // 2. 获取分类列表
-      let categories = [];
-      try {
-        const catRes = await callCloud("category/list", { ledgerId }, { showError: false });
-        categories = (catRes && catRes.categories) ? catRes.categories.filter(c => c.type === "expense") : [];
-      } catch (e) {
-        categories = DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({
-          _id: "def_" + i,
-          name: c.name,
-          icon: c.icon,
-          iconPath: c.iconPath,
-          emoji: c.emoji,
-          color: c.color,
-        }));
-      }
-
+      let categories = Array.isArray(overview.categories) ? overview.categories : [];
       if (categories.length === 0) {
         categories = DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({
           _id: "def_" + i,
@@ -137,105 +234,272 @@ Page({
           iconPath: c.iconPath,
           emoji: c.emoji,
           color: c.color,
+          recentAvgExpense: 0,
         }));
+      } else {
+        categories = categories.map((c) => {
+          const meta = getCategoryMeta(c.icon || c.name);
+          return {
+            ...c,
+            iconPath: c.iconPath || (c.icon && `/icons/category/${c.icon}.svg`) || meta.iconPath || "",
+            emoji: c.emoji || meta.emoji || "",
+            color: c.color || meta.color || "#F8C91C",
+          };
+        });
       }
 
-      // 3. 计算预算与已用
-      const budgetEnabled = Boolean(dashboard.budgetEnabled);
-      const monthlyBudget = Number(dashboard.budget || 0);
-      const usedAmount = Number(dashboard.monthExpense || 0);
-      const remainingAmount = Number((monthlyBudget - usedAmount).toFixed(2));
+      const showOnHome = overview.showBudgetOnHome !== false;
+      wx.setStorageSync(`bee_show_budget_home_${ledgerId}`, showOnHome);
 
-      let progressPercent = 0;
-      if (monthlyBudget > 0) {
-        progressPercent = Math.min(100, Math.round((usedAmount / monthlyBudget) * 100));
-      }
-
-      let progressStatus = "normal";
-      if (progressPercent >= 100) {
-        progressStatus = "danger";
-      } else if (progressPercent >= 80) {
-        progressStatus = "warning";
-      }
-
-      // 4. 计算本月剩余天数与日均可用
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth();
-      const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-      const currentDay = now.getDate();
-      const daysRemaining = Math.max(1, lastDayOfMonth - currentDay + 1);
-
-      let dailyAvailable = "0.00";
-      if (remainingAmount > 0) {
-        dailyAvailable = (remainingAmount / daysRemaining).toFixed(2);
-      }
-
-      // 5. 读取本地存储的分类预算配置并汇总
-      const storedCategoryBudgets = wx.getStorageSync(`bee_category_budgets_${ledgerId}`) || [];
-      const categoryBudgets = storedCategoryBudgets.map(item => {
-        const cat = categories.find(c => c._id === item.categoryId || c.name === item.categoryName);
-        const meta = cat ? {} : getCategoryMeta(item.icon || item.categoryName);
-        const b = Number(item.budget) || 0;
-        const u = Number(item.used) || 0;
-        const r = Number((b - u).toFixed(2));
-        const pct = b > 0 ? Math.min(100, Math.round((u / b) * 100)) : 0;
-        let st = "normal";
-        if (pct >= 100) st = "danger";
-        else if (pct >= 80) st = "warning";
-
-        return {
-          ...item,
-          iconPath: (cat && (cat.iconPath || (cat.icon && '/icons/category/' + cat.icon + '.svg'))) || item.iconPath || meta.iconPath || "",
-          emoji: (cat && cat.emoji) || item.emoji || meta.emoji || "",
-          color: (cat && cat.color) || item.color || meta.color || "#F8C91C",
-          budget: b,
-          used: u,
-          remaining: r,
-          percent: pct,
-          status: st,
-        };
-      });
-
-      this.setData({
-        loading: false,
-        budgetEnabled,
-        monthlyBudget,
-        usedAmount,
-        remainingAmount,
-        progressPercent,
-        progressStatus,
-        daysRemaining,
-        dailyAvailable,
-        categoryBudgets,
-        availableCategories: categories,
-      });
+      this.setData(
+        {
+          loading: false,
+          isOwner: overview.isOwner !== undefined ? Boolean(overview.isOwner) : this.data.isOwner,
+          isShared: overview.isShared !== undefined ? Boolean(overview.isShared) : this.data.isShared,
+          ledgerName: overview.ledgerName || this.data.ledgerName,
+          budgetEnabled: Boolean(overview.budgetEnabled),
+          monthlyBudget: Number(overview.monthlyBudget || 0),
+          monthExpense: Number(overview.monthExpense || 0),
+          annualBudgetEnabled: Boolean(overview.annualBudgetEnabled),
+          annualBudget: Number(overview.annualBudget || 0),
+          yearExpense: Number(overview.yearExpense || 0),
+          monthlyTrendBars: Array.isArray(overview.monthlyTrend) ? overview.monthlyTrend : [],
+          rawCategoryBudgets: Array.isArray(overview.categoryBudgets) ? overview.categoryBudgets : [],
+          availableCategories: categories,
+          showOnHome,
+        },
+        () => {
+          this.recomputePresentation();
+        }
+      );
     } catch (err) {
       console.error("[BudgetPage] loadBudgetData error:", err);
       this.setData({ loading: false });
+      wx.showToast({ title: (err && err.message) || "加载预算失败", icon: "none" });
     }
   },
 
-  // 切换在首页显示
-  onToggleShowHome(e) {
-    const value = e.detail.value;
-    const { ledgerId } = this.data;
-    this.setData({ showOnHome: value });
-    wx.setStorageSync(`bee_show_budget_home_${ledgerId}`, value);
+  recomputePresentation() {
+    const {
+      period,
+      selectedYear,
+      selectedMonth,
+      budgetEnabled,
+      monthlyBudget,
+      monthExpense,
+      annualBudgetEnabled,
+      annualBudget,
+      yearExpense,
+      monthlyTrendBars,
+      rawCategoryBudgets,
+      availableCategories,
+    } = this.data;
+
+    const isMonth = period === "month";
+    const ym = getCurrentBeijingYM();
+    const isCurrentPeriod = isMonth
+      ? selectedYear === ym.year && selectedMonth === ym.month
+      : selectedYear === ym.year;
+
+    const periodLabel = isMonth ? `${selectedYear}年${selectedMonth}月` : `${selectedYear}年`;
+
+    const activeTotalEnabled = isMonth
+      ? Boolean(budgetEnabled && monthlyBudget > 0)
+      : Boolean(annualBudgetEnabled && annualBudget > 0);
+    const activeTotalBudget = isMonth ? Number(monthlyBudget || 0) : Number(annualBudget || 0);
+    const activeUsedAmount = isMonth ? Number(monthExpense || 0) : Number(yearExpense || 0);
+    const activeRemainingAmount = Number((activeTotalBudget - activeUsedAmount).toFixed(2));
+    const rawProgressPercent =
+      activeTotalBudget > 0 ? Math.round((activeUsedAmount / activeTotalBudget) * 100) : 0;
+    const progressPercent = Math.min(100, Math.max(0, rawProgressPercent));
+    const progressStatus = getStatusByPercent(rawProgressPercent);
+
+    // 时间进度计算
+    const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+    let timeProgressPercent = 0;
+    let daysRemaining = 0;
+    let monthsRemaining = 0;
+    if (isMonth) {
+      if (isCurrentPeriod) {
+        timeProgressPercent = Math.min(100, Math.max(0, Math.round((ym.day / daysInMonth) * 100)));
+        daysRemaining = Math.max(1, daysInMonth - ym.day + 1);
+      } else {
+        daysRemaining = daysInMonth;
+      }
+    } else {
+      if (isCurrentPeriod) {
+        timeProgressPercent = Math.min(100, Math.max(0, Math.round((ym.month / 12) * 100)));
+        monthsRemaining = Math.max(1, 12 - ym.month + 1);
+      } else {
+        monthsRemaining = 12;
+      }
+    }
+
+    const dailyAvailable =
+      activeRemainingAmount > 0 && daysRemaining > 0
+        ? (activeRemainingAmount / daysRemaining).toFixed(2)
+        : "0.00";
+    const monthlyAvailable =
+      activeRemainingAmount > 0 && monthsRemaining > 0
+        ? (activeRemainingAmount / monthsRemaining).toFixed(2)
+        : "0.00";
+
+    // 年度12月柱状图
+    const monthlyRefBudget =
+      monthlyBudget > 0 ? monthlyBudget : annualBudget > 0 ? annualBudget / 12 : 0;
+    const computedTrendBars = (monthlyTrendBars || []).map((item) => {
+      const exp = Number(item.expense || 0);
+      let pct = 0;
+      if (monthlyRefBudget > 0) {
+        pct = Math.round((exp / monthlyRefBudget) * 100);
+      } else if (exp > 0) {
+        pct = 50;
+      }
+      return {
+        month: item.month,
+        expense: exp,
+        heightPct: Math.min(100, Math.max(exp > 0 ? 8 : 0, pct)),
+        over: monthlyRefBudget > 0 && exp > monthlyRefBudget,
+      };
+    });
+
+    // 分类预算列表（随月/年视图切换对应限额与真实支出）
+    let categoryBudgetSum = 0;
+    const budgetedIds = new Set();
+    const budgetedNames = new Set();
+
+    const categoryBudgets = (rawCategoryBudgets || []).map((item) => {
+      const cat = availableCategories.find(
+        (c) => c._id === item.categoryId || c.name === item.categoryName
+      );
+      const meta = cat ? {} : getCategoryMeta(item.icon || item.categoryName);
+      const budget = isMonth
+        ? Number(item.monthlyBudget || 0)
+        : Number(item.annualBudget || Number(item.monthlyBudget || 0) * 12);
+      const used = isMonth ? Number(item.monthUsed || 0) : Number(item.yearUsed || 0);
+      const remaining = Number((budget - used).toFixed(2));
+      const rawPct = budget > 0 ? Math.round((used / budget) * 100) : 0;
+      const pct = Math.min(100, Math.max(0, rawPct));
+      categoryBudgetSum += budget;
+
+      if (item.categoryId) budgetedIds.add(item.categoryId);
+      if (item.categoryName) budgetedNames.add(item.categoryName);
+
+      return {
+        ...item,
+        iconPath:
+          (cat && (cat.iconPath || (cat.icon && `/icons/category/${cat.icon}.svg`))) ||
+          item.iconPath ||
+          meta.iconPath ||
+          "",
+        emoji: (cat && cat.emoji) || item.emoji || meta.emoji || "",
+        color: (cat && cat.color) || item.color || meta.color || "#F8C91C",
+        budget,
+        used,
+        remaining,
+        remainingAbs: Math.abs(remaining).toFixed(2),
+        percent: pct,
+        rawPercent: rawPct,
+        status: getStatusByPercent(rawPct),
+      };
+    });
+
+    const enrichedCategories = (availableCategories || []).map((c) => ({
+      ...c,
+      alreadyBudgeted: budgetedIds.has(c._id) || budgetedNames.has(c.name),
+    }));
+
+    this.setData({
+      isCurrentPeriod,
+      periodLabel,
+      timeProgressPercent,
+      activeTotalEnabled,
+      activeTotalBudget,
+      activeUsedAmount,
+      activeRemainingAmount,
+      activeRemainingAbs: Math.abs(activeRemainingAmount).toFixed(2),
+      progressPercent,
+      rawProgressPercent,
+      progressStatus,
+      daysRemaining,
+      dailyAvailable,
+      monthsRemaining,
+      monthlyAvailable,
+      monthlyTrendBars: computedTrendBars,
+      categoryBudgets,
+      categoryBudgetSum: Number(categoryBudgetSum.toFixed(2)),
+      availableCategories: enrichedCategories,
+    });
   },
 
-  // 打开总预算编辑弹窗
+  // 切换在首页显示（同步本地与云端，立即失效首页缓存）
+  async onToggleShowHome(e) {
+    const value = Boolean(e.detail.value);
+    const { ledgerId, isOwner } = this.data;
+    this.setData({ showOnHome: value });
+    wx.setStorageSync(`bee_show_budget_home_${ledgerId}`, value);
+
+    if (isOwner && ledgerId) {
+      try {
+        await callCloud(
+          "ledger/budget/settings/update",
+          { ledgerId, showBudgetOnHome: value },
+          { showError: false }
+        );
+        if (typeof app.invalidateDashboardCache === "function") {
+          app.invalidateDashboardCache(ledgerId);
+        }
+      } catch (err) {
+        console.warn("[BudgetPage] sync showBudgetOnHome failed:", err);
+      }
+    }
+  },
+
+  // 打开总预算编辑弹窗（月度或年度）
   onOpenTotalBudgetModal() {
     if (!this.data.isOwner) {
       wx.showToast({ title: "仅账本所有者可设置预算", icon: "none" });
       return;
     }
+    const { period, budgetEnabled, monthlyBudget, annualBudgetEnabled, annualBudget, categoryBudgetSum } =
+      this.data;
+    const isMonth = period === "month";
+    const currentAmt = isMonth ? monthlyBudget : annualBudget;
+    const isEnabled = isMonth ? budgetEnabled : annualBudgetEnabled;
+
+    const quickAmountChips = isMonth
+      ? [
+          { label: "¥3,000", value: 3000 },
+          { label: "¥5,000", value: 5000 },
+          { label: "¥8,000", value: 8000 },
+          ...(categoryBudgetSum > 0
+            ? [{ label: `按分类汇总 ¥${categoryBudgetSum}`, value: categoryBudgetSum }]
+            : []),
+        ]
+      : [
+          { label: "¥60,000", value: 60000 },
+          { label: "¥100,000", value: 100000 },
+          ...(monthlyBudget > 0
+            ? [{ label: `月预算×12 ¥${monthlyBudget * 12}`, value: monthlyBudget * 12 }]
+            : []),
+          ...(categoryBudgetSum > 0
+            ? [{ label: `按分类汇总 ¥${categoryBudgetSum}`, value: categoryBudgetSum }]
+            : []),
+        ];
+
     this.setData({
       showEditModal: true,
       modalType: "total",
-      modalTitle: this.data.budgetEnabled ? "编辑月度总预算" : "添加月度总预算",
-      inputAmount: this.data.monthlyBudget > 0 ? String(this.data.monthlyBudget) : "",
+      modalTitle: isMonth
+        ? isEnabled
+          ? "编辑月度总预算"
+          : "设置月度总预算"
+        : isEnabled
+          ? "编辑年度总预算"
+          : "设置年度总预算",
+      inputAmount: currentAmt > 0 ? String(currentAmt) : "",
       editingCategoryBudget: null,
+      quickAmountChips,
     });
   },
 
@@ -245,13 +509,23 @@ Page({
       wx.showToast({ title: "仅账本所有者可设置分类预算", icon: "none" });
       return;
     }
+    const cats = this.data.availableCategories || [];
+    const firstAvailIdx = cats.findIndex((c) => !c.alreadyBudgeted);
+    if (cats.length > 0 && firstAvailIdx === -1) {
+      wx.showToast({ title: "所有支出分类均已设置预算，可直接点击编辑", icon: "none" });
+      return;
+    }
+    const idx = firstAvailIdx >= 0 ? firstAvailIdx : 0;
+    const picked = cats[idx] || {};
+
     this.setData({
       showEditModal: true,
       modalType: "category",
       modalTitle: "添加分类预算",
       inputAmount: "",
-      selectedCategoryIndex: 0,
+      selectedCategoryIndex: idx,
       editingCategoryBudget: null,
+      quickAmountChips: this.buildCategoryQuickChips(picked),
     });
   },
 
@@ -266,17 +540,61 @@ Page({
     if (!target) return;
 
     const catIndex = this.data.availableCategories.findIndex(
-      c => c._id === target.categoryId || c.name === target.categoryName
+      (c) => c._id === target.categoryId || c.name === target.categoryName
     );
+    const cat = catIndex >= 0 ? this.data.availableCategories[catIndex] : target;
 
     this.setData({
       showEditModal: true,
       modalType: "category",
-      modalTitle: `编辑 ${target.categoryName} 预算`,
+      modalTitle: `编辑「${target.categoryName}」预算`,
       inputAmount: String(target.budget || ""),
       selectedCategoryIndex: catIndex >= 0 ? catIndex : 0,
       editingCategoryBudget: target,
+      quickAmountChips: this.buildCategoryQuickChips(cat),
     });
+  },
+
+  buildCategoryQuickChips(cat) {
+    const isMonth = this.data.period === "month";
+    const avg = Number((cat && cat.recentAvgExpense) || 0);
+    const chips = isMonth
+      ? [
+          { label: "¥500", value: 500 },
+          { label: "¥1,000", value: 1000 },
+          { label: "¥2,000", value: 2000 },
+        ]
+      : [
+          { label: "¥6,000", value: 6000 },
+          { label: "¥12,000", value: 12000 },
+          { label: "¥24,000", value: 24000 },
+        ];
+    if (avg > 0) {
+      const suggest = isMonth ? Math.ceil(avg / 10) * 10 : Math.ceil((avg * 12) / 100) * 100;
+      chips.unshift({ label: `近3月均值参考 ¥${suggest}`, value: suggest });
+    }
+    return chips;
+  },
+
+  onPickCategoryGrid(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const cat = (this.data.availableCategories || [])[idx];
+    if (!cat) return;
+    if (cat.alreadyBudgeted) {
+      wx.showToast({ title: "该分类已有预算，请点击列表编辑", icon: "none" });
+      return;
+    }
+    this.setData({
+      selectedCategoryIndex: idx,
+      quickAmountChips: this.buildCategoryQuickChips(cat),
+    });
+  },
+
+  onTapQuickChip(e) {
+    const val = e.currentTarget.dataset.value;
+    if (val !== undefined && val !== null) {
+      this.setData({ inputAmount: String(val) });
+    }
   },
 
   onAmountInput(e) {
@@ -286,7 +604,7 @@ Page({
   openCategorySheet() {
     const items = (this.data.availableCategories || []).map((c) => ({
       id: c._id || c.id || c.name,
-      label: c.name,
+      label: c.alreadyBudgeted ? `${c.name}（已设）` : c.name,
       icon: c.iconPath,
     }));
     this.setData({
@@ -304,116 +622,167 @@ Page({
     const idx = (this.data.availableCategories || []).findIndex(
       (c) => c._id === chosenId || c.id === chosenId || c.name === chosenId
     );
+    const cat = idx >= 0 ? this.data.availableCategories[idx] : null;
+    if (cat && cat.alreadyBudgeted) {
+      wx.showToast({ title: "该分类已有预算，请直接点击列表编辑", icon: "none" });
+      return;
+    }
     this.setData({
       selectedCategoryIndex: idx >= 0 ? idx : 0,
       showCategorySheet: false,
+      quickAmountChips: cat ? this.buildCategoryQuickChips(cat) : this.data.quickAmountChips,
     });
   },
 
-  onCategoryChange(e) {
-    this.setData({ selectedCategoryIndex: Number(e.detail.value) });
-  },
-
   onCloseModal() {
+    if (this.data.saving) return;
     this.setData({
       showEditModal: false,
       editingCategoryBudget: null,
     });
   },
 
+  // 一键根据近3月支出均值智能填充未设预算的分类
+  async onSmartSuggestCategories() {
+    if (!this.data.isOwner) {
+      wx.showToast({ title: "仅账本所有者可设置分类预算", icon: "none" });
+      return;
+    }
+    const candidates = (this.data.availableCategories || []).filter(
+      (c) => !c.alreadyBudgeted && Number(c.recentAvgExpense || 0) > 0
+    );
+    if (candidates.length === 0) {
+      wx.showToast({ title: "暂无可智能建议的未设预算分类", icon: "none" });
+      return;
+    }
+
+    const items = candidates.slice(0, 8).map((c) => {
+      const m = Math.max(100, Math.ceil(Number(c.recentAvgExpense) / 50) * 50);
+      return {
+        categoryId: c._id,
+        categoryName: c.name,
+        icon: c.icon,
+        iconPath: c.iconPath,
+        emoji: c.emoji,
+        color: c.color,
+        monthlyBudget: m,
+        annualBudget: m * 12,
+      };
+    });
+
+    const loadingToken = showOverlay(this, "生成建议中…");
+    try {
+      await callCloud("ledger/budget/category/upsert", {
+        ledgerId: this.data.ledgerId,
+        items,
+      });
+      hideOverlay(this, loadingToken);
+      wx.showToast({ title: `已智能生成 ${items.length} 项分类预算`, icon: "success" });
+      if (typeof app.invalidateDashboardCache === "function") {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
+      this.loadBudgetData(false);
+    } catch (err) {
+      hideOverlay(this, loadingToken);
+      wx.showToast({ title: (err && err.message) || "生成失败", icon: "none" });
+    }
+  },
+
   // 保存预算
   async onSaveBudget() {
-    const { ledgerId, modalType, inputAmount, availableCategories, selectedCategoryIndex, editingCategoryBudget, categoryBudgets } = this.data;
+    const {
+      ledgerId,
+      period,
+      modalType,
+      inputAmount,
+      availableCategories,
+      selectedCategoryIndex,
+      editingCategoryBudget,
+      saving,
+    } = this.data;
+
+    if (saving) return;
     const amount = Number(inputAmount);
+    const isMonth = period === "month";
+    const maxLimit = isMonth ? 999999 : 9999999;
 
     if (isNaN(amount) || amount <= 0) {
       wx.showToast({ title: "请输入大于0的有效预算金额", icon: "none" });
       return;
     }
-
-    if (amount > 999999) {
-      wx.showToast({ title: "单月预算最多不超过999,999", icon: "none" });
+    if (amount > maxLimit) {
+      wx.showToast({ title: `预算金额最多不超过 ${maxLimit.toLocaleString()}`, icon: "none" });
       return;
     }
 
-    wx.showLoading({ title: "保存中...", mask: true });
+    this.setData({ saving: true });
+    const loadingToken = showOverlay(this, "保存中…");
 
     try {
       if (modalType === "total") {
-        // 调用后端 ledger/budget/update
-        await callCloud("ledger/budget/update", {
-          ledgerId,
-          budgetEnabled: true,
-          monthlyBudget: amount,
-        });
-
-        wx.hideLoading();
-        wx.showToast({ title: "预算保存成功", icon: "success" });
-        this.onCloseModal();
-        this.loadBudgetData(false);
+        const payload = isMonth
+          ? { ledgerId, budgetEnabled: true, monthlyBudget: amount }
+          : { ledgerId, annualBudgetEnabled: true, annualBudget: amount };
+        await callCloud("ledger/budget/settings/update", payload);
       } else {
-        // 分类预算更新
-        const category = availableCategories[selectedCategoryIndex];
+        const category = editingCategoryBudget || availableCategories[selectedCategoryIndex];
         if (!category) {
-          wx.hideLoading();
+          hideOverlay(this, loadingToken);
+          this.setData({ saving: false });
           wx.showToast({ title: "请选择分类", icon: "none" });
           return;
         }
 
-        let updatedList = [...categoryBudgets];
-        if (editingCategoryBudget) {
-          // 修改已有
-          updatedList = updatedList.map(item => {
-            if (item.categoryId === editingCategoryBudget.categoryId) {
-              return {
-                ...item,
-                budget: amount,
-                remaining: Number((amount - item.used).toFixed(2)),
-              };
-            }
-            return item;
-          });
-        } else {
-          // 检查重复
-          const exists = updatedList.some(item => item.categoryId === category._id || item.categoryName === category.name);
-          if (exists) {
-            wx.hideLoading();
-            wx.showToast({ title: "该分类已存在预算，请直接编辑", icon: "none" });
-            return;
-          }
+        const catId = editingCategoryBudget ? editingCategoryBudget.categoryId : category._id;
+        const catName = editingCategoryBudget ? editingCategoryBudget.categoryName : category.name;
+        const monthlyBudget = isMonth
+          ? amount
+          : editingCategoryBudget
+            ? Number(editingCategoryBudget.monthlyBudget || Math.round((amount / 12) * 100) / 100)
+            : Math.round((amount / 12) * 100) / 100;
+        const annualBudget = isMonth
+          ? editingCategoryBudget
+            ? Number(editingCategoryBudget.annualBudget || amount * 12)
+            : Math.round(amount * 12 * 100) / 100
+          : amount;
 
-          updatedList.push({
-            categoryId: category._id,
-            categoryName: category.name,
-            icon: category.icon,
-            iconPath: category.iconPath,
-            emoji: category.emoji || "🏷️",
-            color: category.color || "#F8C91C",
-            budget: amount,
-            used: 0,
-            remaining: amount,
-          });
-        }
-
-        wx.setStorageSync(`bee_category_budgets_${ledgerId}`, updatedList);
-        wx.hideLoading();
-        wx.showToast({ title: "分类预算保存成功", icon: "success" });
-        this.onCloseModal();
-        this.loadBudgetData(false);
+        await callCloud("ledger/budget/category/upsert", {
+          ledgerId,
+          categoryId: catId,
+          categoryName: catName,
+          icon: category.icon || "",
+          iconPath: category.iconPath || "",
+          emoji: category.emoji || "",
+          color: category.color || "#F8C91C",
+          monthlyBudget,
+          annualBudget,
+        });
       }
+
+      if (typeof app.invalidateDashboardCache === "function") {
+        app.invalidateDashboardCache(ledgerId);
+      }
+      hideOverlay(this, loadingToken);
+      this.setData({ saving: false, showEditModal: false, editingCategoryBudget: null });
+      wx.showToast({ title: "预算保存成功", icon: "success" });
+      this.loadBudgetData(false);
     } catch (err) {
-      wx.hideLoading();
+      hideOverlay(this, loadingToken);
+      this.setData({ saving: false });
       console.error("[BudgetPage] onSaveBudget error:", err);
-      wx.showToast({ title: err.message || "保存失败，请重试", icon: "none" });
+      wx.showToast({ title: (err && err.message) || "保存失败，请重试", icon: "none" });
     }
   },
 
   // 删除当前预算 (使用统一 bee-confirm 弹窗)
   onDeleteCurrentBudget() {
-    const { modalType, editingCategoryBudget } = this.data;
+    const { modalType, period, editingCategoryBudget } = this.data;
+    const isMonth = period === "month";
     const content =
       modalType === "total"
-        ? "确定停用并清空月度总预算吗？"
+        ? isMonth
+          ? "确定停用并清空月度总预算吗？"
+          : "确定停用并清空年度总预算吗？"
         : `确定删除「${editingCategoryBudget ? editingCategoryBudget.categoryName : "该分类"}」的预算吗？`;
 
     this.setData({
@@ -429,28 +798,35 @@ Page({
   },
 
   async onConfirmDeleteBudget() {
-    const { modalType, editingCategoryBudget, categoryBudgets, ledgerId, deleteBusy } = this.data;
+    const { modalType, period, editingCategoryBudget, ledgerId, deleteBusy } = this.data;
     if (deleteBusy) return;
 
     this.setData({ deleteBusy: true });
     try {
       if (modalType === "total") {
-        await callCloud("ledger/budget/update", {
-          ledgerId,
-          budgetEnabled: false,
-          monthlyBudget: 0,
-        });
+        const payload =
+          period === "month"
+            ? { ledgerId, budgetEnabled: false, monthlyBudget: 0 }
+            : { ledgerId, annualBudgetEnabled: false, annualBudget: 0 };
+        await callCloud("ledger/budget/settings/update", payload);
       } else if (editingCategoryBudget) {
-        const updatedList = categoryBudgets.filter((item) => item.categoryId !== editingCategoryBudget.categoryId);
-        wx.setStorageSync(`bee_category_budgets_${ledgerId}`, updatedList);
+        await callCloud("ledger/budget/category/delete", {
+          ledgerId,
+          categoryId: editingCategoryBudget.categoryId,
+          categoryName: editingCategoryBudget.categoryName,
+        });
       }
 
+      if (typeof app.invalidateDashboardCache === "function") {
+        app.invalidateDashboardCache(ledgerId);
+      }
       wx.showToast({ title: "已删除", icon: "success" });
       this.setData({
         showDeleteConfirm: false,
         deleteBusy: false,
+        showEditModal: false,
+        editingCategoryBudget: null,
       });
-      this.onCloseModal();
       this.loadBudgetData(false);
     } catch (err) {
       this.setData({ deleteBusy: false });

@@ -87,3 +87,44 @@ test('成员管理不显示加入其他账本，账本页仍保留加入入口',
   assert.doesNotMatch(template, /onJoinLedger|加入其他账本/);
   assert.match(ledgerTemplate, /bindtap="onJoinLedger"/);
 });
+
+test('有效邀请使用更多操作触发器弹出 bee-action-sheet，支持复制、查看分享与撤销', () => {
+  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.wxml'), 'utf8');
+  const pageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pages/members/members.json'), 'utf8'));
+  assert.equal(pageJson.usingComponents['bee-action-sheet'], '/components/bee-action-sheet/index');
+  assert.match(template, /class="btn-more-trigger btn-invite-more"[^>]*bindtap="onOpenInviteActions"/);
+  assert.match(template, /<bee-action-sheet[\s\S]*bind:select="onSelectInviteAction"/);
+  assert.doesNotMatch(template, /btn-revoke-pill/);
+
+  let copied = '';
+  let navigatedUrl = '';
+  mockCloud(() => {});
+  global.wx.setClipboardData = ({ data, success: onSuccess }) => {
+    copied = data;
+    if (onSuccess) onSuccess();
+  };
+  global.wx.navigateTo = ({ url }) => { navigatedUrl = url; };
+
+  const p = page();
+  p.data.loading = false;
+  p.data.ledgerId = 'ledger-1';
+  p.data.canManage = true;
+  const invite = { id: 'inv-1', token: 'BEE8K2M9', displayToken: 'BEE8 K2M9', mode: 'member', expiresText: '2026-11-22 10:00' };
+
+  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
+  assert.equal(p.data.inviteActionSheetVisible, true);
+  assert.deepEqual(p.data.inviteActionItems.map((item) => item.id), ['copy', 'view', 'revoke']);
+
+  p.onSelectInviteAction({ detail: { id: 'copy' } });
+  assert.equal(copied, 'BEE8K2M9');
+  assert.equal(p.data.inviteActionSheetVisible, false);
+
+  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
+  p.onSelectInviteAction({ detail: { id: 'view' } });
+  assert.equal(navigatedUrl, '/pages/share/invite?ledgerId=ledger-1');
+
+  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
+  p.onSelectInviteAction({ detail: { id: 'revoke' } });
+  assert.equal(p.data.confirmModal.visible, true);
+  assert.match(p.data.confirmModal.content, /BEE8 K2M9/);
+});

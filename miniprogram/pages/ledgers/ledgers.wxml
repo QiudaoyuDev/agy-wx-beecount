@@ -8,6 +8,7 @@
 
     <!-- 加载中（统一 bee-loading） -->
     <bee-loading wx:if="{{loading && !refreshing}}" variant="block" text="正在加载账本列表…"
+                 appearance-style="{{appearance.style}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 首次加载失败：整页错误态 + 重试入口（不再误显示为「没有账本」） -->
@@ -333,5 +334,7 @@
     bind:confirm="onConfirmModal"
     bind:cancel="onCancelConfirmModal"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

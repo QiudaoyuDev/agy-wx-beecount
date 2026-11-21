@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>蜜记账本（BeeCount）预算管理重构方案 · 业务逻辑与 UI 交互预览</title>
+  <style>
+    :root {
+      --bee-primary: #F8C91C;
+      --bee-primary-deep: #E0A800;
+      --bee-primary-soft: #FFF8DB;
+      --bee-bg: #F5F6F8;
+      --bee-card: #FFFFFF;
+      --bee-text: #1F2329;
+      --bee-text-sub: #646A73;
+      --bee-text-mute: #8F959E;
+      --bee-border: #EBEDF0;
+      --bee-success: #16A34A;
+      --bee-success-bg: #ECFDF3;
+      --bee-warning: #D97706;
+      --bee-warning-bg: #FEF3C7;
+      --bee-danger: #DC2626;
+      --bee-danger-bg: #FEF2F2;
+      --shadow-sm: 0 2px 10px rgba(17, 24, 39, 0.05);
+      --shadow-phone: 0 24px 60px rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      background: #EEF1F5;
+      color: var(--bee-text);
+      line-height: 1.55;
+    }
+
+    /* 顶部总览导航 */
+    .topbar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--bee-border);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .bee-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #FFE066, #F8C91C);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 2px 8px rgba(248, 201, 28, 0.35);
+    }
+    .topbar h1 { font-size: 18px; font-weight: 700; }
+    .topbar p { font-size: 12px; color: var(--bee-text-sub); }
+    .topbar-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tag {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bee-bg);
+      color: var(--bee-text-sub);
+      font-weight: 500;
+    }
+    .tag.accent { background: var(--bee-primary-soft); color: #8D6500; }
+
+    /* 主布局：左侧交互原型 + 右侧方案说明 */
+    .workspace {
+      max-width: 1400px;
+      margin: 24px auto;
+      padding: 0 24px 48px;
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .phone-column { position: static !important; }
+    }
+
+    /* 左侧手机模拟器 */
+    .phone-column {
+      position: sticky;
+      top: 88px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .sim-toolbar {
+      display: flex;
+      gap: 6px;
+      background: #FFFFFF;
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .sim-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--bee-text-sub);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .sim-btn.active {
+      background: var(--bee-primary);
+      color: #1F2329;
+    }
+
+    .phone-frame {
+      width: 375px;
+      height: 760px;
+      background: var(--bee-bg);
+      border-radius: 40px;
+      border: 10px solid #1F2329;
+      box-shadow: var(--shadow-phone);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* 微信小程序导航栏 */
+    .wx-nav {
+      background: var(--bee-primary);
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .wx-nav-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1F2329;
+    }
+    .wx-capsule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .phone-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 28px;
+    }
+    .phone-scroll::-webkit-scrollbar { width: 4px; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 4px; }
+
+    /* 周期分段控制器 */
+    .period-switcher {
+      display: flex;
+      background: #EAECEF;
+      border-radius: 12px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+    .period-tab {
+      flex: 1;
+      text-align: center;
+      padding: 7px 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--bee-text-sub);
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all .18s;
+      border: none;
+      background: transparent;
+    }
+    .period-tab.active {
+      background: #FFFFFF;
+      color: var(--bee-text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    /* 日期/账本条 */
+    .context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding: 0 2px;
+    }
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FFFFFF;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+      cursor: pointer;
+    }
+    .ledger-pill {
+      font-size: 12px;
+      color: var(--bee-text-sub);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 卡片 */
+    .m-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .m-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .m-card-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge-soft {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .badge-normal { background: var(--bee-success-bg); color: var(--bee-success); }
+    .badge-warning { background: var(--bee-warning-bg); color: var(--bee-warning); }
+    .badge-danger { background: var(--bee-danger-bg); color: var(--bee-danger); }
+
+    .btn-mini {
+      border: none;
+      background: var(--bee-primary-soft);
+      color: #8D6500;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 核心数字 */
+    .hero-nums {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .hero-col .lbl { font-size: 11px; color: var(--bee-text-mute); }
+    .hero-col .val { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .val.danger { color: var(--bee-danger); }
+    .val.success { color: var(--bee-success); }
+
+    /* 进度条 + 时间标尺 */
+    .progress-wrap { position: relative; margin-bottom: 10px; }
+    .progress-track {
+      height: 10px;
+      background: #F0F2F5;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width .3s ease;
+    }
+    .fill-normal { background: linear-gradient(90deg, #34D399, #10B981); }
+    .fill-warning { background: linear-gradient(90deg, #FBBF24, #F59E0B); }
+    .fill-danger { background: linear-gradient(90deg, #F87171, #EF4444); }
+
+    .time-marker {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 16px;
+      background: #1F2329;
+      border-radius: 2px;
+      z-index: 2;
+    }
+    .time-marker-tip {
+      font-size: 11px;
+      color: var(--bee-text-sub);
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+
+    .daily-strip {
+      background: #F8F9FB;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--bee-text-sub);
+      margin-top: 8px;
+    }
+    .daily-strip strong { color: var(--bee-text); }
+
+    /* 12个月迷你柱状图（年预算视图） */
+    .year-bars {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 4px;
+      align-items: end;
+      height: 68px;
+      padding-top: 10px;
+      margin: 10px 0 6px;
+    }
+    .y-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .y-bar-bg {
+      width: 100%;
+      height: 46px;
+      background: #F2F4F7;
+      border-radius: 4px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .y-bar-fill { width: 100%; border-radius: 4px; background: var(--bee-primary); }
+    .y-bar-fill.over { background: var(--bee-danger); }
+    .y-lbl { font-size: 9px; color: var(--bee-text-mute); }
+
+    /* 分类预算项 */
+    .cat-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #F3F4F6;
+      cursor: pointer;
+    }
+    .cat-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .cat-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .cat-body { flex: 1; min-width: 0; }
+    .cat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+    }
+    .cat-name { font-size: 13px; font-weight: 600; }
+    .cat-nums { font-size: 12px; color: var(--bee-text-sub); font-variant-numeric: tabular-nums; }
+    .cat-nums strong { color: var(--bee-text); }
+    .cat-track {
+      height: 6px;
+      background: #F0F2F5;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .cat-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--bee-text-mute);
+    }
+
+    /* 底部弹窗（在手机框内） */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: flex-end;
+      z-index: 20;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 22px;
+      animation: slideUp .18s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { font-size: 15px; font-weight: 700; }
+    .close-x {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: #F3F4F6;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .cat-chip {
+      border: 1.5px solid var(--bee-border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 11px;
+      cursor: pointer;
+      background: #FFFFFF;
+    }
+    .cat-chip.selected {
+      border-color: var(--bee-primary-deep);
+      background: var(--bee-primary-soft);
+      font-weight: 700;
+    }
+    .cat-chip.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .input-box {
+      display: flex;
+      align-items: center;
+      background: #F7F8FA;
+      border: 1.5px solid var(--bee-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .input-box span { font-size: 18px; font-weight: 700; margin-right: 6px; }
+    .input-box input {
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      font-weight: 700;
+      width: 100%;
+      outline: none;
+    }
+    .quick-amounts { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .q-btn {
+      border: 1px solid var(--bee-border);
+      background: #FFFFFF;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .modal-actions { display: flex; gap: 8px; }
+    .btn-primary {
+      flex: 1;
+      border: none;
+      background: var(--bee-primary);
+      color: #1F2329;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 11px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .btn-danger-outline {
+      border: 1px solid #FCA5A5;
+      background: #FEF2F2;
+      color: var(--bee-danger);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    /* 右侧方案文档 */
+    .doc-column { display: flex; flex-direction: column; gap: 20px; }
+    .doc-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .doc-card h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-card h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 14px 0 6px;
+      color: #1F2329;
+    }
+    .doc-card p, .doc-card li {
+      font-size: 13.5px;
+      color: #4E5969;
+    }
+    .doc-card ul, .doc-card ol { padding-left: 18px; }
+    .doc-card li { margin-bottom: 6px; }
+    code {
+      background: #F2F3F5;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      color: #B45309;
+    }
+
+    .issue-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 8px;
+    }
+    @media (max-width: 720px) { .issue-grid { grid-template-columns: 1fr; } }
+    .issue-box {
+      border: 1px solid #FDE68A;
+      background: #FFFBEB;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .issue-box.crit { border-color: #FECACA; background: #FEF2F2; }
+    .issue-box strong { display: block; font-size: 13px; margin-bottom: 4px; color: #1F2329; }
+    .issue-box span { font-size: 12.5px; color: #4E5969; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--bee-border);
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #F7F8FA; font-weight: 700; color: #1F2329; }
+
+    .toast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(31, 35, 41, 0.9);
+      color: #FFFFFF;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 40;
+      display: none;
+      white-space: nowrap;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="bee-badge">🐝</div>
+      <div>
+        <h1>蜜记账本（BeeCount）预算管理重构方案</h1>
+        <p>现状源码诊断 · 开源记账产品借鉴 · 月预算 / 年预算 / 分类预算交互原型与技术方案</p>
+      </div>
+    </div>
+    <div class="topbar-tags">
+      <span class="tag accent">预览方案（未修改业务代码）</span>
+      <span class="tag">微信小程序 + 云函数 yueji</span>
+      <span class="tag">参考：Cashew / Actual Budget / Firefly III</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左侧：可交互手机端 UI 原型 -->
+    <section class="phone-column">
+      <div class="sim-toolbar">
+        <button class="sim-btn active" onclick="setScenario('normal')">正常进度</button>
+        <button class="sim-btn" onclick="setScenario('warning')">接近超支</button>
+        <button class="sim-btn" onclick="setScenario('empty')">未设置空态</button>
+        <button class="sim-btn" onclick="setScenario('home')">首页联动卡片</button>
+      </div>
+
+      <div class="phone-frame">
+        <div class="toast" id="phoneToast">已保存</div>
+
+        <div class="wx-nav">
+          <span class="wx-nav-title" id="navTitle">预算管理</span>
+          <div class="wx-capsule">••• &nbsp;|&nbsp; ◉</div>
+        </div>
+
+        <div class="phone-scroll" id="phoneBody">
+          <!-- JS 动态渲染 -->
+        </div>
+
+        <!-- 底部编辑抽屉 -->
+        <div class="modal-overlay" id="editModal" onclick="closeModalOnMask(event)">
+          <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-head">
+              <h3 id="modalTitle">添加分类预算</h3>
+              <button class="close-x" onclick="closeModal()">✕</button>
+            </div>
+            <div id="modalCategoryPicker"></div>
+            <div class="input-box">
+              <span>¥</span>
+              <input type="number" id="modalAmountInput" placeholder="0.00" />
+            </div>
+            <div class="quick-amounts" id="quickAmounts"></div>
+            <div class="modal-actions">
+              <button class="btn-danger-outline" id="modalDeleteBtn" style="display:none" onclick="deleteModalBudget()">删除</button>
+              <button class="btn-primary" onclick="saveModalBudget()">确认保存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：现状诊断 + 业务逻辑 + 架构设计 -->
+    <section class="doc-column">
+      <!-- 1. 现状诊断 -->
+      <article class="doc-card">
+        <h2>1. 当前预算管理现状诊断（基于仓库源码核查）</h2>
+        <p>结论：<strong>目前预算管理确实“只做了一半、没有真正用起来”</strong>。月度总预算有基础闭环，但分类预算处于“本地伪实现 + 断链”状态，年度预算完全空白。</p>
+        <div class="issue-grid">
+          <div class="issue-box crit">
+            <strong>① 分类预算未接入真实支出，已用永远为 0</strong>
+            <span><code>miniprogram/pages/budget/budget.js</code> 新增分类预算时硬编码 <code>used: 0</code>，<code>loadBudgetData()</code> 也未从云端按分类聚合当月支出，进度条永远显示 0%。</span>
+          </div>
+          <div class="issue-box crit">
+            <strong>② 分类预算仅存本地，不上云、不协同</strong>
+            <span>分类预算读写 <code>wx.setStorageSync('bee_category_budgets_' + ledgerId)</code>，云端 <code>budget.handler.js</code> 只有 <code>updateBudget</code>（月总预算），换手机/清缓存/共享账本成员均看不到。</span>
+          </div>
+          <div class="issue-box">
+            <strong>③ 「在首页显示月度预算」开关无效</strong>
+            <span><code>budget.js</code> 将开关存到本地 <code>bee_show_budget_home_${ledgerId}</code>，但 <code>index.js</code> 根本没有读取该键，只看 <code>dashRes.budgetEnabled</code>。</span>
+          </div>
+          <div class="issue-box">
+            <strong>④ 无年预算模型，且缺少加载组件注册</strong>
+            <span><code>budget.json</code> 未声明 <code>bee-loading</code>；后端 <code>ledgers</code> 仅存 <code>monthlyBudget</code>，无法满足“年度总控 + 分类精细化”需求。</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. 开源借鉴 -->
+      <article class="doc-card">
+        <h2>2. 开源热门记账 App 借鉴与取舍</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>参考产品</th>
+              <th>核心亮点（我们借鉴的）</th>
+              <th>蜜记账本（BeeCount）落地方式</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Cashew</strong><br><span style="font-size:11px;color:#8F959E">轻量高颜值移动端</span></td>
+              <td>时间进度标记线（Time Pace Marker）、绿/黄/红平滑预警、记账即时挤压剩余预算感。</td>
+              <td>总预算与分类预算进度条加入「当前时间进度竖线」（如本月已过 68%），一眼看出花钱是否超前于时间。</td>
+            </tr>
+            <tr>
+              <td><strong>Actual Budget</strong><br><span style="font-size:11px;color:#8F959E">信封预算 / 零基效率</span></td>
+              <td>「预算 / 已花 / 结余」三栏清晰结构、一键套用「上月预算」或「近3月均支出」。</td>
+              <td>新增「一键沿用上期预算」与「参考近3月平均消费」快捷填充按钮，解决每月逐个填数字的繁琐。</td>
+            </tr>
+            <tr>
+              <td><strong>Firefly III</strong><br><span style="font-size:11px;color:#8F959E">多周期重叠警示</span></td>
+              <td>支持周/月/年多维周期（反面教材：Budget 与 Category 拆成独立实体导致路径太长）。</td>
+              <td><strong>不做独立实体拆分</strong>：分类预算直接挂在现有「支出分类」下；预算只收敛为 <strong>月预算 · 年预算 · 分类预算</strong> 三层。</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+
+      <!-- 3. 业务逻辑设计 -->
+      <article class="doc-card">
+        <h2>3. 新版业务逻辑：月预算 · 年预算 · 分类预算</h2>
+
+        <h3>3.1 三层预算的协同关系</h3>
+        <ul>
+          <li><strong>月预算（Monthly Total）</strong>：日常控费主视角。支持两种模式：<code>手动指定总预算</code>，或勾选「由各分类月预算自动汇总」。展示：总预算、本月已用、本月剩余、时间进度线、<strong>日均可用</strong>。</li>
+          <li><strong>年预算（Annual Total）</strong>：宏观年度储蓄目标（如“全年消费不超过 12 万”）。支持「独立设置年度目标」或「按月预算 × 12 自动推算」。展示：12 个月执行柱状图、本年已用、剩余月均可用。</li>
+          <li><strong>分类预算（Category Budget）</strong>：精细化控费。每个支出分类支持设置 <code>月度限额</code>（年预算视图下自动按 ×12 展示年度参考，也支持大额低频分类如“旅游/数码”单独设年度预算）。</li>
+        </ul>
+
+        <h3>3.2 关键统计口径（对齐现有 BeeCount 规则）</h3>
+        <ul>
+          <li><strong>排除转账</strong>：仅统计 <code>type === "expense"</code> 的账单，<code>transfer</code> 转账不消耗任何预算（与 <code>analysis.helpers.js</code> 保持一致）。</li>
+          <li><strong>历史月份/年份回看</strong>：顶部支持切换 <code>2026年11月</code> 或 <code>2026年</code>，查看历史某月/某年的预算达成情况（不破坏当前设置）。</li>
+          <li><strong>分类已用实时聚合</strong>：由云函数 <code>budget/overview/get</code> 在服务端按当前账本 <code>ledgerId</code> + 周期聚合 <code>records</code>，确保首页、预算页、共享成员看到的数据完全一致。</li>
+          <li><strong>权限与并发</strong>：沿用现有规则，仅账本 <code>owner</code> 可新增/修改/删除预算；<code>member/readonly</code> 可查看共享账本预算进度。修改预算同步递增 <code>ledger.syncRevision</code> 并失效首页缓存。</li>
+        </ul>
+      </article>
+
+      <!-- 4. 数据结构与接口改造清单 -->
+      <article class="doc-card">
+        <h2>4. 后续开发改造范围（确认后按此落地）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>层级</th>
+              <th>文件 / 集合</th>
+              <th>改造内容</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>数据库 Schema</strong></td>
+              <td><code>ledgers</code> + 新字段或 <code>budgets</code> 集合</td>
+              <td><code>ledgers</code> 扩展 <code>annualBudgetEnabled</code>、<code>annualBudget</code>、<code>showBudgetOnHome</code>；新增 <code>categoryBudgets</code>（存储 <code>categoryId</code>、<code>period: 'month'|'year'</code>、<code>amount</code>），挂在账本或独立集合并关联 <code>ledgerId</code>。</td>
+            </tr>
+            <tr>
+              <td><strong>云函数接口</strong></td>
+              <td><code>cloudfunctions/yueji/handlers/budget.handler.js</code></td>
+              <td>新增 <code>budget/overview/get</code>（聚合总支出 + 各分类真实支出 + 12月趋势）、<code>budget/category/upsert</code>、<code>budget/category/delete</code>、<code>budget/total/update</code>（支持月/年与首页开关）。</td>
+            </tr>
+            <tr>
+              <td><strong>客户端页面</strong></td>
+              <td><code>miniprogram/pages/budget/*</code><br><code>miniprogram/pages/index/*</code></td>
+              <td>重构预算管理页（左图交互效果），修复 <code>budget.json</code> 缺失 <code>bee-loading</code>；<code>index.js</code> 接入 <code>showBudgetOnHome</code> 与时间进度标尺，支持展示月/年预算摘要。</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    // 模拟状态
+    const state = {
+      scenario: 'normal', // normal | warning | empty | home
+      period: 'month',    // month | year
+      monthLabel: '2026年11月',
+      yearLabel: '2026年',
+      showOnHome: true,
+      monthlyBudget: 6000,
+      monthlyUsed: 3820,
+      annualBudget: 72000,
+      annualUsed: 54600,
+      timeProgressMonth: 70, // 21/30 天
+      timeProgressYear: 89,  // 11月下旬
+      categories: [
+        { id: 'c1', name: '餐饮美食', icon: '🍜', color: '#FF9F1C', budget: 2000, used: 1480 },
+        { id: 'c2', name: '交通出行', icon: '🚇', color: '#3B82F6', budget: 600, used: 390 },
+        { id: 'c3', name: '购物消费', icon: '🛍️', color: '#EC4899', budget: 1500, used: 1320 },
+        { id: 'c4', name: '居家生活', icon: '🏠', color: '#10B981', budget: 1200, used: 630 }
+      ],
+      allCategories: [
+        { id: 'c1', name: '餐饮美食', icon: '🍜', color: '#FF9F1C' },
+        { id: 'c2', name: '交通出行', icon: '🚇', color: '#3B82F6' },
+        { id: 'c3', name: '购物消费', icon: '🛍️', color: '#EC4899' },
+        { id: 'c4', name: '居家生活', icon: '🏠', color: '#10B981' },
+        { id: 'c5', name: '休闲娱乐', icon: '🎮', color: '#8B5CF6' },
+        { id: 'c6', name: '医疗健康', icon: '💊', color: '#EF4444' },
+        { id: 'c7', name: '学习成长', icon: '📚', color: '#0EA5E9' },
+        { id: 'c8', name: '人情往来', icon: '🧧', color: '#F59E0B' }
+      ],
+      modalMode: null, // total | category
+      editingCatId: null,
+      selectedNewCatId: 'c5'
+    };
+
+    const yearMonthlyRates = [68, 82, 54, 71, 63, 95, 108, 76, 62, 88, 64, 0];
+
+    function showToast(msg) {
+      const el = document.getElementById('phoneToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
+    function setScenario(s) {
+      state.scenario = s;
+      document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+
+      if (s === 'normal') {
+        state.monthlyBudget = 6000;
+        state.monthlyUsed = 3820;
+        state.categories[2].used = 1320;
+      } else if (s === 'warning') {
+        state.monthlyBudget = 5000;
+        state.monthlyUsed = 4650;
+        state.categories[2].used = 1680;
+      }
+      render();
+    }
+
+    function setPeriod(p) {
+      state.period = p;
+      render();
+    }
+
+    function render() {
+      const body = document.getElementById('phoneBody');
+      const navTitle = document.getElementById('navTitle');
+
+      if (state.scenario === 'home') {
+        navTitle.textContent = '蜜记 · 首页联动预览';
+        body.innerHTML = renderHomePreview();
+        return;
+      }
+
+      navTitle.textContent = '预算管理';
+
+      if (state.scenario === 'empty') {
+        body.innerHTML = renderEmptyState();
+        return;
+      }
+
+      const isMonth = state.period === 'month';
+      const total = isMonth ? state.monthlyBudget : state.annualBudget;
+      const used = isMonth ? state.monthlyUsed : state.annualUsed;
+      const remain = total - used;
+      const pct = total > 0 ? Math.round((used / total) * 100) : 0;
+      const barPct = Math.min(100, pct);
+      const timePct = isMonth ? state.timeProgressMonth : state.timeProgressYear;
+      const status = pct >= 100 ? 'danger' : (pct >= 80 ? 'warning' : 'normal');
+      const statusText = pct >= 100 ? '已超支' : (pct >= 80 ? '接近上限' : '节奏健康');
+
+      const daysLeft = 9;
+      const dailyAvail = remain > 0 ? (remain / daysLeft).toFixed(2) : '0.00';
+      const monthlyAvail = remain > 0 ? Math.round(remain / 1.3) : 0;
+
+      let html = `
+        <div class="period-switcher">
+          <button class="period-tab ${isMonth ? 'active' : ''}" onclick="setPeriod('month')">月预算</button>
+          <button class="period-tab ${!isMonth ? 'active' : ''}" onclick="setPeriod('year')">年预算</button>
+        </div>
+
+        <div class="context-bar">
+          <div class="date-pill" onclick="showToast('支持切换历史月份/年份查看达成情况')">
+            <span>📅</span>
+            <span>${isMonth ? state.monthLabel : state.yearLabel}</span>
+            <span style="color:#8F959E">▾</span>
+          </div>
+          <div class="ledger-pill">📒 家庭日常账本</div>
+        </div>
+
+        <!-- 总预算卡片 -->
+        <div class="m-card">
+          <div class="m-card-header">
+            <div class="m-card-title">
+              <span>${isMonth ? '月度总预算' : '年度总预算'}</span>
+              <span class="badge-soft badge-${status}">${statusText}</span>
+            </div>
+            <button class="btn-mini" onclick="openTotalModal()">编辑目标</button>
+          </div>
+
+          <div class="hero-nums">
+            <div class="hero-col">
+              <div class="lbl">${isMonth ? '本月预算' : '本年预算'}</div>
+              <div class="val">¥${total.toLocaleString()}</div>
+            </div>
+            <div class="hero-col">
+              <div class="lbl">已支出</div>
+              <div class="val">¥${used.toLocaleString()}</div>
+            </div>
+            <div class="hero-col">
+              <div class="lbl">${remain < 0 ? '已超支' : '剩余可用'}</div>
+              <div class="val ${remain < 0 ? 'danger' : 'success'}">¥${Math.abs(remain).toLocaleString()}</div>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div class="progress-fill fill-${status}" style="width:${barPct}%"></div>
+            </div>
+            <div class="time-marker" style="left:${timePct}%" title="时间进度"></div>
+            <div class="time-marker-tip">
+              <span>预算已用 ${pct}%</span>
+              <span>| 竖线 = 时间已过 ${timePct}%</span>
+            </div>
+          </div>
+
+          ${!isMonth ? renderYearBars() : ''}
+
+          <div class="daily-strip">
+            <span>${isMonth ? `本月还剩 <strong>${daysLeft}</strong> 天` : '今年还剩 <strong>1 个月</strong>'}</span>
+            <span>${isMonth ? `日均可用 <strong>¥${dailyAvail}</strong>` : `剩余月均可用 <strong>¥${monthlyAvail.toLocaleString()}</strong>`}</span>
+          </div>
+        </div>
+
+        <!-- 分类预算卡片 -->
+        <div class="m-card">
+          <div class="m-card-header">
+            <div class="m-card-title">
+              <span>${isMonth ? '分类月预算' : '分类年预算（自动×12）'}</span>
+              <span style="font-size:12px;color:#8F959E;font-weight:500">${state.categories.length} 项</span>
+            </div>
+            <button class="btn-mini" onclick="openAddCategoryModal()">+ 添加分类</button>
+          </div>
+
+          ${state.categories.map(c => renderCategoryRow(c, isMonth)).join('')}
+
+          <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #EBEDF0;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11.5px;color:#8F959E;">分类预算合计 ¥${sumCatBudget(isMonth).toLocaleString()}</span>
+            <button class="q-btn" onclick="showToast('已参考近3月支出均值智能填充')">✨ 沿用上月/智能建议</button>
+          </div>
+        </div>
+
+        <!-- 首页展示偏好 -->
+        <div class="m-card" style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:13.5px;font-weight:600;">在首页展示预算进度条</div>
+            <div style="font-size:11.5px;color:#8F959E;">记账后首页实时更新剩余可用额度</div>
+          </div>
+          <input type="checkbox" ${state.showOnHome ? 'checked' : ''} onchange="state.showOnHome=this.checked;showToast(this.checked?'已在首页开启展示':'已隐藏首页预算')" style="width:18px;height:18px;accent-color:#F8C91C;cursor:pointer;" />
+        </div>
+      `;
+
+      body.innerHTML = html;
+    }
+
+    function sumCatBudget(isMonth) {
+      return state.categories.reduce((s, c) => s + (isMonth ? c.budget : c.budget * 12), 0);
+    }
+
+    function renderYearBars() {
+      return `
+        <div class="year-bars">
+          ${yearMonthlyRates.map((r, i) => `
+            <div class="y-col">
+              <div class="y-bar-bg">
+                <div class="y-bar-fill ${r > 100 ? 'over' : ''}" style="height:${Math.min(100, r)}%"></div>
+              </div>
+              <span class="y-lbl">${i + 1}月</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCategoryRow(c, isMonth) {
+      const budget = isMonth ? c.budget : c.budget * 12;
+      const used = isMonth ? c.used : Math.round(c.used * 10.6);
+      const remain = budget - used;
+      const pct = budget > 0 ? Math.round((used / budget) * 100) : 0;
+      const st = pct >= 100 ? 'danger' : (pct >= 80 ? 'warning' : 'normal');
+
+      return `
+        <div class="cat-item" onclick="openEditCategoryModal('${c.id}')">
+          <div class="cat-icon" style="background:${c.color}1F;">${c.icon}</div>
+          <div class="cat-body">
+            <div class="cat-top">
+              <span class="cat-name">${c.name}</span>
+              <span class="cat-nums"><strong>¥${used.toLocaleString()}</strong> / ¥${budget.toLocaleString()}</span>
+            </div>
+            <div class="cat-track">
+              <div class="progress-fill fill-${st}" style="width:${Math.min(100, pct)}%"></div>
+            </div>
+            <div class="cat-foot">
+              <span>已用 ${pct}%</span>
+              <span style="color:${remain < 0 ? '#DC2626' : '#646A73'}">
+                ${remain < 0 ? `超支 ¥${Math.abs(remain).toLocaleString()}` : `剩 ¥${remain.toLocaleString()}`}
+              </span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEmptyState() {
+      return `
+        <div class="m-card" style="text-align:center;padding:34px 18px;margin-top:14px;">
+          <div style="font-size:42px;margin-bottom:10px;">🍯</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:6px;">开启蜜罐预算规划</div>
+          <div style="font-size:12.5px;color:#646A73;margin-bottom:18px;">设置月度或年度总预算，再为餐饮、购物等高频分类设定限额，告别月底“不知花哪了”。</div>
+          <button class="btn-primary" style="width:100%;margin-bottom:10px;" onclick="state.scenario='normal';render();openTotalModal();">设置月度总预算</button>
+          <button class="q-btn" style="width:100%;padding:10px;" onclick="state.scenario='normal';render();openAddCategoryModal();">直接添加分类预算</button>
+        </div>
+      `;
+    }
+
+    function renderHomePreview() {
+      const pct = Math.round((state.monthlyUsed / state.monthlyBudget) * 100);
+      const remain = state.monthlyBudget - state.monthlyUsed;
+      return `
+        <div class="m-card" style="background:linear-gradient(135deg,#FFFDF2,#FFF6CE);border:1px solid #FDE68A;">
+          <div style="font-size:12px;color:#8D6500;font-weight:600;margin-bottom:6px;">2026年11月 · 家庭日常账本</div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <div style="font-size:11px;color:#646A73;">本月支出</div>
+              <div style="font-size:20px;font-weight:800;">¥${state.monthlyUsed.toLocaleString()}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11px;color:#646A73;">本月收入</div>
+              <div style="font-size:16px;font-weight:700;color:#DC2626;">¥12,800.00</div>
+            </div>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.8);border-radius:12px;padding:10px 12px;cursor:pointer;" onclick="setScenario('normal')">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+              <span style="font-weight:600;">📊 月预算已用 ${pct}%</span>
+              <span style="color:#16A34A;font-weight:600;">剩余 ¥${remain.toLocaleString()} ▸</span>
+            </div>
+            <div class="progress-wrap" style="margin-bottom:0;">
+              <div class="progress-track">
+                <div class="progress-fill fill-normal" style="width:${pct}%"></div>
+              </div>
+              <div class="time-marker" style="left:${state.timeProgressMonth}%"></div>
+            </div>
+          </div>
+        </div>
+        <div style="text-align:center;font-size:12px;color:#8F959E;margin-top:8px;">点击上方首页预算条，即可进入预算管理详情页</div>
+      `;
+    }
+
+    // 弹窗逻辑
+    function openTotalModal() {
+      state.modalMode = 'total';
+      const isMonth = state.period === 'month';
+      document.getElementById('modalTitle').textContent = isMonth ? '设置月度总预算' : '设置年度总预算';
+      document.getElementById('modalCategoryPicker').innerHTML = '';
+      document.getElementById('modalAmountInput').value = isMonth ? state.monthlyBudget : state.annualBudget;
+      document.getElementById('modalDeleteBtn').style.display = 'none';
+      document.getElementById('quickAmounts').innerHTML = isMonth
+        ? `<button class="q-btn" onclick="setAmt(3000)">¥3,000</button>
+           <button class="q-btn" onclick="setAmt(5000)">¥5,000</button>
+           <button class="q-btn" onclick="setAmt(8000)">¥8,000</button>
+           <button class="q-btn" onclick="setAmt(${sumCatBudget(true)})">按分类汇总 ¥${sumCatBudget(true)}</button>`
+        : `<button class="q-btn" onclick="setAmt(60000)">¥60,000</button>
+           <button class="q-btn" onclick="setAmt(${state.monthlyBudget * 12})">月预算×12 (¥${state.monthlyBudget * 12})</button>`;
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function openAddCategoryModal() {
+      state.modalMode = 'category';
+      state.editingCatId = null;
+      const usedIds = new Set(state.categories.map(c => c.id));
+      const firstAvail = state.allCategories.find(c => !usedIds.has(c.id));
+      state.selectedNewCatId = firstAvail ? firstAvail.id : state.allCategories[0].id;
+
+      document.getElementById('modalTitle').textContent = '添加分类月预算';
+      document.getElementById('modalAmountInput').value = '';
+      document.getElementById('modalDeleteBtn').style.display = 'none';
+      renderModalCatGrid(usedIds);
+      document.getElementById('quickAmounts').innerHTML = `
+        <button class="q-btn" onclick="setAmt(500)">¥500</button>
+        <button class="q-btn" onclick="setAmt(1000)">¥1,000</button>
+        <button class="q-btn" onclick="setAmt(2000)">¥2,000</button>
+        <button class="q-btn" onclick="setAmt(680)">近3月均值 ¥680</button>
+      `;
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function openEditCategoryModal(id) {
+      const target = state.categories.find(c => c.id === id);
+      if (!target) return;
+      state.modalMode = 'category';
+      state.editingCatId = id;
+      document.getElementById('modalTitle').textContent = `编辑「${target.name}」预算`;
+      document.getElementById('modalCategoryPicker').innerHTML = '';
+      document.getElementById('modalAmountInput').value = target.budget;
+      document.getElementById('modalDeleteBtn').style.display = 'inline-block';
+      document.getElementById('quickAmounts').innerHTML = `
+        <button class="q-btn" onclick="setAmt(500)">¥500</button>
+        <button class="q-btn" onclick="setAmt(1000)">¥1,000</button>
+        <button class="q-btn" onclick="setAmt(2000)">¥2,000</button>
+      `;
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function renderModalCatGrid(usedIds) {
+      document.getElementById('modalCategoryPicker').innerHTML = `
+        <div style="font-size:12px;color:#646A73;margin-bottom:6px;">选择支出分类（灰色为已设置）</div>
+        <div class="cat-grid">
+          ${state.allCategories.map(c => {
+            const isUsed = usedIds.has(c.id);
+            const isSel = state.selectedNewCatId === c.id;
+            return `<div class="cat-chip ${isUsed ? 'disabled' : ''} ${isSel ? 'selected' : ''}"
+                         onclick="${isUsed ? `showToast('该分类已设置，可直接点击列表编辑')` : `pickNewCat('${c.id}')`}">
+                      <div style="font-size:18px;margin-bottom:2px;">${c.icon}</div>
+                      <div>${c.name}</div>
+                    </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function pickNewCat(id) {
+      state.selectedNewCatId = id;
+      const usedIds = new Set(state.categories.map(c => c.id));
+      renderModalCatGrid(usedIds);
+    }
+
+    function setAmt(v) {
+      document.getElementById('modalAmountInput').value = v;
+    }
+
+    function saveModalBudget() {
+      const val = Number(document.getElementById('modalAmountInput').value);
+      if (!val || val <= 0) {
+        showToast('请输入大于 0 的有效金额');
+        return;
+      }
+      if (state.modalMode === 'total') {
+        if (state.period === 'month') state.monthlyBudget = val;
+        else state.annualBudget = val;
+        showToast('总预算已保存');
+      } else if (state.editingCatId) {
+        const target = state.categories.find(c => c.id === state.editingCatId);
+        if (target) target.budget = val;
+        showToast('分类预算已更新');
+      } else {
+        const cat = state.allCategories.find(c => c.id === state.selectedNewCatId);
+        if (cat && !state.categories.some(x => x.id === cat.id)) {
+          state.categories.push({ ...cat, budget: val, used: 180 });
+          showToast(`已添加「${cat.name}」预算（自动同步当月支出）`);
+        }
+      }
+      closeModal();
+      render();
+    }
+
+    function deleteModalBudget() {
+      if (state.editingCatId) {
+        state.categories = state.categories.filter(c => c.id !== state.editingCatId);
+        showToast('已删除该分类预算');
+      }
+      closeModal();
+      render();
+    }
+
+    function closeModal() {
+      document.getElementById('editModal').classList.remove('open');
+    }
+    function closeModalOnMask(e) {
+      if (e.target.id === 'editModal') closeModal();
+    }
+
+    render();
+  </script>
+</body>
+</html>
