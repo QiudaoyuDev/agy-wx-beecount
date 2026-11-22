@@ -313,6 +313,11 @@
 }
 
 /* 左侧分类图标 */
+.record-cat-badge {
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
 .record-icon-box {
   width: 84rpx;
   height: 84rpx;
@@ -499,6 +504,11 @@
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
 
+.record-cat-badge {
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
 .record-icon-box { background: var(--bee-soft, #f3f4f5); }
 
 /* 自定义确认弹窗内账单卡片摘要 */
@@ -519,6 +529,11 @@
   align-items: center;
   flex: 1;
   min-width: 0;
+}
+
+.search-confirm-badge {
+  flex-shrink: 0;
+  margin-right: 18rpx;
 }
 
 .search-confirm-icon {
@@ -585,7 +600,12 @@
   .search-confirm-card {
     background-color: #242932;
   }
-  .search-confirm-icon {
+  .search-confirm-badge {
+  flex-shrink: 0;
+  margin-right: 18rpx;
+}
+
+.search-confirm-icon {
     background: #181B20;
   }
   .search-confirm-cat {

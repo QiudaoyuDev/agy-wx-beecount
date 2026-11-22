@@ -3,7 +3,7 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
-const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, getCategoryMeta } = require("../../utils/icons");
+const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, CATEGORY_FAMILY_LIST, getCategoryMeta } = require("../../utils/icons");
 
 const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
 
@@ -46,6 +46,8 @@ Page({
     inputName: "",
     selectedIcon: "Shapes",
     selectedIconPath: "/icons/category/Shapes.svg",
+    selectedColorFamily: "stone",
+    colorFamilies: CATEGORY_FAMILY_LIST,
     presetIcons: PRESET_ICONS,
 
     // 删除确认弹层
@@ -188,8 +190,14 @@ Page({
         });
       }
 
-      expenseList = expenseList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
-      incomeList = incomeList.map(item => ({ ...item, iconPath: getCategoryMeta(item.icon || item.name).iconPath }));
+      expenseList = expenseList.map(item => {
+        const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
+        return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
+      });
+      incomeList = incomeList.map(item => {
+        const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
+        return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
+      });
       expenseList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
       incomeList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
       const activeTab = this.data.activeTab;
@@ -230,6 +238,7 @@ Page({
       inputName: "",
       selectedIcon: "Shapes",
       selectedIconPath: "/icons/category/Shapes.svg",
+      selectedColorFamily: "stone",
     });
   },
 
@@ -239,13 +248,15 @@ Page({
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
+    const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
     this.setData({
       showModal: true,
       isEditing: true,
       editingCategory: item,
       inputName: item.name || "",
       selectedIcon: item.icon || "Shapes",
-      selectedIconPath: item.iconPath || getCategoryMeta(item.icon).iconPath,
+      selectedIconPath: item.iconPath || meta.iconPath,
+      selectedColorFamily: item.colorFamily || meta.family || "stone",
     });
   },
 
@@ -391,7 +402,18 @@ Page({
 
   onSelectIcon(e) {
     const icon = e.currentTarget.dataset.icon;
-    this.setData({ selectedIcon: icon, selectedIconPath: getCategoryMeta(icon).iconPath });
+    const meta = getCategoryMeta(icon);
+    this.setData({
+      selectedIcon: icon,
+      selectedIconPath: meta.iconPath,
+      selectedColorFamily: this.data.isEditing ? this.data.selectedColorFamily : meta.family,
+    });
+  },
+
+  onSelectColorFamily(e) {
+    const family = e.currentTarget.dataset.family;
+    if (!family) return;
+    this.setData({ selectedColorFamily: family });
   },
 
   onCloseModal() {
@@ -403,7 +425,7 @@ Page({
 
   // 保存分类
   async onSaveCategory() {
-    const { ledgerId, activeTab, isEditing, editingCategory, inputName, selectedIcon } = this.data;
+    const { ledgerId, activeTab, isEditing, editingCategory, inputName, selectedIcon, selectedColorFamily } = this.data;
     const trimmed = String(inputName || "").trim();
 
     if (!trimmed) {
@@ -424,6 +446,7 @@ Page({
         type: activeTab,
         name: trimmed,
         icon: selectedIcon,
+        colorFamily: selectedColorFamily,
       };
 
       if (isEditing && editingCategory && !editingCategory._id.startsWith("def_")) {

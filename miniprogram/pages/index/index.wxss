@@ -834,6 +834,11 @@ page {
   transform: translateX(-160rpx);
 }
 
+.category-icon-badge {
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
 .category-icon-box {
   width: 76rpx;
   height: 76rpx;

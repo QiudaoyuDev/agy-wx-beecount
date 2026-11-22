@@ -163,11 +163,13 @@
       <view wx:if="{{categoryBudgets.length > 0}}" class="category-budget-list">
         <block wx:for="{{categoryBudgets}}" wx:key="categoryId">
           <view class="category-budget-item" bindtap="onEditCategoryBudget" data-index="{{index}}">
-            <view class="cat-icon-badge" style="background-color: {{item.color}}20;">
-              <image class="cat-icon-svg" wx:if="{{item.iconPath}}" src="{{item.iconPath}}" mode="aspectFit" />
-              <text class="cat-emoji" wx:elif="{{item.emoji}}">{{item.emoji}}</text>
-              <image class="cat-icon-svg" wx:else src="/icons/category/category-other.svg" mode="aspectFit" />
-            </view>
+            <bee-category-icon
+              class="cat-icon-comp"
+              icon="{{item.icon || item.name}}"
+              src="{{item.iconPath}}"
+              size="md"
+              appearance-style="{{appearance.style}}"
+            />
             <view class="cat-info-area">
               <view class="cat-header-row">
                 <text class="cat-name">{{item.categoryName}}</text>

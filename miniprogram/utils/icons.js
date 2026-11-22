@@ -49,61 +49,132 @@ const UI_ICONS = {
   upload: "/icons/ui/Upload.svg",
 };
 
-// 预设支出分类
+// 6 大低噪金融语义色族（方向 A · 双色精雕 · 柔瓷徽章）
+const CATEGORY_COLOR_FAMILIES = Object.freeze({
+  amber: {
+    id: "amber",
+    name: "食饮暖珀",
+    ink: "#C25E00",
+    color: "#F59E0B",
+    softBg: "#FFF4E5",
+    softBorder: "rgba(217, 119, 6, 0.14)",
+  },
+  coral: {
+    id: "coral",
+    name: "消费绯红",
+    ink: "#BE123C",
+    color: "#F43F5E",
+    softBg: "#FFF0F3",
+    softBorder: "rgba(225, 29, 72, 0.13)",
+  },
+  azure: {
+    id: "azure",
+    name: "出行蔚蓝",
+    ink: "#1D4ED8",
+    color: "#3B82F6",
+    softBg: "#EFF6FF",
+    softBorder: "rgba(37, 99, 235, 0.13)",
+  },
+  emerald: {
+    id: "emerald",
+    name: "生鲜松青",
+    ink: "#047857",
+    color: "#10B981",
+    softBg: "#ECFDF5",
+    softBorder: "rgba(5, 150, 105, 0.13)",
+  },
+  indigo: {
+    id: "indigo",
+    name: "文娱暮靛",
+    ink: "#6D28D9",
+    color: "#8B5CF6",
+    softBg: "#F5F3FF",
+    softBorder: "rgba(124, 58, 237, 0.13)",
+  },
+  stone: {
+    id: "stone",
+    name: "居家暖岩",
+    ink: "#44403C",
+    color: "#78716C",
+    softBg: "#F5F5F4",
+    softBorder: "rgba(87, 83, 78, 0.13)",
+  },
+});
+
+const FAMILY_LIST = Object.values(CATEGORY_COLOR_FAMILIES);
+
+function getCategoryFamily(familyOrColor) {
+  if (familyOrColor && CATEGORY_COLOR_FAMILIES[familyOrColor]) {
+    return CATEGORY_COLOR_FAMILIES[familyOrColor];
+  }
+  return CATEGORY_COLOR_FAMILIES.stone;
+}
+
+function withFamily(item) {
+  const fam = getCategoryFamily(item.family);
+  return {
+    ...item,
+    ink: fam.ink,
+    color: fam.color,
+    softBg: fam.softBg,
+    softBorder: fam.softBorder,
+  };
+}
+
+// 预设支出分类（收束至 6 大语义色族）
 const DEFAULT_EXPENSE_CATEGORIES = [
-  { name: "餐饮", icon: "category-food", iconPath: "/icons/category/category-food.svg", emoji: "🍚", color: "#FF7D00" },
-  { name: "购物", icon: "category-shopping", iconPath: "/icons/category/category-shopping.svg", emoji: "🛍️", color: "#EF4444" },
-  { name: "日用", icon: "category-daily", iconPath: "/icons/category/category-daily.svg", emoji: "🧻", color: "#FA8C16" },
-  { name: "交通", icon: "category-transport", iconPath: "/icons/category/category-transport.svg", emoji: "🚌", color: "#3B82F6" },
-  { name: "蔬菜", icon: "category-vegetable", iconPath: "/icons/category/category-vegetable.svg", emoji: "🥬", color: "#22C55E" },
-  { name: "水果", icon: "category-fruit", iconPath: "/icons/category/category-fruit.svg", emoji: "🍎", color: "#F97316" },
-  { name: "零食", icon: "category-snack", iconPath: "/icons/category/category-snack.svg", emoji: "🍿", color: "#F59E0B" },
-  { name: "运动", icon: "category-sport", iconPath: "/icons/category/category-sport.svg", emoji: "🏃", color: "#14B8A6" },
-  { name: "娱乐", icon: "category-entertainment", iconPath: "/icons/category/category-entertainment.svg", emoji: "🎮", color: "#8B5CF6" },
-  { name: "通讯", icon: "category-phone", iconPath: "/icons/category/category-phone.svg", emoji: "📱", color: "#6366F1" },
-  { name: "服饰", icon: "category-clothes", iconPath: "/icons/category/category-clothes.svg", emoji: "👕", color: "#EC4899" },
-  { name: "美容", icon: "category-beauty", iconPath: "/icons/category/category-beauty.svg", emoji: "💄", color: "#F43F5E" },
-  { name: "住房", icon: "category-house", iconPath: "/icons/category/category-house.svg", emoji: "🏠", color: "#EA580C" },
-  { name: "居家", icon: "category-home", iconPath: "/icons/category/category-home.svg", emoji: "🛋️", color: "#64748B" },
-  { name: "孩子", icon: "category-baby", iconPath: "/icons/category/category-baby.svg", emoji: "👶", color: "#06B6D4" },
-  { name: "长辈", icon: "category-elder", iconPath: "/icons/category/category-elder.svg", emoji: "👵", color: "#A855F7" },
-  { name: "社交", icon: "category-social", iconPath: "/icons/category/category-social.svg", emoji: "👥", color: "#3B82F6" },
-  { name: "旅行", icon: "category-flight", iconPath: "/icons/category/category-flight.svg", emoji: "✈️", color: "#0EA5E9" },
-  { name: "烟酒", icon: "category-alcohol", iconPath: "/icons/category/category-alcohol.svg", emoji: "🍷", color: "#BE123C" },
-  { name: "数码", icon: "category-digital", iconPath: "/icons/category/category-digital.svg", emoji: "💻", color: "#4F46E5" },
-  { name: "汽车", icon: "category-car", iconPath: "/icons/category/category-car.svg", emoji: "🚗", color: "#2563EB" },
-  { name: "医疗", icon: "category-medical", iconPath: "/icons/category/category-medical.svg", emoji: "💊", color: "#EF4444" },
-  { name: "书籍", icon: "category-book", iconPath: "/icons/category/category-book.svg", emoji: "📖", color: "#16A34A" },
-  { name: "学习", icon: "category-study", iconPath: "/icons/category/category-study.svg", emoji: "✏️", color: "#0D9488" },
-  { name: "宠物", icon: "category-pet", iconPath: "/icons/category/category-pet.svg", emoji: "🐱", color: "#D97706" },
-  { name: "礼金", icon: "category-giftmoney", iconPath: "/icons/category/category-giftmoney.svg", emoji: "🧧", color: "#DC2626" },
-  { name: "礼物", icon: "category-gift", iconPath: "/icons/category/category-gift.svg", emoji: "🎁", color: "#F97316" },
-  { name: "办公", icon: "category-office", iconPath: "/icons/category/category-office.svg", emoji: "💼", color: "#475569" },
-  { name: "维修", icon: "category-repair", iconPath: "/icons/category/category-repair.svg", emoji: "🔧", color: "#64748B" },
-  { name: "捐赠", icon: "category-donation", iconPath: "/icons/category/category-donation.svg", emoji: "🎗️", color: "#F43F5E" },
-  { name: "彩票", icon: "category-lottery", iconPath: "/icons/category/category-lottery.svg", emoji: "🎫", color: "#EA580C" },
-  { name: "亲友", icon: "category-family", iconPath: "/icons/category/category-family.svg", emoji: "👨‍👩‍👧", color: "#DB2777" },
-  { name: "快递", icon: "category-delivery", iconPath: "/icons/category/category-delivery.svg", emoji: "📦", color: "#B45309" },
-  { name: "还款", icon: "category-repayment", iconPath: "/icons/category/category-repayment.svg", emoji: "💳", color: "#2563EB" },
-  { name: "高铁动车", icon: "category-train", iconPath: "/icons/category/category-train.svg", emoji: "🚄", color: "#1D4ED8" },
-  { name: "其他", icon: "category-other", iconPath: "/icons/category/category-other.svg", emoji: "🔖", color: "#6B7280" },
-];
+  { name: "餐饮", icon: "category-food", iconPath: "/icons/category/category-food.svg", emoji: "🍚", family: "amber" },
+  { name: "购物", icon: "category-shopping", iconPath: "/icons/category/category-shopping.svg", emoji: "🛍️", family: "coral" },
+  { name: "日用", icon: "category-daily", iconPath: "/icons/category/category-daily.svg", emoji: "🧻", family: "stone" },
+  { name: "交通", icon: "category-transport", iconPath: "/icons/category/category-transport.svg", emoji: "🚌", family: "azure" },
+  { name: "蔬菜", icon: "category-vegetable", iconPath: "/icons/category/category-vegetable.svg", emoji: "🥬", family: "emerald" },
+  { name: "水果", icon: "category-fruit", iconPath: "/icons/category/category-fruit.svg", emoji: "🍎", family: "emerald" },
+  { name: "零食", icon: "category-snack", iconPath: "/icons/category/category-snack.svg", emoji: "🍿", family: "amber" },
+  { name: "运动", icon: "category-sport", iconPath: "/icons/category/category-sport.svg", emoji: "🏃", family: "emerald" },
+  { name: "娱乐", icon: "category-entertainment", iconPath: "/icons/category/category-entertainment.svg", emoji: "🎮", family: "indigo" },
+  { name: "通讯", icon: "category-phone", iconPath: "/icons/category/category-phone.svg", emoji: "📱", family: "azure" },
+  { name: "服饰", icon: "category-clothes", iconPath: "/icons/category/category-clothes.svg", emoji: "👕", family: "coral" },
+  { name: "美容", icon: "category-beauty", iconPath: "/icons/category/category-beauty.svg", emoji: "💄", family: "coral" },
+  { name: "住房", icon: "category-house", iconPath: "/icons/category/category-house.svg", emoji: "🏠", family: "stone" },
+  { name: "居家", icon: "category-home", iconPath: "/icons/category/category-home.svg", emoji: "🛋️", family: "stone" },
+  { name: "孩子", icon: "category-baby", iconPath: "/icons/category/category-baby.svg", emoji: "👶", family: "indigo" },
+  { name: "长辈", icon: "category-elder", iconPath: "/icons/category/category-elder.svg", emoji: "👵", family: "indigo" },
+  { name: "社交", icon: "category-social", iconPath: "/icons/category/category-social.svg", emoji: "👥", family: "azure" },
+  { name: "旅行", icon: "category-flight", iconPath: "/icons/category/category-flight.svg", emoji: "✈️", family: "azure" },
+  { name: "烟酒", icon: "category-alcohol", iconPath: "/icons/category/category-alcohol.svg", emoji: "🍷", family: "coral" },
+  { name: "数码", icon: "category-digital", iconPath: "/icons/category/category-digital.svg", emoji: "💻", family: "indigo" },
+  { name: "汽车", icon: "category-car", iconPath: "/icons/category/category-car.svg", emoji: "🚗", family: "azure" },
+  { name: "医疗", icon: "category-medical", iconPath: "/icons/category/category-medical.svg", emoji: "💊", family: "coral" },
+  { name: "书籍", icon: "category-book", iconPath: "/icons/category/category-book.svg", emoji: "📖", family: "emerald" },
+  { name: "学习", icon: "category-study", iconPath: "/icons/category/category-study.svg", emoji: "✏️", family: "emerald" },
+  { name: "宠物", icon: "category-pet", iconPath: "/icons/category/category-pet.svg", emoji: "🐱", family: "amber" },
+  { name: "礼金", icon: "category-giftmoney", iconPath: "/icons/category/category-giftmoney.svg", emoji: "🧧", family: "coral" },
+  { name: "礼物", icon: "category-gift", iconPath: "/icons/category/category-gift.svg", emoji: "🎁", family: "coral" },
+  { name: "办公", icon: "category-office", iconPath: "/icons/category/category-office.svg", emoji: "💼", family: "stone" },
+  { name: "维修", icon: "category-repair", iconPath: "/icons/category/category-repair.svg", emoji: "🔧", family: "stone" },
+  { name: "捐赠", icon: "category-donation", iconPath: "/icons/category/category-donation.svg", emoji: "🎗️", family: "coral" },
+  { name: "彩票", icon: "category-lottery", iconPath: "/icons/category/category-lottery.svg", emoji: "🎫", family: "amber" },
+  { name: "亲友", icon: "category-family", iconPath: "/icons/category/category-family.svg", emoji: "👨‍👩‍👧", family: "coral" },
+  { name: "快递", icon: "category-delivery", iconPath: "/icons/category/category-delivery.svg", emoji: "📦", family: "amber" },
+  { name: "还款", icon: "category-repayment", iconPath: "/icons/category/category-repayment.svg", emoji: "💳", family: "azure" },
+  { name: "高铁动车", icon: "category-train", iconPath: "/icons/category/category-train.svg", emoji: "🚄", family: "azure" },
+  { name: "其他", icon: "category-other", iconPath: "/icons/category/category-other.svg", emoji: "🔖", family: "stone" },
+].map(withFamily);
 
 // 预设收入分类
 const DEFAULT_INCOME_CATEGORIES = [
-  { name: "工资", icon: "category-salary", iconPath: "/icons/category/category-salary.svg", emoji: "💰", color: "#22C55E" },
-  { name: "兼职", icon: "category-parttime", iconPath: "/icons/category/category-parttime.svg", emoji: "🕒", color: "#14B8A6" },
-  { name: "理财", icon: "category-investment", iconPath: "/icons/category/category-investment.svg", emoji: "📈", color: "#3B82F6" },
-  { name: "礼金", icon: "category-giftmoney", iconPath: "/icons/category/category-giftmoney.svg", emoji: "🧧", color: "#DC2626" },
-  { name: "其它", icon: "category-income-other", iconPath: "/icons/category/category-income-other.svg", emoji: "🪙", color: "#F59E0B" },
-];
+  { name: "工资", icon: "category-salary", iconPath: "/icons/category/category-salary.svg", emoji: "💰", family: "emerald" },
+  { name: "兼职", icon: "category-parttime", iconPath: "/icons/category/category-parttime.svg", emoji: "🕒", family: "emerald" },
+  { name: "理财", icon: "category-investment", iconPath: "/icons/category/category-investment.svg", emoji: "📈", family: "azure" },
+  { name: "礼金", icon: "category-giftmoney", iconPath: "/icons/category/category-giftmoney.svg", emoji: "🧧", family: "coral" },
+  { name: "其它", icon: "category-income-other", iconPath: "/icons/category/category-income-other.svg", emoji: "🪙", family: "amber" },
+].map(withFamily);
 
 // 图标映射索引
 const ICON_MAP = {};
 [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES].forEach((item) => {
   ICON_MAP[item.icon] = item;
   ICON_MAP[item.name] = item;
-  // 别名支持
   const shortKey = item.icon.replace(/^category-/, '');
   ICON_MAP[shortKey] = item;
 });
@@ -116,32 +187,61 @@ const LEGACY_EMOJI_ICONS = {};
   if (!LEGACY_EMOJI_ICONS[item.emoji]) LEGACY_EMOJI_ICONS[item.emoji] = item.icon;
 });
 
+function inferFamilyByIconName(name) {
+  const lower = String(name || "").toLowerCase();
+  if (/coffee|cake|croissant|pizza|soup|utensils|sandwich|fish|icecream|paw|rabbit/.test(lower)) return "amber";
+  if (/shop|bag|shirt|heart|gift|pill|syringe|hospital|wine|martini|diamond/.test(lower)) return "coral";
+  if (/bus|car|train|plane|ship|bike|fuel|map|compass|route|phone|wifi|signal|card/.test(lower)) return "azure";
+  if (/leaf|sprout|tree|flower|book|graduation|dumbbell|bank|coin|piggy|dollar|yen|euro/.test(lower)) return "emerald";
+  if (/game|music|camera|video|laptop|monitor|tablet|mouse|keyboard|baby|brain|palette|clapperboard/.test(lower)) return "indigo";
+  return "stone";
+}
+
 /**
  * 根据图标标识或分类名获取分类元信息
- * @param {string} iconOrName 
- * @returns {{ name: string, icon: string, iconPath: string, emoji: string, color: string }}
+ * @param {string} iconOrName
+ * @param {string} [colorFamily] 可选语义色族 ID
+ * @returns {{ name: string, icon: string, iconPath: string, emoji: string, family: string, ink: string, color: string, softBg: string, softBorder: string }}
  */
-function getCategoryMeta(iconOrName) {
+function getCategoryMeta(iconOrName, colorFamily) {
+  const customFam = colorFamily && CATEGORY_COLOR_FAMILIES[colorFamily] ? CATEGORY_COLOR_FAMILIES[colorFamily] : null;
   if (!iconOrName) {
-    return {
+    const base = ICON_MAP["category-other"] || withFamily({
       name: "其他",
       icon: "category-other",
       iconPath: "/icons/category/category-other.svg",
       emoji: "🔖",
-      color: "#6B7280",
-    };
+      family: "stone",
+    });
+    if (!customFam) return base;
+    return { ...base, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder };
   }
 
   const legacy = LEGACY_EMOJI_ICONS[iconOrName];
   const known = ICON_MAP[legacy || iconOrName];
-  if (known) return known;
+  if (known) {
+    if (!customFam) return known;
+    return { ...known, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder };
+  }
+
   const lineName = BEE_ICON_ALIASES[iconOrName] || (BEE_LINE_ICONS.includes(iconOrName) ? iconOrName : 'Shapes');
-  return { name: iconOrName, icon: iconOrName, iconPath: `/icons/category/${lineName}.svg`, emoji: '', color: '#6B7280' };
+  const fam = customFam || getCategoryFamily(inferFamilyByIconName(lineName));
+  return {
+    name: iconOrName,
+    icon: iconOrName,
+    iconPath: `/icons/category/${lineName}.svg`,
+    emoji: '',
+    family: fam.id,
+    ink: fam.ink,
+    color: fam.color,
+    softBg: fam.softBg,
+    softBorder: fam.softBorder,
+  };
 }
 
 /**
  * 获取分类 SVG 矢量图标路径
- * @param {string} iconOrName 
+ * @param {string} iconOrName
  * @returns {string}
  */
 function getCategoryIconPath(iconOrName) {
@@ -150,7 +250,7 @@ function getCategoryIconPath(iconOrName) {
 
 /**
  * 获取分类 Emoji 图标 (向前兼容)
- * @param {string} iconOrName 
+ * @param {string} iconOrName
  * @returns {string}
  */
 function getCategoryEmoji(iconOrName) {
@@ -159,16 +259,17 @@ function getCategoryEmoji(iconOrName) {
 
 /**
  * 获取分类主题色
- * @param {string} iconOrName 
+ * @param {string} iconOrName
+ * @param {string} [colorFamily]
  * @returns {string}
  */
-function getCategoryColor(iconOrName) {
-  return getCategoryMeta(iconOrName).color;
+function getCategoryColor(iconOrName, colorFamily) {
+  return getCategoryMeta(iconOrName, colorFamily).color;
 }
 
 /**
  * 获取 UI 动作/组件矢量图标路径
- * @param {string} name 
+ * @param {string} name
  * @returns {string}
  */
 function getUiIcon(name) {
@@ -178,8 +279,11 @@ function getUiIcon(name) {
 module.exports = {
   UI_ICONS,
   BEE_LINE_ICONS,
+  CATEGORY_COLOR_FAMILIES,
+  CATEGORY_FAMILY_LIST: FAMILY_LIST,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
+  getCategoryFamily,
   getCategoryMeta,
   getCategoryIconPath,
   getCategoryEmoji,

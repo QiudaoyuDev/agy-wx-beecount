@@ -342,6 +342,11 @@
   padding-bottom: 0;
 }
 
+.item-cat-badge {
+  flex-shrink: 0;
+  margin-right: 16rpx;
+}
+
 .item-icon-circle {
   width: 64rpx;
   height: 64rpx;

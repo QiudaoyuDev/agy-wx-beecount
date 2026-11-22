@@ -376,6 +376,11 @@
   background-color: #FAFBFD;
 }
 
+.record-cat-badge {
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
 .record-icon-box {
   width: 76rpx;
   height: 76rpx;

@@ -211,10 +211,14 @@
                         data-item="{{record}}"
                         catchtap="onRecordTap"
                         hover-class="touch-active">
-                    <!-- SVG 分类图标徽章 (Rounded 12px / 24rpx) 激活分类专属柔光环 -->
-                    <view class="category-icon-box" style="background-color: {{record.color ? record.color + '18' : 'var(--bee-soft, #f3f4f5)'}};">
-                      <image class="category-svg-icon" src="{{record.iconPath}}" mode="aspectFit"></image>
-                    </view>
+                    <!-- 方向 A 分类图标柔瓷徽章 (76rpx / 24rpx) -->
+                    <bee-category-icon
+                      class="category-icon-badge"
+                      icon="{{record.categoryIcon || record.categoryName}}"
+                      src="{{record.iconPath}}"
+                      size="md"
+                      appearance-style="{{appearance.style}}"
+                    />
 
                     <!-- 记录中间信息 -->
                     <view class="record-center">

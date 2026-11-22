@@ -417,6 +417,11 @@
   padding-bottom: 0;
 }
 
+.cat-icon-comp {
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
 .cat-icon-badge {
   width: 76rpx;
   height: 76rpx;

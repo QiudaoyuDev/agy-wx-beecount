@@ -854,46 +854,39 @@
   border-bottom: none;
 }
 
-/* 排名徽标 */
+/* 排名序数（克制等宽数字，降噪留白） */
 .rank-badge-box {
-  margin-right: 18rpx;
+  margin-right: 14rpx;
+  width: 32rpx;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .rank-badge {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
-  box-sizing: border-box;
 }
 
 .rank-num {
-  font-size: 22rpx;
-  font-weight: 700;
+  font-size: 24rpx;
+  font-weight: 600;
   line-height: 1;
 }
 
-.rank-1 {
-  background-color: var(--bee-primary);
-  color: var(--bee-on-primary, #111827);
-}
-
-.rank-2 {
-  background-color: #94A3B8;
-  color: #FFFFFF;
-}
-
-.rank-3 {
-  background-color: #CBD5E1;
-  color: #475569;
+.rank-top {
+  color: var(--bee-text-primary, #111827);
 }
 
 .rank-other {
-  background-color: var(--bee-soft, #F3F4F5);
-  color: var(--bee-text-secondary, #6B7280);
+  color: var(--bee-text-muted, #9CA3AF);
+}
+
+.ranking-cat-badge {
+  margin-right: 20rpx;
+  flex-shrink: 0;
 }
 
 .category-icon-circle {

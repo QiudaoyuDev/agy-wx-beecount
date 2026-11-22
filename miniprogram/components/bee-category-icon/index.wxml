@@ -1,0 +1,6 @@
+<view
+  class="bee-cat-badge bee-cat-badge--{{size}} {{active ? 'is-active' : ''}}"
+  style="{{appearanceStyle}};background-color:{{softBg}};border-color:{{softBorder}};"
+>
+  <image class="bee-cat-img bee-cat-img--{{size}}" src="{{resolvedPath}}" mode="aspectFit" />
+</view>
