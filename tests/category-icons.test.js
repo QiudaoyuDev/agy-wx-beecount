@@ -26,20 +26,21 @@ test('saved defaults, legacy emoji and BeeCount icon identifiers resolve to real
   assert.equal(getCategoryMeta('unknown-icon').iconPath, '/icons/category/Shapes.svg');
 });
 
-test('direction A duotone category SVGs and 6 semantic color families are valid', () => {
+test('direction C solid pebble category SVGs and 6 semantic color families are valid', () => {
   assert.equal(CATEGORY_FAMILY_LIST.length, 6);
   for (const category of [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES]) {
     assert.ok(CATEGORY_COLOR_FAMILIES[category.family], `${category.name} missing valid family`);
-    assert.ok(category.softBg && category.ink && category.color, `${category.name} missing palette tokens`);
+    assert.ok(category.pebbleBg && category.ink === '#FFFFFF' && category.color, `${category.name} missing pebble tokens`);
     const svgPath = path.join(__dirname, '../miniprogram', category.iconPath);
     const svg = fs.readFileSync(svgPath, 'utf8');
     assert.ok(svg.includes('viewBox="0 0 24 24"'), `${category.iconPath} missing viewBox`);
+    assert.ok(svg.includes('#FFFFFF'), `${category.iconPath} should use white silhouette`);
     assert.ok(!svg.includes('#262829'), `${category.iconPath} still uses legacy monochrome #262829`);
   }
 
   const customWithFamily = getCategoryMeta('Coffee', 'coral');
   assert.equal(customWithFamily.family, 'coral');
-  assert.equal(customWithFamily.softBg, CATEGORY_COLOR_FAMILIES.coral.softBg);
+  assert.equal(customWithFamily.pebbleBg, CATEGORY_COLOR_FAMILIES.coral.pebbleBg);
 });
 
 test('bee-category-icon component is registered globally and wired to key screens', () => {

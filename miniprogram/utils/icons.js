@@ -49,55 +49,61 @@ const UI_ICONS = {
   upload: "/icons/ui/Upload.svg",
 };
 
-// 6 大低噪金融语义色族（方向 A · 双色精雕 · 柔瓷徽章）
+// 6 大低噪金融语义色族（方向 C · 实心剪影 · 温暖鹅卵石）
 const CATEGORY_COLOR_FAMILIES = Object.freeze({
   amber: {
     id: "amber",
     name: "食饮暖珀",
-    ink: "#C25E00",
-    color: "#F59E0B",
+    ink: "#FFFFFF",
+    color: "#D97706",
     softBg: "#FFF4E5",
     softBorder: "rgba(217, 119, 6, 0.14)",
+    pebbleBg: "linear-gradient(180deg, #F59E0B 0%, #D97706 100%)",
   },
   coral: {
     id: "coral",
     name: "消费绯红",
-    ink: "#BE123C",
-    color: "#F43F5E",
+    ink: "#FFFFFF",
+    color: "#E11D48",
     softBg: "#FFF0F3",
     softBorder: "rgba(225, 29, 72, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #F43F5E 0%, #E11D48 100%)",
   },
   azure: {
     id: "azure",
     name: "出行蔚蓝",
-    ink: "#1D4ED8",
-    color: "#3B82F6",
+    ink: "#FFFFFF",
+    color: "#2563EB",
     softBg: "#EFF6FF",
     softBorder: "rgba(37, 99, 235, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #3B82F6 0%, #2563EB 100%)",
   },
   emerald: {
     id: "emerald",
     name: "生鲜松青",
-    ink: "#047857",
-    color: "#10B981",
+    ink: "#FFFFFF",
+    color: "#059669",
     softBg: "#ECFDF5",
     softBorder: "rgba(5, 150, 105, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #10B981 0%, #059669 100%)",
   },
   indigo: {
     id: "indigo",
     name: "文娱暮靛",
-    ink: "#6D28D9",
-    color: "#8B5CF6",
+    ink: "#FFFFFF",
+    color: "#7C3AED",
     softBg: "#F5F3FF",
     softBorder: "rgba(124, 58, 237, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #8B5CF6 0%, #7C3AED 100%)",
   },
   stone: {
     id: "stone",
     name: "居家暖岩",
-    ink: "#44403C",
-    color: "#78716C",
+    ink: "#FFFFFF",
+    color: "#57534E",
     softBg: "#F5F5F4",
     softBorder: "rgba(87, 83, 78, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #78716C 0%, #57534E 100%)",
   },
 });
 
@@ -118,6 +124,7 @@ function withFamily(item) {
     color: fam.color,
     softBg: fam.softBg,
     softBorder: fam.softBorder,
+    pebbleBg: fam.pebbleBg,
   };
 }
 
@@ -214,14 +221,14 @@ function getCategoryMeta(iconOrName, colorFamily) {
       family: "stone",
     });
     if (!customFam) return base;
-    return { ...base, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder };
+    return { ...base, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder, pebbleBg: customFam.pebbleBg };
   }
 
   const legacy = LEGACY_EMOJI_ICONS[iconOrName];
   const known = ICON_MAP[legacy || iconOrName];
   if (known) {
     if (!customFam) return known;
-    return { ...known, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder };
+    return { ...known, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder, pebbleBg: customFam.pebbleBg };
   }
 
   const lineName = BEE_ICON_ALIASES[iconOrName] || (BEE_LINE_ICONS.includes(iconOrName) ? iconOrName : 'Shapes');
@@ -236,6 +243,7 @@ function getCategoryMeta(iconOrName, colorFamily) {
     color: fam.color,
     softBg: fam.softBg,
     softBorder: fam.softBorder,
+    pebbleBg: fam.pebbleBg,
   };
 }
 

@@ -35,8 +35,8 @@ Component({
   },
   data: {
     resolvedPath: "/icons/category/category-other.svg",
-    softBg: "#F5F5F4",
-    softBorder: "rgba(87, 83, 78, 0.13)",
+    pebbleBg: "linear-gradient(180deg, #78716C 0%, #57534E 100%)",
+    isLegacyLine: false,
   },
   lifetimes: {
     attached() {
@@ -47,10 +47,12 @@ Component({
     syncMeta() {
       const { icon, src, family } = this.data;
       const meta = getCategoryMeta(icon, family);
+      const path = src || meta.iconPath || "/icons/category/category-other.svg";
+      const isLegacyLine = !/\/category-[^/]+\.svg$/.test(path);
       this.setData({
-        resolvedPath: src || meta.iconPath || "/icons/category/category-other.svg",
-        softBg: meta.softBg || "#F5F5F4",
-        softBorder: meta.softBorder || "rgba(87, 83, 78, 0.13)",
+        resolvedPath: path,
+        pebbleBg: meta.pebbleBg || "linear-gradient(180deg, #78716C 0%, #57534E 100%)",
+        isLegacyLine,
       });
     },
   },

@@ -1,6 +1,6 @@
 <view
   class="bee-cat-badge bee-cat-badge--{{size}} {{active ? 'is-active' : ''}}"
-  style="{{appearanceStyle}};background-color:{{softBg}};border-color:{{softBorder}};"
+  style="{{appearanceStyle}};background:{{pebbleBg}};"
 >
-  <image class="bee-cat-img bee-cat-img--{{size}}" src="{{resolvedPath}}" mode="aspectFit" />
+  <image class="bee-cat-img bee-cat-img--{{size}} {{isLegacyLine ? 'is-inverted' : ''}}" src="{{resolvedPath}}" mode="aspectFit" />
 </view>
