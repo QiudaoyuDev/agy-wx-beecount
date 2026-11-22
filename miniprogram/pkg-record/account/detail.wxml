@@ -102,9 +102,13 @@
             <view class="record-items-list">
               <block wx:for="{{group.items}}" wx:key="_id">
                 <view class="record-item" bindtap="onRecordTap" data-item="{{item}}">
-                  <view class="item-icon-circle" style="background-color: {{item.categoryColor || '#FACB16'}}18;">
-                    <image class="item-category-svg" src="{{item.iconPath || '/icons/ui/Tag.svg'}}" mode="aspectFit"></image>
-                  </view>
+                  <bee-category-icon
+                    class="item-cat-badge"
+                    icon="{{item.categoryIcon || item.categoryName}}"
+                    src="{{item.iconPath || '/icons/category/category-other.svg'}}"
+                    size="sm"
+                    appearance-style="{{appearance.style}}"
+                  />
                   <view class="item-info">
                     <text class="item-category">{{item.categoryName || '日常支出'}}</text>
                     <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>

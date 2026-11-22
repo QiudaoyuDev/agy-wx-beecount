@@ -659,12 +659,13 @@ Page({
             return sa - sb;
           });
           const mapped = filtered.map((c) => {
-            const meta = getCategoryMeta(c.icon || c.name);
+            const meta = getCategoryMeta(c.icon || c.name, c.colorFamily);
             return {
               id: c._id,
               name: c.name,
               icon: c.icon || meta.icon,
               iconPath: meta.iconPath || '/icons/category/category-other.svg',
+              colorFamily: c.colorFamily || meta.family,
               color: meta.color || '#FACB16',
               type: c.type,
               sort: typeof c.sort === 'number' ? c.sort : 0,

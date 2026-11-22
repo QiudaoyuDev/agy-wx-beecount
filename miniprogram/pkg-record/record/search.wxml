@@ -136,9 +136,13 @@
           hover-class="card-hover"
         >
           <!-- 左侧分类图标 -->
-          <view class="record-icon-box">
-            <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            class="record-cat-badge"
+            icon="{{item.categoryIcon || item.categoryName}}"
+            src="{{item.iconPath || '/icons/category/category-other.svg'}}"
+            size="sm"
+            appearance-style="{{appearance.style}}"
+          />
 
           <!-- 中间信息 -->
           <view class="record-info">
@@ -188,9 +192,13 @@
   >
     <view class="search-confirm-card" wx:if="{{pendingDeleteRecord}}">
       <view class="search-confirm-left">
-        <view class="search-confirm-icon">
-          <image class="search-confirm-svg" src="{{pendingDeleteRecord.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-        </view>
+        <bee-category-icon
+          class="search-confirm-badge"
+          icon="{{pendingDeleteRecord.categoryIcon || pendingDeleteRecord.categoryName}}"
+          src="{{pendingDeleteRecord.iconPath || '/icons/category/category-other.svg'}}"
+          size="sm"
+          appearance-style="{{appearance.style}}"
+        />
         <view class="search-confirm-info">
           <view class="search-confirm-title-row">
             <text class="search-confirm-cat">{{pendingDeleteRecord.categoryName || '日常记账'}}</text>

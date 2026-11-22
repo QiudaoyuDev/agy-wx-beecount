@@ -123,6 +123,7 @@
     "bee-empty": "/components/bee-empty/index",
     "bee-error": "/components/bee-error/index",
     "bee-confirm": "/components/bee-confirm/index",
-    "bee-sheet": "/components/bee-action-sheet/index"
+    "bee-sheet": "/components/bee-action-sheet/index",
+    "bee-category-icon": "/components/bee-category-icon/index"
   }
 }

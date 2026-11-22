@@ -140,9 +140,15 @@
           hover-class="{{item.disabled ? '' : 'picker-item-hover'}}"
         >
           <view class="picker-item-leading">
-            <view class="picker-cat-icon-wrap" style="background-color: {{item.selected ? 'var(--bee-primary, #F8C91C)' : 'var(--bee-soft, rgba(248, 201, 28, 0.12))'}};">
-              <image class="picker-cat-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
-            </view>
+            <bee-category-icon
+              class="picker-cat-badge"
+              icon="{{item.icon || item.name}}"
+              src="{{item.iconPath}}"
+              family="{{item.colorFamily}}"
+              size="sm"
+              active="{{item.selected}}"
+              appearance-style="{{appearance.style}}"
+            />
             <view class="picker-item-text">
               <text class="picker-item-name">{{item.name}}</text>
               <text class="picker-item-badge">{{item.transactionCount || 0}} 笔记录</text>

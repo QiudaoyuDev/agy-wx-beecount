@@ -116,9 +116,13 @@
         data-record="{{item}}"
         hover-class="card-hover"
       >
-        <view class="record-icon-box">
-          <image class="record-svg-icon" src="{{item.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-        </view>
+        <bee-category-icon
+          class="record-cat-badge"
+          icon="{{item.categoryIcon || item.categoryName}}"
+          src="{{item.iconPath || '/icons/category/category-other.svg'}}"
+          size="sm"
+          appearance-style="{{appearance.style}}"
+        />
 
         <view class="record-content">
           <view class="record-top-row">

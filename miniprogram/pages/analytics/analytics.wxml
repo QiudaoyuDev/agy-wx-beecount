@@ -222,17 +222,21 @@
         <block wx:for="{{categoriesList}}" wx:key="name">
           <view class="ranking-item" hover-class="touch-active" bindtap="onCategoryClick" data-category="{{item.name}}" role="button" aria-label="查看{{item.name}}明细">
 
-            <!-- 名次徽标 (前三名金/银/铜色高亮) -->
+            <!-- 名次序数（降噪等宽数字，去除金银铜圆圈堆叠） -->
             <view class="rank-badge-box">
-              <view class="rank-badge {{item.rank === 1 ? 'rank-1' : (item.rank === 2 ? 'rank-2' : (item.rank === 3 ? 'rank-3' : 'rank-other'))}}">
+              <view class="rank-badge {{item.rank <= 3 ? 'rank-top' : 'rank-other'}}">
                 <text class="rank-num amount-font tabular-nums">{{item.rank}}</text>
               </view>
             </view>
 
-            <!-- 分类图标 (SVG 矢量图标) -->
-            <view class="category-icon-circle" style="background-color: {{item.color}}18;">
-              <image class="category-svg-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
-            </view>
+            <!-- 分类图标 (方向 A 柔瓷徽章) -->
+            <bee-category-icon
+              class="ranking-cat-badge"
+              icon="{{item.icon || item.name}}"
+              src="{{item.iconPath}}"
+              size="sm"
+              appearance-style="{{appearance.style}}"
+            />
 
             <!-- 分类名、笔数及进度条 -->
             <view class="ranking-info-col">

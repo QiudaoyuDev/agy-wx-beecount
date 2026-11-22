@@ -84,7 +84,14 @@
     <view class="amount-display-box" wx:if="{{entryStep === 'form'}}">
       <view class="amount-meta-row">
         <view class="selected-category-pill" wx:if="{{recordType !== 'transfer'}}" bindtap="backToCategories">
-          <image class="pill-cat-svg" src="{{selectedCategory.iconPath}}" mode="aspectFit"></image>
+          <bee-category-icon
+            class="pill-cat-badge"
+            icon="{{selectedCategory.icon || selectedCategory.name}}"
+            src="{{selectedCategory.iconPath}}"
+            family="{{selectedCategory.colorFamily}}"
+            size="xs"
+            appearance-style="{{appearance.style}}"
+          />
           <text class="pill-name">{{selectedCategory.name || '其他'}}</text>
           <image class="pill-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
         </view>
@@ -123,9 +130,14 @@
           hover-class="category-hover"
           hover-stay-time="100"
         >
-          <view class="category-icon-wrapper" style="background-color: {{selectedCategory.name === item.name ? 'var(--bee-primary)' : 'var(--bee-soft)'}};">
-            <image class="category-svg-icon" src="{{item.iconPath}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            icon="{{item.icon || item.name}}"
+            src="{{item.iconPath}}"
+            family="{{item.colorFamily}}"
+            size="lg"
+            active="{{selectedCategory.name === item.name}}"
+            appearance-style="{{appearance.style}}"
+          />
           <text class="category-label">{{item.name}}</text>
         </view>
       </view>

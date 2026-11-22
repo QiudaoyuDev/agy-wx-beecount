@@ -59,7 +59,7 @@
               <image class="month-picker-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
             </view>
           </picker>
-          <view class="report-entry-btn" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具与报告">
+          <view wx:if="{{false}}" class="report-entry-btn" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具与报告">
             <image class="report-entry-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
             <text class="report-entry-text">账单报告</text>
           </view>
@@ -73,7 +73,7 @@
               <image class="privacy-icon" src="{{hideAmounts ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit"></image>
             </view>
           </view>
-          <text wx:if="{{hasDashboardSnapshot}}" class="expense-aux-meta tabular-nums">{{recordCount}} 笔 · {{hideAmounts ? '隐私模式' : ('日均 ¥' + (dailyAverageFormatted || dailyAverage))}}</text>
+          <text wx:if="{{false && hasDashboardSnapshot}}" class="expense-aux-meta tabular-nums">{{recordCount}} 笔 · {{hideAmounts ? '隐私模式' : ('日均 ¥' + (dailyAverageFormatted || dailyAverage))}}</text>
         </view>
 
         <!-- Amount: Big tabular figure ¥ 3,450.00 -->
@@ -211,10 +211,14 @@
                         data-item="{{record}}"
                         catchtap="onRecordTap"
                         hover-class="touch-active">
-                    <!-- SVG 分类图标徽章 (Rounded 12px / 24rpx) 激活分类专属柔光环 -->
-                    <view class="category-icon-box" style="background-color: {{record.color ? record.color + '18' : 'var(--bee-soft, #f3f4f5)'}};">
-                      <image class="category-svg-icon" src="{{record.iconPath}}" mode="aspectFit"></image>
-                    </view>
+                    <!-- 方向 A 分类图标柔瓷徽章 (76rpx / 24rpx) -->
+                    <bee-category-icon
+                      class="category-icon-badge"
+                      icon="{{record.categoryIcon || record.categoryName}}"
+                      src="{{record.iconPath}}"
+                      size="md"
+                      appearance-style="{{appearance.style}}"
+                    />
 
                     <!-- 记录中间信息 -->
                     <view class="record-center">

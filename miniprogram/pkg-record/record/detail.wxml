@@ -23,9 +23,12 @@
           <view class="ticket-hero-section">
             <view class="hero-top-row">
               <view class="hero-identity">
-                <view class="ticket-cat-avatar" style="background-color: {{record.categoryColor ? record.categoryColor + '18' : 'var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12))'}};">
-                  <image class="ticket-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
-                </view>
+                <bee-category-icon
+                  icon="{{record.categoryIcon || record.categoryName}}"
+                  src="{{record.categoryIconPath}}"
+                  size="md"
+                  appearance-style="{{appearance.style}}"
+                />
                 <text class="ticket-cat-name">{{record.categoryName || '其他'}}</text>
               </view>
 
@@ -244,9 +247,12 @@
   >
     <view class="modal-record-card" wx:if="{{record}}">
       <view class="modal-record-left">
-        <view class="modal-cat-icon" style="background-color: {{record.categoryColor ? record.categoryColor + '18' : 'var(--bee-soft, #F3F4F5)'}};">
-          <image class="modal-cat-svg" src="{{record.categoryIconPath}}" mode="aspectFit"></image>
-        </view>
+        <bee-category-icon
+          icon="{{record.categoryIcon || record.categoryName}}"
+          src="{{record.categoryIconPath}}"
+          size="sm"
+          appearance-style="{{appearance.style}}"
+        />
         <view class="modal-record-info">
           <view class="modal-record-title">
             <text class="modal-cat-name">{{record.categoryName || '日常记账'}}</text>

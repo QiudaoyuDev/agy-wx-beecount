@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>蜜记账本 · 账单分类图标与跨屏展示优化方案</title>
+  <style>
+    :root {
+      --bg-studio: #F3F4F6;
+      --surface: #FFFFFF;
+      --surface-soft: #F7F8FA;
+      --ink-1: #111827;
+      --ink-2: #4B5563;
+      --ink-3: #6B7280;
+      --ink-4: #9CA3AF;
+      --line: rgba(17, 24, 39, 0.08);
+      --line-strong: rgba(17, 24, 39, 0.14);
+      --demo-primary: #F8C91C;
+      --demo-on-primary: #111827;
+      --demo-expense: #16A34A;
+      --demo-income: #DC2626;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg-studio);
+      color: var(--ink-1);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    /* Top Studio Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--demo-primary);
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--demo-on-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-1);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background: #ECEEF1;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+
+    .view-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+
+    .view-tab:hover { color: var(--ink-1); }
+
+    .view-tab.active {
+      background: #FFFFFF;
+      color: var(--ink-1);
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08);
+    }
+
+    .theme-switcher {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .theme-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .theme-dot:hover { transform: scale(1.08); }
+    .theme-dot.active { border-color: #111827; box-shadow: 0 0 0 2px #FFFFFF inset; }
+
+    /* Main Layout */
+    .studio-main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    /* Section Headers */
+    .section-block {
+      margin-bottom: 40px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--ink-1);
+      letter-spacing: -0.02em;
+    }
+
+    .section-desc {
+      font-size: 14px;
+      color: var(--ink-3);
+      margin-top: 4px;
+      max-width: 720px;
+    }
+
+    /* Audit Summary Strip */
+    .audit-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .audit-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .audit-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+    }
+
+    .audit-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-1);
+      margin-bottom: 6px;
+    }
+
+    .audit-body {
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+
+    .audit-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: var(--surface-soft);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink-1);
+    }
+
+    /* Comparison Matrix (Legacy vs A vs B vs C) */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .dir-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+    }
+
+    .dir-card.is-legacy {
+      background: #FAFAFB;
+      border-style: dashed;
+      border-color: var(--line-strong);
+    }
+
+    .dir-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dir-badge {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #F3F4F6;
+      color: var(--ink-2);
+    }
+
+    .dir-badge.rec {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+
+    .dir-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-1);
+      margin-top: 6px;
+    }
+
+    .dir-pitch {
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+
+    .mini-icon-wall {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px 8px;
+      padding: 14px 10px;
+      background: var(--surface-soft);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+    }
+
+    .mini-icon-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-icon-name {
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .dir-metrics {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-2);
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    .dir-metric-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dir-metric-label { color: var(--ink-3); }
+    .dir-metric-val { font-weight: 500; color: var(--ink-1); text-align: right; }
+
+    .dir-open-btn {
+      margin-top: auto;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: #FFFFFF;
+      color: var(--ink-1);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .dir-open-btn:hover {
+      background: #111827;
+      color: #FFFFFF;
+      border-color: #111827;
+    }
+
+    /* Screen Switcher Bar */
+    .screen-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--line-strong);
+      background: #FFFFFF;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .pill-btn:hover { color: var(--ink-1); border-color: #9CA3AF; }
+
+    .pill-btn.active {
+      background: #111827;
+      color: #FFFFFF;
+      border-color: #111827;
+    }
+
+    /* Phone Mockup Stage */
+    .phones-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(280px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .phones-row.five-screens {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .phone-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .phone-col-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-col-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-3);
+    }
+
+    .phone-shell {
+      width: 100%;
+      max-width: 344px;
+      background: #F5F6F7;
+      border-radius: 34px;
+      border: 6px solid #18181B;
+      box-shadow: 0 18px 40px rgba(17, 24, 39, 0.10);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 610px;
+    }
+
+    /* Mini Program Navigation Chrome */
+    .wx-statusbar {
+      height: 44px;
+      padding: 12px 16px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-1);
+      flex-shrink: 0;
+    }
+
+    .wx-statusbar.tinted {
+      background: var(--demo-primary);
+      color: var(--demo-on-primary);
+    }
+
+    .wx-capsule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    .phone-body {
+      flex: 1;
+      padding: 12px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .phone-body.no-pad-top {
+      padding-top: 0;
+    }
+
+    /* Badge container shared */
+    .cat-badge-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 140ms var(--ease), box-shadow 140ms var(--ease), background 140ms var(--ease);
+    }
+
+    /* SCREEN 1: Records List (Index) */
+    .wx-summary-hero {
+      background: var(--demo-primary);
+      color: var(--demo-on-primary);
+      padding: 6px 16px 26px;
+      border-bottom-left-radius: 22px;
+      border-bottom-right-radius: 22px;
+    }
+
+    .wx-summary-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin: -18px 12px 0;
+      box-shadow: 0 4px 14px rgba(17, 24, 39, 0.05);
+    }
+
+    .wx-sum-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+    }
+
+    .wx-sum-big {
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--ink-1);
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .wx-sum-pair {
+      display: flex;
+      gap: 16px;
+      padding-top: 8px;
+      border-top: 1px solid #F1F2F4;
+      font-size: 12px;
+    }
+
+    .wx-day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 4px 2px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .wx-day-title {
+      font-weight: 600;
+      color: var(--ink-1);
+      margin-right: 6px;
+    }
+
+    .wx-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 4px 12px;
+      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
+    }
+
+    .wx-record-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #F3F4F6;
+    }
+
+    .wx-record-row:last-child { border-bottom: none; }
+
+    .wx-rec-mid {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .wx-rec-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wx-rec-cat {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-1);
+    }
+
+    .wx-acc-pill {
+      font-size: 10px;
+      color: var(--ink-3);
+      background: #F3F4F6;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .wx-rec-meta {
+      font-size: 11px;
+      color: var(--ink-4);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .wx-rec-amt {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .amt-exp { color: var(--demo-expense); }
+    .amt-inc { color: var(--demo-income); }
+
+    /* SCREEN 2: Record Editor (记账页) */
+    .wx-editor-top {
+      background: var(--demo-primary);
+      color: var(--demo-on-primary);
+      padding: 8px 14px 14px;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+    }
+
+    .wx-seg-pill {
+      display: inline-flex;
+      background: rgba(17, 24, 39, 0.08);
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+
+    .wx-seg-item {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 14px;
+      border-radius: 999px;
+      color: rgba(17, 24, 39, 0.72);
+    }
+
+    .wx-seg-item.active {
+      background: #FFFFFF;
+      color: #111827;
+      font-weight: 600;
+    }
+
+    .wx-selected-bar {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+
+    .wx-sel-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wx-sel-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .wx-sel-amt {
+      font-size: 20px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .wx-cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px 8px;
+      padding: 8px 4px;
+    }
+
+    .wx-cat-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .wx-cat-label {
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .wx-cat-cell.active .wx-cat-label {
+      color: var(--ink-1);
+      font-weight: 600;
+    }
+
+    /* SCREEN 3: Record Detail (账单明细票据) */
+    .wx-ticket {
+      background: #FFFFFF;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(17, 24, 39, 0.05);
+    }
+
+    .wx-ticket-hero {
+      padding: 18px 16px 16px;
+    }
+
+    .wx-ticket-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .wx-ticket-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wx-ticket-cat {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+
+    .wx-type-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.1);
+      color: #15803D;
+    }
+
+    .wx-ticket-amount {
+      font-size: 32px;
+      font-weight: 600;
+      color: var(--demo-expense);
+      letter-spacing: -0.02em;
+      text-align: center;
+      padding: 6px 0 4px;
+    }
+
+    .wx-tear {
+      border-top: 1px dashed #E5E7EB;
+      margin: 0 14px;
+    }
+
+    .wx-ticket-rows {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .wx-trow {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .wx-trow-k { color: var(--ink-3); }
+    .wx-trow-v { color: var(--ink-1); font-weight: 500; }
+
+    /* SCREEN 4: Analytics (分类统计) */
+    .wx-donut-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
+    }
+
+    .wx-donut-ring {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .wx-donut-hole {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wx-donut-legend {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .wx-leg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    .wx-leg-l {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-2);
+    }
+
+    .wx-leg-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .wx-rank-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #F3F4F6;
+    }
+
+    .wx-rank-row:last-child { border-bottom: none; }
+
+    .wx-rank-num-legacy {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .wx-rank-num-clean {
+      width: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-4);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .wx-rank-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .wx-rank-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+    }
+
+    .wx-rank-bar-bg {
+      height: 5px;
+      background: #F3F4F6;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .wx-rank-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* SCREEN 5: Category Management (分类管理) */
+    .wx-manage-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px 8px;
+    }
+
+    .wx-manage-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(17, 24, 39, 0.05);
+      border-radius: 14px;
+      padding: 12px 4px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wx-manage-sheet {
+      margin-top: auto;
+      background: #FFFFFF;
+      border-radius: 18px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+    }
+
+    .wx-sheet-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-1);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .wx-swatch-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .wx-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+    }
+
+    .wx-swatch.active {
+      border-color: #111827;
+      box-shadow: 0 0 0 2px #FFFFFF inset;
+    }
+
+    /* Single Direction Deep Dive */
+    .deep-dive-header {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .palette-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .palette-chip {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .palette-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .full-icon-matrix {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .matrix-item {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 8px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: #FFFFFF;
+    }
+
+    .matrix-item-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-1);
+    }
+
+    .matrix-item-meta {
+      font-size: 11px;
+      color: var(--ink-4);
+    }
+
+    /* Token Spec Table */
+    .spec-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      overflow-x: auto;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .spec-table th, .spec-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .spec-table th {
+      color: var(--ink-3);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    .spec-table tr:last-child td { border-bottom: none; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 1220px) {
+      .compare-grid, .audit-grid, .phones-row { grid-template-columns: repeat(2, 1fr); }
+      .deep-dive-header { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .compare-grid, .audit-grid, .phones-row { grid-template-columns: 1fr; }
+      .palette-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Studio Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <div class="brand-mark">蜜</div>
+        <div>
+          <div class="brand-title">蜜记账本 · 账单分类视觉重构方案</div>
+          <div class="brand-sub">基于项目现有分类体系（36 支出 / 5 收入）与五大展示场景的深度分析</div>
+        </div>
+      </div>
+
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" data-view="compare">四方案总览对比</button>
+        <button class="view-tab" data-view="a">方向 A · 双色柔瓷</button>
+        <button class="view-tab" data-view="b">方向 B · 暖墨瑞士</button>
+        <button class="view-tab" data-view="c">方向 C · 实心鹅卵石</button>
+      </div>
+
+      <div class="theme-switcher">
+        <span>主题适配测试</span>
+        <button class="theme-dot active" data-color="#F8C91C" data-on="#111827" style="background:#F8C91C" title="默认蜜金"></button>
+        <button class="theme-dot" data-color="#10B981" data-on="#FFFFFF" style="background:#10B981" title="森林松绿"></button>
+        <button class="theme-dot" data-color="#3B82F6" data-on="#FFFFFF" style="background:#3B82F6" title="晴空蔚蓝"></button>
+        <button class="theme-dot" data-color="#EC4899" data-on="#FFFFFF" style="background:#EC4899" title="樱花绯粉"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <!-- ==================== VIEW 1: COMPARISON HUB ==================== -->
+    <div id="view-compare">
+      <!-- 1. Codebase & Unslop Audit -->
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h1 class="section-title">现状诊断：为什么当前分类显得单调与割裂</h1>
+            <p class="section-desc">以下结论来自对 <code class="audit-code">icons.js</code>、<code class="audit-code">category.wxml</code>、<code class="audit-code">editor.wxss</code>、<code class="audit-code">index.wxss</code>、<code class="audit-code">detail.wxss</code> 与 <code class="audit-code">analytics.wxss</code> 的源码核查。</p>
+          </div>
+        </div>
+        <div class="audit-grid">
+          <div class="audit-card">
+            <span class="audit-tag">图标资产层</span>
+            <div class="audit-title">全单色死黑细线，缺乏金融体量感</div>
+            <div class="audit-body">现有 41 个预设分类 SVG 全部为单一 <code class="audit-code">#262829</code> 1.8px 描边线稿，没有双层色彩、实面体量或语义层次，和项目内多色精致的账户图标形成明显落差。</div>
+          </div>
+          <div class="audit-card">
+            <span class="audit-tag">色彩系统层</span>
+            <div class="audit-title">36 种刺眼彩虹色与黑线冲突</div>
+            <div class="audit-body">列表/详情/统计用 <code class="audit-code">color + '18'</code> 淡底垫黑线，显得灰脏且图底割裂；记账页与分类管理页却完全丢弃颜色，36 个灰块黑线挤在一起只能靠读字找分类。</div>
+          </div>
+          <div class="audit-card">
+            <span class="audit-tag">跨屏容器层</span>
+            <div class="audit-title">五屏尺寸、圆角、选中态各唱各调</div>
+            <div class="audit-body">同一分类徽章在五屏出现 5 种规格（72/76/80/96/100rpx 与 20/22/24/44rpx 圆角）；记账页选中态用强黄发光阴影和放大，统计页同时堆叠金银铜徽标与彩色条。</div>
+          </div>
+          <div class="audit-card">
+            <span class="audit-tag">自定义扩展层</span>
+            <div class="audit-title">用户新建分类无色板，全部降级为死灰</div>
+            <div class="audit-body"><code class="audit-code">category.handler.js</code> 仅保存名称和图标名，新建分类全部回落为 <code class="audit-code">#6B7280</code> 灰色，且选图标弹层是 179 个无分组黑线图标墙，筛选负担重。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Three Directions Matrix -->
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">三个候选视觉方向对比（含当前现状参照）</h2>
+            <p class="section-desc">收束 36 种杂乱彩虹色为 6 大低噪金融语义色族，分别用三种截然不同的现代记账 App 视觉语言重构分类图标与跨屏容器。</p>
+          </div>
+        </div>
+        <div class="compare-grid" id="compare-cards-container"></div>
+      </section>
+
+      <!-- 3. Cross-Screen Side-by-Side Phone Comparison -->
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">五大核心页面实景对比（可切换场景与点选交互）</h2>
+            <p class="section-desc">在同一页面下并排观察当前现状与 A / B / C 三套方案的真实可读性、扫描速度与信息降噪效果。</p>
+          </div>
+        </div>
+
+        <div class="screen-controls">
+          <div class="pill-group" id="compare-screen-tabs">
+            <button class="pill-btn active" data-screen="list">账单列表（首页）</button>
+            <button class="pill-btn" data-screen="editor">记账页（分类选择）</button>
+            <button class="pill-btn" data-screen="detail">账单明细（票据详情）</button>
+            <button class="pill-btn" data-screen="analytics">分类统计（洞察页）</button>
+            <button class="pill-btn" data-screen="manage">分类管理（网格与编辑）</button>
+          </div>
+        </div>
+
+        <div class="phones-row" id="compare-phones-stage"></div>
+      </section>
+
+      <!-- 4. Unified Cross-Screen Spec -->
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">跨屏统一工程规格（选定任意方向后共享的组件标准）</h2>
+            <p class="section-desc">引入统一原生组件 <code class="audit-code">&lt;bee-category-icon&gt;</code>，收束全站五处散落样式为 3 档标准尺寸与 6 大语义色族。</p>
+          </div>
+        </div>
+        <div class="spec-card">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>尺寸档位</th>
+                <th>容器尺寸</th>
+                <th>圆角规格</th>
+                <th>图标净尺寸</th>
+                <th>适用页面与位置</th>
+                <th>改造重点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>S · 紧凑列表</strong></td>
+                <td class="tabular">68rpx (34px)</td>
+                <td class="tabular">20rpx (10px)</td>
+                <td class="tabular">36rpx (18px)</td>
+                <td>分类统计排行、账单搜索、日历流水、删除确认摘要</td>
+                <td>统一行高与左侧对齐基线；统计页去除冗余金银铜圆圈，改用等宽序数</td>
+              </tr>
+              <tr>
+                <td><strong>M · 标准徽章</strong></td>
+                <td class="tabular">76rpx (38px)</td>
+                <td class="tabular">24rpx (12px)</td>
+                <td class="tabular">40rpx (20px)</td>
+                <td>首页账单列表、账单明细票据头、预算分类项</td>
+                <td>拉齐首页(24rpx)与详情页(原22rpx)圆角差，让图与底同源配色</td>
+              </tr>
+              <tr>
+                <td><strong>L · 触控网格</strong></td>
+                <td class="tabular">96rpx (48px)</td>
+                <td class="tabular">32rpx (16px)</td>
+                <td class="tabular">48rpx (24px)</td>
+                <td>记账页分类网格、分类管理页 4 列网格、编辑预览</td>
+                <td>告别记账页灰块无色墙与黄光晕选中态，改用克制双环/反色选中反馈</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: SINGLE DIRECTION DEEP DIVE ==================== -->
+    <div id="view-deep" class="hidden">
+      <div class="deep-dive-header" id="deep-header"></div>
+
+      <section class="full-icon-matrix">
+        <div class="section-head" style="margin-bottom:0">
+          <div>
+            <h2 class="section-title" style="font-size:17px">完整高频账单分类图鉴（14 支出 + 4 收入）</h2>
+            <p class="section-desc" style="font-size:13px">统一 24×24 光学网格与 6 大语义色族，支持在右上角切换蜜记主题色检验兼容性。</p>
+          </div>
+        </div>
+        <div class="matrix-grid" id="deep-icon-matrix"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">五大真实页面联动预览</h2>
+            <p class="section-desc">从账单列表、记账选择、票据详情到统计洞察与分类管理，全链路统一视觉语言。</p>
+          </div>
+        </div>
+        <div class="phones-row five-screens" id="deep-five-phones"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./shared-data.js"></script>
+  <script>
+    (function () {
+      const D = window.BEE_DESIGN_DATA;
+
+      const DIRECTIONS = {
+        legacy: {
+          key: "legacy",
+          tag: "当前现状",
+          name: "单色黑线 + 零散淡底",
+          pitch: "现有实现：全站使用单一 #262829 细线稿。列表页垫 9% 淡色显灰脏，记账页全灰底无色彩区分。",
+          ref: "当前代码库实况",
+          scanSpeed: "中偏慢（网格需读字）",
+          themeCompat: "一般（选中态发光突兀）",
+          craft: "单层线稿，缺乏体量",
+        },
+        a: {
+          key: "a",
+          tag: "推荐 · 现代金融",
+          rec: true,
+          name: "方向 A · 双色精雕 · 柔瓷徽章",
+          pitch: "对标 Copilot Money / Revolut：双层叠色几何微雕（24% 柔面 + 深同色轮廓），坐落于轻盈柔瓷底托，辨识度与精致度最平衡。",
+          ref: "Copilot Money / Revolut",
+          scanSpeed: "快（色彩家族+双层图形）",
+          themeCompat: "极佳（低噪柔瓷不撞色）",
+          craft: "双层叠色 SVG + 6 大语义色族",
+        },
+        b: {
+          key: "b",
+          tag: "极致克制 · Unslop",
+          name: "方向 B · 暖墨几何 · 瑞士账簿",
+          pitch: "对标 Mercury / Wise / Things：深石墨 1.75px 精密线稿 + 15% 局部语义信号点缀，彻底取消彩色底块，把色彩留给金额与图表。",
+          ref: "Mercury / Wise / Things 3",
+          scanSpeed: "稳健（极低视觉噪音）",
+          themeCompat: "满分（任意换肤永不冲突）",
+          craft: "石墨墨线 + 局部实心信号点",
+        },
+        c: {
+          key: "c",
+          tag: "极速快记 · 亲和",
+          name: "方向 C · 实心剪影 · 温暖鹅卵石",
+          pitch: "对标 iOS 现代系统图标 / MoneyWiz：纯白饱满实心剪影坐落于温润实色鹅卵石徽章，视觉锚点最强，3 秒随手记盲点最快。",
+          ref: "iOS 现代图标 / MoneyWiz",
+          scanSpeed: "最快（0.3s 色块直觉定位）",
+          themeCompat: "良好（高识别锚点）",
+          craft: "纯白实心剪影 + 微光鹅卵石底",
+        },
+      };
+
+      const state = {
+        view: "compare", // 'compare' | 'a' | 'b' | 'c'
+        compareScreen: "list", // 'list' | 'editor' | 'detail' | 'analytics' | 'manage'
+        selectedEditorCat: "food",
+        manageTab: "expense",
+        manageColorIdx: 0,
+      };
+
+      // Render a single mobile screen HTML for a given mode & screen type
+      function renderPhoneScreen(mode, screen) {
+        if (screen === "list") return renderListScreen(mode);
+        if (screen === "editor") return renderEditorScreen(mode);
+        if (screen === "detail") return renderDetailScreen(mode);
+        if (screen === "analytics") return renderAnalyticsScreen(mode);
+        if (screen === "manage") return renderManageScreen(mode);
+        return "";
+      }
+
+      function renderStatusBar(title, tinted) {
+        return `
+          <div class="wx-statusbar ${tinted ? "tinted" : ""}">
+            <span class="tabular">11:28</span>
+            <span style="font-size:13px;font-weight:600">${title}</span>
+            <span class="wx-capsule">••• | ⊙</span>
+          </div>
+        `;
+      }
+
+      // 1. 账单列表（首页）
+      function renderListScreen(mode) {
+        const groupsHtml = D.SAMPLE_RECORDS.map((g) => {
+          const rows = g.items
+            .map((r) => {
+              const cat = D.CAT_MAP[r.catId];
+              return `
+                <div class="wx-record-row">
+                  ${D.renderBadge(r.catId, mode, { size: "md", context: "list" })}
+                  <div class="wx-rec-mid">
+                    <div class="wx-rec-title-line">
+                      <span class="wx-rec-cat">${cat.name}</span>
+                      <span class="wx-acc-pill">${r.account}</span>
+                    </div>
+                    <div class="wx-rec-meta">${r.time} · ${r.note}</div>
+                  </div>
+                  <div class="wx-rec-amt tabular ${r.type === "income" ? "amt-inc" : "amt-exp"}">${r.amount}</div>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div>
+              <div class="wx-day-header">
+                <div><span class="wx-day-title">${g.date}</span><span>${g.weekday}</span></div>
+                <div class="tabular">支 ${g.dayExpense}${g.dayIncome ? ` · 收 ${g.dayIncome}` : ""}</div>
+              </div>
+              <div class="wx-card">${rows}</div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="phone-shell">
+            ${renderStatusBar("日常账本", true)}
+            <div class="wx-summary-hero">
+              <div style="font-size:11px;opacity:0.75">2026年 11月</div>
+            </div>
+            <div class="wx-summary-card">
+              <div class="wx-sum-top">
+                <span>当月支出</span>
+                <span class="tabular">60 笔 · 日均 ¥188.76</span>
+              </div>
+              <div class="wx-sum-big tabular">¥ 4,152.70</div>
+              <div class="wx-sum-pair">
+                <div><span style="color:var(--ink-3)">收入 </span><strong class="tabular amt-inc">¥18,500.00</strong></div>
+                <div><span style="color:var(--ink-3)">结余 </span><strong class="tabular">¥14,347.30</strong></div>
+              </div>
+            </div>
+            <div class="phone-body">${groupsHtml}</div>
+          </div>
+        `;
+      }
+
+      // 2. 记账页（分类选择）
+      function renderEditorScreen(mode) {
+        const expCats = D.CATEGORIES.filter((c) => c.type === "expense").slice(0, 12);
+        const selCat = D.CAT_MAP[state.selectedEditorCat] || expCats[0];
+
+        const gridHtml = expCats
+          .map((c) => {
+            const isAct = c.id === selCat.id;
+            return `
+              <div class="wx-cat-cell ${isAct ? "active" : ""}" data-select-cat="${c.id}">
+                ${D.renderBadge(c.id, mode, { size: "lg", active: isAct, context: "grid" })}
+                <span class="wx-cat-label">${c.name}</span>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="phone-shell">
+            ${renderStatusBar("记一笔", true)}
+            <div class="wx-editor-top">
+              <div style="display:flex;justify-content:center">
+                <div class="wx-seg-pill">
+                  <span class="wx-seg-item active">支出</span>
+                  <span class="wx-seg-item">收入</span>
+                  <span class="wx-seg-item">转账</span>
+                </div>
+              </div>
+              <div class="wx-selected-bar">
+                <div class="wx-sel-left">
+                  ${D.renderBadge(selCat.id, mode, { size: "sm", context: "pill" })}
+                  <span class="wx-sel-name">${selCat.name}</span>
+                </div>
+                <span class="wx-sel-amt tabular">¥ 128.00</span>
+              </div>
+            </div>
+            <div class="phone-body">
+              <div class="wx-cat-grid">${gridHtml}</div>
+              <div style="margin-top:auto;background:#FFFFFF;border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-2)">
+                <span>微信零钱 · 今天 12:18</span>
+                <span style="color:var(--ink-3)">点击上方分类体验选中态</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. 账单明细（票据详情）
+      function renderDetailScreen(mode) {
+        const cat = D.CAT_MAP["shopping"];
+        return `
+          <div class="phone-shell">
+            ${renderStatusBar("账单详情", false)}
+            <div class="phone-body">
+              <div class="wx-ticket">
+                <div class="wx-ticket-hero">
+                  <div class="wx-ticket-top">
+                    <div class="wx-ticket-id">
+                      ${D.renderBadge("shopping", mode, { size: "md", context: "detail" })}
+                      <span class="wx-ticket-cat">${cat.name}</span>
+                    </div>
+                    <span class="wx-type-tag">支出</span>
+                  </div>
+                  <div class="wx-ticket-amount tabular">-¥ 268.80</div>
+                </div>
+                <div class="wx-tear"></div>
+                <div class="wx-ticket-rows">
+                  <div class="wx-trow"><span class="wx-trow-k">记账时间</span><span class="wx-trow-v tabular">2026-11-21 15:10</span></div>
+                  <div class="wx-trow"><span class="wx-trow-k">资产账户</span><span class="wx-trow-v">支付宝花呗</span></div>
+                  <div class="wx-trow"><span class="wx-trow-k">账本归属</span><span class="wx-trow-v">日常家庭账本</span></div>
+                  <div class="wx-trow"><span class="wx-trow-k">记账成员</span><span class="wx-trow-v">我</span></div>
+                  <div class="wx-trow"><span class="wx-trow-k">备注说明</span><span class="wx-trow-v">盒马鲜生日用品补货</span></div>
+                </div>
+              </div>
+
+              <div class="wx-card" style="padding:10px 12px;margin-top:4px">
+                <div style="font-size:11px;color:var(--ink-3);margin-bottom:8px">其他票据头样本预览</div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    ${D.renderBadge("transport", mode, { size: "md", context: "detail" })}
+                    <span style="font-size:13px;font-weight:600">交通</span>
+                  </div>
+                  <span class="tabular amt-exp" style="font-size:14px;font-weight:600">-¥ 22.00</span>
+                </div>
+                <div style="height:1px;background:#F3F4F6;margin:8px 0"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    ${D.renderBadge("salary", mode, { size: "md", context: "detail" })}
+                    <span style="font-size:13px;font-weight:600">工资</span>
+                  </div>
+                  <span class="tabular amt-inc" style="font-size:14px;font-weight:600">+¥ 18,500.00</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. 分类统计（洞察页）
+      function renderAnalyticsScreen(mode) {
+        let acc = 0;
+        const stops = D.ANALYTICS_DATA.map((item) => {
+          const color = D.getChartColor(item.catId, mode);
+          const start = acc;
+          acc += item.rate;
+          return `${color} ${start.toFixed(1)}% ${acc.toFixed(1)}%`;
+        }).join(", ");
+
+        const legendHtml = D.ANALYTICS_DATA.slice(0, 4)
+          .map((item) => {
+            const cat = D.CAT_MAP[item.catId];
+            const color = D.getChartColor(item.catId, mode);
+            return `
+              <div class="wx-leg-row">
+                <span class="wx-leg-l"><span class="wx-leg-dot" style="background:${color}"></span>${cat.name}</span>
+                <span class="tabular" style="font-weight:500">${item.percent}</span>
+              </div>
+            `;
+          })
+          .join("");
+
+        const rankHtml = D.ANALYTICS_DATA.slice(0, 5)
+          .map((item, idx) => {
+            const cat = D.CAT_MAP[item.catId];
+            const color = D.getChartColor(item.catId, mode);
+            const rankBadge =
+              mode === "legacy"
+                ? `<div class="wx-rank-num-legacy tabular" style="background:${idx === 0 ? "#FEF3C7" : idx === 1 ? "#F3F4F6" : idx === 2 ? "#FFEDD5" : "#F9FAFB"};color:${idx === 0 ? "#D97706" : idx === 1 ? "#4B5563" : idx === 2 ? "#C2410C" : "#9CA3AF"}">${idx + 1}</div>`
+                : `<div class="wx-rank-num-clean tabular">${idx + 1}</div>`;
+
+            const barColor = mode === "b" ? (idx === 0 ? "#18181B" : color) : color;
+
+            return `
+              <div class="wx-rank-row">
+                ${rankBadge}
+                ${D.renderBadge(item.catId, mode, { size: "sm", context: "stats" })}
+                <div class="wx-rank-info">
+                  <div class="wx-rank-top">
+                    <span style="font-size:13px;font-weight:500">${cat.name} <span style="font-size:11px;color:var(--ink-4);font-weight:400">${item.count}笔</span></span>
+                    <span class="tabular" style="font-size:13px;font-weight:600">¥${item.amount}</span>
+                  </div>
+                  <div class="wx-rank-bar-bg">
+                    <div class="wx-rank-bar-fill" style="width:${Math.min(100, item.rate * 2.4)}%;background:${barColor}"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="phone-shell">
+            ${renderStatusBar("洞察统计", false)}
+            <div class="phone-body">
+              <div class="wx-donut-card">
+                <div class="wx-donut-ring" style="background:conic-gradient(${stops})">
+                  <div class="wx-donut-hole">
+                    <span style="font-size:10px;color:var(--ink-3)">餐饮</span>
+                    <span class="tabular" style="font-size:13px;font-weight:600;color:${D.getChartColor("food", mode)}">34.2%</span>
+                  </div>
+                </div>
+                <div class="wx-donut-legend">${legendHtml}</div>
+              </div>
+
+              <div class="wx-card" style="padding:6px 12px">
+                <div style="font-size:12px;font-weight:600;color:var(--ink-2);padding:6px 0 2px">支出分类排行</div>
+                ${rankHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 5. 分类管理页
+      function renderManageScreen(mode) {
+        const list = D.CATEGORIES.filter((c) => c.type === state.manageTab).slice(0, 8);
+        const gridHtml = list
+          .map(
+            (c) => `
+            <div class="wx-manage-card">
+              ${D.renderBadge(c.id, mode, { size: "md", context: "manage" })}
+              <span style="font-size:11px;color:var(--ink-1);font-weight:500">${c.name}</span>
+            </div>
+          `
+          )
+          .join("");
+
+        const swatches = D.PALETTE_FAMILIES.map(
+          (f, i) => `
+          <div class="wx-swatch ${i === state.manageColorIdx ? "active" : ""}" style="background:${mode === "b" ? f.signal : f.mid}" data-swatch-idx="${i}" title="${f.name}"></div>
+        `
+        ).join("");
+
+        const sheetHtml =
+          mode === "legacy"
+            ? `<div class="wx-manage-sheet">
+                <div class="wx-sheet-title"><span>新建分类弹窗（现状）</span><span style="color:var(--ink-4);font-weight:400">无色板</span></div>
+                <div style="font-size:11px;color:var(--ink-3);line-height:1.5">仅提供 179 个无分组黑线图标，保存后自动降级为 #6B7280 灰色，与预设分类视觉断层。</div>
+               </div>`
+            : `<div class="wx-manage-sheet">
+                <div class="wx-sheet-title"><span>新建分类 · 选择语义色族</span><span style="color:var(--ink-3);font-weight:400">${D.PALETTE_FAMILIES[state.manageColorIdx].name}</span></div>
+                <div class="wx-swatch-row">${swatches}</div>
+               </div>`;
+
+        return `
+          <div class="phone-shell">
+            ${renderStatusBar("分类管理", false)}
+            <div class="phone-body">
+              <div style="display:flex;background:#ECEEF1;padding:3px;border-radius:10px">
+                <button data-manage-tab="expense" style="flex:1;border:none;padding:6px 0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;background:${state.manageTab === "expense" ? "#FFFFFF" : "transparent"};color:${state.manageTab === "expense" ? "#111827" : "#6B7280"}">支出分类 (36)</button>
+                <button data-manage-tab="income" style="flex:1;border:none;padding:6px 0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;background:${state.manageTab === "income" ? "#FFFFFF" : "transparent"};color:${state.manageTab === "income" ? "#111827" : "#6B7280"}">收入分类 (5)</button>
+              </div>
+              <div class="wx-manage-grid">${gridHtml}</div>
+              ${sheetHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // Render Comparison Cards
+      function renderCompareCards() {
+        const showcaseCats = ["food", "shopping", "transport", "house", "medical", "pet", "salary", "investment"];
+        const container = document.getElementById("compare-cards-container");
+        container.innerHTML = ["legacy", "a", "b", "c"]
+          .map((key) => {
+            const d = DIRECTIONS[key];
+            const wall = showcaseCats
+              .map(
+                (cid) => `
+              <div class="mini-icon-cell">
+                ${D.renderBadge(cid, key, { size: "md", context: key === "legacy" ? "list" : "grid" })}
+                <span class="mini-icon-name">${D.CAT_MAP[cid].name}</span>
+              </div>
+            `
+              )
+              .join("");
+
+            const btn =
+              key === "legacy"
+                ? `<div style="margin-top:auto;font-size:12px;color:var(--ink-4);text-align:center;padding:9px 0">基准参照（当前版本）</div>`
+                : `<button class="dir-open-btn" data-jump-view="${key}">查看 ${d.name.split(" · ")[0]} 完整五屏</button>`;
+
+            return `
+              <div class="dir-card ${key === "legacy" ? "is-legacy" : ""}">
+                <div>
+                  <div class="dir-card-head">
+                    <span class="dir-badge ${d.rec ? "rec" : ""}">${d.tag}</span>
+                  </div>
+                  <div class="dir-name">${d.name}</div>
+                </div>
+                <p class="dir-pitch">${d.pitch}</p>
+                <div class="mini-icon-wall">${wall}</div>
+                <div class="dir-metrics">
+                  <div class="dir-metric-row"><span class="dir-metric-label">参照语境</span><span class="dir-metric-val">${d.ref}</span></div>
+                  <div class="dir-metric-row"><span class="dir-metric-label">扫视效率</span><span class="dir-metric-val">${d.scanSpeed}</span></div>
+                  <div class="dir-metric-row"><span class="dir-metric-label">换肤兼容</span><span class="dir-metric-val">${d.themeCompat}</span></div>
+                </div>
+                ${btn}
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Render Side-by-Side 4 Phones
+      function renderComparePhones() {
+        const stage = document.getElementById("compare-phones-stage");
+        const cols = [
+          { key: "legacy", title: "当前现状", sub: "单色细线" },
+          { key: "a", title: "方向 A · 双色柔瓷", sub: "推荐" },
+          { key: "b", title: "方向 B · 暖墨瑞士", sub: "极简降噪" },
+          { key: "c", title: "方向 C · 实心鹅卵石", sub: "极速快记" },
+        ];
+        stage.innerHTML = cols
+          .map(
+            (c) => `
+          <div class="phone-column">
+            <div class="phone-col-label">${c.title} <span class="phone-col-sub">${c.sub}</span></div>
+            ${renderPhoneScreen(c.key, state.compareScreen)}
+          </div>
+        `
+          )
+          .join("");
+      }
+
+      // Render Single Direction Deep Dive
+      function renderDeepDive(mode) {
+        const d = DIRECTIONS[mode];
+        const header = document.getElementById("deep-header");
+        const palettesHtml = D.PALETTE_FAMILIES.map((f) => {
+          const swatchBg =
+            mode === "a"
+              ? f.softBg
+              : mode === "b"
+              ? "#F7F7F8"
+              : `linear-gradient(180deg, ${f.pebbleTop}, ${f.pebbleBot})`;
+          const swatchInner =
+            mode === "b"
+              ? `<span style="width:10px;height:10px;border-radius:50%;background:${f.signal};display:block"></span>`
+              : mode === "a"
+              ? `<span style="width:12px;height:12px;border-radius:4px;background:${f.ink};display:block"></span>`
+              : "";
+          return `
+            <div class="palette-chip">
+              <div class="palette-dot" style="background:${swatchBg};border:1px solid var(--line);display:grid;place-items:center">${swatchInner}</div>
+              <div>
+                <div style="font-size:13px;font-weight:600">${f.name}</div>
+                <div style="font-size:11px;color:var(--ink-3)">${f.desc}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        header.innerHTML = `
+          <div>
+            <span class="dir-badge ${d.rec ? "rec" : ""}">${d.tag}</span>
+            <h1 class="section-title" style="margin-top:8px;font-size:24px">${d.name}</h1>
+            <p class="section-desc" style="margin-top:8px">${d.pitch}</p>
+            <div style="margin-top:14px;display:flex;gap:18px;font-size:13px;color:var(--ink-2);flex-wrap:wrap">
+              <span><strong>参照：</strong>${d.ref}</span>
+              <span><strong>扫视效率：</strong>${d.scanSpeed}</span>
+              <span><strong>换肤兼容：</strong>${d.themeCompat}</span>
+            </div>
+          </div>
+          <div class="palette-strip">${palettesHtml}</div>
+        `;
+
+        // Full 18-icon matrix
+        const matrix = document.getElementById("deep-icon-matrix");
+        matrix.innerHTML = D.CATEGORIES.map((c) => {
+          const fam = D.FAMILY_MAP[c.family];
+          return `
+            <div class="matrix-item">
+              ${D.renderBadge(c.id, mode, { size: "lg", context: "grid" })}
+              <span class="matrix-item-name">${c.name}</span>
+              <span class="matrix-item-meta">${c.type === "income" ? "收入" : "支出"} · ${fam.name.slice(0, 2)}</span>
+            </div>
+          `;
+        }).join("");
+
+        // Five screens
+        const screens = [
+          { key: "list", title: "账单列表（首页）" },
+          { key: "editor", title: "记账页（分类选择）" },
+          { key: "detail", title: "账单明细（票据详情）" },
+          { key: "analytics", title: "分类统计（洞察页）" },
+          { key: "manage", title: "分类管理（网格与编辑）" },
+        ];
+        const stage = document.getElementById("deep-five-phones");
+        stage.innerHTML = screens
+          .map(
+            (s) => `
+          <div class="phone-column">
+            <div class="phone-col-label">${s.title}</div>
+            ${renderPhoneScreen(mode, s.key)}
+          </div>
+        `
+          )
+          .join("");
+      }
+
+      function syncView() {
+        document.querySelectorAll(".view-tab").forEach((b) => {
+          b.classList.toggle("active", b.dataset.view === state.view);
+        });
+        const vCompare = document.getElementById("view-compare");
+        const vDeep = document.getElementById("view-deep");
+        if (state.view === "compare") {
+          vCompare.classList.remove("hidden");
+          vDeep.classList.add("hidden");
+          renderCompareCards();
+          renderComparePhones();
+        } else {
+          vCompare.classList.add("hidden");
+          vDeep.classList.remove("hidden");
+          renderDeepDive(state.view);
+        }
+      }
+
+      // Support ?dir=a|b|c query param for direct deep-link
+      const params = new URLSearchParams(window.location.search);
+      const qDir = params.get("dir");
+      if (["a", "b", "c"].includes(qDir)) {
+        state.view = qDir;
+      }
+
+      // Global event delegation
+      document.addEventListener("click", (e) => {
+        const viewTab = e.target.closest("[data-view]");
+        if (viewTab) {
+          state.view = viewTab.dataset.view;
+          syncView();
+          return;
+        }
+
+        const jump = e.target.closest("[data-jump-view]");
+        if (jump) {
+          state.view = jump.dataset.jumpView;
+          syncView();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        const screenTab = e.target.closest("[data-screen]");
+        if (screenTab) {
+          state.compareScreen = screenTab.dataset.screen;
+          document.querySelectorAll("#compare-screen-tabs .pill-btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.screen === state.compareScreen);
+          });
+          renderComparePhones();
+          return;
+        }
+
+        const themeBtn = e.target.closest(".theme-dot");
+        if (themeBtn) {
+          document.querySelectorAll(".theme-dot").forEach((b) => b.classList.remove("active"));
+          themeBtn.classList.add("active");
+          document.documentElement.style.setProperty("--demo-primary", themeBtn.dataset.color);
+          document.documentElement.style.setProperty("--demo-on-primary", themeBtn.dataset.on);
+          syncView();
+          return;
+        }
+
+        const selCat = e.target.closest("[data-select-cat]");
+        if (selCat) {
+          state.selectedEditorCat = selCat.dataset.selectCat;
+          syncView();
+          return;
+        }
+
+        const mTab = e.target.closest("[data-manage-tab]");
+        if (mTab) {
+          state.manageTab = mTab.dataset.manageTab;
+          syncView();
+          return;
+        }
+
+        const sw = e.target.closest("[data-swatch-idx]");
+        if (sw) {
+          state.manageColorIdx = Number(sw.dataset.swatchIdx);
+          syncView();
+          return;
+        }
+      });
+
+      syncView();
+    })();
+  </script>
+</body>
+</html>

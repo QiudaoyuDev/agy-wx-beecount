@@ -51,9 +51,14 @@
           data-item="{{item}}"
           data-index="{{index}}"
         >
-          <view class="card-icon-circle">
-            <image class="category-icon-image" src="{{item.iconPath}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            class="card-icon-badge"
+            icon="{{item.icon || item.name}}"
+            src="{{item.iconPath}}"
+            family="{{item.colorFamily}}"
+            size="md"
+            appearance-style="{{appearance.style}}"
+          />
           <text class="card-name">{{item.name}}</text>
         </view>
       </block>
@@ -83,9 +88,13 @@
 
       <view class="modal-body">
         <view class="preview-card-wrap">
-          <view class="preview-icon-circle">
-            <image class="category-icon-image" src="{{selectedIconPath}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            icon="{{selectedIcon}}"
+            src="{{selectedIconPath}}"
+            family="{{selectedColorFamily}}"
+            size="lg"
+            appearance-style="{{appearance.style}}"
+          />
         </view>
 
         <!-- 分类名称输入 -->
@@ -101,6 +110,27 @@
               bindinput="onNameInput"
             />
             <text class="input-counter">{{inputName.length}}/6</text>
+          </view>
+        </view>
+
+        <!-- 选择语义色族 -->
+        <view class="form-item">
+          <text class="form-label">选择色族</text>
+          <view class="family-swatch-row">
+            <view
+              wx:for="{{colorFamilies}}"
+              wx:key="id"
+              class="family-swatch-item {{selectedColorFamily === item.id ? 'is-selected' : ''}}"
+              bindtap="onSelectColorFamily"
+              data-family="{{item.id}}"
+              role="button"
+              aria-label="{{item.name}}"
+            >
+              <view class="family-swatch-dot" style="background:{{item.pebbleBg}};border-color:transparent;">
+                <view class="family-swatch-core" style="background-color:#FFFFFF;opacity:0.85;"></view>
+              </view>
+              <text class="family-swatch-name">{{item.name}}</text>
+            </view>
           </view>
         </view>
 

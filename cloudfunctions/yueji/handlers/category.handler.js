@@ -89,10 +89,13 @@ async function migrateCategory(openid, data = {}) {
   return ok({ ledgerId: ledger._id, migrated: rows.length, hasMore: rows.length === 50 });
 }
 
+const ALLOWED_COLOR_FAMILIES = new Set(["amber", "coral", "azure", "emerald", "indigo", "stone"]);
+
 async function saveCategory(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
   const { name } = assertCategoryInput({ name: data.name });
   const type = data.type === "income" ? "income" : "expense";
+  const colorFamily = ALLOWED_COLOR_FAMILIES.has(data.colorFamily) ? data.colorFamily : undefined;
   const category = data.categoryId ? await getCategoryById(data.categoryId) : null;
   if (data.categoryId && (!category || category.ledgerId !== ledger._id || category.type !== type))
     throw new Error("CATEGORY_NOT_FOUND");
@@ -125,22 +128,24 @@ async function saveCategory(openid, data = {}) {
       )
         throw new Error("CATEGORY_NOT_FOUND");
       if (current.isOther) throw new Error("SYSTEM_CATEGORY_PROTECTED");
-      await ref.update({ data: { name, icon: data.icon || current.icon, updatedAt: now() } });
+      const updatePayload = { name, icon: data.icon || current.icon, updatedAt: now() };
+      if (colorFamily !== undefined) updatePayload.colorFamily = colorFamily;
+      await ref.update({ data: updatePayload });
     } else {
-      await transaction.collection("categories").add({
-        data: {
-          ledgerId: ledger._id,
-          type,
-          name,
-          icon: data.icon || "price-tag-3-line",
-          sort: Date.now(),
-          isOther: false,
-          source: "custom",
-          createdBy: openid,
-          createdAt: now(),
-          updatedAt: now(),
-        },
-      });
+      const addData = {
+        ledgerId: ledger._id,
+        type,
+        name,
+        icon: data.icon || "price-tag-3-line",
+        sort: Date.now(),
+        isOther: false,
+        source: "custom",
+        createdBy: openid,
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      if (colorFamily !== undefined) addData.colorFamily = colorFamily;
+      await transaction.collection("categories").add({ data: addData });
     }
     await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
   });

@@ -141,6 +141,11 @@
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+.card-icon-badge {
+  margin-bottom: 12rpx;
+  flex-shrink: 0;
+}
+
 .card-icon-circle {
   width: 80rpx;
   height: 80rpx;
@@ -356,6 +361,55 @@
   font-size: 22rpx;
   color: var(--bee-text-muted, #9CA3AF);
   margin-left: 12rpx;
+}
+
+/* 6 大语义色族选择器 */
+.family-swatch-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.family-swatch-item {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 16rpx;
+  background: var(--bee-soft, #F3F4F5);
+  border-radius: 18rpx;
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
+  transition: border-color var(--bee-transition-fast, 0.15s ease), background var(--bee-transition-fast, 0.15s ease);
+}
+
+.family-swatch-item.is-selected {
+  background: var(--bee-surface, #FFFFFF);
+  border-color: var(--bee-primary, #F8C91C);
+}
+
+.family-swatch-dot {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 12rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.family-swatch-core {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 6rpx;
+}
+
+.family-swatch-name {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
 }
 
 /* 图标选择网格 */
