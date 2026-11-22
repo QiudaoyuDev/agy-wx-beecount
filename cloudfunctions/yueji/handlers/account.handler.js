@@ -1,6 +1,6 @@
 // 用户级账户实体。账本只保存交易引用，余额由初始余额和交易实时派生。
 const {
-  db, _, ok, getUser, listLedgersForUser, getLedgerForUser, getLedgerRole,
+  db, _, $, ok, getUser, listLedgersForUser, getLedgerForUser, getLedgerRole,
   assertReadable, assertWritable, now,
 } = require("../shared/helpers");
 const { dailyNetWorth } = require("../shared/net-worth");
@@ -335,23 +335,309 @@ async function getNetWorthTrend(openid, data = {}) {
   return ok({ startDate, endDate, points });
 }
 
+const ACCOUNT_RECORD_LEDGER_CHUNK_SIZE = 500;
+const ACCOUNT_RECORD_DEFAULT_PAGE_SIZE = 25;
+const ACCOUNT_RECORD_MAX_PAGE_SIZE = 50;
+const ACCOUNT_RECORD_SCAN_PAGE_SIZE = 100;
+
+function chunkArray(items, size) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function createdAtMs(value) {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const parsed = Date.parse(String(value || ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function compareAccountRecordsDesc(a, b) {
+  const dateDiff = String(b.date || "").localeCompare(String(a.date || ""));
+  if (dateDiff !== 0) return dateDiff;
+  const timeDiff = createdAtMs(b.createdAt) - createdAtMs(a.createdAt);
+  if (timeDiff !== 0) return timeDiff;
+  return String(b._id || b.id || "").localeCompare(String(a._id || a.id || ""));
+}
+
+function toAmountCents(amount) {
+  return Math.round((Number(amount) || 0) * 100);
+}
+
+function summarizeAccountRows(rows, accountId) {
+  let totalExpenseCents = 0;
+  let totalIncomeCents = 0;
+  for (const record of rows) {
+    const cents = toAmountCents(record.amount);
+    const direction = record.toAccountId === accountId ? "in" : "out";
+    if (record.type === "expense" || (record.type === "transfer" && direction === "out")) {
+      totalExpenseCents += cents;
+    } else if (record.type === "income" || (record.type === "transfer" && direction === "in")) {
+      totalIncomeCents += cents;
+    }
+  }
+  return {
+    recordCount: rows.length,
+    totalExpenseCents,
+    totalIncomeCents,
+  };
+}
+
+function buildAccountRecordsQuery(ledgerIds, accountId, { date, cursor, cursorCreatedAt } = {}) {
+  const ledgerClause = ledgerIds.length === 1
+    ? { ledgerId: ledgerIds[0] }
+    : { ledgerId: _.in(ledgerIds) };
+  const clauses = [
+    ledgerClause,
+    _.or([{ accountId }, { toAccountId: accountId }]),
+  ];
+  if (date) clauses.push({ date });
+  if (cursor) {
+    clauses.push(_.or([
+      { date: _.lt(cursor.date) },
+      { date: cursor.date, createdAt: _.lt(cursorCreatedAt) },
+      { date: cursor.date, createdAt: cursorCreatedAt, _id: _.lt(cursor.id) },
+    ]));
+  }
+  return _.and(clauses);
+}
+
+async function queryAccountRecordsPage(ledgerIdChunks, accountId, { limit, date, cursor, cursorCreatedAt } = {}) {
+  const merged = [];
+  for (const chunk of ledgerIdChunks) {
+    const query = buildAccountRecordsQuery(chunk, accountId, { date, cursor, cursorCreatedAt });
+    const res = await db.collection("records")
+      .where(query)
+      .orderBy("date", "desc")
+      .orderBy("createdAt", "desc")
+      .orderBy("_id", "desc")
+      .limit(limit)
+      .get();
+    merged.push(...(res.data || []));
+  }
+  if (ledgerIdChunks.length > 1) {
+    merged.sort(compareAccountRecordsDesc);
+  }
+  return merged.slice(0, limit);
+}
+
+async function scanAccountRecordsByCursor(ledgerIdChunks, accountId, { date } = {}) {
+  const rows = [];
+  for (const chunk of ledgerIdChunks) {
+    let cursor = null;
+    let cursorCreatedAt = null;
+    while (true) {
+      const query = buildAccountRecordsQuery(chunk, accountId, { date, cursor, cursorCreatedAt });
+      const res = await db.collection("records")
+        .where(query)
+        .orderBy("date", "desc")
+        .orderBy("createdAt", "desc")
+        .orderBy("_id", "desc")
+        .limit(ACCOUNT_RECORD_SCAN_PAGE_SIZE)
+        .get();
+      const page = res.data || [];
+      rows.push(...page);
+      if (page.length < ACCOUNT_RECORD_SCAN_PAGE_SIZE) break;
+      const last = page[page.length - 1];
+      if (!last || !last._id || !last.date) break;
+      cursor = { date: last.date, id: last._id };
+      cursorCreatedAt = last.createdAt;
+    }
+  }
+  rows.sort(compareAccountRecordsDesc);
+  return rows;
+}
+
+async function aggregateAccountSummary(ledgerIdChunks, accountId, extraDate) {
+  const canAggregate = Boolean(
+    $ &&
+    typeof $.sum === "function" &&
+    typeof $.floor === "function" &&
+    typeof $.add === "function" &&
+    typeof $.multiply === "function" &&
+    typeof $.eq === "function" &&
+    typeof db.collection("records").aggregate === "function"
+  );
+  if (canAggregate) {
+    try {
+      let recordCount = 0;
+      let totalExpenseCents = 0;
+      let totalIncomeCents = 0;
+      for (const chunk of ledgerIdChunks) {
+        const matchQuery = buildAccountRecordsQuery(chunk, accountId, { date: extraDate });
+        const agg = await db.collection("records")
+          .aggregate()
+          .match(matchQuery)
+          .group({
+            _id: {
+              type: "$type",
+              isTo: $.eq(["$toAccountId", accountId]),
+            },
+            totalCents: $.sum($.floor($.add([$.multiply(["$amount", 100]), 0.5]))),
+            count: $.sum(1),
+          })
+          .end();
+        for (const item of agg.list || []) {
+          const id = item._id || {};
+          const count = Number(item.count || 0);
+          const cents = Number(item.totalCents || 0);
+          recordCount += count;
+          if (id.type === "expense" || (id.type === "transfer" && !id.isTo)) {
+            totalExpenseCents += cents;
+          } else if (id.type === "income" || (id.type === "transfer" && id.isTo)) {
+            totalIncomeCents += cents;
+          }
+        }
+      }
+      return { recordCount, totalExpenseCents, totalIncomeCents };
+    } catch (error) {
+      console.warn("[AccountHandler] account summary aggregation fallback to cursor scan:", error);
+    }
+  }
+  const rows = await scanAccountRecordsByCursor(ledgerIdChunks, accountId, { date: extraDate });
+  return summarizeAccountRows(rows, accountId);
+}
+
+function formatClientAccountRecord(record, accountId, accountName) {
+  return {
+    ...record,
+    account: record.accountId === accountId ? accountName : record.account || "",
+    toAccount: record.toAccountId === accountId ? accountName : record.toAccount || "",
+    accountDirection: record.toAccountId === accountId ? "in" : "out",
+  };
+}
+
 async function listAccountRecords(openid, data = {}) {
   const { ownerOpenid, ledgers } = await accountOwnerAndScope(openid, data);
-  const accountId = String(data.accountId || "");
-  if (!accountId) throw new Error("ACCOUNT_ID_REQUIRED");
+  const accountId = String(data.accountId || "").trim();
+  if (!accountId) throw assetError("ACCOUNT_ID_REQUIRED", "缺少账户标识");
+  const ownerUser = await getUser(ownerOpenid);
+  if (!ownerUser) throw assetError("USER_NOT_FOUND", "用户不存在");
+  const snapshotRevision = Number(ownerUser.assetRevision || 0);
+  if (data.expectedRevision !== undefined && data.expectedRevision !== null) {
+    const expected = Number(data.expectedRevision);
+    if (!Number.isSafeInteger(expected) || expected !== snapshotRevision) {
+      throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
+    }
+  }
   const account = await db.collection("accounts").doc(accountDocId(ownerOpenid, accountId)).get();
-  if (!account.data || account.data.archived) throw new Error("ACCOUNT_NOT_FOUND");
-  const rows = await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: [accountId] });
-  const records = rows.filter((record) => record.accountId === accountId || record.toAccountId === accountId)
-    .map((record) => ({
-      ...record,
-      account: record.accountId === accountId ? account.data.name : record.account || "",
-      toAccount: record.toAccountId === accountId ? account.data.name : record.toAccount || "",
-      accountDirection: record.toAccountId === accountId ? "in" : "out",
-    }));
-  records.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) ||
-    String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-  return ok({ records });
+  if (!account.data || account.data.archived) throw assetError("ACCOUNT_NOT_FOUND", "账户不存在");
+
+  const ledgerIds = ledgers.map((ledger) => ledger._id).filter(Boolean);
+  const isPaginated = (
+    data.pageSize !== undefined ||
+    data.cursor !== undefined ||
+    data.includeSummary !== undefined ||
+    data.expectedRevision !== undefined
+  );
+  const includeSummary = isPaginated ? data.includeSummary === true : true;
+
+  if (!ledgerIds.length) {
+    return ok({
+      records: [],
+      nextCursor: null,
+      hasMore: false,
+      snapshotRevision,
+      ...(includeSummary ? { summary: { recordCount: 0, totalExpenseCents: 0, totalIncomeCents: 0 } } : {}),
+      boundaryDaySummary: null,
+    });
+  }
+
+  const ledgerIdChunks = chunkArray(ledgerIds, ACCOUNT_RECORD_LEDGER_CHUNK_SIZE);
+  const accountName = account.data.name || "";
+
+  // 向后兼容旧版无分页调用：数据库侧过滤并按稳定序全量返回
+  if (!isPaginated) {
+    const rows = await scanAccountRecordsByCursor(ledgerIdChunks, accountId);
+    const finalUser = await getUser(ownerOpenid);
+    if (!finalUser || Number(finalUser.assetRevision || 0) !== snapshotRevision) {
+      throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
+    }
+    const records = rows.map((record) => formatClientAccountRecord(record, accountId, accountName));
+    return ok({
+      records,
+      nextCursor: null,
+      hasMore: false,
+      snapshotRevision,
+      summary: summarizeAccountRows(rows, accountId),
+      boundaryDaySummary: null,
+    });
+  }
+
+  const pageSize = Math.min(
+    ACCOUNT_RECORD_MAX_PAGE_SIZE,
+    Math.max(1, Number(data.pageSize) || ACCOUNT_RECORD_DEFAULT_PAGE_SIZE)
+  );
+  let cursor = null;
+  let cursorCreatedAt = null;
+  if (data.cursor !== undefined && data.cursor !== null) {
+    if (
+      typeof data.cursor !== "object" ||
+      typeof data.cursor.date !== "string" || !data.cursor.date ||
+      typeof data.cursor.id !== "string" || !data.cursor.id
+    ) {
+      throw assetError("INVALID_RECORD_CURSOR", "分页游标无效");
+    }
+    const cursorDoc = await db.collection("records").doc(data.cursor.id).get();
+    const cursorRecord = cursorDoc && cursorDoc.data;
+    const ledgerIdSet = new Set(ledgerIds);
+    if (
+      !cursorRecord ||
+      !ledgerIdSet.has(cursorRecord.ledgerId) ||
+      cursorRecord.date !== data.cursor.date ||
+      (cursorRecord.accountId !== accountId && cursorRecord.toAccountId !== accountId) ||
+      cursorRecord.createdAt === undefined ||
+      cursorRecord.createdAt === null
+    ) {
+      throw assetError("INVALID_RECORD_CURSOR", "分页游标无效");
+    }
+    cursor = { date: data.cursor.date, id: data.cursor.id };
+    cursorCreatedAt = cursorRecord.createdAt;
+  }
+
+  const pagePromise = queryAccountRecordsPage(ledgerIdChunks, accountId, {
+    limit: pageSize + 1,
+    cursor,
+    cursorCreatedAt,
+  });
+  const summaryPromise = includeSummary
+    ? aggregateAccountSummary(ledgerIdChunks, accountId)
+    : Promise.resolve(null);
+
+  const [fetchedRows, summary] = await Promise.all([pagePromise, summaryPromise]);
+  const hasMore = fetchedRows.length > pageSize;
+  const pageRows = hasMore ? fetchedRows.slice(0, pageSize) : fetchedRows;
+  const last = pageRows[pageRows.length - 1] || null;
+  const nextCursor = hasMore && last ? { date: last.date, id: last._id } : null;
+
+  let boundaryDaySummary = null;
+  if (hasMore && last && last.date) {
+    const dayStats = await aggregateAccountSummary(ledgerIdChunks, accountId, last.date);
+    boundaryDaySummary = {
+      date: last.date,
+      expenseCents: dayStats.totalExpenseCents,
+      incomeCents: dayStats.totalIncomeCents,
+    };
+  }
+
+  // 读取后再次核验 assetRevision，保证页数据 + 汇总 + 边界日小计属于同一快照
+  const finalUser = await getUser(ownerOpenid);
+  if (!finalUser || Number(finalUser.assetRevision || 0) !== snapshotRevision) {
+    throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
+  }
+
+  const records = pageRows.map((record) => formatClientAccountRecord(record, accountId, accountName));
+  return ok({
+    records,
+    nextCursor,
+    hasMore,
+    snapshotRevision,
+    ...(includeSummary ? { summary } : {}),
+    boundaryDaySummary,
+  });
 }
 
 module.exports = { getAccounts, updateAccounts, deleteAccount, restoreAccount, purgeAccount, getNetWorthTrend, listAccountRecords };

@@ -176,19 +176,7 @@
           >切换我的账本</button>
         </block>
 
-        <block wx:else>
-          <!-- 主按钮：微信发给好友 -->
-          <button
-            class="primary-button share-primary-btn"
-            hover-class="touch-active"
-            open-type="share"
-            aria-description="{{sharePreviewTitle}}"
-            disabled="{{resetBusy || revokeBusy || isExpired}}"
-          >
-            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
-            <text>微信发给好友</text>
-          </button>
-
+        <view wx:else class="invite-generated-actions">
           <!-- 次按钮：重新生成 -->
           <button
             class="secondary-button"
@@ -199,7 +187,19 @@
             <image class="btn-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
             <text>重新生成</text>
           </button>
-        </block>
+
+          <!-- 主按钮：发给好友 -->
+          <button
+            class="primary-button share-primary-btn"
+            hover-class="touch-active"
+            open-type="share"
+            aria-description="{{sharePreviewTitle}}"
+            disabled="{{resetBusy || revokeBusy || isExpired}}"
+          >
+            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
+            <text>发给好友</text>
+          </button>
+        </view>
       </view>
     </block>
   </block>
@@ -226,7 +226,7 @@
       <view class="join-card-top-row input-heading">
         <label class="join-code-label section-title" for="invite-code-input">邀请码</label>
         <view class="join-quick-actions">
-          <view wx:if="{{inputCode.length > 0}}" class="clear-code-action paste-action-btn" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
+          <view wx:if="{{inputCode.length > 0}}" class="clear-code-action" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
             <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
             <text>清空</text>
           </view>

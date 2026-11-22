@@ -241,6 +241,32 @@ async function getAnalysisRecords(query, maxRecords = Infinity) {
   }
 }
 
+async function loadAnalysisCategoryRows(ledgerId, rows = []) {
+  if (!ledgerId || !Array.isArray(rows) || !rows.length) return [];
+  const hasLegacyWithoutId = rows.some((item) => item && !item.categoryId);
+  if (hasLegacyWithoutId) {
+    const result = await db
+      .collection("categories")
+      .where({ ledgerId })
+      .limit(200)
+      .get();
+    return result.data || [];
+  }
+  const ids = [...new Set(rows.map((item) => item && item.categoryId).filter(Boolean))];
+  if (!ids.length) return [];
+  const categoryRows = [];
+  for (let index = 0; index < ids.length; index += 20) {
+    const batch = ids.slice(index, index + 20);
+    const result = await db
+      .collection("categories")
+      .where({ ledgerId, _id: _.in(batch) })
+      .limit(20)
+      .get();
+    categoryRows.push(...(result.data || []));
+  }
+  return categoryRows;
+}
+
 async function getAnalysis(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
   if (!ledger) return ok({ noLedger: true });
@@ -494,18 +520,16 @@ async function getAnalysis(openid, data = {}) {
       data.analysisType === "income" ? "income" : "expense",
       analysisDayCount
     );
-    const ids = [...new Set(dashboard.categories.map((item) => item.categoryId).filter(Boolean))];
-    const categoryRows = [];
-    for (let index = 0; index < ids.length; index += 20) {
-      const batch = ids.slice(index, index + 20);
-      const result = await db
-        .collection("categories")
-        .where({ ledgerId: ledger._id, _id: _.in(batch) })
-        .limit(20)
-        .get();
-      categoryRows.push(...(result.data || []));
-    }
-    dashboard.categories = applyCategoryIcons(dashboard.categories, categoryRows);
+  }
+  const categoryRows = await loadAnalysisCategoryRows(ledger._id, [
+    ...categoryList,
+    ...incomeCategoryList,
+    ...(dashboard ? dashboard.categories : []),
+  ]);
+  const enrichedCategoryList = applyCategoryIcons(categoryList, categoryRows, "expense");
+  const enrichedIncomeCategoryList = applyCategoryIcons(incomeCategoryList, categoryRows, "income");
+  if (dashboard) {
+    dashboard.categories = applyCategoryIcons(dashboard.categories, categoryRows, dashboard.type);
   }
   const finalLedger = await getLedgerForUser(openid, ledger._id);
   const finalRole = getLedgerRole(openid, finalLedger);
@@ -635,10 +659,10 @@ async function getAnalysis(openid, data = {}) {
               note: record.note || "",
             }))
         : [],
-    categories: categoryList,
-    categoryChart: collapseAnalysisRanking(categoryList),
-    incomeCategories: incomeCategoryList,
-    incomeCategoryChart: collapseAnalysisRanking(incomeCategoryList),
+    categories: enrichedCategoryList,
+    categoryChart: collapseAnalysisRanking(enrichedCategoryList),
+    incomeCategories: enrichedIncomeCategoryList,
+    incomeCategoryChart: collapseAnalysisRanking(enrichedIncomeCategoryList),
     accounts: accountList,
     family: family
       ? {
@@ -653,8 +677,12 @@ async function getAnalysis(openid, data = {}) {
         name: id ? (users[id] || {}).nickName || (id === openid ? "我" : "历史成员") : "其他",
         amount: members[id].amount / 100,
         recordCount: members[id].recordCount,
-        categories: groupAnalysisCategories(
-          records.filter((record) => String(record.ownerOpenid || "") === id),
+        categories: applyCategoryIcons(
+          groupAnalysisCategories(
+            records.filter((record) => String(record.ownerOpenid || "") === id),
+            "expense"
+          ),
+          categoryRows,
           "expense"
         ),
         rate: expense ? Math.round(members[id].amount / expense) : 0,

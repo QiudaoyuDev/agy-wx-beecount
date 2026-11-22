@@ -580,28 +580,48 @@ button.btn-more-trigger::after {
 .invite-item-row {
   padding: 24rpx 28rpx;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 20rpx;
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  transition: background-color 0.15s ease;
 }
 
 .invite-item-row:last-child {
   border-bottom: 0;
 }
 
-.invite-left-info {
-  flex: 1;
+.invite-item-copied {
+  background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.08));
+}
+
+.invite-copy-area {
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 8rpx;
   min-width: 0;
+  padding: 12rpx 16rpx;
+  margin: -12rpx -16rpx;
+  border-radius: 20rpx;
+  transition: background-color 0.12s ease;
+}
+
+.invite-copy-active {
+  background: var(--bee-soft, #F3F4F5);
 }
 
 .invite-title-row {
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.invite-code-group {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
   /* 凭证信息优先完整展示，权限胶囊在空间不足时换行 */
   flex-wrap: wrap;
 }
@@ -609,11 +629,11 @@ button.btn-more-trigger::after {
 /* 邀请码值主文案（等宽字体，高辨识度） */
 .invite-code-value {
   font-family: ui-monospace, 'SF Mono', Consolas, monospace;
-  font-size: 27rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--bee-text-primary, #18191B);
   white-space: nowrap;
-  letter-spacing: 1rpx;
+  letter-spacing: 1.5rpx;
   flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -622,12 +642,12 @@ button.btn-more-trigger::after {
 /* 权限胶囊 — 两种语义色 */
 .invite-permission-pill {
   font-size: 20rpx;
-  padding: 3rpx 12rpx;
+  padding: 4rpx 12rpx;
   border-radius: 8rpx;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  line-height: 1.4;
+  line-height: 1.3;
 }
 
 .pill-member {
@@ -640,6 +660,20 @@ button.btn-more-trigger::after {
   color: #374151;
 }
 
+.invite-copy-hint {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-muted, #959CA8);
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.invite-copy-hint.is-copied {
+  color: var(--bee-liability, #D97706);
+  font-weight: 600;
+}
+
 .invite-expire-text {
   font-size: 22rpx;
   color: var(--bee-text-muted, #959CA8);
@@ -647,6 +681,54 @@ button.btn-more-trigger::after {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.invite-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+/* 规避微信小程序默认 button:not([size='mini']) { width: 184px } 宽度约束，确保 88rpx 触控热区 */
+button.invite-action-btn,
+.invite-action-btn {
+  flex: 1;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: var(--bee-touch-target, 88rpx);
+  min-height: var(--bee-touch-target, 88rpx);
+  margin: 0 !important;
+  padding: 0 24rpx !important;
+  border-radius: 20rpx;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  box-sizing: border-box !important;
+  transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+}
+
+button.invite-action-btn::after {
+  border: 0;
+}
+
+.invite-action-btn[disabled] {
+  opacity: 0.48;
+}
+
+.invite-btn-revoke {
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--bee-danger, #DC2626);
+  border: 1rpx solid transparent;
+}
+
+.invite-btn-share {
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16));
+  color: var(--bee-text-primary, #18191B);
+  border: 1rpx solid var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
 }
 
 /* =======================================================
@@ -1258,6 +1340,29 @@ button.sheet-btn-cancel::after {
 .theme-dark .invite-bee-icon {
   background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12));
   border-color: var(--bee-primary-soft-25, rgba(248, 201, 28, 0.25));
+}
+
+.theme-dark .invite-copy-active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.theme-dark .invite-item-copied {
+  background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.10));
+}
+
+.theme-dark .invite-copy-hint.is-copied {
+  color: #F8C91C;
+}
+
+.theme-dark .invite-btn-revoke {
+  background: rgba(220, 38, 38, 0.14);
+  color: var(--bee-danger, #DC2626);
+}
+
+.theme-dark .invite-btn-share {
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16));
+  border-color: var(--bee-primary-soft-30, rgba(248, 201, 28, 0.3));
+  color: var(--bee-primary, #F8C91C);
 }
 
 .theme-dark .btn-primary-main {

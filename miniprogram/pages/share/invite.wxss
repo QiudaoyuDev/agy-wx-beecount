@@ -615,6 +615,21 @@ button.pass-copy-icon-btn::after {
   gap: 16rpx;
 }
 
+.invite-generated-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  align-items: stretch;
+}
+
+.invite-generated-actions .primary-button,
+.invite-generated-actions .secondary-button {
+  min-width: 0;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+  white-space: nowrap;
+}
+
 .invite-secondary-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -703,7 +718,8 @@ button.pass-copy-icon-btn::after {
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  margin-bottom: 20rpx;
+  min-height: 56rpx;
+  margin-bottom: 18rpx;
 }
 
 .join-code-label {
@@ -715,29 +731,42 @@ button.pass-copy-icon-btn::after {
 .join-quick-actions {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  justify-content: flex-end;
+  min-height: 52rpx;
 }
 
-.paste-action-btn {
-  min-height: var(--bee-touch-target, 88rpx);
-  padding: 0 22rpx;
-  border-radius: 18rpx;
-  border: 1rpx solid rgba(17, 24, 39, 0.08);
+.clear-code-action {
+  position: relative;
+  height: 52rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.08));
   background: var(--invite-soft);
-  color: var(--invite-ink);
+  color: var(--invite-muted);
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  gap: 6rpx;
   box-sizing: border-box;
 }
 
+.clear-code-action::after {
+  content: '';
+  position: absolute;
+  top: -18rpx;
+  right: -16rpx;
+  bottom: -18rpx;
+  left: -16rpx;
+}
+
 .action-mini-svg {
-  width: 28rpx;
-  height: 28rpx;
+  width: 24rpx;
+  height: 24rpx;
   display: block;
+  opacity: 0.78;
 }
 
 /* 4+4 弹性等宽邀请码槽 */

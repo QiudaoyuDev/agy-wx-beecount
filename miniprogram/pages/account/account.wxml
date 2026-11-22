@@ -3,8 +3,32 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
+  <!-- 从记账页经资产 Tab 返回账户明细/账单详情时的无缝过渡层（避免切 Tab 瞬间闪现资产列表） -->
+  <view wx:if="{{returningToAccountDetail}}"
+        class="detail-return-transition {{appearance.animationEnabled && appearanceVisible ? '' : 'detail-return-transition--still'}}"
+        role="status"
+        aria-live="polite"
+        aria-label="{{returningDetailText || (returningAccountName ? '正在返回' + returningAccountName + '账户明细' : '正在返回账户明细')}}">
+    <view class="detail-return-transition__body">
+      <bee-loading
+        variant="block"
+        text="{{returningDetailText || (returningAccountName ? '正在返回「' + returningAccountName + '」' : '正在返回账户明细')}}"
+        appearance-style="{{appearance.style}}"
+        animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+      />
+      <view wx:if="{{returningToAccountDetailSlow}}"
+            class="detail-return-fallback-btn"
+            hover-class="touch-active"
+            bindtap="onCancelDetailReturnTransition"
+            role="button"
+            aria-label="返回资产列表">
+        <text class="detail-return-fallback-text">查看资产列表</text>
+      </view>
+    </view>
+  </view>
+
   <!-- 加载状态（资产骨架屏） -->
-  <bee-skeleton wx:if="{{loading}}" variant="assets" appearance-style="{{appearance.style}}"
+  <bee-skeleton wx:elif="{{loading}}" variant="assets" appearance-style="{{appearance.style}}"
                 animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
                 aria-label="正在统计资产账户" />
 

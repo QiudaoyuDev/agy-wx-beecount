@@ -9,6 +9,8 @@ const { getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const appearance = require("../../utils/appearance");
 
+const HOME_PAGE_SIZE = 25;
+
 Page({
   data: {
     statusBarHeight: 20,
@@ -58,9 +60,13 @@ Page({
     monthTimeProgress: 0,
     recordCount: 0,
 
-    // 按日期分组的流水
+    // 按日期分组的流水与游标分页状态
     groupedRecords: [],
     hasRecords: false,
+    hasMore: false,
+    loadingMore: false,
+    loadMoreError: false,
+    scrollTop: 0,
 
     // 滑动快捷删除状态（仅支持从右往左滑动展示右侧删除）
     openedRecordId: "",
@@ -365,12 +371,41 @@ Page({
   },
 
   /**
+   * 重置分页上下文并作废所有在途翻页请求
+   */
+  resetPaginationState({ clearScroll = false } = {}) {
+    this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+    this._loadMoreInFlight = false;
+    this._loadMoreToken = 0;
+    this._nextCursor = null;
+    this._snapshotRevision = null;
+    this._boundaryDaySummary = null;
+    this._rawRecords = [];
+    this._groupedRecords = [];
+    this._loadedRecordIds = new Set();
+    this._loadedPageCount = 0;
+    this._loadedMonthBounds = null;
+    const patch = {};
+    if (this.data.hasMore) patch.hasMore = false;
+    if (this.data.loadingMore) patch.loadingMore = false;
+    if (this.data.loadMoreError) patch.loadMoreError = false;
+    if (clearScroll) {
+      this._scrollResetToggle = !this._scrollResetToggle;
+      patch.scrollTop = this._scrollResetToggle ? 0 : 0.001;
+    }
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
+    }
+  },
+
+  /**
    * 月份切换事件响应
    */
   onMonthChange(e) {
     const val = e.detail.value; // "YYYY-MM"
     if (!val) return;
     const [year, month] = val.split("-");
+    this.resetPaginationState({ clearScroll: true });
     this.setData({
       selectedMonth: val,
       displayYear: `${year}年`,
@@ -419,13 +454,14 @@ Page({
   },
 
   /**
-   * 获取月度流水与汇总数据
+   * 获取月度流水与汇总数据（首屏第 1 页 pageSize=25 + 服务端独立区间汇总）
    */
-  async loadDashboardData(showLoading = true) {
+  async loadDashboardData(showLoading = true, options = {}) {
+    const forceResetPagination = Boolean(options && options.forceResetPagination);
     const { selectedMonth, currentLedger } = this.data;
     const ledgerId = currentLedger && currentLedger._id;
     if (!ledgerId || !app.globalData.openid) {
-      this.setData({ loading: false, refreshing: false, dashboardError: false });
+      this.setData({ loading: false, refreshing: false, loadingMore: false, dashboardError: false });
       return;
     }
     const cacheKey = `yueji_dashboard_v1:${app.globalData.openid}:${ledgerId}`;
@@ -433,9 +469,25 @@ Page({
     const cacheRevision = app.getDashboardCacheRevision(ledgerId);
     if (this._dashboardInFlightKey === viewKey && this._dashboardInFlight && this._dashboardInFlightRevision === cacheRevision) return this._dashboardInFlight;
 
+    // 计算所选月份的日期边界 [start, end)
+    const [yearStr, monthStr] = selectedMonth.split("-");
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+
+    const start = `${year}-${String(month).padStart(2, "0")}-01`;
+    let nextYear = year;
+    let nextMonth = month + 1;
+    if (nextMonth > 12) {
+      nextYear += 1;
+      nextMonth = 1;
+    }
+    const end = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
+
     if (this._dashboardDisplayCacheKey && this._dashboardDisplayCacheKey !== viewKey) {
+      this.resetPaginationState({ clearScroll: true });
       this.setData({
         hasDashboardSnapshot: false, groupedRecords: [], hasRecords: false,
+        hasMore: false, loadingMore: false, loadMoreError: false,
         monthExpense: '0.00', monthExpenseFormatted: '0.00', monthIncome: '0.00',
         monthIncomeFormatted: '0.00', balance: '0.00', balanceFormattedAbs: '0.00', recordCount: 0,
         dailyAverage: '0.00', dailyAverageFormatted: '0.00',
@@ -454,15 +506,38 @@ Page({
       } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
       if (cached && cached.snapshot) {
         this._dashboardDisplayCacheKey = viewKey;
-        this.setData({ ...cached.snapshot, loading: false, refreshing: true, dashboardError: false, hasDashboardSnapshot: true, dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt) });
+        const cachedPage = cached.pagination || {};
+        const cachedHasMore = Boolean(cachedPage.hasMore && cachedPage.nextCursor);
+        const cachedRawRecords = Array.isArray(cachedPage.rawRecords) ? cachedPage.rawRecords : [];
+        this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+        this._loadMoreInFlight = false;
+        this._nextCursor = cachedHasMore ? cachedPage.nextCursor : null;
+        this._snapshotRevision = cachedPage.snapshotRevision !== undefined ? cachedPage.snapshotRevision : null;
+        this._boundaryDaySummary = cachedHasMore ? (cachedPage.boundaryDaySummary || null) : null;
+        this._rawRecords = cachedRawRecords.slice();
+        this._groupedRecords = Array.isArray(cached.snapshot.groupedRecords) ? cached.snapshot.groupedRecords : [];
+        this._loadedRecordIds = new Set(cachedRawRecords.map((item) => item && (item._id || item.id)).filter(Boolean));
+        this._loadedPageCount = 1;
+        this._loadedMonthBounds = { ledgerId, start, end, selectedMonth, viewKey };
+        this.setData({
+          ...cached.snapshot,
+          hasMore: cachedHasMore,
+          loadingMore: false,
+          loadMoreError: false,
+          loading: false,
+          refreshing: true,
+          dashboardError: false,
+          hasDashboardSnapshot: true,
+          dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt),
+        });
       } else {
-        this.setData({ loading: true, refreshing: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
+        this.setData({ loading: true, refreshing: false, loadingMore: false, loadMoreError: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
       }
     } else {
       if (this.data.hasDashboardSnapshot) {
         if (this.data.dashboardError) this.setData({ dashboardError: false });
       } else {
-        this.setData({ loading: true, refreshing: false, dashboardError: false });
+        this.setData({ loading: true, refreshing: false, loadingMore: false, loadMoreError: false, dashboardError: false });
       }
     }
 
@@ -472,21 +547,6 @@ Page({
     this._dashboardInFlightRevision = cacheRevision;
     const request = (async () => {
       try {
-
-      // 计算所选月份的日期边界 [start, end)
-      const [yearStr, monthStr] = selectedMonth.split("-");
-      const year = parseInt(yearStr, 10);
-      const month = parseInt(monthStr, 10);
-
-      const start = `${year}-${String(month).padStart(2, "0")}-01`;
-      let nextYear = year;
-      let nextMonth = month + 1;
-      if (nextMonth > 12) {
-        nextYear += 1;
-        nextMonth = 1;
-      }
-      const end = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
-
       // 1. 调用聚合仪表盘
       const dashboardPromise = callCloud(
         "ledger/dashboard/get",
@@ -494,15 +554,15 @@ Page({
         { showError: false, timeoutMs: 10000 }
       );
 
-      // 2. 调用当前月份全部记录
+      // 2. 调用当前月份第 1 页记录与区间完整汇总（metadataMode: "range"）
       const recordsPromise = callCloud(
         "record/list",
         {
           ledgerId,
           start,
           end,
-          pageSize: 50,
-          metadataMode: "full",
+          pageSize: HOME_PAGE_SIZE,
+          metadataMode: "range",
         },
         { showError: false, timeoutMs: 10000 }
       );
@@ -510,18 +570,43 @@ Page({
       const [dashRes, recordsRes] = await Promise.all([dashboardPromise, recordsPromise]);
       if (requestId !== this._dashboardRequestId || cacheRevision !== app.getDashboardCacheRevision(ledgerId)) return;
 
-      // 处理明细列表并按日期分组
+      // 处理第 1 页明细列表并按日期分组（消费边界日完整小计，避免跨页同日小计跳变）
       const rawRecords = (recordsRes && recordsRes.records) || [];
-      const grouped = this.groupRecordsByDate(rawRecords);
+      const page1HasMore = Boolean(recordsRes && recordsRes.hasMore && recordsRes.nextCursor);
+      const page1NextCursor = page1HasMore ? recordsRes.nextCursor : null;
+      const page1SnapshotRevision = recordsRes && recordsRes.snapshotRevision !== undefined && recordsRes.snapshotRevision !== null
+        ? recordsRes.snapshotRevision
+        : null;
+      const page1BoundaryDaySummary = page1HasMore ? (recordsRes.boundaryDaySummary || null) : null;
+      const page1Grouped = this.groupRecordsByDate(rawRecords, page1BoundaryDaySummary);
 
-      // 计算月度收支汇总
+      // 月度收支汇总与总笔数：优先使用服务端 rangeSummary / rangeRecordCount，与分页条数彻底解耦
+      const hasServerRangeSummary = !!(
+        recordsRes &&
+        recordsRes.rangeSummary &&
+        Number.isFinite(Number(recordsRes.rangeSummary.expense)) &&
+        Number.isFinite(Number(recordsRes.rangeSummary.income))
+      );
       let totalExpense = 0;
       let totalIncome = 0;
-      rawRecords.forEach((item) => {
-        const amt = Number(item.amount) || 0;
-        if (item.type === "expense") totalExpense += amt;
-        if (item.type === "income") totalIncome += amt;
-      });
+      if (hasServerRangeSummary) {
+        totalExpense = Number(recordsRes.rangeSummary.expense);
+        totalIncome = Number(recordsRes.rangeSummary.income);
+      } else {
+        rawRecords.forEach((item) => {
+          const amt = Number(item.amount) || 0;
+          if (item.type === "expense") totalExpense += amt;
+          if (item.type === "income") totalIncome += amt;
+        });
+      }
+      const totalRecordCount = (
+        recordsRes &&
+        recordsRes.rangeRecordCount !== null &&
+        recordsRes.rangeRecordCount !== undefined &&
+        Number.isFinite(Number(recordsRes.rangeRecordCount))
+      )
+        ? Number(recordsRes.rangeRecordCount)
+        : rawRecords.length;
 
       // 计算日均支出与本月时间进度
       const now = new Date();
@@ -551,7 +636,7 @@ Page({
 
       const balanceNum = totalIncome - totalExpense;
 
-      const snapshot = {
+      const summarySnapshot = {
         loading: false,
         refreshing: false,
         dashboardError: false,
@@ -572,14 +657,50 @@ Page({
         budgetLeft,
         budgetLeftFormatted,
         monthTimeProgress,
-        recordCount: rawRecords.length,
-        hasRecords: rawRecords.length > 0,
-        groupedRecords: grouped,
+        recordCount: totalRecordCount,
       };
+
+      const page1Snapshot = {
+        ...summarySnapshot,
+        hasRecords: rawRecords.length > 0,
+        hasMore: page1HasMore,
+        loadingMore: false,
+        loadMoreError: false,
+        groupedRecords: page1Grouped,
+      };
+
+      // 若用户已翻看至第 2+ 页且未发生缓存失效且快照版本未变，保留当前已展开列表与滚动位置
+      const preserveExpandedPages = (
+        !showLoading &&
+        !forceResetPagination &&
+        !this._dashboardCacheInvalidated &&
+        (this._loadedPageCount || 0) > 1 &&
+        this._loadedMonthBounds &&
+        this._loadedMonthBounds.viewKey === viewKey &&
+        page1SnapshotRevision !== null &&
+        this._snapshotRevision !== null &&
+        page1SnapshotRevision === this._snapshotRevision
+      );
+
+      const snapshotToApply = preserveExpandedPages ? summarySnapshot : page1Snapshot;
+      if (!preserveExpandedPages) {
+        this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+        this._loadMoreInFlight = false;
+        this._nextCursor = page1NextCursor;
+        this._snapshotRevision = page1SnapshotRevision;
+        this._boundaryDaySummary = page1BoundaryDaySummary;
+        this._rawRecords = rawRecords.slice();
+        this._groupedRecords = page1Grouped;
+        this._loadedRecordIds = new Set(rawRecords.map((item) => item && (item._id || item.id)).filter(Boolean));
+        this._loadedPageCount = 1;
+        this._loadedMonthBounds = { ledgerId, start, end, selectedMonth, viewKey };
+      }
+      this._dashboardCacheInvalidated = false;
       this._dashboardDisplayCacheKey = viewKey;
+
       // 仅提交有变化的字段，明细变化时保留相同的汇总卡片绑定。
       const patch = {};
-      for (const [key, value] of Object.entries(snapshot)) {
+      for (const [key, value] of Object.entries(snapshotToApply)) {
         const changed = key === 'groupedRecords'
           ? JSON.stringify(this.data.groupedRecords) !== JSON.stringify(value)
           : this.data[key] !== value;
@@ -588,12 +709,27 @@ Page({
       if (Object.keys(patch).length) {
         this.setData({ ...patch, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
       }
-      try { wx.setStorageSync(cacheKey, { version: 1, month: selectedMonth, savedAt: Date.now(), snapshot }); }
+      // Storage 仅保存第 1 页首屏快照，不写入第 2..N 页展开数据
+      try {
+        wx.setStorageSync(cacheKey, {
+          version: 1,
+          month: selectedMonth,
+          savedAt: Date.now(),
+          snapshot: page1Snapshot,
+          pagination: {
+            hasMore: page1HasMore,
+            nextCursor: page1NextCursor,
+            snapshotRevision: page1SnapshotRevision,
+            boundaryDaySummary: page1BoundaryDaySummary,
+            rawRecords,
+          },
+        });
+      }
       catch (err) { console.warn('[Dashboard] cache write failed:', err); }
       } catch (err) {
         console.error("loadDashboardData error:", err);
         if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) {
-          this.setData({ loading: false, refreshing: false, dashboardError: true });
+          this.setData({ loading: false, refreshing: false, loadingMore: false, dashboardError: true });
         }
       } finally {
         if (this._dashboardInFlightKey === viewKey && requestId === this._dashboardRequestId) {
@@ -607,13 +743,164 @@ Page({
     return request;
   },
 
+  /**
+   * 上拉触底加载更多本月明细（游标分页 + expectedRevision 校验 + 同日无缝合并）
+   */
+  async onLoadMoreRecords() {
+    if (!this.data.hasMore || this.data.loadingMore || this.data.loading || this._loadMoreInFlight) return;
+    const cursor = this._nextCursor;
+    const bounds = this._loadedMonthBounds;
+    const ledgerId = this.data.currentLedger && this.data.currentLedger._id;
+    if (!cursor || !bounds || !ledgerId) return;
+    if (bounds.ledgerId !== ledgerId || bounds.selectedMonth !== this.data.selectedMonth) return;
+
+    const epoch = this._paginationEpoch || 0;
+    const requestId = this._dashboardRequestId || 0;
+    const cacheRevision = app.getDashboardCacheRevision(ledgerId);
+    const token = (this._loadMoreToken || 0) + 1;
+    this._loadMoreToken = token;
+    this._loadMoreInFlight = true;
+    this.setData({ loadingMore: true, loadMoreError: false });
+
+    try {
+      const payload = {
+        ledgerId,
+        start: bounds.start,
+        end: bounds.end,
+        pageSize: HOME_PAGE_SIZE,
+        cursor,
+        metadataMode: "none",
+      };
+      if (this._snapshotRevision !== null && this._snapshotRevision !== undefined) {
+        payload.expectedRevision = this._snapshotRevision;
+      }
+
+      const recordsRes = await callCloud("record/list", payload, { showError: false, timeoutMs: 10000 });
+      if (
+        epoch !== (this._paginationEpoch || 0) ||
+        requestId !== this._dashboardRequestId ||
+        cacheRevision !== app.getDashboardCacheRevision(ledgerId)
+      ) return;
+
+      const incoming = (recordsRes && recordsRes.records) || [];
+      if (!this._loadedRecordIds) {
+        this._loadedRecordIds = new Set((this._rawRecords || []).map((item) => item && (item._id || item.id)).filter(Boolean));
+      }
+      const uniqueIncoming = incoming.filter((item) => {
+        const id = item && (item._id || item.id);
+        if (!id) return true;
+        if (this._loadedRecordIds.has(id)) return false;
+        this._loadedRecordIds.add(id);
+        return true;
+      });
+
+      const nextHasMore = Boolean(recordsRes && recordsRes.hasMore && recordsRes.nextCursor);
+      const nextCursor = nextHasMore ? recordsRes.nextCursor : null;
+      const nextBoundaryDaySummary = nextHasMore ? (recordsRes.boundaryDaySummary || null) : null;
+
+      this._rawRecords = (this._rawRecords || []).concat(uniqueIncoming);
+      this._nextCursor = nextCursor;
+      this._boundaryDaySummary = nextBoundaryDaySummary;
+      this._loadedPageCount = (this._loadedPageCount || 1) + 1;
+
+      const prevGroups = Array.isArray(this._groupedRecords)
+        ? this._groupedRecords
+        : (Array.isArray(this.data.groupedRecords) ? this.data.groupedRecords : []);
+      const patch = {
+        hasMore: nextHasMore,
+        loadingMore: false,
+        loadMoreError: false,
+      };
+
+      if (uniqueIncoming.length > 0) {
+        const appendedGroups = this.groupRecordsByDate(uniqueIncoming, nextBoundaryDaySummary);
+        if (prevGroups.length === 0) {
+          this._groupedRecords = appendedGroups;
+          patch.groupedRecords = appendedGroups;
+        } else if (appendedGroups.length > 0) {
+          const nextGroups = prevGroups.slice();
+          const lastIdx = prevGroups.length - 1;
+          const lastGroup = prevGroups[lastIdx];
+          let startAppendIdx = 0;
+
+          if (appendedGroups[0].date === lastGroup.date) {
+            const mergedItems = (lastGroup.items || []).concat(appendedGroups[0].items || []);
+            let dayExpenseCents = 0;
+            let dayIncomeCents = 0;
+            if (nextBoundaryDaySummary && String(nextBoundaryDaySummary.date || "").slice(0, 10) === lastGroup.date) {
+              dayExpenseCents = Math.round((Number(nextBoundaryDaySummary.expense) || 0) * 100);
+              dayIncomeCents = Math.round((Number(nextBoundaryDaySummary.income) || 0) * 100);
+            } else {
+              mergedItems.forEach((item) => {
+                const cents = Math.round((Number(item.amount) || 0) * 100);
+                if (item.isExpense) dayExpenseCents += cents;
+                if (item.isIncome) dayIncomeCents += cents;
+              });
+            }
+            const dayExpense = dayExpenseCents / 100;
+            const dayIncome = dayIncomeCents / 100;
+            const mergedLastGroup = {
+              ...lastGroup,
+              items: mergedItems,
+              dayExpense,
+              dayIncome,
+              dayExpenseFormatted: dayExpense.toFixed(2),
+              dayIncomeFormatted: dayIncome.toFixed(2),
+            };
+            nextGroups[lastIdx] = mergedLastGroup;
+            patch[`groupedRecords[${lastIdx}]`] = mergedLastGroup;
+            startAppendIdx = 1;
+          }
+
+          for (let i = startAppendIdx; i < appendedGroups.length; i++) {
+            const targetIdx = nextGroups.length;
+            nextGroups.push(appendedGroups[i]);
+            patch[`groupedRecords[${targetIdx}]`] = appendedGroups[i];
+          }
+          this._groupedRecords = nextGroups;
+        }
+      }
+
+      this.setData(patch);
+    } catch (err) {
+      if (
+        epoch !== (this._paginationEpoch || 0) ||
+        requestId !== this._dashboardRequestId ||
+        cacheRevision !== app.getDashboardCacheRevision(ledgerId)
+      ) return;
+      const isSnapshotChanged = err && (err.code === "RECORD_SNAPSHOT_CHANGED" || err.message === "RECORD_SNAPSHOT_CHANGED");
+      if (isSnapshotChanged) {
+        this._loadMoreInFlight = false;
+        this.setData({ loadingMore: false, loadMoreError: false });
+        if (wx.showToast) {
+          wx.showToast({ title: "账单已更新，已为你刷新最新明细", icon: "none", duration: 1800 });
+        }
+        await this.loadDashboardData(false, { forceResetPagination: true });
+        return;
+      }
+      console.error("onLoadMoreRecords error:", err);
+      this.setData({ loadingMore: false, loadMoreError: true });
+    } finally {
+      if (this._loadMoreToken === token) {
+        this._loadMoreInFlight = false;
+      }
+    }
+  },
+
+  /**
+   * 翻页失败后点击重试
+   */
+  retryLoadMore() {
+    return this.onLoadMoreRecords();
+  },
+
   formatCacheTime(timestamp) {
     const date = new Date(timestamp);
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   },
 
   retryDashboardLoad() {
-    this.loadDashboardData(true);
+    this.loadDashboardData(true, { forceResetPagination: true });
   },
 
   onDashboardCacheInvalidated(ledgerId) {
@@ -621,13 +908,17 @@ Page({
     this._dashboardRequestId = (this._dashboardRequestId || 0) + 1;
     this._dashboardInFlightKey = '';
     this._dashboardInFlight = null;
-    this.setData({ dashboardError: false, refreshing: true });
+    this._dashboardCacheInvalidated = true;
+    this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+    this._loadMoreInFlight = false;
+    this._nextCursor = null;
+    this.setData({ dashboardError: false, refreshing: true, loadingMore: false, loadMoreError: false });
   },
 
   /**
-   * 将记录数组按日期归组并计算每日收支小计
+   * 将记录数组按日期归组并计算每日收支小计（支持边界日完整小计覆盖防跨页跳变）
    */
-  groupRecordsByDate(records) {
+  groupRecordsByDate(records, boundaryDaySummary = null) {
     if (!Array.isArray(records) || records.length === 0) return [];
 
     const now = new Date();
@@ -637,8 +928,14 @@ Page({
 
     const weekDays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
     const groupsMap = {};
+    const seenIds = new Set();
 
     records.forEach((record) => {
+      const recId = record && (record._id || record.id);
+      if (recId) {
+        if (seenIds.has(recId)) return;
+        seenIds.add(recId);
+      }
       const dateStr = (record.date || "").slice(0, 10);
       if (!groupsMap[dateStr]) {
         const d = new Date(dateStr.replace(/-/g, "/"));
@@ -716,6 +1013,19 @@ Page({
         displayTime,
       });
     });
+
+    // 若存在跨页边界日完整小计，覆盖对应分组小计避免翻页时数字跳变
+    if (boundaryDaySummary && boundaryDaySummary.date) {
+      const boundaryDate = String(boundaryDaySummary.date).slice(0, 10);
+      if (groupsMap[boundaryDate]) {
+        if (Number.isFinite(Number(boundaryDaySummary.expense))) {
+          groupsMap[boundaryDate].dayExpense = Number(boundaryDaySummary.expense);
+        }
+        if (Number.isFinite(Number(boundaryDaySummary.income))) {
+          groupsMap[boundaryDate].dayIncome = Number(boundaryDaySummary.income);
+        }
+      }
+    }
 
     // 日期倒序排序
     return Object.keys(groupsMap)
@@ -824,10 +1134,11 @@ Page({
     this.setData({ switchingLedgerId: ledgerId });
     try {
       await callCloud("ledger/current/set", { ledgerId }, { showError: false });
+      this.resetPaginationState({ clearScroll: true });
       this.setData({ currentLedger: selected, showLedgerSheet: false });
       this.setLedgerSheetTabBarHidden(false);
       app.setCurrentLedger(selected);
-      this.loadDashboardData(true);
+      this.loadDashboardData(true, { forceResetPagination: true });
     } catch (err) {
       wx.showToast({ title: "切换失败，请重试", icon: "none" });
       this.loadLedgersList();
@@ -988,7 +1299,7 @@ Page({
       });
 
       // 重新静默刷新月度收支与流水
-      await this.loadDashboardData(false);
+      await this.loadDashboardData(false, { forceResetPagination: true });
     } catch (err) {
       console.error("confirmDeleteRecord error:", err);
       this.setData({ deletingLoading: false });
@@ -1032,8 +1343,10 @@ Page({
    * 下拉刷新
    */
   async onPullDownRefresh() {
-    this.setData({ refreshing: true });
-    await this.loadDashboardData(false);
+    this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+    this._loadMoreInFlight = false;
+    this.setData({ refreshing: true, loadingMore: false, loadMoreError: false });
+    await this.loadDashboardData(false, { forceResetPagination: true });
     wx.stopPullDownRefresh();
   },
 });

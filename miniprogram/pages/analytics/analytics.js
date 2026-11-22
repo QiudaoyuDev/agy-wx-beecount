@@ -3,11 +3,73 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
-const { getCategoryMeta } = require("../../utils/icons");
+const {
+  BEE_LINE_ICONS,
+  DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_INCOME_CATEGORIES,
+  getCategoryMeta,
+} = require("../../utils/icons");
+const { readMigratedStorage } = require("../../utils/storage-migration");
+
+const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
+const MAX_PIE_SLICES = 6;
+
+const LINE_ICON_BY_LOWER = new Map(
+  (Array.isArray(BEE_LINE_ICONS) ? BEE_LINE_ICONS : []).map((icon) => [icon.toLowerCase(), icon])
+);
+const DEFAULT_ICON_BY_LOWER = new Map();
+[...(DEFAULT_EXPENSE_CATEGORIES || []), ...(DEFAULT_INCOME_CATEGORIES || [])].forEach((item) => {
+  if (!item || !item.icon) return;
+  DEFAULT_ICON_BY_LOWER.set(item.icon.toLowerCase(), item.icon);
+  DEFAULT_ICON_BY_LOWER.set(item.icon.replace(/^category-/, "").toLowerCase(), item.icon);
+  if (item.name) DEFAULT_ICON_BY_LOWER.set(String(item.name).trim().toLowerCase(), item.icon);
+});
+
+function readPrivacySetting() {
+  try {
+    return !!readMigratedStorage("hideAmounts");
+  } catch (_) {
+    return false;
+  }
+}
+
+function normalizeIconIdentifier(value) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (PLACEHOLDER_CATEGORY_ICONS.has(lower)) return "";
+  if (DEFAULT_ICON_BY_LOWER.has(lower)) return DEFAULT_ICON_BY_LOWER.get(lower);
+  if (LINE_ICON_BY_LOWER.has(lower)) return LINE_ICON_BY_LOWER.get(lower);
+  const exactMeta = getCategoryMeta(trimmed);
+  if (exactMeta && exactMeta.iconPath && exactMeta.iconPath !== "/icons/category/Shapes.svg") {
+    return trimmed;
+  }
+  const lowerMeta = getCategoryMeta(lower);
+  if (lowerMeta && lowerMeta.iconPath && lowerMeta.iconPath !== "/icons/category/Shapes.svg") {
+    return lower;
+  }
+  return trimmed;
+}
+
+function resolveAnalyticsCategoryMeta(item) {
+  const rawIcon = String((item && (item.categoryIcon || item.icon)) || "").trim();
+  const rawName = String((item && (item.name || item.categoryName || item.parentCategory)) || "").trim();
+  const explicitFamily = String((item && item.colorFamily) || "").trim();
+  const normalizedIcon = normalizeIconIdentifier(rawIcon);
+  const normalizedName = normalizeIconIdentifier(rawName);
+  const iconKey = normalizedIcon || normalizedName || rawName || "category-other";
+  const meta = getCategoryMeta(iconKey, explicitFamily || undefined);
+  return {
+    iconKey,
+    colorFamily: explicitFamily || meta.family || "",
+    meta,
+  };
+}
 
 Page({
   data: {
     currentLedger: null,
+    hideAmounts: false,
     mode: "month", // "month" | "year" | "all"
     type: "expense", // "expense" | "income" | "balance"
     currentYear: 2026,
@@ -162,6 +224,7 @@ Page({
     this.setData({
       currentYear: today.year,
       currentMonth: today.month,
+      hideAmounts: readPrivacySetting(),
     });
     this.updateDisplayPeriod();
 
@@ -176,6 +239,10 @@ Page({
 
   onShow() {
     this._hidden = false;
+    const nextHideAmounts = readPrivacySetting();
+    if (this.data.hideAmounts !== nextHideAmounts) {
+      this.setData({ hideAmounts: nextHideAmounts });
+    }
     this.updateDisplayPeriod();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
@@ -471,7 +538,7 @@ Page({
    */
   onCategoryClick(e) {
     const categoryName = e.currentTarget.dataset.category || "";
-    if (!categoryName || categoryName === "其余分类") return;
+    if (!categoryName || categoryName === "其余分类" || /^其余\d+类$/.test(categoryName)) return;
     const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
     const ledgerId = currentLedger ? currentLedger._id : "";
 
@@ -671,14 +738,39 @@ Page({
         ? Math.max(0, Math.round((balanceNet / incomeSum) * 1000) / 10).toFixed(1) + "%"
         : "0.0%";
 
-    // 分类列表构建
+    // 分类列表构建（图标标识优先于分类名，并与 dashboard.categories 互补兼容旧云函数）
+    const dashboardMetaById = new Map();
+    const dashboardMetaByKey = new Map();
+    if (dashboard && dashboard.type === type && Array.isArray(dashboard.categories)) {
+      dashboard.categories.forEach((dItem) => {
+        if (!dItem) return;
+        if (dItem.categoryId) dashboardMetaById.set(String(dItem.categoryId), dItem);
+        if (dItem.key) dashboardMetaByKey.set(String(dItem.key), dItem);
+      });
+    }
     const rawCategories = type === "income" ? rawIncomeCategories : rawExpenseCategories;
     let categoriesList = [];
     if (Array.isArray(rawCategories) && rawCategories.length > 0) {
       categoriesList = rawCategories
         .filter((item) => Number(item.amount || 0) > 0)
         .map((item, idx) => {
-          const meta = getCategoryMeta(item.name || item.categoryIcon || item.icon);
+          const fallbackDashboardItem =
+            (item.categoryId && dashboardMetaById.get(String(item.categoryId))) ||
+            (item.key && dashboardMetaByKey.get(String(item.key))) ||
+            null;
+          const mergedItem = fallbackDashboardItem
+            ? {
+                ...item,
+                categoryIcon:
+                  normalizeIconIdentifier(item.categoryIcon || item.icon) ||
+                  normalizeIconIdentifier(fallbackDashboardItem.categoryIcon || fallbackDashboardItem.icon) ||
+                  item.categoryIcon ||
+                  fallbackDashboardItem.categoryIcon ||
+                  "",
+                colorFamily: item.colorFamily || fallbackDashboardItem.colorFamily || "",
+              }
+            : item;
+          const { iconKey, colorFamily, meta } = resolveAnalyticsCategoryMeta(mergedItem);
           const amt = Number(item.amount || 0);
           const targetTotal = type === "income" ? incomeSum : expenseSum;
           const percentVal =
@@ -693,10 +785,19 @@ Page({
               : item.recordCount !== undefined
                 ? Number(item.recordCount)
                 : 1;
+          const displayName = item.name || item.categoryName || item.parentCategory || meta.name || "其他";
+          const itemKey = String(
+            item.key || (item.categoryId ? `id:${item.categoryId}` : `cat:${displayName}:${idx}`)
+          );
           return {
+            key: itemKey,
             rank: idx + 1,
-            name: item.name || meta.name,
+            categoryId: item.categoryId || "",
+            name: displayName,
+            icon: iconKey,
+            colorFamily,
             amount: amt.toFixed(2),
+            amountNum: amt,
             count,
             rate: Math.min(100, Math.max(3, Math.round(percentVal))),
             percent: `${percentVal.toFixed(1)}%`,
@@ -706,53 +807,80 @@ Page({
         });
     }
 
-    // 分类占比环形图
+    // 分类占比环形图：分类总数 <= MAX_PIE_SLICES 时全量展示真实分类，不把单个尾部分类强行归为“其他”；
+    // 超过 MAX_PIE_SLICES 时保留前 (MAX_PIE_SLICES - 1) 项，其余多项归并为“其余N类”，避免与真实“其他”分类重名冲突。
     let pieCategories = [];
     let pieGradientStyle = "";
     let selectedPieItem = null;
+    let pieSelectedIndex = 0;
     let hasPieData = false;
     const targetTotal = type === "income" ? incomeSum : expenseSum;
 
     if (categoriesList.length > 0 && targetTotal > 0) {
       hasPieData = true;
-      const topCategories = categoriesList.slice(0, 4);
-      let topSum = 0;
-      topCategories.forEach((cat) => {
-        topSum += Number(cat.amount || 0);
+      const shouldCollapse = categoriesList.length > MAX_PIE_SLICES;
+      const visibleCategories = shouldCollapse
+        ? categoriesList.slice(0, MAX_PIE_SLICES - 1)
+        : categoriesList;
+      let visibleSum = 0;
+      visibleCategories.forEach((cat) => {
+        visibleSum += Number(cat.amountNum !== undefined ? cat.amountNum : cat.amount || 0);
       });
 
-      const otherSum = Math.max(0, targetTotal - topSum);
-      pieCategories = topCategories.map((cat) => {
-        const amt = Number(cat.amount || 0);
+      const restCategories = shouldCollapse ? categoriesList.slice(MAX_PIE_SLICES - 1) : [];
+      const restSum = shouldCollapse
+        ? restCategories.reduce(
+            (sum, cat) => sum + Number(cat.amountNum !== undefined ? cat.amountNum : cat.amount || 0),
+            0
+          )
+        : 0;
+      const otherSum = shouldCollapse ? Math.max(restSum, Math.max(0, targetTotal - visibleSum)) : 0;
+
+      pieCategories = visibleCategories.map((cat) => {
+        const amt = Number(cat.amountNum !== undefined ? cat.amountNum : cat.amount || 0);
         const percentVal = Math.round((amt / targetTotal) * 1000) / 10;
         return {
+          key: cat.key,
           name: cat.name,
           amount: cat.amount,
+          amountNum: amt,
           percent: `${percentVal.toFixed(1)}%`,
           percentVal,
           color: cat.color,
+          icon: cat.icon,
+          colorFamily: cat.colorFamily,
           iconPath: cat.iconPath,
         };
       });
 
-      if (categoriesList.length > 4 && otherSum > 0.005) {
+      if (shouldCollapse && otherSum > 0.005) {
+        const restCount = restCategories.length;
         const otherPercent = Math.round((otherSum / targetTotal) * 1000) / 10;
         pieCategories.push({
-          name: "其他",
+          key: "__collapsed_others__",
+          name: `其余${restCount}类`,
+          isCollapsedOther: true,
+          collapsedCount: restCount,
           amount: otherSum.toFixed(2),
+          amountNum: otherSum,
           percent: `${otherPercent.toFixed(1)}%`,
           percentVal: otherPercent,
           color: "#94A3B8",
+          icon: "category-other",
+          colorFamily: "stone",
           iconPath: "/icons/category/category-other.svg",
         });
       }
 
       let currentDeg = 0;
       const gradientStops = [];
-      pieCategories.forEach((cat) => {
+      const coveredAmount = pieCategories.reduce((sum, cat) => sum + Number(cat.amountNum || 0), 0);
+      pieCategories.forEach((cat, idx) => {
         const startDeg = currentDeg;
-        const sweepDeg = (cat.percentVal / 100) * 360;
-        const endDeg = Math.min(360, currentDeg + sweepDeg);
+        const isLastFullSlice =
+          idx === pieCategories.length - 1 && coveredAmount >= targetTotal - 0.005;
+        const sweepDeg = targetTotal > 0 ? (Number(cat.amountNum || 0) / targetTotal) * 360 : 0;
+        const endDeg = isLastFullSlice ? 360 : Math.min(360, currentDeg + sweepDeg);
         currentDeg = endDeg;
         gradientStops.push(`${cat.color} ${startDeg.toFixed(1)}deg ${endDeg.toFixed(1)}deg`);
       });
@@ -761,8 +889,8 @@ Page({
       }
       pieGradientStyle = `background: conic-gradient(${gradientStops.join(", ")});`;
 
-      const curIndex = Math.min(this.data.pieSelectedIndex || 0, pieCategories.length - 1);
-      selectedPieItem = pieCategories[curIndex] || pieCategories[0];
+      pieSelectedIndex = Math.min(this.data.pieSelectedIndex || 0, pieCategories.length - 1);
+      selectedPieItem = pieCategories[pieSelectedIndex] || pieCategories[0];
     }
 
     // 趋势图数据 (最近6个月趋势)
@@ -829,6 +957,7 @@ Page({
       trendBars,
       maxTrendVal: maxTrend,
       pieCategories,
+      pieSelectedIndex,
       selectedPieItem,
       pieGradientStyle,
       hasPieData,

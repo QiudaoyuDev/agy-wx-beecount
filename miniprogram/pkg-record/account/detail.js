@@ -5,17 +5,78 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount, formatDate, formatRelativeDate } = require("../../utils/format");
 const { getCategoryMeta } = require("../../utils/icons");
+const { readMigratedStorage } = require("../../utils/storage-migration");
+
+const ACCOUNT_RECORDS_PAGE_SIZE = 25;
+
+function readHideAmounts() {
+  try {
+    return !!readMigratedStorage("hideAmounts");
+  } catch (_) {
+    return false;
+  }
+}
+
+function toAmountCents(amount) {
+  return Math.round((Number(amount) || 0) * 100);
+}
+
+function recordKey(record) {
+  if (!record) return "";
+  return String(record._id || record.id || "");
+}
+
+function deduplicateRecords(list) {
+  const seen = new Set();
+  const result = [];
+  for (const item of list || []) {
+    if (!item) continue;
+    const key = recordKey(item);
+    if (key) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    result.push(item);
+  }
+  return result;
+}
+
+function summarizeLocalRecords(records) {
+  let expenseCents = 0;
+  let incomeCents = 0;
+  for (const r of records || []) {
+    const cents = toAmountCents(r.amount);
+    if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) {
+      expenseCents += cents;
+    } else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) {
+      incomeCents += cents;
+    }
+  }
+  return {
+    recordCount: (records || []).length,
+    totalExpenseCents: expenseCents,
+    totalIncomeCents: incomeCents,
+  };
+}
 
 Page({
   data: {
     loading: true,
+    loadError: false,
+    loadingMore: false,
+    loadMoreError: false,
+    hasMore: false,
+    nextCursor: null,
+    snapshotRevision: null,
+    hideAmounts: false,
+
     accountId: "",
     accountName: "",
     account: null,
     ledgerId: "",
     assetRevision: 0,
 
-    // 统计数据
+    // 统计数据（服务端全量汇总，与分页条数解耦）
     totalExpense: "0.00",
     totalIncome: "0.00",
     recordCount: 0,
@@ -29,49 +90,150 @@ Page({
   },
 
   onLoad(options) {
+    this.captureAccountDetailReturnHandoff();
     this.initSafeArea();
 
     const accountId = (options && options.id) || "";
     const accountName = decodeURIComponent((options && options.name) || "");
 
+    this._txRequestEpoch = (this._txRequestEpoch || 0) + 1;
+    this._rawRecords = [];
+    this._boundaryDaySummary = null;
+    this._loadedTxRevision = null;
+    this._skipNextOnShow = true;
+
     this.setData({
       accountId,
       accountName,
+      hideAmounts: readHideAmounts(),
+      loading: true,
+      loadError: false,
+      loadingMore: false,
+      loadMoreError: false,
+      hasMore: false,
+      nextCursor: null,
+      snapshotRevision: null,
+      records: [],
+      groupedRecords: [],
+      recordCount: 0,
+      totalExpense: "0.00",
+      totalIncome: "0.00",
     });
 
     this.initLedgerAndLoad();
   },
 
-  onShow() {
-    if (this.data.accountId) {
-      this.loadAccountInfo();
-      this.loadAccountTransactions(false);
+  onReady() {
+    this.releaseAccountDetailReturnTransition();
+  },
+
+  async onShow() {
+    const nextHideAmounts = readHideAmounts();
+    if (this.data.hideAmounts !== nextHideAmounts) {
+      this.setData({ hideAmounts: nextHideAmounts });
+    }
+    if (!this.data.accountId) return;
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
+
+    const info = await this.loadAccountInfo();
+    if (!this.data.accountId) return;
+    const latestRevision = info && info.ok ? info.revision : null;
+    const needsRefresh = (
+      this._loadedTxRevision === null ||
+      (latestRevision !== null && latestRevision !== this._loadedTxRevision)
+    );
+    if (needsRefresh) {
+      await this.loadAccountTransactions({ reset: true, showLoading: this._rawRecords.length === 0 });
+    }
+  },
+
+  onUnload() {
+    this._txRequestEpoch = (this._txRequestEpoch || 0) + 1;
+    if (typeof this._cancelLoginReady === "function") {
+      this._cancelLoginReady();
+      this._cancelLoginReady = null;
+    }
+    this.releaseAccountDetailReturnTransition();
+  },
+
+  captureAccountDetailReturnHandoff() {
+    const pending = app && app.globalData && app.globalData.pendingAccountDetailReturn;
+    this._detailReturnToken = pending && pending.token ? pending.token : "";
+    if (pending && app && app.globalData) {
+      app.globalData.pendingAccountDetailReturn = null;
+    }
+  },
+
+  releaseAccountDetailReturnTransition() {
+    const token = this._detailReturnToken || "";
+    this._detailReturnToken = "";
+    const host = app && app.globalData && app.globalData._accountDetailReturnHost;
+    if (host && typeof host.clearDetailReturnTransition === "function") {
+      host.clearDetailReturnTransition(token ? { token } : {});
     }
   },
 
   onPullDownRefresh() {
     Promise.all([
       this.loadAccountInfo(),
-      this.loadAccountTransactions(false),
-    ]).then(() => {
-      wx.stopPullDownRefresh();
+      this.loadAccountTransactions({ reset: true, showLoading: false }),
+    ]).finally(() => {
+      if (typeof wx !== "undefined" && typeof wx.stopPullDownRefresh === "function") {
+        wx.stopPullDownRefresh();
+      }
     });
   },
 
+  onReachBottom() {
+    this.loadMoreTransactions();
+  },
+
+  loadMoreTransactions() {
+    if (
+      !this.data.accountId ||
+      this.data.loading ||
+      this.data.loadingMore ||
+      !this.data.hasMore ||
+      !this.data.nextCursor
+    ) {
+      return;
+    }
+    return this.loadAccountTransactions({ reset: false, showLoading: false });
+  },
+
+  onRetryLoadMore() {
+    if (this.data.loadingMore || this.data.loading) return;
+    this.setData({ loadMoreError: false });
+    return this.loadMoreTransactions();
+  },
+
+  onRetryInitialLoad() {
+    if (!this.data.accountId) return;
+    this.loadAccountInfo();
+    return this.loadAccountTransactions({ reset: true, showLoading: true });
+  },
+
   initSafeArea() {
-    const sys = app.globalData.safeAreaInsets || {};
+    const sys = (app && app.globalData && app.globalData.safeAreaInsets) || {};
     this.setData({
       safeBottom: sys.bottom || 0,
     });
   },
 
   initLedgerAndLoad() {
-    app.whenLoginReady((loginData) => {
-      const currentLedger = loginData.currentLedger || app.globalData.currentLedger;
+    if (typeof this._cancelLoginReady === "function") {
+      this._cancelLoginReady();
+      this._cancelLoginReady = null;
+    }
+    this._cancelLoginReady = app.whenLoginReady((loginData) => {
+      const currentLedger = (loginData && loginData.currentLedger) || app.globalData.currentLedger;
       if (!currentLedger) {
-        this.setData({ loading: false, ledgerId: "" });
+        this.setData({ ledgerId: "" });
         this.loadAccountInfo();
-        this.loadAccountTransactions(true);
+        this.loadAccountTransactions({ reset: true, showLoading: true });
         return;
       }
 
@@ -80,7 +242,7 @@ Page({
       });
 
       this.loadAccountInfo();
-      this.loadAccountTransactions(true);
+      this.loadAccountTransactions({ reset: true, showLoading: true });
     });
   },
 
@@ -97,22 +259,33 @@ Page({
     });
   },
 
-  // 读取账户元数据
+  // 读取账户元数据与最新资产版本
   async loadAccountInfo() {
-    const { ledgerId, accountId, accountName } = this.data;
-    if (!accountId) return;
+    const { accountId, accountName } = this.data;
+    if (!accountId) return { ok: false, revision: null };
 
-    const accountStorageKey = `bee_account_list_${app.globalData.openid || "anonymous"}`;
-    let localAccounts = wx.getStorageSync(accountStorageKey) || [];
+    const accountStorageKey = `bee_account_list_${(app && app.globalData && app.globalData.openid) || "anonymous"}`;
+    let localAccounts = [];
+    try {
+      localAccounts = wx.getStorageSync(accountStorageKey) || [];
+    } catch (_) {}
+
+    let cloudOk = false;
+    let latestRevision = null;
     try {
       const cloud = await callCloud("asset/accounts/get", { scope: "owner" }, { showError: false });
-      localAccounts = cloud.accounts || [];
-      this.setData({ assetRevision: Number(cloud.revision || 0) });
-      wx.setStorageSync(accountStorageKey, localAccounts);
+      localAccounts = (cloud && cloud.accounts) || [];
+      latestRevision = Number((cloud && cloud.revision) || 0);
+      cloudOk = true;
+      if (this.data.accountId !== accountId) return { ok: false, revision: null };
+      this.setData({ assetRevision: latestRevision });
+      try {
+        wx.setStorageSync(accountStorageKey, localAccounts);
+      } catch (_) {}
     } catch (error) {
       console.warn("[AccountDetail] using cached account:", error);
     }
-    if (this.data.accountId !== accountId) return;
+    if (this.data.accountId !== accountId) return { ok: false, revision: null };
     let acc = localAccounts.find((a) => a.id === accountId || a.name === accountName);
 
     if (!acc) {
@@ -127,93 +300,189 @@ Page({
       };
     }
 
-    acc.balanceFormatted = formatAmount(acc.balance, { showSymbol: false });
-    acc.isValuation = acc.category === "valuation" || ["real_estate", "vehicle", "investment", "insurance", "social_fund", "loan"].includes(acc.typeKey || acc.type);
+    const displayAccount = {
+      ...acc,
+      balanceFormatted: formatAmount(acc.balance, { showSymbol: false }),
+      isValuation: acc.category === "valuation" || ["real_estate", "vehicle", "investment", "insurance", "social_fund", "loan"].includes(acc.typeKey || acc.type),
+    };
 
     this.setData({
-      account: acc,
-      accountName: acc.name,
+      account: displayAccount,
+      accountName: displayAccount.name,
     });
 
-    wx.setNavigationBarTitle({
-      title: `${acc.name} · 账户明细`,
+    if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
+      wx.setNavigationBarTitle({
+        title: `${displayAccount.name} · 账户明细`,
+      });
+    }
+    return { ok: cloudOk, revision: latestRevision };
+  },
+
+  buildGroupedRecords(records, boundaryDaySummary) {
+    const groupMap = new Map();
+    for (const r of records || []) {
+      const d = r.date || (r.createdAt ? formatDate(r.createdAt, "YYYY-MM-DD") : "其他");
+      if (!groupMap.has(d)) {
+        groupMap.set(d, {
+          date: d,
+          relativeDate: formatRelativeDate(d),
+          dayExpenseCents: 0,
+          dayIncomeCents: 0,
+          items: [],
+        });
+      }
+
+      const group = groupMap.get(d);
+      const amt = Number(r.amount) || 0;
+      const cents = toAmountCents(amt);
+      if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) {
+        group.dayExpenseCents += cents;
+      } else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) {
+        group.dayIncomeCents += cents;
+      }
+
+      const catMeta = getCategoryMeta(r.categoryIcon || r.categoryName, r.colorFamily);
+      group.items.push({
+        ...r,
+        id: r._id || r.id || "",
+        iconPath: catMeta.iconPath || "/icons/category/category-other.svg",
+        colorFamily: r.colorFamily || catMeta.family || "",
+        categoryColor: catMeta.color || "#FACB16",
+        displayNote: r.note || r.remark || "",
+        amountFormatted: formatAmount(amt, { showSymbol: false }),
+      });
+    }
+
+    return Array.from(groupMap.values()).map((g) => {
+      const useBoundary = Boolean(boundaryDaySummary && boundaryDaySummary.date === g.date);
+      const dayExpenseCents = useBoundary ? Number(boundaryDaySummary.expenseCents || 0) : g.dayExpenseCents;
+      const dayIncomeCents = useBoundary ? Number(boundaryDaySummary.incomeCents || 0) : g.dayIncomeCents;
+      const dayExpense = dayExpenseCents / 100;
+      const dayIncome = dayIncomeCents / 100;
+      return {
+        date: g.date,
+        relativeDate: g.relativeDate,
+        dayExpense,
+        dayIncome,
+        dayExpenseFormatted: formatAmount(dayExpense, { showSymbol: false }),
+        dayIncomeFormatted: formatAmount(dayIncome, { showSymbol: false }),
+        items: g.items,
+      };
     });
   },
 
-  // 拉取该账户关联的历史交易
-  async loadAccountTransactions(showLoading = false) {
-    const { ledgerId, accountId, accountName } = this.data;
+  // 分页拉取该账户关联的历史交易
+  async loadAccountTransactions(options = {}) {
+    const normalized = typeof options === "boolean"
+      ? { reset: true, showLoading: options }
+      : { reset: true, showLoading: false, ...(options || {}) };
+    const { reset, showLoading } = normalized;
+    const { accountId } = this.data;
     if (!accountId) return;
 
-    if (showLoading) {
-      this.setData({ loading: true });
+    if (!reset && (this.data.loadingMore || this.data.loading || !this.data.hasMore || !this.data.nextCursor)) {
+      return;
+    }
+
+    let epoch;
+    const payload = {
+      accountId,
+      scope: "owner",
+      pageSize: ACCOUNT_RECORDS_PAGE_SIZE,
+      includeSummary: reset,
+    };
+
+    if (reset) {
+      epoch = (this._txRequestEpoch || 0) + 1;
+      this._txRequestEpoch = epoch;
+      if (showLoading) {
+        this.setData({ loading: true, loadError: false, loadMoreError: false, loadingMore: false });
+      } else {
+        this.setData({ loadError: false, loadMoreError: false, loadingMore: false });
+      }
+    } else {
+      epoch = this._txRequestEpoch || 0;
+      payload.cursor = this.data.nextCursor;
+      if (this.data.snapshotRevision !== null && this.data.snapshotRevision !== undefined) {
+        payload.expectedRevision = this.data.snapshotRevision;
+      }
+      this.setData({ loadingMore: true, loadMoreError: false });
     }
 
     try {
-      // 筛选该账户流水
-      const res = await callCloud("asset/records/list", { accountId: this.data.accountId, scope: "owner" }, { showError: false });
+      const res = await callCloud("asset/records/list", payload, { showError: false });
+      if (epoch !== this._txRequestEpoch || this.data.accountId !== accountId) return;
 
-      const allRecords = (res && res.records) || [];
+      const pageRecords = (res && Array.isArray(res.records)) ? res.records : [];
+      const mergedRecords = reset
+        ? deduplicateRecords(pageRecords)
+        : deduplicateRecords([...(this._rawRecords || []), ...pageRecords]);
+      this._rawRecords = mergedRecords;
 
-      // 过滤属于该账户的流水 (account 或 toAccount)
-      const accountRecords = allRecords;
+      const hasMore = Boolean(res && res.hasMore && res.nextCursor);
+      const nextCursor = hasMore ? res.nextCursor : null;
+      const boundaryDaySummary = hasMore && res && res.boundaryDaySummary ? res.boundaryDaySummary : null;
+      this._boundaryDaySummary = boundaryDaySummary;
 
-      let sumExp = 0;
-      let sumInc = 0;
+      const groupedRecords = this.buildGroupedRecords(mergedRecords, boundaryDaySummary);
+      const snapshotRevision = (res && res.snapshotRevision !== undefined && res.snapshotRevision !== null)
+        ? Number(res.snapshotRevision)
+        : this.data.snapshotRevision;
 
-      accountRecords.forEach((r) => {
-        const amt = Number(r.amount) || 0;
-        if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) {
-          sumExp += amt;
-        } else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) {
-          sumInc += amt;
+      const patch = {
+        loading: false,
+        loadError: false,
+        loadingMore: false,
+        loadMoreError: false,
+        records: mergedRecords,
+        groupedRecords,
+        hasMore,
+        nextCursor,
+        snapshotRevision,
+      };
+
+      if (reset) {
+        const summary = (res && res.summary) ? res.summary : summarizeLocalRecords(mergedRecords);
+        const totalExpenseCents = Number(summary.totalExpenseCents || 0);
+        const totalIncomeCents = Number(summary.totalIncomeCents || 0);
+        patch.recordCount = Number(summary.recordCount || 0);
+        patch.totalExpense = formatAmount(totalExpenseCents / 100, { showSymbol: false });
+        patch.totalIncome = formatAmount(totalIncomeCents / 100, { showSymbol: false });
+        this._loadedTxRevision = snapshotRevision !== null && snapshotRevision !== undefined
+          ? snapshotRevision
+          : this.data.assetRevision;
+      }
+
+      this.setData(patch);
+    } catch (err) {
+      if (epoch !== this._txRequestEpoch || this.data.accountId !== accountId) return;
+      console.error("[AccountDetail] loadAccountTransactions error:", err);
+
+      if (!reset && err && (err.code === "ASSET_RECORD_SNAPSHOT_CHANGED" || err.code === "INVALID_RECORD_CURSOR")) {
+        this.setData({ loadingMore: false, loadMoreError: false });
+        if (typeof wx !== "undefined" && typeof wx.showToast === "function") {
+          wx.showToast({ title: "流水已更新，已为你刷新最新明细", icon: "none" });
         }
-      });
+        this.loadAccountInfo();
+        await this.loadAccountTransactions({ reset: true, showLoading: false });
+        return;
+      }
 
-      // 按日期分组
-      const groupMap = {};
-      accountRecords.forEach((r) => {
-        const d = r.date || (r.createdAt ? formatDate(r.createdAt, "YYYY-MM-DD") : "其他");
-        if (!groupMap[d]) {
-          groupMap[d] = {
-            date: d,
-            relativeDate: formatRelativeDate(d),
-            dayExpense: 0,
-            dayIncome: 0,
-            items: [],
-          };
-        }
+      if (!reset) {
+        this.setData({ loadingMore: false, loadMoreError: true });
+        return;
+      }
 
-        const amt = Number(r.amount) || 0;
-        if (r.type === "expense" || (r.type === "transfer" && r.accountDirection === "out")) groupMap[d].dayExpense += amt;
-        else if (r.type === "income" || (r.type === "transfer" && r.accountDirection === "in")) groupMap[d].dayIncome += amt;
-
-        const catMeta = getCategoryMeta(r.categoryName || r.categoryIcon);
-        groupMap[d].items.push({
-          ...r,
-          iconPath: catMeta.iconPath || "/icons/category/category-other.svg",
-          categoryColor: catMeta.color || "#FACB16",
-          amountFormatted: formatAmount(amt, { showSymbol: false }),
-        });
-      });
-
-      const groupedRecords = Object.values(groupMap).map((g) => ({
-        ...g,
-        dayExpenseFormatted: formatAmount(g.dayExpense, { showSymbol: false }),
-        dayIncomeFormatted: formatAmount(g.dayIncome, { showSymbol: false }),
-      }));
-
+      const hasExisting = (this._rawRecords || []).length > 0;
       this.setData({
         loading: false,
-        records: accountRecords,
-        groupedRecords,
-        recordCount: accountRecords.length,
-        totalExpense: formatAmount(sumExp, { showSymbol: false }),
-        totalIncome: formatAmount(sumInc, { showSymbol: false }),
+        loadingMore: false,
+        loadError: !hasExisting,
       });
-    } catch (err) {
-      console.error("[AccountDetail] loadAccountTransactions error:", err);
-      this.setData({ loading: false });
+      if (hasExisting && typeof wx !== "undefined" && typeof wx.showToast === "function") {
+        wx.showToast({ title: "刷新失败，请稍后重试", icon: "none" });
+      }
     }
   },
 
@@ -223,7 +492,7 @@ Page({
     if (!item) return;
 
     wx.navigateTo({
-      url: `/pkg-record/record/detail?id=${item._id || item.id}&ledgerId=${this.data.ledgerId}`,
+      url: `/pkg-record/record/detail?id=${item._id || item.id}&ledgerId=${item.ledgerId || this.data.ledgerId}`,
     });
   },
 

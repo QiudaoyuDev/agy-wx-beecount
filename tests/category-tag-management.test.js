@@ -14,14 +14,21 @@ test('数据管理入口与页面注册', () => {
     'data-management/data-management',
     'category-migration/category-migration',
     'tag-management/tag-management',
+    'data/export',
   ]) {
     assert.ok(pkgSettings.pages.includes(page), `registered ${page}`);
   }
   const page = read('miniprogram/pkg-settings/data-management/data-management.wxml');
+  assert.match(page, /分类与标签/);
   assert.match(page, /分类管理/);
   assert.match(page, /分类迁移/);
   assert.match(page, /标签管理/);
-  assert.match(page, /账单导出/);
+  // 问题 9：数据管理页隐藏“账单数据”菜单及账单导出入口，不留多余空分组
+  assert.doesNotMatch(page, /账单数据/);
+  assert.doesNotMatch(page, /账单导出/);
+  assert.doesNotMatch(page, /\/pkg-settings\/data\/export/);
+  assert.equal((page.match(/class="section"/g) || []).length, 1, '仅保留分类与标签一个菜单分组，无多余空块');
+  assert.equal((page.match(/class="menu-row"/g) || []).length, 3, '保留分类管理、分类迁移、标签管理三个入口');
 });
 
 test('分类和标签云函数路由已注册，记录支持 tagIds', () => {

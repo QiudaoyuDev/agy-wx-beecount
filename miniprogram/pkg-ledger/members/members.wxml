@@ -128,18 +128,53 @@
           </view>
         </view>
         <block wx:else>
-          <view class="invite-item-row" wx:for="{{invites}}" wx:key="id">
-            <view class="invite-left-info">
+          <view class="invite-item-row {{copiedInviteId === item.id ? 'invite-item-copied' : ''}}" wx:for="{{invites}}" wx:key="id">
+            <view
+              class="invite-copy-area"
+              hover-class="invite-copy-active"
+              hover-stay-time="120"
+              data-id="{{item.id}}"
+              data-token="{{item.token}}"
+              data-code="{{item.displayToken || item.token}}"
+              bindlongpress="onCopyInviteCode"
+              role="button"
+              aria-label="邀请码 {{item.displayToken || item.token}}，{{item.mode === 'member' ? '协作成员' : '只读访客'}}，长按复制邀请码"
+            >
               <view class="invite-title-row">
-                <!-- 主文案：直接显示邀请码值（等宽字体高亮） -->
-                <text class="invite-code-value">{{item.displayToken || item.token}}</text>
-                <text class="invite-permission-pill {{item.mode === 'member' ? 'pill-member' : 'pill-visitor'}}">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</text>
+                <view class="invite-code-group">
+                  <!-- 主文案：直接显示邀请码值（等宽字体高亮） -->
+                  <text class="invite-code-value">{{item.displayToken || item.token}}</text>
+                  <text class="invite-permission-pill {{item.mode === 'member' ? 'pill-member' : 'pill-visitor'}}">{{item.mode === 'member' ? '协作成员' : '只读访客'}}</text>
+                </view>
+                <text class="invite-copy-hint {{copiedInviteId === item.id ? 'is-copied' : ''}}">{{copiedInviteId === item.id ? '已复制' : '长按复制'}}</text>
               </view>
               <text class="invite-expire-text">有效期至 {{item.expiresText}}</text>
             </view>
-            <button class="btn-more-trigger btn-invite-more" hover-class="touch-active" disabled="{{busy}}" data-invite="{{item}}" bindtap="onOpenInviteActions" role="button" aria-label="更多邀请操作">
-              <image class="more-dots-icon" src="/icons/ui/more.svg" mode="aspectFit" aria-hidden="true" />
-            </button>
+
+            <view class="invite-actions-row">
+              <button
+                class="invite-action-btn invite-btn-revoke"
+                hover-class="touch-active"
+                disabled="{{busy}}"
+                data-id="{{item.id}}"
+                data-code="{{item.displayToken || item.token}}"
+                bindtap="onRevoke"
+                role="button"
+                aria-label="撤销邀请 {{item.displayToken || item.token}}"
+              >撤销</button>
+              <button
+                class="invite-action-btn invite-btn-share"
+                hover-class="touch-active"
+                open-type="share"
+                disabled="{{busy}}"
+                data-id="{{item.id}}"
+                data-token="{{item.token}}"
+                data-code="{{item.displayToken || item.token}}"
+                data-mode="{{item.mode}}"
+                role="button"
+                aria-label="分享邀请 {{item.displayToken || item.token}}"
+              >分享</button>
+            </view>
           </view>
         </block>
       </view>
@@ -317,18 +352,6 @@
       </scroll-view>
     </view>
   </view>
-
-  <!-- 有效邀请二次操作弹层 (bee-action-sheet) -->
-  <bee-action-sheet
-    visible="{{inviteActionSheetVisible}}"
-    title="{{activeInviteItem ? ('邀请码 ' + (activeInviteItem.displayToken || activeInviteItem.token)) : '邀请操作'}}"
-    subtitle="{{activeInviteSubtitle}}"
-    items="{{inviteActionItems}}"
-    busy="{{busy}}"
-    appearanceStyle="{{appearance.style}}"
-    bind:select="onSelectInviteAction"
-    bind:cancel="onCloseInviteActions"
-  ></bee-action-sheet>
 
   <!-- 统一成员操作确认弹层 (bee-confirm) -->
   <bee-confirm

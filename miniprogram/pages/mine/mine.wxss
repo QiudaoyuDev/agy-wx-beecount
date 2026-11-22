@@ -1,11 +1,6 @@
 /**
  * 蜜记 - 我的/个人中心样式 (pages/mine/mine.wxss)
- * 样式规范:
- * - 卡片圆角: 44rpx (22px)
- * - 页面内边距: 34rpx (17px)
- * - 纯色优雅 BeeSurface，0 外边框，微质感微投影
- * - 菜单 12px (24rpx) 缩进微细分割线
- * - 统计数字 tabular-nums
+ * 设计原则：静默容器、去彩虹图标底框、8rpx(4px) 间距节奏、116rpx 对齐分割线与 88rpx 触控热区。
  */
 
 .mine-page {
@@ -24,69 +19,59 @@
    ======================================================= */
 
 .profile-card-wrapper {
-  padding: 24rpx var(--bee-page-inset, 34rpx) 16rpx;
+  padding: 24rpx var(--bee-page-inset, 32rpx) 0;
 }
 
 .profile-card {
   position: relative;
   background-color: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-card, 44rpx);
-  padding: 34rpx 32rpx;
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  padding: 32rpx;
   margin-bottom: 0;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
-}
-
-.profile-setting {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  z-index: 2;
-  width: 58rpx;
-  min-width: 0;
-  max-width: 58rpx;
-  height: 58rpx;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--bee-radius-control, 26rpx);
-  background: var(--bee-soft, #F3F4F5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.profile-setting::after { border: none; }
-.profile-setting-icon { width: 30rpx; height: 30rpx; }
-
-.greeting-banner {
-  display: inline-flex;
-  align-items: center;
-  gap: 8rpx;
-  margin-bottom: 6rpx;
-  line-height: 1.4;
-}
-
-.greeting-icon-svg {
-  width: 26rpx;
-  height: 26rpx;
-  display: block;
-  opacity: 0.75;
-}
-
-.greeting-text {
-  font-size: 24rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary, #6B7280);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .user-row {
   position: relative;
   display: flex;
   align-items: center;
-  padding-right: 74rpx;
+  padding-right: 88rpx;
+}
+
+/* 外层保证 88rpx × 88rpx 触控热区，内层视觉按钮保持 64rpx × 64rpx 克制尺寸 */
+.profile-setting {
+  position: absolute;
+  top: 50%;
+  right: -12rpx;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 88rpx;
+  min-width: 88rpx;
+  height: 88rpx;
+  min-height: 88rpx;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-setting-box {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-setting-icon {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.78;
+  display: block;
 }
 
 .avatar-btn {
@@ -99,11 +84,11 @@
   border: none;
   background: transparent;
   border-radius: 50%;
-  width: 120rpx;
-  height: 120rpx;
+  width: 112rpx;
+  height: 112rpx;
   line-height: 1;
   overflow: visible;
-  flex: 0 0 120rpx;
+  flex: 0 0 112rpx;
 }
 
 .avatar-btn::after {
@@ -116,14 +101,13 @@
 }
 
 .user-avatar {
-  width: 120rpx;
-  height: 120rpx;
-  min-width: 120rpx;
-  min-height: 120rpx;
+  width: 112rpx;
+  height: 112rpx;
+  min-width: 112rpx;
+  min-height: 112rpx;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 4rpx solid var(--bee-primary, #FACB16);
-  box-shadow: 0 4rpx 14rpx var(--bee-primary-soft-25);
+  border: 2rpx solid var(--bee-primary-soft-40, rgba(248, 201, 28, 0.4));
   display: block;
 }
 
@@ -131,20 +115,19 @@
   position: absolute;
   right: -2rpx;
   bottom: -2rpx;
-  width: 40rpx;
-  height: 40rpx;
+  width: 36rpx;
+  height: 36rpx;
   border-radius: 50%;
-  background-color: var(--bee-primary, #FACB16);
+  background-color: var(--bee-primary, #F8C91C);
   border: 3rpx solid #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.15);
 }
 
 .avatar-edit-icon {
-  width: 24rpx;
-  height: 24rpx;
+  width: 20rpx;
+  height: 20rpx;
   background-color: var(--bee-on-primary, #111827);
   /* 内嵌现有相机图标，避免 WXSS 请求本地资源并保留主题前景色。 */
   -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNjI4MjkiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMy45OTcgNGEyIDIgMCAwIDEgMS43NiAxLjA1bC40ODYuOUEyIDIgMCAwIDAgMTguMDAzIDdIMjBhMiAyIDAgMCAxIDIgMnY5YTIgMiAwIDAgMS0yIDJINGEyIDIgMCAwIDEtMi0yVjlhMiAyIDAgMCAxIDItMmgxLjk5N2EyIDIgMCAwIDAgMS43NTktMS4wNDhsLjQ4OS0uOTA0QTIgMiAwIDAgMSAxMC4wMDQgNHoiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEzIiByPSIzIi8+PC9zdmc+DQo=') center / contain no-repeat;
@@ -154,7 +137,6 @@
 .user-info-col {
   flex: 1;
   min-width: 0;
-  padding-left: 16rpx;
 }
 
 .nickname-row {
@@ -165,8 +147,9 @@
 
 .user-nickname {
   min-width: 0;
-  font-size: 34rpx;
-  font-weight: 700;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.3;
   color: var(--bee-text-primary, #111827);
   white-space: nowrap;
   overflow: hidden;
@@ -177,13 +160,13 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin-top: 10rpx;
+  margin-top: 12rpx;
   flex-wrap: wrap;
 }
 
 .user-no-tag {
   background-color: var(--bee-soft, #F3F4F5);
-  padding: 6rpx 14rpx;
+  padding: 8rpx 14rpx;
   border-radius: 12rpx;
   display: inline-flex;
   align-items: center;
@@ -192,20 +175,21 @@
 }
 
 .current-ledger-tag {
-  background-color: var(--bee-primary-soft-16);
-  padding: 6rpx 14rpx;
+  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  padding: 8rpx 12rpx 8rpx 14rpx;
   border-radius: 12rpx;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
-  gap: 8rpx;
+  gap: 6rpx;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
 
 .current-ledger-tag .tag-text {
+  color: var(--bee-text-primary, #111827);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -216,6 +200,16 @@
   width: 24rpx;
   height: 24rpx;
   flex-shrink: 0;
+  opacity: 0.78;
+  display: block;
+}
+
+.tag-arrow-icon {
+  width: 20rpx;
+  height: 20rpx;
+  flex-shrink: 0;
+  opacity: 0.45;
+  display: block;
 }
 
 .tag-text {
@@ -229,7 +223,7 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  margin-top: 32rpx;
+  margin-top: 28rpx;
   padding-top: 24rpx;
   border-top: 1rpx solid var(--bee-divider, #ECEEEF);
 }
@@ -239,39 +233,46 @@
   flex-direction: column;
   align-items: center;
   flex: 1;
+  padding: 4rpx 0;
+}
+
+.stat-cell--interactive {
+  border-radius: 16rpx;
 }
 
 .stat-number {
-  font-size: 40rpx;
-  font-weight: 800;
+  font-size: 38rpx;
+  font-weight: 600;
+  line-height: 1.2;
   color: var(--bee-text-primary, #111827);
-  letter-spacing: -0.5rpx;
 }
 
 .stat-desc {
   font-size: 22rpx;
   color: var(--bee-text-secondary, #6B7280);
-  margin-top: 6rpx;
+  margin-top: 8rpx;
 }
 
 .stat-v-divider {
   width: 1rpx;
-  height: 48rpx;
+  height: 44rpx;
   background-color: var(--bee-divider, #ECEEEF);
+  flex-shrink: 0;
 }
 
 /* =======================================================
-   2. BeeSurface 菜单卡片列表 (Menu Cards with 12px Indented Dividers)
+   2. 静默分组菜单卡片 (组内紧、组间疏，116rpx 对齐分割线)
    ======================================================= */
 
 .menu-section {
-  padding: 12rpx var(--bee-page-inset, 34rpx);
+  padding: 0 var(--bee-page-inset, 32rpx);
+  margin-top: 28rpx;
 }
 
 .menu-group-title {
-  padding: 10rpx 8rpx 14rpx;
+  padding: 0 8rpx 12rpx;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
 }
 
@@ -279,80 +280,125 @@
   padding: 0;
   margin-bottom: 0;
   background-color: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-card, 44rpx);
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
   overflow: hidden;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 24rpx 28rpx;
-  min-height: 88rpx;
+  padding: 20rpx 28rpx;
+  min-height: 100rpx;
   box-sizing: border-box;
+  transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.menu-item-hover {
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+/* 对齐文字左缘：28rpx 行左内边距 + 68rpx 图标框 + 20rpx 间距 = 116rpx */
 .menu-divider {
-  margin-left: 24rpx;
-  margin-right: 24rpx;
+  margin-left: 116rpx;
+  margin-right: 28rpx;
   height: 1rpx;
   background-color: var(--bee-divider, #ECEEEF);
 }
 
 .menu-icon-box {
-  width: 76rpx;
-  height: 76rpx;
-  min-width: 76rpx;
+  width: 68rpx;
+  height: 68rpx;
+  min-width: 68rpx;
   border-radius: 20rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-right: 20rpx;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-/* 分类色标：不同菜单组使用不同淡染色，增强入口区分度 */
-.icon-ledger { background-color: rgba(250, 203, 22, 0.16); }
-.icon-category { background-color: rgba(34, 197, 94, 0.12); }
-.icon-search { background-color: rgba(139, 92, 246, 0.12); }
-.icon-poster { background-color: rgba(236, 72, 153, 0.12); }
-.icon-report { background-color: rgba(245, 158, 11, 0.12); }
-.icon-about { background-color: rgba(59, 130, 246, 0.12); }
+/* 克制水彩底色 + 1rpx 细描边，配合同色系深墨描边图标建立清晰区分度 */
+.menu-icon-box--ledger {
+  background-color: rgba(248, 201, 28, 0.14);
+  border-color: rgba(217, 155, 6, 0.22);
+}
+
+.menu-icon-box--budget {
+  background-color: rgba(16, 185, 129, 0.11);
+  border-color: rgba(16, 185, 129, 0.20);
+}
+
+.menu-icon-box--category {
+  background-color: rgba(234, 88, 12, 0.10);
+  border-color: rgba(234, 88, 12, 0.18);
+}
+
+.menu-icon-box--members {
+  background-color: rgba(59, 130, 246, 0.10);
+  border-color: rgba(59, 130, 246, 0.18);
+}
+
+.menu-icon-box--poster {
+  background-color: rgba(225, 29, 72, 0.09);
+  border-color: rgba(225, 29, 72, 0.16);
+}
+
+.menu-icon-box--annual {
+  background-color: rgba(99, 102, 241, 0.10);
+  border-color: rgba(99, 102, 241, 0.18);
+}
+
+.menu-icon-box--personalize {
+  background-color: rgba(13, 148, 136, 0.10);
+  border-color: rgba(13, 148, 136, 0.18);
+}
+
+.menu-icon-box--help {
+  background-color: rgba(14, 165, 233, 0.10);
+  border-color: rgba(14, 165, 233, 0.18);
+}
+
+.menu-icon-box--about {
+  background-color: var(--bee-soft, #F3F4F5);
+  border-color: var(--bee-divider, #ECEEEF);
+}
 
 .menu-svg-icon {
-  width: 40rpx;
-  height: 40rpx;
+  width: 36rpx;
+  height: 36rpx;
+  display: block;
 }
 
 .menu-content {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
+  align-items: center;
 }
 
 .menu-title {
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.35;
   color: var(--bee-text-primary, #111827);
-}
-
-.menu-subtitle {
-  font-size: 22rpx;
-  color: var(--bee-text-secondary, #6B7280);
-  margin-top: 4rpx;
 }
 
 .bee-cell-arrow-svg {
   width: 28rpx;
   height: 28rpx;
   min-width: 28rpx;
-  opacity: 0.45;
+  opacity: 0.36;
   margin-left: 12rpx;
+  flex-shrink: 0;
+  display: block;
 }
 
 /* =======================================================
-   3. 品牌标语
+   3. 底部品牌标语
    ======================================================= */
 
 .app-branding-footer {
@@ -360,25 +406,22 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  padding: 24rpx 0 20rpx;
+  gap: 12rpx;
+  padding: 36rpx 0 24rpx;
 }
 
 .footer-logo {
-  width: 60rpx;
-  height: 60rpx;
-  opacity: 0.5;
-  flex: 0 0 60rpx;
+  width: 56rpx;
+  height: 56rpx;
+  opacity: 0.55;
+  flex: 0 0 56rpx;
+  display: block;
 }
 
 .footer-slogan {
   font-size: 22rpx;
   color: var(--bee-text-secondary, #6B7280);
 }
-
-/* =======================================================
-   4. 修改昵称弹窗 (Dialog)
-   ======================================================= */
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -390,13 +433,13 @@
 }
 
 .touch-active {
-  opacity: 0.75;
+  opacity: 0.72;
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
 .appearance-skinned .profile-card,
 .appearance-skinned .menu-card {
-  background: var(--bee-surface, #FFFFFF);
+  background-color: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }

@@ -86,8 +86,8 @@
         </view>
 
         <view class="summary-big-amount">
-          <text class="amount-symbol">¥</text>
-          <text class="amount-number amount-font tabular-nums {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}">{{balanceSign}}{{totalAmount}}</text>
+          <text class="amount-symbol" wx:if="{{!hideAmounts}}">¥</text>
+          <text class="amount-number amount-font tabular-nums {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}">{{hideAmounts ? '••••' : (balanceSign + totalAmount)}}</text>
         </view>
 
         <view class="card-sub-stats">
@@ -98,7 +98,7 @@
           <view class="sub-stat-divider"></view>
           <view class="sub-stat-item">
             <text class="sub-stat-label">{{averageLabel}}</text>
-            <text class="sub-stat-val amount-font tabular-nums">¥{{averageAmount}}</text>
+            <text class="sub-stat-val amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + averageAmount)}}</text>
           </view>
         </view>
       </view>
@@ -114,7 +114,7 @@
           <view class="trend-bar-col">
             <view class="bar-track">
               <view class="bar-fill {{item.isActive ? 'active-bar' : ''}} {{item.isNegative ? 'negative-bar' : ''}}" style="height: {{item.height}}%;">
-                <text class="bar-val-tip amount-font tabular-nums" wx:if="{{item.isActive}}">¥{{item.amount}}</text>
+                <text class="bar-val-tip amount-font tabular-nums" wx:if="{{item.isActive && !hideAmounts}}">¥{{item.amount}}</text>
               </view>
             </view>
             <text class="bar-label {{item.isActive ? 'active-label' : ''}}">{{item.label}}</text>
@@ -143,7 +143,7 @@
               <text class="comp-cell-label">收入</text>
               <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
-            <text class="comp-cell-amount amount-font tabular-nums text-income">¥{{incomeTotal}}</text>
+            <text class="comp-cell-amount amount-font tabular-nums text-income">{{hideAmounts ? '••••' : ('¥' + incomeTotal)}}</text>
           </view>
 
           <!-- 支出卡片 -->
@@ -152,7 +152,7 @@
               <text class="comp-cell-label">支出</text>
               <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
-            <text class="comp-cell-amount amount-font tabular-nums text-expense">¥{{expenseTotal}}</text>
+            <text class="comp-cell-amount amount-font tabular-nums text-expense">{{hideAmounts ? '••••' : ('¥' + expenseTotal)}}</text>
           </view>
         </view>
 
@@ -179,14 +179,14 @@
               <view class="pie-donut-hole">
                 <text class="donut-center-name">{{selectedPieItem.name}}</text>
                 <text class="donut-center-percent amount-font tabular-nums" style="color: {{selectedPieItem.color}};">{{selectedPieItem.percent}}</text>
-                <text class="donut-center-amount amount-font tabular-nums">¥{{selectedPieItem.amount}}</text>
+                <text class="donut-center-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + selectedPieItem.amount)}}</text>
               </view>
             </view>
           </view>
 
           <!-- 右侧分类列表 (Proportion Items List) -->
           <view class="pie-legend-col">
-            <block wx:for="{{pieCategories}}" wx:key="name">
+            <block wx:for="{{pieCategories}}" wx:key="key">
               <view class="pie-legend-item {{pieSelectedIndex === index ? 'active' : ''}}" hover-class="touch-active" bindtap="onSelectPieSlice" data-index="{{index}}">
                 <view class="pie-legend-left">
                   <view class="pie-legend-dot" style="background-color: {{item.color}};"></view>
@@ -194,7 +194,7 @@
                 </view>
                 <view class="pie-legend-values">
                   <text class="pie-legend-percent amount-font tabular-nums">{{item.percent}}</text>
-                  <text class="pie-legend-amount amount-font tabular-nums">¥{{item.amount}}</text>
+                  <text class="pie-legend-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}}</text>
                 </view>
               </view>
             </block>
@@ -219,7 +219,7 @@
 
       <!-- 排行榜列表 -->
       <view class="ranking-list-card bee-card" wx:elif="{{hasData}}">
-        <block wx:for="{{categoriesList}}" wx:key="name">
+        <block wx:for="{{categoriesList}}" wx:key="key">
           <view class="ranking-item" hover-class="touch-active" bindtap="onCategoryClick" data-category="{{item.name}}" role="button" aria-label="查看{{item.name}}明细">
 
             <!-- 名次序数（降噪等宽数字，去除金银铜圆圈堆叠） -->
@@ -229,11 +229,12 @@
               </view>
             </view>
 
-            <!-- 分类图标 (方向 A 柔瓷徽章) -->
+            <!-- 分类图标 (鹅卵石徽章：透传图标标识与色族，与明细/详情保持一致) -->
             <bee-category-icon
               class="ranking-cat-badge"
               icon="{{item.icon || item.name}}"
               src="{{item.iconPath}}"
+              family="{{item.colorFamily}}"
               size="sm"
               appearance-style="{{appearance.style}}"
             />
@@ -246,7 +247,7 @@
                   <text class="ranking-cat-count">{{item.count}}笔</text>
                 </view>
                 <view class="amount-box">
-                  <text class="ranking-amount amount-font tabular-nums">¥{{item.amount}}</text>
+                  <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}}</text>
                   <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
                 </view>
               </view>

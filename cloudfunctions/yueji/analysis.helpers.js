@@ -172,6 +172,17 @@ function makeRecentYearTrend(currentYear, records = [], yearCount = 5) {
   }));
 }
 
+const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
+
+function isPlaceholderCategoryIcon(icon) {
+  const normalized = String(icon || "").trim().toLowerCase();
+  return !normalized || PLACEHOLDER_CATEGORY_ICONS.has(normalized);
+}
+
+function normalizeCategoryName(name) {
+  return String(name || "").trim().toLowerCase();
+}
+
 function groupCategories(records = [], type) {
   const grouped = new Map();
   let total = 0;
@@ -185,10 +196,13 @@ function groupCategories(records = [], type) {
         ? JSON.stringify(["id", categoryId])
         : JSON.stringify(["legacy", parentCategory, categoryName]);
       const item = grouped.get(key) || { key, categoryId, categoryName, parentCategory, amount: 0, count: 0 };
-      item.categoryName = categoryName;
-      item.parentCategory = parentCategory;
-      if (record.categoryIcon) item.categoryIcon = String(record.categoryIcon);
-      item.name = categoryName || parentCategory || "其他";
+      if (categoryName) item.categoryName = categoryName;
+      if (parentCategory) item.parentCategory = parentCategory;
+      const recordIcon = String(record.categoryIcon || "").trim();
+      if (recordIcon && (!item.categoryIcon || !isPlaceholderCategoryIcon(recordIcon))) {
+        item.categoryIcon = recordIcon;
+      }
+      item.name = item.categoryName || item.parentCategory || "其他";
       item.amount += moneyCents(record.amount);
       item.count = (item.count || 0) + 1;
       total += moneyCents(record.amount);
@@ -206,13 +220,47 @@ function groupCategories(records = [], type) {
     .sort((a, b) => b.amount - a.amount);
 }
 
-function applyCategoryIcons(rows = [], categories = []) {
-  const icons = new Map(categories.map((category) => [String(category._id || ""), category.icon]));
-  return rows.map((row) => ({
-    ...row,
-    recordCategoryIcon: row.categoryIcon || "",
-    categoryIcon: (row.categoryId && icons.get(String(row.categoryId))) || row.categoryIcon || "",
-  }));
+function applyCategoryIcons(rows = [], categories = [], type = "") {
+  const byId = new Map();
+  const byName = new Map();
+  categories.forEach((category) => {
+    if (!category) return;
+    const id = String(category._id || "");
+    if (id) byId.set(id, category);
+    const normalizedName = normalizeCategoryName(category.name);
+    if (!normalizedName) return;
+    const matchesType = !type || !category.type || category.type === type;
+    if (matchesType) {
+      const existing = byName.get(normalizedName);
+      if (!existing || (type && category.type === type && existing.type !== type)) {
+        byName.set(normalizedName, category);
+      }
+    }
+  });
+  return rows.map((row) => {
+    const rowId = String(row.categoryId || "");
+    let matched = rowId ? byId.get(rowId) : null;
+    if (!matched) {
+      const candidateName = normalizeCategoryName(row.categoryName || row.name || row.parentCategory);
+      if (candidateName) matched = byName.get(candidateName) || null;
+    }
+    const matchedIcon = matched ? String(matched.icon || "").trim() : "";
+    const rowIcon = String(row.categoryIcon || "").trim();
+    const resolvedIcon = !isPlaceholderCategoryIcon(matchedIcon)
+      ? matchedIcon
+      : !isPlaceholderCategoryIcon(rowIcon)
+        ? rowIcon
+        : matchedIcon || rowIcon || "";
+    const resolvedColorFamily = (matched && matched.colorFamily) || row.colorFamily || "";
+    const resolvedName = row.categoryName || row.parentCategory || (matched && matched.name) || row.name || "其他";
+    return {
+      ...row,
+      name: resolvedName,
+      recordCategoryIcon: row.categoryIcon || "",
+      categoryIcon: resolvedIcon,
+      ...(resolvedColorFamily ? { colorFamily: resolvedColorFamily } : {}),
+    };
+  });
 }
 
 function collapseRanking(rows = [], limit = 5) {

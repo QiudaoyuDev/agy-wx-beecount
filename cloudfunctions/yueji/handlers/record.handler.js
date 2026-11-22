@@ -447,6 +447,27 @@ async function listRecords(openid, data = {}) {
   const rows = result.data || [];
   const hasMore = rows.length > pageSize;
   const page = hasMore ? rows.slice(0, pageSize) : rows;
+  const last = page[page.length - 1];
+  const nextRow = hasMore ? rows[pageSize] : null;
+  let boundaryDaySummary = null;
+  if (hasMore && last && last.date && nextRow && nextRow.date === last.date) {
+    const boundaryBase = { ...baseQuery, date: last.date };
+    const boundaryQuery = familyClause ? _.and([boundaryBase, familyClause]) : boundaryBase;
+    const boundaryResult = await db
+      .collection("records")
+      .aggregate()
+      .match(boundaryQuery)
+      .group({ _id: "$type", total: $.sum($.floor($.add([$.multiply(["$amount", 100]), 0.5]))) })
+      .end();
+    boundaryDaySummary = ((boundaryResult && boundaryResult.list) || []).reduce(
+      (summary, item) => {
+        if (item._id === "income") summary.income = Number(item.total || 0) / 100;
+        if (item._id === "expense") summary.expense = Number(item.total || 0) / 100;
+        return summary;
+      },
+      { date: last.date, expense: 0, income: 0 }
+    );
+  }
   const ownerMap = await resolveUsersAvatarUrls(
     await getUsersByOpenids(page.map((item) => item.ownerOpenid))
   );
@@ -462,12 +483,12 @@ async function listRecords(openid, data = {}) {
     finalLedger.syncRevision !== snapshotRevision
   )
     throw recordSnapshotChangedError();
-  const last = page[page.length - 1];
   const recordsWithAccounts = await attachRecordAccounts(page, ledger);
   return ok({
     records: recordsWithAccounts.map((item) => attachRecordOwner(item, ownerMap, openid)),
     nextCursor: hasMore && last ? { date: last.date, id: last._id } : null,
     hasMore,
+    boundaryDaySummary,
     historyRecordCount: historyCountResult ? historyCountResult.total || 0 : null,
     rangeRecordCount: rangeCountResult ? rangeCountResult.total || 0 : null,
     rangeSummary,

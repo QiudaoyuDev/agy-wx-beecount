@@ -10,7 +10,7 @@
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
-    <!-- 顶部周期分段器（月预算 / 年预算） + 日期切换 -->
+    <!-- 顶部周期分段器（月预算 / 年预算） + 日期与账本上下文 -->
     <view class="budget-top-bar">
       <view class="bee-segmented period-segmented" role="tablist">
         <view
@@ -35,113 +35,113 @@
 
       <view class="period-nav-row">
         <view class="period-nav-pill">
-          <view class="period-nav-btn" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
+          <view class="period-nav-btn" hover-class="btn-tap" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
             <image class="period-arrow-svg flip-x" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
           </view>
-          <text class="period-nav-label">{{periodLabel}}</text>
-          <view class="period-nav-btn" bindtap="onNextPeriod" role="button" aria-label="下一周期">
+          <text class="period-nav-label tabular-nums">{{periodLabel}}</text>
+          <view class="period-nav-btn" hover-class="btn-tap" bindtap="onNextPeriod" role="button" aria-label="下一周期">
             <image class="period-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
           </view>
         </view>
-        <text class="ledger-name-tag">{{ledgerName}}</text>
+
+        <view class="ledger-context-group">
+          <view class="ledger-name-pill">
+            <image class="ledger-pill-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="ledger-name-tag">{{ledgerName}}</text>
+          </view>
+          <text wx:if="{{!isOwner}}" class="readonly-pill">仅查看</text>
+        </view>
       </view>
     </view>
 
     <!-- 1. 未开启/未设置总预算的空状态 -->
     <view wx:if="{{!activeTotalEnabled}}" class="empty-budget-card bee-card">
       <view class="empty-icon-wrap">
-        <image class="empty-icon-svg" src="/icons/ui/Wallet.svg" mode="aspectFit" />
+        <image class="empty-icon-svg" src="/icons/ui/Wallet.svg" mode="aspectFit" aria-hidden="true" />
       </view>
       <view class="empty-title">{{period === 'month' ? '尚未设置月度总预算' : '尚未设置年度总预算'}}</view>
       <view class="empty-desc">
-        {{period === 'month' ? '合理规划本月蜜罐开支，像小蜜蜂一样有条不紊积攒财富' : '设定全年消费目标，掌控十二个月的整体开销节奏'}}
+        {{period === 'month' ? '设定本月支出上限，随时掌握剩余可用额度与消费节奏' : '规划全年支出目标，直观跟踪十二个月的消费进度'}}
       </view>
       <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal" role="button" aria-label="{{period === 'month' ? '添加月度总预算' : '添加年度总预算'}}">
-        <image class="btn-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-        <text>{{period === 'month' ? '添加月度总预算' : '添加年度总预算'}}</text>
+        <text>{{period === 'month' ? '设置月度总预算' : '设置年度总预算'}}</text>
       </button>
-      <view wx:else class="editor-tip">当前账本由所有者管理预算设置</view>
+      <view wx:else class="editor-tip">当前账本由所有者统一管理预算设置</view>
     </view>
 
-    <!-- 2. 总预算概览卡片 (已设置) -->
+    <!-- 2. 总预算概览主角卡片 (已设置) -->
     <view wx:else class="budget-card bee-card">
       <view class="budget-card-header">
-        <view class="card-title-group">
-          <text class="card-title">{{period === 'month' ? '月度总预算' : '年度总预算'}}</text>
-          <text class="budget-total-tag">¥{{activeTotalBudget}}</text>
+        <view class="hero-eyebrow-group">
+          <text class="hero-eyebrow">{{activeRemainingAmount < 0 ? (period === 'month' ? '本月已超支' : '本年已超支') : (period === 'month' ? '本月剩余可用' : '本年剩余可用')}}</text>
+          <view class="status-badge status-badge--{{progressStatus}}">
+            <view class="status-dot status-dot--{{progressStatus}}"></view>
+            <text class="status-badge-text">{{statusLabel}}</text>
+          </view>
         </view>
-        <view wx:if="{{isOwner}}" class="edit-btn" bindtap="onOpenTotalBudgetModal">
+        <view wx:if="{{isOwner}}" class="edit-btn" hover-class="btn-tap" bindtap="onOpenTotalBudgetModal" role="button" aria-label="编辑总预算">
           <text class="edit-text">编辑</text>
         </view>
       </view>
 
-      <!-- 进度条 + 时间进度标尺 -->
+      <!-- 视觉主角：核心剩余 / 超支金额 -->
+      <view class="hero-figure-row">
+        <view class="hero-amount-wrap {{activeRemainingAmount < 0 ? 'is-danger' : ''}}">
+          <text wx:if="{{!hideAmounts}}" class="hero-currency">¥</text>
+          <text class="hero-amount amount-font tabular-nums {{hideAmounts ? 'is-masked' : ''}}">{{hideAmounts ? '••••' : activeRemainingText}}</text>
+        </view>
+      </view>
+
+      <!-- 核心进度条 + 时间进度标尺 -->
       <view class="progress-section">
         <view class="progress-bar-bg">
           <view class="progress-bar-fill progress-{{progressStatus}}" style="width: {{progressPercent}}%;"></view>
           <view wx:if="{{timeProgressPercent > 0 && timeProgressPercent < 100}}" class="budget-time-marker" style="left: {{timeProgressPercent}}%;" aria-hidden="true"></view>
         </view>
         <view class="progress-meta">
-          <view class="progress-meta-left">
-            <text class="progress-rate-text">已使用 {{rawProgressPercent}}%</text>
-            <text wx:if="{{timeProgressPercent > 0}}" class="time-pace-text">· 时间已过 {{timeProgressPercent}}%</text>
-          </view>
-          <view wx:if="{{progressStatus === 'danger'}}" class="status-badge danger">
-            <image class="status-badge-icon" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" />
-            <text>已超支</text>
-          </view>
-          <view wx:elif="{{progressStatus === 'warning'}}" class="status-badge warning">
-            <image class="status-badge-icon" src="/icons/ui/Zap.svg" mode="aspectFit" />
-            <text>接近预算</text>
-          </view>
-          <view wx:else class="status-badge normal">
-            <image class="status-badge-icon" src="/icons/ui/ShieldCheck.svg" mode="aspectFit" />
-            <text>节奏健康</text>
-          </view>
+          <text class="progress-rate-text tabular-nums">已使用 {{rawProgressPercent}}%</text>
+          <text wx:if="{{timeProgressPercent > 0}}" class="time-pace-text tabular-nums">时间进度 {{timeProgressPercent}}%</text>
+          <text wx:else class="time-pace-text tabular-nums">{{period === 'month' ? '当月共 ' + daysRemaining + ' 天' : '全年 12 个月'}}</text>
         </view>
       </view>
 
-      <!-- 核心金额数据 (已用 vs 剩余) -->
-      <view class="amount-row">
-        <view class="amount-col">
-          <text class="amount-label">{{period === 'month' ? '本月已用' : '本年已用'}}</text>
-          <view class="amount-val-wrap">
-            <text class="currency-symbol">¥</text>
-            <text class="amount-val">{{activeUsedAmount}}</text>
-          </view>
+      <!-- 支撑指标三列汇总条（总预算 / 已用 / 日均或月均可用） -->
+      <view class="metrics-strip">
+        <view class="metric-cell">
+          <text class="metric-label">{{period === 'month' ? '月度总预算' : '年度总预算'}}</text>
+          <text class="metric-val amount-font tabular-nums">{{hideAmounts ? '••••' : '¥' + activeTotalBudgetText}}</text>
         </view>
-        <view class="amount-divider"></view>
-        <view class="amount-col text-right">
-          <text class="amount-label">{{activeRemainingAmount < 0 ? '已超支' : (period === 'month' ? '本月剩余' : '本年剩余')}}</text>
-          <view class="amount-val-wrap {{activeRemainingAmount < 0 ? 'text-danger' : 'text-success'}}">
-            <text class="currency-symbol">¥</text>
-            <text class="amount-val">{{activeRemainingAmount < 0 ? activeRemainingAbs : activeRemainingAmount}}</text>
-          </view>
+        <view class="metric-divider"></view>
+        <view class="metric-cell">
+          <text class="metric-label">{{period === 'month' ? '本月已用' : '本年已用'}}</text>
+          <text class="metric-val amount-font tabular-nums">{{hideAmounts ? '••••' : '¥' + activeUsedAmountText}}</text>
+        </view>
+        <view class="metric-divider"></view>
+        <view class="metric-cell">
+          <text class="metric-label">{{period === 'month' ? '日均可用' : '月均可用'}}</text>
+          <text class="metric-val amount-font tabular-nums">{{hideAmounts ? '••••' : '¥' + (period === 'month' ? dailyAvailableText : monthlyAvailableText)}}</text>
+          <text class="metric-sub tabular-nums">{{period === 'month' ? (isCurrentPeriod ? '剩 ' + daysRemaining + ' 天' : '共 ' + daysRemaining + ' 天') : (isCurrentPeriod ? '剩 ' + monthsRemaining + ' 个月' : '全年 12 月')}}</text>
         </view>
       </view>
 
       <!-- 年预算视图：12个月执行趋势条形图 -->
       <view wx:if="{{period === 'year' && monthlyTrendBars.length > 0}}" class="year-trend-wrap">
-        <view class="year-trend-bars">
-          <view class="year-trend-col" wx:for="{{monthlyTrendBars}}" wx:key="month">
-            <view class="year-bar-track">
-              <view class="year-bar-fill {{item.over ? 'over' : ''}}" style="height: {{item.heightPct}}%;"></view>
-            </view>
-            <text class="year-bar-label">{{item.month}}月</text>
+        <view class="year-trend-header">
+          <text class="year-trend-title">月度支出节奏</text>
+          <view class="year-trend-legend">
+            <view class="legend-dot legend-dot--normal"></view>
+            <text class="legend-text">正常</text>
+            <view class="legend-dot legend-dot--over"></view>
+            <text class="legend-text">超月均</text>
           </view>
         </view>
-      </view>
-
-      <!-- 日均 / 月均可用提示条 -->
-      <view class="daily-available-bar">
-        <view class="daily-col">
-          <image class="daily-icon-svg" src="/icons/ui/Clock.svg" mode="aspectFit" />
-          <text class="daily-text" wx:if="{{period === 'month'}}">{{isCurrentPeriod ? '本月还剩 ' + daysRemaining + ' 天' : '当月共 ' + daysRemaining + ' 天'}}</text>
-          <text class="daily-text" wx:else>{{isCurrentPeriod ? '今年还剩 ' + monthsRemaining + ' 个月' : '全年 12 个月'}}</text>
-        </view>
-        <view class="daily-col text-right">
-          <text class="daily-text">{{period === 'month' ? '日均可用 ' : '剩余月均可用 '}}</text>
-          <text class="daily-val">¥{{period === 'month' ? dailyAvailable : monthlyAvailable}}</text>
+        <view class="year-trend-bars">
+          <view class="year-trend-col {{item.isCurrentMonth ? 'is-current' : ''}}" wx:for="{{monthlyTrendBars}}" wx:key="month">
+            <view class="year-bar-track">
+              <view class="year-bar-fill {{item.over ? 'over' : ''}} {{item.isCurrentMonth ? 'current' : ''}}" style="height: {{item.heightPct}}%;"></view>
+            </view>
+            <text class="year-bar-label tabular-nums">{{item.month}}月</text>
+          </view>
         </view>
       </view>
     </view>
@@ -151,18 +151,26 @@
       <view class="section-header">
         <view class="section-title-wrap">
           <text class="section-title">{{period === 'month' ? '分类月预算' : '分类年预算'}}</text>
-          <text class="section-count">{{categoryBudgets.length}} 个</text>
+          <text class="section-count tabular-nums">{{categoryBudgets.length}} 项</text>
         </view>
-        <view wx:if="{{isOwner}}" class="add-category-budget-btn" bindtap="onOpenAddCategoryBudgetModal" role="button" aria-label="添加分类预算">
-          <image class="add-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-          <text class="add-text">添加</text>
+        <view wx:if="{{isOwner}}" class="add-category-budget-btn" hover-class="btn-tap" bindtap="onOpenAddCategoryBudgetModal" role="button" aria-label="添加分类预算">
+          <view class="add-category-pill">
+            <image class="add-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="add-text">添加</text>
+          </view>
         </view>
       </view>
 
       <!-- 分类预算列表项 -->
       <view wx:if="{{categoryBudgets.length > 0}}" class="category-budget-list">
         <block wx:for="{{categoryBudgets}}" wx:key="categoryId">
-          <view class="category-budget-item" bindtap="onEditCategoryBudget" data-index="{{index}}">
+          <view
+            class="category-budget-item"
+            hover-class="{{isOwner ? 'category-row-hover' : ''}}"
+            bindtap="onEditCategoryBudget"
+            data-index="{{index}}"
+            role="{{isOwner ? 'button' : 'region'}}"
+          >
             <bee-category-icon
               class="cat-icon-comp"
               icon="{{item.icon || item.name}}"
@@ -173,10 +181,10 @@
             <view class="cat-info-area">
               <view class="cat-header-row">
                 <text class="cat-name">{{item.categoryName}}</text>
-                <view class="cat-amount-summary">
-                  <text class="cat-used">¥{{item.used}}</text>
+                <view class="cat-amount-summary tabular-nums">
+                  <text class="cat-used">{{hideAmounts ? '••••' : '¥' + item.usedText}}</text>
                   <text class="cat-sep">/</text>
-                  <text class="cat-budget">¥{{item.budget}}</text>
+                  <text class="cat-budget">{{hideAmounts ? '••••' : '¥' + item.budgetText}}</text>
                 </view>
               </view>
               <!-- 分类微进度条 -->
@@ -184,28 +192,35 @@
                 <view class="cat-bar-fill progress-{{item.status}}" style="width: {{item.percent}}%;"></view>
               </view>
               <view class="cat-footer-row">
-                <text class="cat-pct-text">{{item.rawPercent}}%</text>
-                <text class="cat-remain-text {{item.remaining < 0 ? 'text-danger' : ''}}">
-                  {{item.remaining < 0 ? '超支 ¥' + item.remainingAbs : '剩 ¥' + item.remaining}}
+                <text class="cat-pct-text cat-pct--{{item.status}} tabular-nums">已用 {{item.rawPercent}}%</text>
+                <text class="cat-remain-text {{item.remaining < 0 ? 'text-danger' : ''}} tabular-nums">
+                  {{item.remaining < 0 ? '超支 ' : '剩余 '}}{{hideAmounts ? '••••' : '¥' + item.remainingText}}
                 </text>
               </view>
             </view>
-            <image class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+            <image wx:if="{{isOwner}}" class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
           </view>
         </block>
 
         <view class="category-summary-footer">
-          <text class="category-sum-text">分类预算合计 ¥{{categoryBudgetSum}}</text>
-          <view wx:if="{{isOwner}}" class="smart-suggest-btn" bindtap="onSmartSuggestCategories">
-            <text>智能建议补全</text>
+          <view class="category-sum-group">
+            <text class="category-sum-text tabular-nums">已分配 {{hideAmounts ? '••••' : '¥' + categoryBudgetSumText}}</text>
+            <text wx:if="{{activeTotalEnabled}}" class="category-alloc-note {{categoryOverTotal ? 'is-over' : ''}} tabular-nums">
+              {{categoryOverTotal ? '超出总预算' : '占总预算 ' + categoryAllocationPercent + '%'}}
+            </text>
+          </view>
+          <view wx:if="{{isOwner}}" class="smart-suggest-btn" hover-class="btn-tap" bindtap="onSmartSuggestCategories" role="button" aria-label="按近3月消费智能建议补全分类预算">
+            <text>智能建议</text>
           </view>
         </view>
       </view>
 
       <view wx:else class="category-empty-hint">
-        <text class="hint-text">蜜罐暂无分类限额，点击右上角「添加」为生活开支设立预算</text>
-        <view wx:if="{{isOwner}}" class="smart-suggest-empty-btn" bindtap="onSmartSuggestCategories">
-          <text>按近3月消费自动生成建议</text>
+        <text class="hint-text">暂未设置分类限额，可按日常消费类别细分预算</text>
+        <view wx:if="{{isOwner}}" class="empty-actions-row">
+          <view class="smart-suggest-empty-btn" hover-class="btn-tap" bindtap="onSmartSuggestCategories" role="button" aria-label="按近3月消费自动生成分类预算">
+            <text>按近3月消费自动生成</text>
+          </view>
         </view>
       </view>
     </view>
@@ -214,10 +229,12 @@
     <view class="settings-card bee-card">
       <view class="settings-cell">
         <view class="settings-cell-left">
-          <image class="cell-icon-svg" src="/icons/ui/Eye.svg" mode="aspectFit" />
+          <view class="cell-icon-box">
+            <image class="cell-icon-svg" src="/icons/ui/Eye.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
           <view class="cell-text-wrap">
             <text class="cell-title">在首页显示月度预算</text>
-            <text class="cell-desc">在首页总览卡片中直接查看本月预算消耗进度</text>
+            <text class="cell-desc">在明细页总览卡片中查看本月预算进度</text>
           </view>
         </view>
         <switch checked="{{showOnHome}}" color="{{appearance.primaryColor}}" bindchange="onToggleShowHome" />
@@ -238,17 +255,17 @@
       <view class="modal-header">
         <text class="modal-title">{{modalTitle}}</text>
         <view class="modal-close" bindtap="onCloseModal" role="button" aria-label="关闭预算弹窗">
-          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
       <scroll-view scroll-y class="modal-body-scroll" enable-passive>
         <view class="modal-body">
-          <!-- 新增分类预算：直观4列分类网格（支持快速切换，已设分类置灰防重） -->
+          <!-- 新增分类预算：4列分类网格（已设分类置灰防重） -->
           <view wx:if="{{modalType === 'category' && !editingCategoryBudget}}" class="form-item">
             <view class="form-label-row">
               <text class="form-label">选择支出分类</text>
-              <text class="form-label-link" bindtap="openCategorySheet">全部列表</text>
+              <text class="form-label-link" bindtap="openCategorySheet" role="button">全部列表</text>
             </view>
             <scroll-view scroll-y class="cat-grid-scroll {{keyboardHeight > 0 ? 'cat-grid-scroll--compact' : ''}}">
               <view class="cat-pick-grid">
@@ -258,9 +275,9 @@
                   class="cat-pick-chip {{index === selectedCategoryIndex ? 'selected' : ''}} {{item.alreadyBudgeted ? 'disabled' : ''}}"
                   data-index="{{index}}"
                   bindtap="onPickCategoryGrid"
+                  role="button"
                 >
-                  <image class="cat-pick-svg" wx:if="{{item.iconPath}}" src="{{item.iconPath}}" mode="aspectFit" />
-                  <text class="cat-pick-emoji" wx:elif="{{item.emoji}}">{{item.emoji}}</text>
+                  <image class="cat-pick-svg" src="{{item.iconPath || '/icons/category/other.svg'}}" mode="aspectFit" aria-hidden="true" />
                   <text class="cat-pick-name">{{item.name}}</text>
                 </view>
               </view>
@@ -275,7 +292,7 @@
               <input
                 type="digit"
                 class="amount-input tabular-nums"
-                placeholder="0.00"
+                placeholder="{{hideAmounts ? '已隐藏，输入新金额' : '0.00'}}"
                 placeholder-class="amount-input-placeholder"
                 value="{{inputAmount}}"
                 adjust-position="{{false}}"
@@ -290,9 +307,10 @@
               <view
                 wx:for="{{quickAmountChips}}"
                 wx:key="label"
-                class="quick-chip"
+                class="quick-chip {{inputAmount === item.valueStr ? 'quick-chip--active' : ''}} tabular-nums"
                 data-value="{{item.value}}"
                 bindtap="onTapQuickChip"
+                role="button"
               >
                 {{item.label}}
               </view>

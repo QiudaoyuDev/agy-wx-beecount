@@ -32,8 +32,8 @@
       <view class="hero-balance-wrap">
         <text class="balance-label">当前账户余额</text>
         <view class="balance-amount-row {{account.isLiability ? 'text-expense' : ''}}">
-          <text class="balance-currency">¥</text>
-          <text class="balance-number">{{account.balanceFormatted}}</text>
+          <text class="balance-currency" wx:if="{{!hideAmounts}}">¥</text>
+          <text class="balance-number tabular-nums">{{hideAmounts ? '••••••' : account.balanceFormatted}}</text>
         </view>
       </view>
 
@@ -57,21 +57,21 @@
       </view>
     </view>
 
-    <!-- 2. 统计摘要卡片 -->
+    <!-- 2. 统计摘要卡片（服务端全量汇总） -->
     <view class="stats-card bee-card">
       <view class="stat-col">
         <text class="stat-label">关联明细</text>
-        <text class="stat-num">{{recordCount}} 笔</text>
+        <text class="stat-num tabular-nums">{{recordCount}} 笔</text>
       </view>
       <view class="stat-divider"></view>
       <view class="stat-col">
         <text class="stat-label">累计支出</text>
-        <text class="stat-num text-expense">-¥{{totalExpense}}</text>
+        <text class="stat-num text-expense tabular-nums">{{hideAmounts ? '••••' : ('-¥' + totalExpense)}}</text>
       </view>
       <view class="stat-divider"></view>
       <view class="stat-col">
         <text class="stat-label">累计收入</text>
-        <text class="stat-num text-income">+¥{{totalIncome}}</text>
+        <text class="stat-num text-income tabular-nums">{{hideAmounts ? '••••' : ('+¥' + totalIncome)}}</text>
       </view>
     </view>
 
@@ -79,50 +79,76 @@
     <view class="transactions-section">
       <view class="section-title-wrap">
         <text class="section-title">账户历史流水</text>
-        <text class="section-count">共 {{records.length}} 笔</text>
+        <text class="section-count tabular-nums">共 {{recordCount}} 笔</text>
+      </view>
+
+      <!-- 首屏加载失败 -->
+      <view wx:if="{{loadError && groupedRecords.length === 0}}" class="transactions-error-wrap">
+        <bee-error message="流水暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="onRetryInitialLoad" />
       </view>
 
       <!-- 有记录 -->
-      <view wx:if="{{groupedRecords.length > 0}}" class="group-list">
-        <block wx:for="{{groupedRecords}}" wx:key="date" wx:for-item="group">
-          <view class="group-card bee-card">
-            <!-- 日期分组头 -->
-            <view class="group-header">
-              <view class="date-left">
-                <text class="date-text">{{group.date}}</text>
-                <text wx:if="{{group.relativeDate}}" class="relative-tag">{{group.relativeDate}}</text>
-              </view>
-              <view class="day-summary">
-                <text wx:if="{{group.dayExpense > 0}}" class="day-exp">支 ¥{{group.dayExpenseFormatted}}</text>
-                <text wx:if="{{group.dayIncome > 0}}" class="day-inc">收 ¥{{group.dayIncomeFormatted}}</text>
-              </view>
-            </view>
-
-            <!-- 当天流水记录列表 -->
-            <view class="record-items-list">
-              <block wx:for="{{group.items}}" wx:key="_id">
-                <view class="record-item" bindtap="onRecordTap" data-item="{{item}}">
-                  <bee-category-icon
-                    class="item-cat-badge"
-                    icon="{{item.categoryIcon || item.categoryName}}"
-                    src="{{item.iconPath || '/icons/category/category-other.svg'}}"
-                    size="sm"
-                    appearance-style="{{appearance.style}}"
-                  />
-                  <view class="item-info">
-                    <text class="item-category">{{item.categoryName || '日常支出'}}</text>
-                    <text class="item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
-                  </view>
-                  <view class="item-amount amount-font tabular-nums" style="color: {{item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6'}};">
-                    <text>{{item.type === 'expense' || (item.type === 'transfer' && item.accountDirection === 'out') ? '-' : item.type === 'income' || (item.type === 'transfer' && item.accountDirection === 'in') ? '+' : ''}}¥{{item.amountFormatted}}</text>
-                  </view>
-                  <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+      <block wx:elif="{{groupedRecords.length > 0}}">
+        <view class="group-list">
+          <block wx:for="{{groupedRecords}}" wx:key="date" wx:for-item="group">
+            <view class="group-card bee-card">
+              <!-- 日期分组头 -->
+              <view class="group-header">
+                <view class="date-left">
+                  <text class="date-text">{{group.date}}</text>
+                  <text wx:if="{{group.relativeDate}}" class="relative-tag">{{group.relativeDate}}</text>
                 </view>
-              </block>
+                <view class="day-summary tabular-nums">
+                  <text wx:if="{{group.dayExpense > 0}}" class="day-exp">支 {{hideAmounts ? '•••' : ('¥' + group.dayExpenseFormatted)}}</text>
+                  <text wx:if="{{group.dayIncome > 0}}" class="day-inc">收 {{hideAmounts ? '•••' : ('¥' + group.dayIncomeFormatted)}}</text>
+                </view>
+              </view>
+
+              <!-- 当天流水记录列表 -->
+              <view class="record-items-list">
+                <block wx:for="{{group.items}}" wx:key="id">
+                  <view class="record-item" bindtap="onRecordTap" data-item="{{item}}">
+                    <bee-category-icon
+                      class="item-cat-badge"
+                      icon="{{item.categoryIcon || item.categoryName}}"
+                      src="{{item.iconPath || '/icons/category/category-other.svg'}}"
+                      family="{{item.colorFamily}}"
+                      size="sm"
+                      appearance-style="{{appearance.style}}"
+                    />
+                    <view class="item-info">
+                      <text class="item-category">{{item.categoryName || '日常支出'}}</text>
+                      <text class="item-remark" wx:if="{{item.displayNote || item.note || item.remark}}">{{item.displayNote || item.note || item.remark}}</text>
+                    </view>
+                    <view class="item-amount amount-font tabular-nums" style="color: {{hideAmounts ? 'var(--bee-text-secondary, #6B7280)' : (item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6')}};">
+                      <text>{{hideAmounts ? '••••' : ((item.type === 'expense' || (item.type === 'transfer' && item.accountDirection === 'out') ? '-' : item.type === 'income' || (item.type === 'transfer' && item.accountDirection === 'in') ? '+' : '') + '¥' + item.amountFormatted)}}</text>
+                    </view>
+                    <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+                  </view>
+                </block>
+              </view>
             </view>
+          </block>
+        </view>
+
+        <!-- 四态分页尾部（固定 96rpx 防抖动） -->
+        <view wx:if="{{loadingMore}}" class="list-footer list-footer--loading" role="status" aria-live="polite" aria-label="正在加载更多流水">
+          <bee-loading class="bee-loading-inline-host" variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <text class="list-footer-text">正在加载更多…</text>
+        </view>
+        <view wx:elif="{{loadMoreError}}" class="list-footer list-footer--error" role="alert">
+          <text class="list-footer-text">加载失败</text>
+          <view class="list-footer-retry" hover-class="touch-active" bindtap="onRetryLoadMore" role="button" aria-label="加载更多失败，点击重试">
+            <text class="list-footer-retry-pill">点击重试</text>
           </view>
-        </block>
-      </view>
+        </view>
+        <view wx:elif="{{!hasMore}}" class="list-footer list-footer--end" aria-hidden="true">
+          <view class="list-footer-line"></view>
+          <text class="list-footer-end-text">已显示全部 {{recordCount}} 笔流水</text>
+          <view class="list-footer-line"></view>
+        </view>
+        <view wx:else class="list-footer list-footer--idle" aria-hidden="true"></view>
+      </block>
 
       <!-- 空记录状态 -->
       <view wx:else class="empty-state bee-card">

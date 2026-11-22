@@ -480,3 +480,69 @@
 .account-settings-btn image { width: 34rpx; height: 34rpx; }
 .account-meta, .account-names { min-width: 0; }
 .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 首屏错误态与四态分页尾部（固定 96rpx 最小高度，杜绝状态切换抖动） */
+.transactions-error-wrap {
+  padding: 24rpx 0;
+}
+
+.list-footer {
+  min-height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  padding: 8rpx 24rpx;
+  box-sizing: border-box;
+}
+
+.list-footer--loading .bee-loading {
+  padding: 0;
+}
+
+.list-footer-text {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.4;
+}
+
+.list-footer-retry {
+  min-height: var(--bee-touch-target, 88rpx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+}
+
+.list-footer-retry-pill {
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1;
+}
+
+.list-footer--end {
+  gap: 20rpx;
+}
+
+.list-footer-line {
+  width: 56rpx;
+  height: 1rpx;
+  background: var(--bee-divider, #ECEEEF);
+}
+
+.list-footer-end-text {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  opacity: 0.72;
+  line-height: 1.4;
+}
+
+.list-footer--idle {
+  pointer-events: none;
+}

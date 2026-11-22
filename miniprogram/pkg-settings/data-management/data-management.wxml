@@ -42,22 +42,4 @@
       </view>
     </view>
   </view>
-
-  <view class="section">
-    <view class="section-title">
-      <text class="section-title-text">账单数据</text>
-    </view>
-    <view class="menu-surface">
-      <view class="menu-row" bindtap="open" data-url="/pkg-settings/data/export" hover-class="menu-row-hover">
-        <view class="row-leading icon-box--export">
-          <image class="row-icon icon--export" src="/icons/ui/FileDown.svg" mode="aspectFit"></image>
-        </view>
-        <view class="row-content">
-          <text class="row-title">账单导出</text>
-          <text class="row-desc">导出为 Excel (.xlsx) 表格</text>
-        </view>
-        <image class="row-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-      </view>
-    </view>
-  </view>
 </view>

@@ -68,7 +68,17 @@ Component({
       this.syncAuthState();
       this.syncUserInfo();
       this.syncAppearance();
-      this.setData({ pageVisible: true });
+      const app = getApp();
+      const pendingReturn = app && app.globalData && app.globalData.pendingAccountDetailReturn;
+      const isPendingReturnActive = Boolean(
+        pendingReturn &&
+        pendingReturn.targetUrl &&
+        (!pendingReturn.createdAt || Date.now() - Number(pendingReturn.createdAt) <= 5000)
+      );
+      this.setData({
+        pageVisible: true,
+        ...(isPendingReturnActive ? { modalHidden: true } : {}),
+      });
     },
     hide() {
       this.setData({ pageVisible: false });

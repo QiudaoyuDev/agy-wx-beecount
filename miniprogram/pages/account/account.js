@@ -8,6 +8,11 @@ const { readMigratedStorage } = require("../../utils/storage-migration");
 
 const { ACCOUNT_TYPES, ACCOUNT_TYPE_ORDER, accountTypeKey } = require("../../utils/account-types");
 
+const DETAIL_RETURN_HANDOFF_MAX_AGE_MS = 5000;
+const DETAIL_RETURN_PREPARE_FALLBACK_MS = 200;
+const DETAIL_RETURN_SLOW_HINT_MS = 1500;
+const DETAIL_RETURN_WATCHDOG_MS = 3500;
+
 function accountTypeChoices(category) {
   return ACCOUNT_TYPES.map((type, index) => ({ ...type, index }))
     .filter((type) => type.category === category);
@@ -95,27 +100,51 @@ Page({
 
     // 安全区域
     safeBottom: 0,
+
+    // 从记账页经资产 Tab 返回账户明细/账单详情时的无缝过渡态（防止切 Tab 瞬间闪现资产列表）
+    returningToAccountDetail: false,
+    returningToAccountDetailSlow: false,
+    returningAccountName: "",
+    returningDetailText: "",
   },
 
   onLoad() {
+    if (app && app.globalData) {
+      app.globalData._accountDetailReturnHost = this;
+    }
     this.initSafeArea();
+    const activeHandoff = this.getActiveDetailReturnHandoff();
+    if (activeHandoff) {
+      this.prepareDetailReturnTransition(activeHandoff);
+      return;
+    }
     this.initLedgerAndLoad();
   },
 
   onShow() {
+    if (app && app.globalData) {
+      app.globalData._accountDetailReturnHost = this;
+    }
+    const activeHandoff = this.getActiveDetailReturnHandoff();
+    if (activeHandoff) {
+      this.prepareDetailReturnTransition(activeHandoff);
+      if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
+        this._detailReturnTitleApplied = true;
+        wx.setNavigationBarTitle({
+          title: activeHandoff.navTitle || (activeHandoff.accountName ? `${activeHandoff.accountName} · 账户明细` : "账户明细"),
+        });
+      }
+      return;
+    }
+    if (this.data.returningToAccountDetail || this._detailReturnToken || this._detailReturnTitleApplied) {
+      this.clearDetailReturnTransition({ restoreTitle: true });
+    }
     this.setData({ privacyHidden: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3, modalHidden: this.data.showModal });
     }
 
-    const currentLedger = app.globalData.currentLedger;
-    if (currentLedger && currentLedger._id && currentLedger._id !== this.data.ledgerId) {
-      const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
-      this.setData({
-        ledgerId: currentLedger._id,
-        isOwner,
-      });
-    }
+    this.syncCurrentLedgerFromApp();
     const pending = app.globalData.pendingAccountSettings;
     const sameOwner = pending && pending.openid && pending.openid === app.globalData.openid;
     const cachedAccount = sameOwner && this._loadedAccountsOwner === pending.openid &&
@@ -135,6 +164,167 @@ Page({
       }
       this.onEditAccountModal({ currentTarget: { dataset: { account } } });
     });
+  },
+
+  onUnload() {
+    this.clearDetailReturnTimers();
+    if (app && app.globalData && app.globalData._accountDetailReturnHost === this) {
+      app.globalData._accountDetailReturnHost = null;
+    }
+  },
+
+  getActiveDetailReturnHandoff() {
+    const handoff = app && app.globalData && app.globalData.pendingAccountDetailReturn;
+    if (!handoff || !handoff.targetUrl) return null;
+    const createdAt = Number(handoff.createdAt || 0);
+    if (createdAt > 0 && Date.now() - createdAt > DETAIL_RETURN_HANDOFF_MAX_AGE_MS) {
+      app.globalData.pendingAccountDetailReturn = null;
+      return null;
+    }
+    return handoff;
+  },
+
+  clearDetailReturnTimers() {
+    if (this._detailReturnPrepareTimer) {
+      clearTimeout(this._detailReturnPrepareTimer);
+      this._detailReturnPrepareTimer = null;
+    }
+    if (this._detailReturnSlowTimer) {
+      clearTimeout(this._detailReturnSlowTimer);
+      this._detailReturnSlowTimer = null;
+    }
+    if (this._detailReturnWatchdogTimer) {
+      clearTimeout(this._detailReturnWatchdogTimer);
+      this._detailReturnWatchdogTimer = null;
+    }
+  },
+
+  prepareDetailReturnTransition(handoff = {}, onReady) {
+    const token = String(handoff.token || `acc_ret_${Date.now()}`);
+    const accountName = String(handoff.accountName || "");
+    const loadingText = String(handoff.loadingText || "");
+    const alreadyPrepared = this._detailReturnToken === token && this.data.returningToAccountDetail;
+    this.setModalTabBarHidden(true);
+    if (typeof wx !== "undefined" && typeof wx.hideTabBar === "function") {
+      this._hidNativeTabBar = true;
+      try { wx.hideTabBar({ animation: false }); } catch (_) {}
+    }
+
+    if (alreadyPrepared) {
+      if (typeof onReady === "function") onReady();
+      return;
+    }
+
+    this.clearDetailReturnTimers();
+    this._detailReturnToken = token;
+
+    this._detailReturnSlowTimer = setTimeout(() => {
+      this._detailReturnSlowTimer = null;
+      if (this._detailReturnToken === token && this.data.returningToAccountDetail) {
+        this.setData({ returningToAccountDetailSlow: true });
+      }
+    }, DETAIL_RETURN_SLOW_HINT_MS);
+
+    this._detailReturnWatchdogTimer = setTimeout(() => {
+      this._detailReturnWatchdogTimer = null;
+      if (this._detailReturnToken !== token) return;
+      if (app && app.globalData && app.globalData.pendingAccountDetailReturn &&
+          app.globalData.pendingAccountDetailReturn.token === token) {
+        app.globalData.pendingAccountDetailReturn = null;
+      }
+      this.clearDetailReturnTransition({ token, restoreTitle: true, reload: true });
+    }, DETAIL_RETURN_WATCHDOG_MS);
+
+    let notified = false;
+    const finish = () => {
+      if (notified) return;
+      notified = true;
+      if (this._detailReturnPrepareTimer) {
+        clearTimeout(this._detailReturnPrepareTimer);
+        this._detailReturnPrepareTimer = null;
+      }
+      if (typeof onReady === "function") onReady();
+    };
+
+    this.setData({
+      returningToAccountDetail: true,
+      returningToAccountDetailSlow: false,
+      returningAccountName: accountName,
+      returningDetailText: loadingText,
+    }, () => {
+      if (typeof wx !== "undefined" && typeof wx.nextTick === "function") {
+        wx.nextTick(finish);
+      } else {
+        finish();
+      }
+    });
+
+    if (!notified && typeof onReady === "function") {
+      this._detailReturnPrepareTimer = setTimeout(finish, DETAIL_RETURN_PREPARE_FALLBACK_MS);
+    }
+  },
+
+  syncCurrentLedgerFromApp() {
+    const currentLedger = app && app.globalData && app.globalData.currentLedger;
+    if (currentLedger && currentLedger._id && currentLedger._id !== this.data.ledgerId) {
+      const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
+      this.setData({
+        ledgerId: currentLedger._id,
+        isOwner,
+      });
+    }
+  },
+
+  clearDetailReturnTransition({ token, restoreTitle = false, reload = false } = {}) {
+    if (token && this._detailReturnToken && token !== this._detailReturnToken) return;
+    const wasActive = Boolean(
+      this.data.returningToAccountDetail ||
+      this.data.returningToAccountDetailSlow ||
+      this.data.returningAccountName ||
+      this._detailReturnToken
+    );
+    this.clearDetailReturnTimers();
+    this._detailReturnToken = "";
+    if (app && app.globalData && app.globalData.pendingAccountDetailReturn &&
+        (!token || app.globalData.pendingAccountDetailReturn.token === token)) {
+      app.globalData.pendingAccountDetailReturn = null;
+    }
+    if (this.data.returningToAccountDetail || this.data.returningToAccountDetailSlow || this.data.returningAccountName || this.data.returningDetailText) {
+      this.setData({
+        returningToAccountDetail: false,
+        returningToAccountDetailSlow: false,
+        returningAccountName: "",
+        returningDetailText: "",
+      });
+    }
+    if (wasActive) {
+      const keepHidden = Boolean(
+        this.data.showModal ||
+        this.data.showAccountRestoreConfirm ||
+        this.data.showAccountPurgeConfirm
+      );
+      this.setModalTabBarHidden(keepHidden);
+      if (this._hidNativeTabBar) {
+        this._hidNativeTabBar = false;
+        if (typeof wx !== "undefined" && typeof wx.showTabBar === "function") {
+          try { wx.showTabBar({ animation: false }); } catch (_) {}
+        }
+      }
+    }
+    if ((restoreTitle || reload) && this._detailReturnTitleApplied) {
+      this._detailReturnTitleApplied = false;
+      if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
+        wx.setNavigationBarTitle({ title: "资产" });
+      }
+    }
+    if (reload) {
+      this.syncCurrentLedgerFromApp();
+      this.loadAccounts(false);
+    }
+  },
+
+  onCancelDetailReturnTransition() {
+    this.clearDetailReturnTransition({ restoreTitle: true, reload: true });
   },
 
   onPullDownRefresh() {

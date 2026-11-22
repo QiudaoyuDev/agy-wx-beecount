@@ -351,3 +351,197 @@ test("budget.wxml 弹窗输入框移除 auto-focus 并通过 keyboardHeight 适�
   assert.match(wxml, /bindkeyboardheightchange="onKeyboardHeightChange"/);
   assert.match(wxml, /modal-sheet--keyboard/);
 });
+
+test("budget.wxss 修复反转收支别名并遵守 --bee-* 语义变量与皮肤/弹窗隔离", () => {
+  const wxss = read("miniprogram/pkg-ledger/budget/budget.wxss");
+  assert.doesNotMatch(wxss, /--income-green|--expense-red/);
+  assert.match(wxss, /\.progress-normal\s*\{[^}]*var\(--bee-primary/);
+  assert.match(wxss, /\.progress-warning\s*\{[^}]*var\(--bee-liability/);
+  assert.match(wxss, /\.progress-danger\s*\{[^}]*var\(--bee-danger/);
+  assert.match(wxss, /\.year-bar-fill\.over\s*\{[^}]*var\(--bee-danger/);
+  assert.match(wxss, /\.modal-sheet\s*\{[^}]*background-color:\s*#FFFFFF/);
+  assert.match(wxss, /\.appearance-skinned\s+\.budget-card/);
+});
+
+test("budget.wxml 所有金额展示均接入 hideAmounts 全局隐私遮罩且使用 tabular-nums", () => {
+  const wxml = read("miniprogram/pkg-ledger/budget/budget.wxml");
+  assert.match(wxml, /hideAmounts \? '••••' : activeRemainingText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ activeTotalBudgetText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ activeUsedAmountText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ \(period === 'month' \? dailyAvailableText : monthlyAvailableText\)/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ item\.usedText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ item\.budgetText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ item\.remainingText/);
+  assert.match(wxml, /hideAmounts \? '••••' : '¥' \+ categoryBudgetSumText/);
+  assert.match(wxml, /hero-amount amount-font tabular-nums/);
+});
+
+test("前端 budget.js 遵守全局金额隐私、千分位两位小数格式、只读权限拦截与并发防乱序", async () => {
+  const budgetPath = require.resolve("../miniprogram/pkg-ledger/budget/budget.js");
+  const cloudPath = require.resolve("../miniprogram/utils/cloud.js");
+  const iconsPath = require.resolve("../miniprogram/utils/icons.js");
+
+  const origPage = global.Page;
+  const origGetApp = global.getApp;
+  const origWx = global.wx;
+  const origLoad = Module._load;
+
+  let pageDef = null;
+  let unsubCalled = false;
+  const toasts = [];
+  const storage = { yueji_hide_amounts: true };
+  const pendingResolvers = [];
+
+  global.Page = (def) => { pageDef = def; };
+  global.getApp = () => ({
+    globalData: {
+      safeAreaInsets: { bottom: 0 },
+      navHeight: 64,
+      currentLedger: { _id: "ledger_shared", name: "家庭共享", type: "shared", role: "owner" },
+    },
+    whenLoginReady(cb) {
+      cb({ currentLedger: { _id: "ledger_shared", name: "家庭共享", type: "shared", role: "owner" } });
+      return () => { unsubCalled = true; };
+    },
+    invalidateDashboardCache() {},
+  });
+  global.wx = {
+    getStorageInfoSync: () => ({ keys: Object.keys(storage) }),
+    getStorageSync: (k) => storage[k],
+    setStorageSync: (k, v) => { storage[k] = v; },
+    removeStorageSync: (k) => { delete storage[k]; },
+    showToast(opts) { toasts.push(opts); },
+    showLoading() {},
+    hideLoading() {},
+    stopPullDownRefresh() {},
+  };
+
+  Module._load = function (request, parent, isMain) {
+    const resolved = Module._resolveFilename(request, parent, isMain);
+    if (resolved === cloudPath) {
+      return {
+        callCloud(route, payload) {
+          if (route === "ledger/budget/overview/get") {
+            return new Promise((resolve) => {
+              pendingResolvers.push({ payload, resolve });
+            });
+          }
+          return Promise.resolve({ ok: true });
+        },
+      };
+    }
+    if (resolved === iconsPath) {
+      return {
+        DEFAULT_EXPENSE_CATEGORIES: [],
+        getCategoryMeta: () => ({ iconPath: "/icons/category/other.svg", emoji: "", color: "#F8C91C" }),
+      };
+    }
+    return origLoad.apply(this, arguments);
+  };
+
+  try {
+    delete require.cache[budgetPath];
+    require(budgetPath);
+    const page = {
+      ...pageDef,
+      data: structuredClone(pageDef.data),
+      setData(patch, cb) {
+        Object.assign(this.data, patch);
+        if (typeof cb === "function") cb();
+      },
+    };
+
+    page.onLoad();
+    assert.equal(page.data.hideAmounts, true);
+
+    // 连续切换月份制造并发在途请求：旧请求晚返回不得覆盖新月份结果
+    page.onPrevPeriod();
+    assert.equal(pendingResolvers.length, 2);
+
+    // 先返回较新的请求 #2
+    pendingResolvers[1].resolve({
+      ledgerId: "ledger_shared",
+      ledgerName: "家庭共享",
+      isOwner: true,
+      isShared: true,
+      budgetEnabled: true,
+      monthlyBudget: 5000,
+      monthExpense: 1234.5,
+      annualBudgetEnabled: false,
+      annualBudget: 0,
+      yearExpense: 1234.5,
+      monthlyTrend: [],
+      showBudgetOnHome: true,
+      categoryBudgets: [
+        { categoryId: "c1", categoryName: "餐饮", monthlyBudget: 2000, annualBudget: 24000, monthUsed: 1234.5, yearUsed: 1234.5 },
+      ],
+      categories: [
+        { _id: "c1", name: "餐饮", icon: "food", recentAvgExpense: 920 },
+      ],
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    // 后返回已过期的请求 #1（不同金额），应被丢弃
+    pendingResolvers[0].resolve({
+      ledgerId: "ledger_shared",
+      ledgerName: "家庭共享",
+      isOwner: true,
+      budgetEnabled: true,
+      monthlyBudget: 9999,
+      monthExpense: 8888,
+      annualBudgetEnabled: false,
+      annualBudget: 0,
+      yearExpense: 8888,
+      monthlyTrend: [],
+      showBudgetOnHome: true,
+      categoryBudgets: [],
+      categories: [],
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(page.data.activeTotalBudget, 5000);
+    assert.equal(page.data.activeTotalBudgetText, "5,000.00");
+    assert.equal(page.data.activeUsedAmountText, "1,234.50");
+    assert.equal(page.data.activeRemainingText, "3,765.50");
+    assert.equal(page.data.categoryBudgetSumText, "2,000.00");
+    assert.equal(page.data.categoryAllocationPercent, 40);
+    assert.equal(page.data.categoryOverTotal, false);
+    assert.equal(page.data.categoryBudgets[0].usedText, "1,234.50");
+    assert.equal(page.data.categoryBudgets[0].budgetText, "2,000.00");
+
+    // 金额隐藏开启时，编辑弹窗不自动预填明文，派生快捷项不泄露明文金额
+    page.onOpenTotalBudgetModal();
+    assert.equal(page.data.inputAmount, "");
+    const sumChip = page.data.quickAmountChips.find((c) => c.label.includes("按分类汇总"));
+    assert.ok(sumChip);
+    assert.equal(sumChip.label, "按分类汇总");
+    assert.equal(sumChip.valueStr, "2000");
+
+    // 关闭隐藏后 onShow 同步生效并恢复编辑预填
+    storage.yueji_hide_amounts = false;
+    page.onShow();
+    assert.equal(page.data.hideAmounts, false);
+    page.onOpenTotalBudgetModal();
+    assert.equal(page.data.inputAmount, "5000");
+
+    // 只读成员无法打开总预算/分类预算编辑弹窗
+    page.setData({ isOwner: false, showEditModal: false });
+    page.onOpenTotalBudgetModal();
+    assert.equal(page.data.showEditModal, false);
+    page.onOpenAddCategoryBudgetModal();
+    assert.equal(page.data.showEditModal, false);
+    page.onEditCategoryBudget({ currentTarget: { dataset: { index: 0 } } });
+    assert.equal(page.data.showEditModal, false);
+    assert.ok(toasts.some((t) => t.title && t.title.includes("仅账本所有者")));
+
+    // onUnload 解除登录监听
+    page.onUnload();
+    assert.equal(unsubCalled, true);
+  } finally {
+    global.Page = origPage;
+    global.getApp = origGetApp;
+    global.wx = origWx;
+    Module._load = origLoad;
+    delete require.cache[budgetPath];
+  }
+});

@@ -338,6 +338,7 @@ Page({
     this._recordReturnTab = context.returnTab || '';
     this._recordReturnState = context.returnState || null;
     this._draftDirty = false;
+    this._editBaselineSnapshot = null;
     const now = new Date();
     const date = context.date || formatDate(now, 'YYYY-MM-DD');
     const type = context.type || 'expense';
@@ -350,6 +351,7 @@ Page({
 
     const isEditEntry = Boolean(context.id);
     this._pendingEditRecordId = isEditEntry ? context.id : '';
+    const { tagOptions: clearedTagOptions } = this.updateTagSelectionState(this.data.tagOptions, []);
 
     this.setData({
       ...this.getInitialCategories(type, ledgerId),
@@ -369,6 +371,9 @@ Page({
       ledgerId,
       amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
       note: '', receiptImage: '',
+      selectedTagIds: [],
+      selectedTags: [],
+      tagOptions: clearedTagOptions,
       date,
       time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
       displayDate: formatRelativeDate(date),
@@ -429,6 +434,7 @@ Page({
    */
   resetForm() {
     this._draftDirty = false;
+    this._editBaselineSnapshot = null;
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
@@ -521,8 +527,10 @@ Page({
   },
 
   async fetchTags(ledgerId, fallbackNames = []) {
+    const requestId = this._tagRequestId = (this._tagRequestId || 0) + 1;
     try {
       const res = await callCloud('tag/list', { ledgerId }, { showError: false });
+      if (requestId !== this._tagRequestId || (ledgerId && this.data.ledgerId && this.data.ledgerId !== ledgerId)) return;
       const rawTags = (res && Array.isArray(res.tags)) ? res.tags : [];
       const currentIds = this.data.selectedTagIds || [];
       const { tagOptions, selectedTags, selectedTagIds: resolvedTagIds } = this.updateTagSelectionState(
@@ -585,6 +593,7 @@ Page({
     this._entryContextRequestId = (this._entryContextRequestId || 0) + 1;
     this._accountRequestId = (this._accountRequestId || 0) + 1;
     this._categoryRequestId = (this._categoryRequestId || 0) + 1;
+    this._tagRequestId = (this._tagRequestId || 0) + 1;
     this._quickTransfer = null;
   },
 
@@ -712,6 +721,8 @@ Page({
   async loadRecordForEdit(recordId, requestId, ledgerIdArg, defaultAccountId) {
     if (!recordId) return;
     this._pendingEditRecordId = recordId;
+    this._draftDirty = false;
+    this._editBaselineSnapshot = null;
     const activeRequestId = requestId || this._entryContextRequestId;
     const targetLedgerId = ledgerIdArg || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
 
@@ -846,6 +857,8 @@ Page({
         if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
       }
 
+      this._draftDirty = false;
+      this._editBaselineSnapshot = this.buildEditDraftSnapshot();
       this.setData({
         editLoading: false,
         editLoadError: '',
@@ -901,6 +914,15 @@ Page({
   selectCategory(e) {
     if (this.data.isSaving || this._leaving) return;
     const category = e.currentTarget.dataset.category;
+    if (this.data.isEdit && category) {
+      const prev = this.data.selectedCategory || {};
+      const prevId = String(prev.id || '').trim();
+      const nextId = String(category.id || '').trim();
+      const changed = (prevId || nextId) ? prevId !== nextId : String(prev.name || '').trim() !== String(category.name || '').trim();
+      if (changed) {
+        this._draftDirty = true;
+      }
+    }
     this.setData({
       selectedCategory: category,
       entryStep: 'form',
@@ -959,25 +981,87 @@ Page({
         '/pages/mine/mine',
         '/pages/record/editor',
       ];
+      const switchToAccountThenNavigate = (navUrl, transitionMeta = {}) => {
+        const handoff = {
+          token: `acc_ret_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          targetUrl: navUrl,
+          accountName: transitionMeta.accountName || '',
+          navTitle: transitionMeta.navTitle || '',
+          loadingText: transitionMeta.loadingText || '',
+          createdAt: Date.now(),
+        };
+        app.globalData.pendingAccountDetailReturn = handoff;
+        const clearHandoff = (reload) => {
+          if (app.globalData.pendingAccountDetailReturn === handoff) {
+            app.globalData.pendingAccountDetailReturn = null;
+          }
+          const host = app.globalData._accountDetailReturnHost;
+          if (host && typeof host.clearDetailReturnTransition === 'function') {
+            host.clearDetailReturnTransition({ token: handoff.token, reload: !!reload });
+          }
+        };
+        const runSwitch = () => {
+          wx.switchTab({
+            url: '/pages/account/account',
+            success: () => {
+              wx.navigateTo({
+                url: navUrl,
+                success: () => {
+                  if (app.globalData.pendingAccountDetailReturn === handoff) {
+                    app.globalData.pendingAccountDetailReturn = null;
+                  }
+                  callbacks.success();
+                },
+                fail: (err) => {
+                  clearHandoff(true);
+                  callbacks.fail(err);
+                },
+              });
+            },
+            fail: (err) => {
+              clearHandoff(false);
+              callbacks.fail(err);
+            },
+          });
+        };
+        const host = app.globalData._accountDetailReturnHost;
+        if (host && typeof host.prepareDetailReturnTransition === 'function') {
+          host.prepareDetailReturnTransition(handoff, runSwitch);
+        } else {
+          if (typeof wx !== 'undefined' && typeof wx.hideTabBar === 'function') {
+            try { wx.hideTabBar({ animation: false }); } catch (_) {}
+          }
+          runSwitch();
+        }
+      };
+
       if (tabBarPages.includes(path)) {
         wx.switchTab({ url: path, ...callbacks });
       } else if (path === '/pkg-record/account/detail' && app.globalData.previousTabPath === '/pages/account/account') {
-        // 账户明细来自资产 Tab。先切回资产 Tab，再打开明细，避免明细返回时落回记账分类页。
-        wx.switchTab({
-          url: '/pages/account/account',
-          success: () => wx.navigateTo({ url: target, ...callbacks }),
-          fail: callbacks.fail,
-        });
+        // 账户明细来自资产 Tab。先将资产 Tab 置入过渡态再切 Tab 并打开明细，避免闪现资产列表。
+        let accountName = '';
+        const nameMatch = target.match(/[?&]name=([^&]*)/);
+        if (nameMatch && nameMatch[1]) {
+          try { accountName = decodeURIComponent(nameMatch[1]); } catch (_) { accountName = nameMatch[1]; }
+        }
+        switchToAccountThenNavigate(target, { accountName });
       } else if (path === '/pkg-record/record/detail' && returnTab) {
         // 账单详情编辑后返回：先切回原 Tab（默认明细首页），再打开账单详情，避免详情页再返回时落回记账分类页。
         const baseTab = tabBarPages.includes(returnTab) && returnTab !== '/pages/record/editor'
           ? returnTab
           : '/pages/index/index';
-        wx.switchTab({
-          url: baseTab,
-          success: () => wx.navigateTo({ url: target, ...callbacks }),
-          fail: callbacks.fail,
-        });
+        if (baseTab === '/pages/account/account') {
+          switchToAccountThenNavigate(target, {
+            navTitle: '账单详情',
+            loadingText: '正在返回账单详情',
+          });
+        } else {
+          wx.switchTab({
+            url: baseTab,
+            success: () => wx.navigateTo({ url: target, ...callbacks }),
+            fail: callbacks.fail,
+          });
+        }
       } else {
         wx.navigateTo({ url: target, ...callbacks });
       }
@@ -1049,8 +1133,95 @@ Page({
     if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' || this.data.isEdit || this.data.categoryReturnToForm });
   },
 
+  normalizeAmountCents(amountStr) {
+    const raw = String(amountStr == null ? '' : amountStr).trim();
+    if (!raw || raw.endsWith('.')) return null;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return null;
+    return Math.round(parsed * 100);
+  },
+
+  buildEditDraftSnapshot() {
+    const {
+      recordType,
+      selectedCategory,
+      amountStr,
+      selectedAccountId,
+      selectedAccount,
+      fromAccountId,
+      fromAccount,
+      toAccountId,
+      toAccount,
+      date,
+      note,
+      receiptImage,
+      selectedTagIds,
+    } = this.data;
+    const normalizedType = recordType === 'transfer' ? 'transfer' : (recordType === 'income' ? 'income' : 'expense');
+    const normalizedTagIds = Array.from(
+      new Set((Array.isArray(selectedTagIds) ? selectedTagIds : []).map((id) => String(id || '').trim()).filter(Boolean))
+    ).sort();
+
+    return {
+      recordType: normalizedType,
+      amountCents: this.normalizeAmountCents(amountStr),
+      categoryId: normalizedType === 'transfer' ? '' : String((selectedCategory && selectedCategory.id) || '').trim(),
+      categoryName: normalizedType === 'transfer' ? '' : String((selectedCategory && selectedCategory.name) || '').trim(),
+      selectedAccountId: normalizedType === 'transfer' ? '' : String(selectedAccountId || '').trim(),
+      selectedAccount: normalizedType === 'transfer' ? '' : String(selectedAccount || '').trim(),
+      fromAccountId: normalizedType === 'transfer' ? String(fromAccountId || '').trim() : '',
+      fromAccount: normalizedType === 'transfer' ? String(fromAccount || '').trim() : '',
+      toAccountId: normalizedType === 'transfer' ? String(toAccountId || '').trim() : '',
+      toAccount: normalizedType === 'transfer' ? String(toAccount || '').trim() : '',
+      date: String(date || '').trim(),
+      note: String(note == null ? '' : note),
+      receiptImage: String(receiptImage || '').trim(),
+      tagIds: normalizedTagIds,
+    };
+  },
+
+  isEditDraftDirty() {
+    if (this.data.editLoading || this.data.editLoadError) return false;
+    if (this.data.op) return true;
+    const baseline = this._editBaselineSnapshot;
+    if (!baseline) {
+      return !!this._draftDirty;
+    }
+    const current = this.buildEditDraftSnapshot();
+    if (current.recordType !== baseline.recordType) return true;
+    if (current.amountCents === null || current.amountCents !== baseline.amountCents) return true;
+    if (current.recordType !== 'transfer') {
+      const sameCategory = baseline.categoryId
+        ? current.categoryId === baseline.categoryId
+        : (current.categoryId === '' && current.categoryName === baseline.categoryName);
+      if (!sameCategory) return true;
+      if (current.selectedAccountId !== baseline.selectedAccountId || current.selectedAccount !== baseline.selectedAccount) {
+        return true;
+      }
+    } else if (
+      current.fromAccountId !== baseline.fromAccountId ||
+      current.fromAccount !== baseline.fromAccount ||
+      current.toAccountId !== baseline.toAccountId ||
+      current.toAccount !== baseline.toAccount
+    ) {
+      return true;
+    }
+    if (current.date !== baseline.date) return true;
+    if (current.note !== baseline.note) return true;
+    if (current.receiptImage !== baseline.receiptImage) return true;
+    if (current.tagIds.length !== baseline.tagIds.length) return true;
+    for (let i = 0; i < current.tagIds.length; i += 1) {
+      if (current.tagIds[i] !== baseline.tagIds[i]) return true;
+    }
+    return false;
+  },
+
   hasUnsavedDraft() {
-    return !!(this._draftDirty || this.data.isEdit || this.data.amountStr !== '0' || this.data.op || this.data.note || this.data.receiptImage);
+    if (this.data.isEdit) {
+      return this.isEditDraftDirty();
+    }
+    const hasSelectedTags = Array.isArray(this.data.selectedTagIds) && this.data.selectedTagIds.length > 0;
+    return !!(this._draftDirty || this.data.amountStr !== '0' || this.data.op || this.data.note || this.data.receiptImage || hasSelectedTags);
   },
 
 
@@ -1166,6 +1337,9 @@ Page({
       current = current.slice(0, -1);
     }
 
+    if (current !== this.data.amountStr) {
+      this._draftDirty = true;
+    }
     this.setData({ amountStr: current });
     this.updateFormulaResult(current);
   },
@@ -1174,6 +1348,9 @@ Page({
    * 长按清空金额
    */
   onClearAmount() {
+    if (this.data.amountStr !== '0' || this.data.op) {
+      this._draftDirty = true;
+    }
     this.setData({
       amountStr: '0',
       acc: 0,
@@ -1526,6 +1703,7 @@ Page({
       if (continueAdding) {
         wx.showToast({ title: '已保存', icon: 'success' });
         this._draftDirty = false;
+        this._editBaselineSnapshot = null;
         // 重置金额、运算符和备注，保持当前分类与账户，以便快速记下一笔
         // 同时清除编辑模式标记，确保下一笔走 create 而非 update
         const { tagOptions } = this.updateTagSelectionState(this.data.tagOptions, []);

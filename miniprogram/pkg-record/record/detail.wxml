@@ -143,18 +143,31 @@
               </view>
             </view>
 
-            <!-- 通栏左对齐备注说明块 + 纯图标复制按钮 -->
-            <view class="note-block" wx:if="{{record.note}}">
-              <view class="note-block-header">
+            <!-- 轻量附属备注层：短备注单行协同排列，多行/长备注紧凑排版并支持折叠展开 -->
+            <view class="note-block {{record.noteIsMultiline ? 'note-block--multiline' : 'note-block--inline'}}" wx:if="{{record.noteDisplay}}">
+              <view class="note-row-top">
                 <view class="note-block-label">
                   <image class="note-label-icon" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
-                  <text>备注说明</text>
+                  <text class="note-label-text">备注</text>
                 </view>
+                <text wx:if="{{!record.noteIsMultiline}}" class="note-block-text note-text-inline">{{record.noteDisplay}}</text>
                 <view class="note-copy-btn" hover-class="touch-active" bindtap="onCopyNote" role="button" aria-label="复制备注">
                   <image class="note-copy-icon" src="/icons/ui/Copy.svg" mode="aspectFit"></image>
                 </view>
               </view>
-              <text class="note-block-text">{{record.note}}</text>
+              <view wx:if="{{record.noteIsMultiline}}" class="note-body-wrap">
+                <text class="note-block-text {{record.noteCollapsible && !noteExpanded ? 'note-block-text--clamped' : ''}}">{{record.noteDisplay}}</text>
+                <view
+                  wx:if="{{record.noteCollapsible}}"
+                  class="note-expand-toggle"
+                  hover-class="touch-active"
+                  bindtap="onToggleNoteExpand"
+                  role="button"
+                  aria-label="{{noteExpanded ? '收起备注' : '展开全部备注'}}"
+                >
+                  <text>{{noteExpanded ? '收起' : '展开全文'}}</text>
+                </view>
+              </view>
             </view>
 
             <!-- 票据凭证图片（提示栏位于图片下方不遮挡票据内容） -->

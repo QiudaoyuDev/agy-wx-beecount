@@ -94,17 +94,23 @@ test('账单详情 A-1 静态契约：左对齐票头、动态语义徽标、皮
   assert.match(wxml, /<text class="action-btn-text">编辑账单<\/text>/);
   assert.match(wxml, /modal-record-amount[^>]*color-transfer/);
 
-  // 7. 方案 1 舒适充实版字阶、字重、纯净金额与单行时间契约
+  // 7. 字阶、字重、纯净金额、单行时间与轻量附属备注层契约
   assert.match(wxss, /\.amount-digits\s*\{[^}]*font-size:\s*74rpx;/);
   assert.match(wxss, /\.label-text\s*\{[^}]*font-size:\s*29rpx;/);
   assert.match(wxss, /\.val-text\s*\{[^}]*font-size:\s*30rpx;/);
-  assert.match(wxss, /\.note-block-text\s*\{[^}]*font-size:\s*29rpx;/);
+  assert.match(wxss, /\.note-block-text\s*\{[^}]*font-size:\s*26rpx;[^}]*font-weight:\s*400;[^}]*color:\s*var\(--bee-text-secondary/s);
+  const noteBlockRule = wxss.match(/\.note-block\s*\{([^}]*)\}/);
+  assert.ok(noteBlockRule, '存在 .note-block 样式规则');
+  assert.doesNotMatch(noteBlockRule[1], /background\s*:/, '备注区不再使用厚重灰底卡片包裹');
+  assert.match(noteBlockRule[1], /border-bottom:\s*1rpx solid var\(--bee-divider/);
+  assert.match(wxss, /\.note-block-text--clamped\s*\{[^}]*-webkit-line-clamp:\s*2;/s);
+  assert.match(wxml, /bindtap="onToggleNoteExpand"/);
   assert.doesNotMatch(wxml, /date-secondary/, '记账时间改为单行展示，不再渲染次行');
   assert.doesNotMatch(wxml, /class="amount-sign"/, '账单详情顶部金额不再显示正负号');
   assert.doesNotMatch(wxml, /class="amount-currency"/, '账单详情顶部金额不再显示 ¥ 货币前缀');
   const tagsRowIdx = wxml.indexOf('class="ticket-row tags-row"');
-  const noteBlockIdx = wxml.indexOf('class="note-block"');
-  assert.ok(tagsRowIdx > 0 && noteBlockIdx > 0 && tagsRowIdx < noteBlockIdx, '账单详情关联标签应位于备注说明上方');
+  const noteBlockIdx = wxml.indexOf('class="note-block');
+  assert.ok(tagsRowIdx > 0 && noteBlockIdx > 0 && tagsRowIdx < noteBlockIdx, '账单详情关联标签应位于备注上方');
 });
 
 test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与备注复制', async (t) => {
@@ -177,4 +183,81 @@ test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与
   // 无备注时调用 onCopyNote 不触发剪贴板
   page.onCopyNote();
   assert.equal(clipCalls.length, 1);
+});
+
+test('账单详情轻量备注层：无备注/空白备注、短备注单行、中长备注多行与折叠展开状态', async (t) => {
+  let response;
+  const { page, clipCalls, restore } = setupDetailPage(async () => response);
+  t.after(restore);
+
+  // 1. 空白备注按无备注处理，不展示且不复制
+  response = {
+    record: { _id: 'r-empty', type: 'expense', categoryName: '餐饮', amount: 18, date: '2026-11-20', note: '   ' },
+    ledger: { _id: 'L1', name: '个人日常', type: 'personal' },
+    canEdit: true,
+  };
+  await page.fetchRecordDetail('r-empty');
+  assert.equal(page.data.record.noteDisplay, '');
+  assert.equal(page.data.record.noteIsMultiline, false);
+  assert.equal(page.data.record.noteCollapsible, false);
+  page.onCopyNote();
+  assert.equal(clipCalls.length, 0);
+
+  // 2. 短备注：单行协同展示，无折叠开关
+  response = {
+    record: { _id: 'r-short', type: 'expense', categoryName: '餐饮', amount: 32, date: '2026-11-20', note: '周末盒马采买' },
+    ledger: { _id: 'L1', name: '个人日常', type: 'personal' },
+    canEdit: true,
+  };
+  await page.fetchRecordDetail('r-short');
+  assert.equal(page.data.record.noteDisplay, '周末盒马采买');
+  assert.equal(page.data.record.noteIsMultiline, false);
+  assert.equal(page.data.record.noteCollapsible, false);
+  assert.equal(page.data.noteExpanded, false);
+
+  // 3. 中等长度两行备注：切换为紧凑多行，但不过度显示折叠开关
+  const mediumNote = '和朋友聚餐AA分摊，包含火锅和饮料费用';
+  response = {
+    record: { _id: 'r-med', type: 'expense', categoryName: '餐饮', amount: 120, date: '2026-11-20', note: mediumNote },
+    ledger: { _id: 'L1', name: '个人日常', type: 'personal' },
+    canEdit: true,
+  };
+  await page.fetchRecordDetail('r-med');
+  assert.equal(page.data.record.noteIsMultiline, true);
+  assert.equal(page.data.record.noteCollapsible, false);
+  page.onToggleNoteExpand();
+  assert.equal(page.data.noteExpanded, false);
+
+  // 4. 长备注：默认折叠，支持展开与收起；同记录静默刷新保留展开态，切记录自动收起
+  const longNote = '周末和家人去盒马买了水果蔬菜牛奶和生活日用品，顺便给家里带了两杯咖啡和早餐面包，下周记得核对家庭公共账单补货清单。';
+  response = {
+    record: { _id: 'r-long', type: 'expense', categoryName: '购物', amount: 268.5, date: '2026-11-20', note: longNote },
+    ledger: { _id: 'L1', name: '个人日常', type: 'personal' },
+    canEdit: true,
+  };
+  await page.fetchRecordDetail('r-long');
+  assert.equal(page.data.record.noteIsMultiline, true);
+  assert.equal(page.data.record.noteCollapsible, true);
+  assert.equal(page.data.noteExpanded, false);
+
+  page.onToggleNoteExpand();
+  assert.equal(page.data.noteExpanded, true);
+
+  await page.fetchRecordDetail('r-long', { silent: true });
+  assert.equal(page.data.noteExpanded, true, '同记录静默刷新应保留当前展开状态');
+
+  page.onToggleNoteExpand();
+  assert.equal(page.data.noteExpanded, false);
+
+  page.onToggleNoteExpand();
+  assert.equal(page.data.noteExpanded, true);
+
+  response = {
+    record: { _id: 'r-other-long', type: 'expense', categoryName: '购物', amount: 99, date: '2026-11-21', note: '第一行\n第二行\n第三行' },
+    ledger: { _id: 'L1', name: '个人日常', type: 'personal' },
+    canEdit: true,
+  };
+  await page.fetchRecordDetail('r-other-long');
+  assert.equal(page.data.record.noteCollapsible, true);
+  assert.equal(page.data.noteExpanded, false, '切换到另一条长备注账单应重置为折叠状态');
 });

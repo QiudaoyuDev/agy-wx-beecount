@@ -448,45 +448,52 @@
   flex-shrink: 0;
 }
 
-/* 通栏左对齐备注块 + 纯图标复制按钮 */
+/* 轻量附属备注层：去除重灰底盒，与票据明细行对齐，视觉权重退后一级 */
 .note-block {
-  margin-top: 24rpx;
-  padding: 24rpx 28rpx;
-  border-radius: 26rpx;
-  background: var(--bee-soft, #F3F4F5);
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
-.appearance-skinned .note-block {
-  background: rgba(17, 24, 39, 0.04);
+.note-block:last-child {
+  border-bottom: none;
+  padding-bottom: 16rpx;
 }
 
-.note-block-header {
+.note-row-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12rpx;
+  gap: 16rpx;
+  min-height: 40rpx;
 }
 
 .note-block-label {
   display: inline-flex;
   align-items: center;
-  gap: 10rpx;
-  font-size: 25rpx;
-  font-weight: 600;
-  color: #4B5563;
+  gap: 14rpx;
+  flex-shrink: 0;
 }
 
 .note-label-icon {
-  width: 28rpx;
-  height: 28rpx;
-  opacity: 0.78;
+  width: 34rpx;
+  height: 34rpx;
+  opacity: 0.72;
+  display: block;
+  flex-shrink: 0;
+}
+
+.note-label-text {
+  font-size: 28rpx;
+  font-weight: 400;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.35;
 }
 
 .note-copy-btn {
   position: relative;
-  width: 48rpx;
-  height: 48rpx;
-  border-radius: 12rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 10rpx;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -497,34 +504,75 @@
 .note-copy-btn::after {
   content: '';
   position: absolute;
-  inset: -20rpx;
+  inset: -24rpx;
 }
 
 .note-copy-btn.touch-active {
-  background: rgba(17, 24, 39, 0.06);
+  background: var(--bee-soft, rgba(17, 24, 39, 0.06));
   opacity: 0.72;
 }
 
 .note-copy-icon {
-  width: 32rpx;
-  height: 32rpx;
-  opacity: 0.80;
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.62;
+}
+
+.note-body-wrap {
+  margin-top: 8rpx;
+  padding-left: 48rpx;
 }
 
 .note-block-text {
   display: block;
-  font-size: 29rpx;
-  font-weight: 500;
-  color: var(--bee-text-primary, #111827);
-  line-height: 1.65;
+  font-size: 26rpx;
+  font-weight: 400;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.55;
   text-align: left;
   word-break: break-word;
+}
+
+.note-text-inline {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  line-height: 1.45;
+}
+
+.note-block-text--clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.note-expand-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8rpx;
+  height: 32rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-muted, #9CA3AF);
+  line-height: 1;
+}
+
+/* 保证 >=88rpx 合规触控热区 */
+.note-expand-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -28rpx -24rpx;
+}
+
+.note-expand-toggle.touch-active {
+  opacity: 0.68;
 }
 
 /* 关联标签 */
 .tags-row {
   align-items: center;
-  border-bottom: none;
 }
 
 .tags-val {

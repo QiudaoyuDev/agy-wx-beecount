@@ -7,8 +7,8 @@
 .auth-restore {
   box-sizing: border-box;
   width: 100%;
-  min-height: 100%;
-  padding: 120rpx 56rpx 96rpx;
+  min-height: 100vh;
+  padding: 96rpx 56rpx 120rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -75,7 +75,7 @@
 .auth-restore__dot--two { bottom: 30rpx; left: 32rpx; animation-delay: -.9s; opacity: .6; }
 
 .auth-restore__title {
-  margin-top: 42rpx;
+  margin-top: 40rpx;
   font-size: 38rpx;
   line-height: 1.35;
   font-weight: 700;
@@ -93,7 +93,7 @@
   overflow: hidden;
   width: 280rpx;
   height: 8rpx;
-  margin-top: 42rpx;
+  margin-top: 32rpx;
   border-radius: 8rpx;
   background: var(--bee-soft, #F3F4F5);
 }
@@ -110,6 +110,14 @@
 .reduced-motion .auth-restore__dot,
 .reduced-motion .auth-restore__progress-fill {
   animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-restore__orbit,
+  .auth-restore__dot,
+  .auth-restore__progress-fill {
+    animation: none;
+  }
 }
 
 @keyframes auth-restore-spin { to { transform: rotate(360deg); } }

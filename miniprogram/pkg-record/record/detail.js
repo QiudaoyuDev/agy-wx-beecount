@@ -42,6 +42,28 @@ function buildDateLines(date, time, relDate) {
   return { primary, secondary };
 }
 
+/** 计算备注视觉字符长度（ASCII 算 0.5，全角/中文算 1），用于区分单行短备注与多行/可折叠长备注。 */
+function getNoteVisualLength(text) {
+  let len = 0;
+  for (const ch of String(text || '')) {
+    len += ch.charCodeAt(0) <= 0x7f ? 0.5 : 1;
+  }
+  return len;
+}
+
+/** 根据备注内容生成轻量展示元数据：无备注隐藏、短备注单行协同、多行/长备注紧凑展示并支持折叠。 */
+function buildNoteLayout(note) {
+  const noteDisplay = String(note == null ? '' : note).trim();
+  if (!noteDisplay) {
+    return { noteDisplay: '', isMultiline: false, collapsible: false };
+  }
+  const lines = noteDisplay.split(/\r?\n/);
+  const visualLen = getNoteVisualLength(noteDisplay);
+  const isMultiline = lines.length > 1 || visualLen > 14;
+  const collapsible = lines.length > 2 || visualLen > 40;
+  return { noteDisplay, isMultiline, collapsible };
+}
+
 Page({
   data: {
     recordId: '',
@@ -54,11 +76,13 @@ Page({
     hideAmounts: false,
     amountRevealed: false,
     amountMasked: false,
+    noteExpanded: false,
     showDeleteModal: false,
     deletingLoading: false,
   },
 
   onLoad(options) {
+    this.captureAccountDetailReturnHandoff();
     const recordId = options.id || options.recordId || '';
     const ledgerId = options.ledgerId || '';
     const hideAmounts = readPrivacySetting();
@@ -73,6 +97,31 @@ Page({
       this.fetchRecordDetail(recordId);
     } else {
       this.setData({ loading: false });
+    }
+  },
+
+  onReady() {
+    this.releaseAccountDetailReturnTransition();
+  },
+
+  onUnload() {
+    this.releaseAccountDetailReturnTransition();
+  },
+
+  captureAccountDetailReturnHandoff() {
+    const pending = app && app.globalData && app.globalData.pendingAccountDetailReturn;
+    this._detailReturnToken = pending && pending.token ? pending.token : '';
+    if (pending && app && app.globalData) {
+      app.globalData.pendingAccountDetailReturn = null;
+    }
+  },
+
+  releaseAccountDetailReturnTransition() {
+    const token = this._detailReturnToken || '';
+    this._detailReturnToken = '';
+    const host = app && app.globalData && app.globalData._accountDetailReturnHost;
+    if (host && typeof host.clearDetailReturnTransition === 'function') {
+      host.clearDetailReturnTransition(token ? { token } : {});
     }
   },
 
@@ -150,15 +199,21 @@ Page({
       // 字段缺失时一律按「无权限」处理，避免先给按钮再被后端拒绝。
       const canEdit = res.canEdit === true;
       const canDelete = typeof res.canDelete === 'boolean' ? res.canDelete : canEdit;
+      const resolvedRecordId = record._id || record.id || recordId;
+      const noteLayout = buildNoteLayout(record.note);
+      const isSameRecord = this._loadedNoteRecordId === resolvedRecordId;
+      this._loadedNoteRecordId = resolvedRecordId;
+      const noteExpanded = Boolean(silent && isSameRecord && noteLayout.collapsible && this.data.noteExpanded);
 
       this.setData({
         loading: false,
         loadError: '',
         refreshFailed: false,
         ledgerName,
+        noteExpanded,
         record: {
           ...record,
-          id: record._id || record.id || recordId,
+          id: resolvedRecordId,
           categoryIconPath: meta.iconPath || '/icons/category/category-other.svg',
           categoryColor: meta.color || '#FACB16',
           accountIcon,
@@ -169,6 +224,9 @@ Page({
           fullDateTimeStr,
           datePrimary: dateLines.primary,
           dateSecondary: dateLines.secondary,
+          noteDisplay: noteLayout.noteDisplay,
+          noteIsMultiline: noteLayout.isMultiline,
+          noteCollapsible: noteLayout.collapsible,
           isTransfer,
           canEdit,
           canDelete,
@@ -204,10 +262,16 @@ Page({
     });
   },
 
+  /** 长备注展开/收起切换 */
+  onToggleNoteExpand() {
+    if (!(this.data.record && this.data.record.noteCollapsible)) return;
+    this.setData({ noteExpanded: !this.data.noteExpanded });
+  },
+
   /** 复制账单备注文本 */
   onCopyNote() {
     const note = this.data.record && this.data.record.note;
-    if (!note || typeof wx === 'undefined' || typeof wx.setClipboardData !== 'function') return;
+    if (!note || !String(note).trim() || typeof wx === 'undefined' || typeof wx.setClipboardData !== 'function') return;
     wx.setClipboardData({
       data: String(note),
       success: () => {

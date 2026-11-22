@@ -562,7 +562,6 @@ Page({
     if (!String(inputCode || "").trim()) return;
     if (!validCode(inputCode)) {
       this.setData({ codeInputError: "请输入 8 位有效邀请码（不含易混淆字符）" });
-      safeToast("请输入有效的8位邀请码");
       return;
     }
     if (wx.hideKeyboard) wx.hideKeyboard();
@@ -586,7 +585,6 @@ Page({
           previewErrorHint: described.hint,
           codeInputError: described.title,
         });
-        safeToast(described.title);
       }
     } finally {
       if (!this._unloaded) this.setData({ isPreviewing: false });

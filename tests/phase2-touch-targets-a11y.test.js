@@ -56,9 +56,15 @@ test('Phase 2 - 4. members & invite: .btn-more-trigger, .picker-close-circle, an
   assert.match(wxss, /\.picker-close-circle\s*\{[^}]*width:\s*88rpx/);
   assert.match(wxss, /\.picker-close-circle\s*\{[^}]*height:\s*88rpx/);
 
+  // .invite-action-btn (撤销 / 分享)
+  assert.match(wxss, /\.invite-action-btn\s*\{[^}]*height:\s*var\(--bee-touch-target,\s*88rpx\)/);
+  assert.match(wxss, /\.invite-action-btn\s*\{[^}]*min-height:\s*var\(--bee-touch-target,\s*88rpx\)/);
+
   // a11y
   assert.match(wxml, /class="btn-more-trigger"[^>]*role="button"[^>]*aria-label="更多成员操作"/);
-  assert.match(wxml, /class="btn-more-trigger btn-invite-more"[^>]*role="button"[^>]*aria-label="更多邀请操作"/);
+  assert.match(wxml, /class="invite-copy-area"[\s\S]*?role="button"[\s\S]*?aria-label="[^"]*长按复制邀请码"/);
+  assert.match(wxml, /class="invite-action-btn invite-btn-revoke"[\s\S]*?role="button"[\s\S]*?aria-label="撤销邀请/);
+  assert.match(wxml, /class="invite-action-btn invite-btn-share"[\s\S]*?open-type="share"[\s\S]*?role="button"[\s\S]*?aria-label="分享邀请/);
   assert.match(wxml, /class="picker-close-circle"[^>]*role="button"[^>]*aria-label="关闭账本选择"/);
 
   // share/invite copy icon button

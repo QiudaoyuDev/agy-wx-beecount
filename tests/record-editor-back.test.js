@@ -782,3 +782,379 @@ test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回�
   delete global.getApp;
   delete global.wx;
 });
+
+// 7. 问题 5 回归测试：编辑模式未改动直接返回不弹窗，改动任意字段返回弹窗，新建模式草稿保护不受破坏
+test('编辑模式初始化完成且未做实质修改时，直接返回不弹放弃确认框（含进出分类页、加载失败、转账编辑）', async (t) => {
+  const Module = require('node:module');
+  const editorPath = require.resolve('../miniprogram/pages/record/editor');
+  const prevPage = global.Page;
+  const prevGetApp = global.getApp;
+  const prevWx = global.wx;
+  const prevGetCurrentPages = global.getCurrentPages;
+  const originalLoad = Module._load;
+
+  const navCalls = [];
+  const app = {
+    globalData: {
+      currentLedger: { _id: 'ledger_edit_1', name: '日常账本' },
+      previousTabPath: '/pages/index/index',
+      pendingRecordContext: null,
+    },
+  };
+
+  let mockRecord = {
+    _id: 'rec_edit_clean',
+    ledgerId: 'ledger_edit_1',
+    type: 'expense',
+    amount: 68.5,
+    categoryId: 'cat_food',
+    categoryName: '餐饮',
+    categoryIcon: 'category-food',
+    accountId: 'acc_wx',
+    account: '微信零钱',
+    date: '2026-11-20',
+    time: '12:30:00',
+    note: '工作日午餐',
+    attachmentUrl: 'cloud://receipt-1.jpg',
+    tagIds: ['tag_1'],
+    tags: ['聚会'],
+    syncVersion: 3,
+  };
+  let failRecordGet = false;
+
+  let editorDef;
+  global.Page = (def) => { editorDef = def; };
+  global.getApp = () => app;
+  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+  global.wx = {
+    getStorageSync: () => undefined,
+    setStorageSync() {},
+    setNavigationBarTitle() {},
+    showToast() {},
+    switchTab({ url, success }) { navCalls.push(['switchTab', url]); if (success) success(); },
+    navigateTo({ url, success }) { navCalls.push(['navigateTo', url]); if (success) success(); },
+    navigateBack({ success } = {}) { navCalls.push(['navigateBack']); if (success) success(); },
+  };
+
+  Module._load = function (request, parent) {
+    if (parent && parent.filename === editorPath && request === '../../utils/cloud') {
+      return {
+        callCloud: async (route) => {
+          if (route === 'record/get') {
+            if (failRecordGet) throw new Error('network error');
+            return { record: mockRecord };
+          }
+          if (route === 'asset/accounts/get') {
+            return {
+              accounts: [
+                { id: 'acc_wx', name: '微信零钱', typeKey: 'wechat' },
+                { id: 'acc_bank', name: '招行储蓄卡', typeKey: 'debit' },
+              ],
+            };
+          }
+          if (route === 'category/list') {
+            return {
+              categories: [
+                { _id: 'cat_food', name: '餐饮', icon: 'category-food', type: 'expense', sort: 1 },
+                { _id: 'cat_car', name: '交通', icon: 'category-transport', type: 'expense', sort: 2 },
+              ],
+            };
+          }
+          if (route === 'tag/list') {
+            return {
+              tags: [
+                { _id: 'tag_1', name: '聚会', color: '#FF7D00' },
+                { _id: 'tag_2', name: '外卖', color: '#10B981' },
+              ],
+            };
+          }
+          return {};
+        },
+      };
+    }
+    return originalLoad.apply(this, arguments);
+  };
+
+  t.after(() => {
+    Module._load = originalLoad;
+    delete require.cache[editorPath];
+    if (prevPage === undefined) delete global.Page; else global.Page = prevPage;
+    if (prevGetApp === undefined) delete global.getApp; else global.getApp = prevGetApp;
+    if (prevWx === undefined) delete global.wx; else global.wx = prevWx;
+    if (prevGetCurrentPages === undefined) delete global.getCurrentPages; else global.getCurrentPages = prevGetCurrentPages;
+  });
+
+  delete require.cache[editorPath];
+  require(editorPath);
+
+  const createPage = () => ({
+    ...editorDef,
+    data: structuredClone(editorDef.data),
+    setData(patch) { Object.assign(this.data, patch); },
+    getTabBar() { return { setData() {} }; },
+  });
+
+  // 1. 普通支出编辑加载完成后，不做任何改动直接返回 -> 不弹放弃确认，直接回详情
+  const page = createPage();
+  await page.startRecordContext({
+    id: 'rec_edit_clean',
+    ledgerId: 'ledger_edit_1',
+    returnTab: '/pages/index/index',
+    returnUrl: '/pkg-record/record/detail?id=rec_edit_clean&ledgerId=ledger_edit_1',
+  });
+  assert.equal(page.data.isEdit, true);
+  assert.equal(page.data.editLoading, false);
+  assert.equal(page.hasUnsavedDraft(), false, '刚加载完成的编辑记录不应判定为有未保存草稿');
+
+  // 进入分类页再点返回（不改分类）-> 回到编辑表单，仍无草稿
+  page.backToCategories();
+  assert.equal(page.data.entryStep, 'category');
+  page.handleBack();
+  assert.equal(page.data.entryStep, 'form');
+  assert.equal(page.data.showAbandonModal, false);
+  assert.equal(navCalls.length, 0);
+
+  // 进入分类页并再次点选同一分类 -> 回到编辑表单，仍无草稿
+  page.backToCategories();
+  page.selectCategory({ currentTarget: { dataset: { category: { id: 'cat_food', name: '餐饮', icon: 'category-food' } } } });
+  assert.equal(page.hasUnsavedDraft(), false);
+
+  // 在编辑表单点返回 -> 不弹放弃确认，直接跳回账单详情
+  page.handleBack();
+  assert.equal(page.data.showAbandonModal, false, '未改动时点击返回不应弹出放弃确认框');
+  assert.deepEqual(navCalls, [
+    ['switchTab', '/pages/index/index'],
+    ['navigateTo', '/pkg-record/record/detail?id=rec_edit_clean&ledgerId=ledger_edit_1'],
+  ]);
+
+  // 2. 编辑加载失败时点击返回 -> 不弹放弃确认，直接离开
+  navCalls.length = 0;
+  failRecordGet = true;
+  const errPage = createPage();
+  await errPage.startRecordContext({
+    id: 'rec_edit_clean',
+    ledgerId: 'ledger_edit_1',
+    returnTab: '/pages/index/index',
+    returnUrl: '/pkg-record/record/detail?id=rec_edit_clean&ledgerId=ledger_edit_1',
+  });
+  assert.ok(errPage.data.editLoadError);
+  assert.equal(errPage.hasUnsavedDraft(), false);
+  errPage.handleBack();
+  assert.equal(errPage.data.showAbandonModal, false);
+  assert.equal(navCalls.length, 2);
+
+  // 3. 转账记录编辑加载完成后未改动 -> 直接返回不弹窗
+  failRecordGet = false;
+  navCalls.length = 0;
+  mockRecord = {
+    _id: 'rec_trf_clean',
+    ledgerId: 'ledger_edit_1',
+    type: 'transfer',
+    amount: 500,
+    accountId: 'acc_bank',
+    account: '招行储蓄卡',
+    toAccountId: 'acc_wx',
+    toAccount: '微信零钱',
+    date: '2026-11-20',
+    note: '零钱充值',
+    syncVersion: 1,
+  };
+  const trfPage = createPage();
+  await trfPage.startRecordContext({
+    id: 'rec_trf_clean',
+    ledgerId: 'ledger_edit_1',
+    returnTab: '/pages/index/index',
+    returnUrl: '/pkg-record/record/detail?id=rec_trf_clean&ledgerId=ledger_edit_1',
+  });
+  assert.equal(trfPage.hasUnsavedDraft(), false);
+  trfPage.handleBack();
+  assert.equal(trfPage.data.showAbandonModal, false);
+  assert.equal(navCalls.length, 2);
+});
+
+test('编辑模式改动任意字段后返回弹出放弃确认框，还原为原值后不再弹窗，新建模式草稿保护正常', async (t) => {
+  const Module = require('node:module');
+  const editorPath = require.resolve('../miniprogram/pages/record/editor');
+  const prevPage = global.Page;
+  const prevGetApp = global.getApp;
+  const prevWx = global.wx;
+  const prevGetCurrentPages = global.getCurrentPages;
+  const originalLoad = Module._load;
+
+  const app = {
+    globalData: {
+      currentLedger: { _id: 'ledger_edit_2', name: '日常账本' },
+      previousTabPath: '/pages/index/index',
+      pendingRecordContext: null,
+    },
+    invalidateDashboardCache() {},
+  };
+
+  let editorDef;
+  global.Page = (def) => { editorDef = def; };
+  global.getApp = () => app;
+  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+  global.wx = {
+    getStorageSync: () => undefined,
+    setStorageSync() {},
+    setNavigationBarTitle() {},
+    showLoading() {},
+    hideLoading() {},
+    showToast() {},
+    switchTab({ success }) { if (success) success(); },
+    navigateTo({ success }) { if (success) success(); },
+    chooseMedia({ success }) { success({ tempFiles: [{ tempFilePath: 'wxfile://new-receipt.jpg' }] }); },
+  };
+
+  Module._load = function (request, parent) {
+    if (parent && parent.filename === editorPath && request === '../../utils/cloud') {
+      return {
+        callCloud: async (route) => {
+          if (route === 'record/get') {
+            return {
+              record: {
+                _id: 'rec_edit_dirty',
+                ledgerId: 'ledger_edit_2',
+                type: 'expense',
+                amount: 68.5,
+                categoryId: 'cat_food',
+                categoryName: '餐饮',
+                categoryIcon: 'category-food',
+                accountId: 'acc_wx',
+                account: '微信零钱',
+                date: '2026-11-20',
+                time: '12:30:00',
+                note: '原备注',
+                attachmentUrl: 'cloud://old-receipt.jpg',
+                tagIds: ['tag_1'],
+                tags: ['聚会'],
+                syncVersion: 2,
+              },
+            };
+          }
+          if (route === 'asset/accounts/get') {
+            return {
+              accounts: [
+                { id: 'acc_wx', name: '微信零钱', typeKey: 'wechat' },
+                { id: 'acc_bank', name: '招行储蓄卡', typeKey: 'debit' },
+              ],
+            };
+          }
+          if (route === 'category/list') {
+            return {
+              categories: [
+                { _id: 'cat_food', name: '餐饮', icon: 'category-food', type: 'expense', sort: 1 },
+                { _id: 'cat_car', name: '交通', icon: 'category-transport', type: 'expense', sort: 2 },
+              ],
+            };
+          }
+          if (route === 'tag/list') {
+            return {
+              tags: [
+                { _id: 'tag_1', name: '聚会', color: '#FF7D00' },
+                { _id: 'tag_2', name: '外卖', color: '#10B981' },
+              ],
+            };
+          }
+          return {};
+        },
+      };
+    }
+    return originalLoad.apply(this, arguments);
+  };
+
+  t.after(() => {
+    Module._load = originalLoad;
+    delete require.cache[editorPath];
+    if (prevPage === undefined) delete global.Page; else global.Page = prevPage;
+    if (prevGetApp === undefined) delete global.getApp; else global.getApp = prevGetApp;
+    if (prevWx === undefined) delete global.wx; else global.wx = prevWx;
+    if (prevGetCurrentPages === undefined) delete global.getCurrentPages; else global.getCurrentPages = prevGetCurrentPages;
+  });
+
+  delete require.cache[editorPath];
+  require(editorPath);
+
+  const loadEditPage = async () => {
+    const p = {
+      ...editorDef,
+      data: structuredClone(editorDef.data),
+      setData(patch) { Object.assign(this.data, patch); },
+      getTabBar() { return { setData() {} }; },
+    };
+    await p.startRecordContext({ id: 'rec_edit_dirty', ledgerId: 'ledger_edit_2' });
+    assert.equal(p.hasUnsavedDraft(), false);
+    return p;
+  };
+
+  // 1. 修改金额（退格 / 输入）触发确认，还原为原金额恢复干净
+  const pAmount = await loadEditPage();
+  pAmount.onBackspace(); // '68.5' -> '68.'
+  assert.equal(pAmount.hasUnsavedDraft(), true, '退格修改金额后应识别为脏草稿');
+  pAmount.handleBack();
+  assert.equal(pAmount.data.showAbandonModal, true);
+  pAmount.onCancelAbandon();
+  pAmount.onKeyTap({ currentTarget: { dataset: { key: '5' } } }); // '68.' -> '68.5'
+  assert.equal(pAmount.hasUnsavedDraft(), false, '恢复为原始金额后不应再误报脏草稿');
+
+  // 2. 修改分类触发确认
+  const pCat = await loadEditPage();
+  pCat.backToCategories();
+  pCat.selectCategory({ currentTarget: { dataset: { category: { id: 'cat_car', name: '交通', icon: 'category-transport' } } } });
+  assert.equal(pCat.hasUnsavedDraft(), true);
+  pCat.handleBack();
+  assert.equal(pCat.data.showAbandonModal, true);
+
+  // 3. 修改账户触发确认
+  const pAcc = await loadEditPage();
+  pAcc.data.pickingAccountTarget = 'normal';
+  pAcc.onAccountSelected({ currentTarget: { dataset: { account: { id: 'acc_bank', name: '招行储蓄卡' }, name: '招行储蓄卡' } } });
+  assert.equal(pAcc.hasUnsavedDraft(), true);
+  pAcc.handleBack();
+  assert.equal(pAcc.data.showAbandonModal, true);
+
+  // 4. 修改日期触发确认
+  const pDate = await loadEditPage();
+  pDate.onDateChange({ detail: { value: '2026-11-19' } });
+  assert.equal(pDate.hasUnsavedDraft(), true);
+  pDate.handleBack();
+  assert.equal(pDate.data.showAbandonModal, true);
+
+  // 5. 修改备注触发确认
+  const pNote = await loadEditPage();
+  pNote.onNoteInput({ detail: { value: '修改后的备注' } });
+  assert.equal(pNote.hasUnsavedDraft(), true);
+  pNote.handleBack();
+  assert.equal(pNote.data.showAbandonModal, true);
+
+  // 6. 移除/更换凭证触发确认
+  const pReceipt = await loadEditPage();
+  pReceipt.removeReceipt();
+  assert.equal(pReceipt.hasUnsavedDraft(), true);
+  pReceipt.handleBack();
+  assert.equal(pReceipt.data.showAbandonModal, true);
+
+  // 7. 增删标签触发确认，撤销后恢复干净
+  const pTag = await loadEditPage();
+  pTag.toggleTag({ currentTarget: { dataset: { id: 'tag_2' } } });
+  assert.equal(pTag.hasUnsavedDraft(), true);
+  pTag.handleBack();
+  assert.equal(pTag.data.showAbandonModal, true);
+  pTag.onCancelAbandon();
+  pTag.toggleTag({ currentTarget: { dataset: { id: 'tag_2' } } });
+  assert.equal(pTag.hasUnsavedDraft(), false);
+
+  // 8. 新建模式草稿保护正常（无输入直接退出，输入标签/金额/备注后弹窗保护）
+  const pNew = {
+    ...editorDef,
+    data: structuredClone(editorDef.data),
+    setData(patch) { Object.assign(this.data, patch); },
+    getTabBar() { return { setData() {} }; },
+  };
+  await pNew.startRecordContext({ type: 'expense', ledgerId: 'ledger_edit_2' });
+  assert.equal(pNew.hasUnsavedDraft(), false);
+  pNew.toggleTag({ currentTarget: { dataset: { id: 'tag_1' } } });
+  assert.equal(pNew.hasUnsavedDraft(), true);
+  pNew.handleBack();
+  assert.equal(pNew.data.showAbandonModal, true);
+});

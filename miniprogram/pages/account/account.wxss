@@ -15,6 +15,74 @@
   box-sizing: border-box;
 }
 
+/* 从记账页返回账户明细/账单详情时的无缝过渡层（全屏固定遮罩、跟随主题画布、不闪现资产列表） */
+.detail-return-transition {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  background-color: var(--bee-canvas, #F5F6F7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64rpx 32rpx 140rpx;
+  box-sizing: border-box;
+}
+
+.detail-return-transition__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: detailReturnFadeIn 0.18s cubic-bezier(0.4, 0, 0.2, 1) 0.12s forwards;
+}
+
+.detail-return-transition--still .detail-return-transition__body {
+  opacity: 1;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-return-transition__body {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+@keyframes detailReturnFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.detail-return-fallback-btn {
+  margin-top: 16rpx;
+  min-height: var(--bee-touch-target, 88rpx);
+  padding: 0 36rpx;
+  border-radius: 999rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.detail-return-fallback-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1;
+}
+
 /* 加载状态 */
 .loading-state {
   display: flex;

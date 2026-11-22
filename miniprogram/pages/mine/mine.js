@@ -9,10 +9,6 @@ Page({
     appVersion: "0.0.1",
     user: null,
     currentLedger: null,
-    greeting: {
-      text: "早安",
-      icon: "/icons/ui/Sun.svg",
-    },
     stats: {
       recordDays: 1,
       recordCount: 0,
@@ -20,18 +16,12 @@ Page({
     },
     loading: true,
     refreshing: false,
-    canChooseAvatar: true,
   },
 
   onLoad() {
-    this.updateGreeting();
-    const canChooseAvatar =
-      typeof wx.canIUse === "function"
-        ? wx.canIUse("button.open-type.chooseAvatar")
-        : true;
-    this.setData({ canChooseAvatar });
+    this._loadSeq = 0;
 
-    // 优先读取本地持久化头像，提升初次加载体验
+    // 优先读取本地持久化头像，减少初次进入时的头像闪烁
     const cachedAvatar = wx.getStorageSync("user_avatar");
     if (cachedAvatar) {
       const currentUser = this.data.user || {};
@@ -40,67 +30,55 @@ Page({
       });
     }
 
-    app.whenLoginReady((loginData) => {
+    const unsub = app.whenLoginReady((loginData) => {
       this.initUserData(loginData);
       this.loadUserData();
     });
+    if (typeof unsub === "function") {
+      this._unsubLoginReady = unsub;
+    }
   },
 
   onShow() {
-    this.updateGreeting();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });
     }
-    if (app.globalData.isLoggedIn) {
-      if (app.globalData.user) this.setData({ user: app.globalData.user });
+    if (app.globalData && app.globalData.isLoggedIn) {
+      const patch = {};
+      if (app.globalData.user) patch.user = app.globalData.user;
+      if (app.globalData.currentLedger) patch.currentLedger = app.globalData.currentLedger;
+      if (Object.keys(patch).length > 0) {
+        this.setData(patch);
+      }
       this.loadUserData(false);
     }
   },
 
-  /**
-   * 动态计算问候语 (早安 🌅 / 午安 ☀️ / 晚安 🌙)
-   */
-  updateGreeting() {
-    const h = new Date().getHours();
-    let text = "早安";
-    let icon = "/icons/ui/Sun.svg";
-
-    if (h >= 5 && h < 11) {
-      text = "早安";
-      icon = "/icons/ui/Sun.svg";
-    } else if (h >= 11 && h < 13) {
-      text = "午安";
-      icon = "/icons/ui/Sun.svg";
-    } else if (h >= 13 && h < 18) {
-      text = "下午好";
-      icon = "/icons/ui/Sun.svg";
-    } else if (h >= 18 && h < 23) {
-      text = "晚上好";
-      icon = "/icons/ui/Moon.svg";
-    } else {
-      text = "晚安";
-      icon = "/icons/ui/Moon.svg";
+  onUnload() {
+    if (typeof this._unsubLoginReady === "function") {
+      this._unsubLoginReady();
+      this._unsubLoginReady = null;
     }
-
-    this.setData({
-      greeting: { text, icon },
-    });
   },
 
   /**
-   * 从登录初始数据恢复
+   * 从登录或服务端快照恢复用户资料与记账统计
    */
   initUserData(data) {
     if (!data) return;
-    const user = data.user || null;
-    const currentLedger = data.currentLedger || app.globalData.currentLedger;
+    const rawUser = data.user || null;
+    const user = rawUser ? { ...rawUser } : null;
+    const currentLedger =
+      data.currentLedger || (app.globalData && app.globalData.currentLedger) || null;
     const stats = data.stats || {};
 
     let days = 1;
     if (user && user.createdAt) {
       const created = new Date(user.createdAt).getTime();
-      const diff = Math.max(0, Date.now() - created);
-      days = Math.max(1, Math.ceil(diff / (24 * 3600 * 1000)));
+      if (Number.isFinite(created)) {
+        const diff = Math.max(0, Date.now() - created);
+        days = Math.max(1, Math.ceil(diff / (24 * 3600 * 1000)));
+      }
     }
 
     const cachedAvatar = wx.getStorageSync("user_avatar");
@@ -124,159 +102,32 @@ Page({
   },
 
   /**
-   * 微信开放能力头像选择回调 (open-type="chooseAvatar")
-   */
-  onChooseAvatar(e) {
-    const avatarUrl = e && e.detail && e.detail.avatarUrl;
-    if (avatarUrl) {
-      this.handleAvatarUpdate(avatarUrl);
-    } else {
-      console.warn("onChooseAvatar returned empty avatarUrl, fallback to chooseMedia");
-      this.chooseMediaFallback();
-    }
-  },
-
-  /**
-   * 点击头像备用触发逻辑（当 open-type="chooseAvatar" 在某些端不可用时兜底）
-   */
-  onAvatarTap() {
-    if (!this.data.canChooseAvatar) {
-      this.chooseMediaFallback();
-    }
-  },
-
-  /**
-   * 降级使用 wx.chooseMedia / wx.chooseImage 选择头像
-   */
-  chooseMediaFallback() {
-    if (typeof wx.chooseMedia === "function") {
-      wx.chooseMedia({
-        count: 1,
-        mediaType: ["image"],
-        sizeType: ["compressed"],
-        sourceType: ["album", "camera"],
-        success: (res) => {
-          const tempFilePath =
-            res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-          if (tempFilePath) {
-            this.handleAvatarUpdate(tempFilePath);
-          }
-        },
-        fail: (err) => {
-          if (err && err.errMsg && !err.errMsg.includes("cancel")) {
-            console.warn("chooseMedia fallback failed:", err);
-          }
-        },
-      });
-    } else if (typeof wx.chooseImage === "function") {
-      wx.chooseImage({
-        count: 1,
-        sizeType: ["compressed"],
-        sourceType: ["album", "camera"],
-        success: (res) => {
-          const tempFilePath = res.tempFilePaths && res.tempFilePaths[0];
-          if (tempFilePath) {
-            this.handleAvatarUpdate(tempFilePath);
-          }
-        },
-        fail: (err) => {
-          if (err && err.errMsg && !err.errMsg.includes("cancel")) {
-            console.warn("chooseImage fallback failed:", err);
-          }
-        },
-      });
-    }
-  },
-
-  /**
-   * 处理头像更新：立即乐观更新 UI、本地持久化存储并异步同步至云端
-   */
-  async handleAvatarUpdate(avatarUrl) {
-    if (!avatarUrl) return;
-
-    // 1. 本地持久化缓存，确保存储 user_avatar
-    try {
-      wx.setStorageSync("user_avatar", avatarUrl);
-    } catch (e) {
-      console.warn("setStorageSync user_avatar failed:", e);
-    }
-
-    // 2. 立即更新界面与全局用户数据，零延迟响应用户交互
-    const currentUser = this.data.user || {};
-    const updatedUser = {
-      ...currentUser,
-      avatarUrl,
-    };
-    this.setData({
-      user: updatedUser,
-    });
-    if (app && app.globalData) {
-      app.globalData.user = updatedUser;
-    }
-    wx.showToast({ title: "头像已更新", icon: "success" });
-
-    // 3. 异步尝试同步至云端
-    if (wx.cloud && typeof wx.cloud.uploadFile === "function") {
-      try {
-        const ext = avatarUrl.split(".").pop() || "jpg";
-        const userIdentifier = updatedUser._id || updatedUser.userNo || "user";
-        const cloudPath = `avatars/${userIdentifier}_${Date.now()}.${ext}`;
-
-        const uploadRes = await wx.cloud.uploadFile({
-          cloudPath,
-          filePath: avatarUrl,
-        });
-
-        if (uploadRes && uploadRes.fileID) {
-          const cloudAvatarUrl = uploadRes.fileID;
-          wx.setStorageSync("user_avatar", cloudAvatarUrl);
-
-          const res = await callCloud(
-            "auth/profile/update",
-            {
-              avatarUrl: cloudAvatarUrl,
-              nickName: updatedUser.nickName || "勤劳蜜友",
-            },
-            { showError: false }
-          );
-
-          if (res && res.user) {
-            const syncedUser = { ...updatedUser, ...res.user };
-            this.setData({ user: syncedUser });
-            if (app && app.globalData) {
-              app.globalData.user = syncedUser;
-            }
-          }
-        }
-      } catch (cloudErr) {
-        // 失败仅记日志，不阻塞用户使用本地已选头像
-        console.warn("[Mine] Sync avatar to cloud failed (non-blocking):", cloudErr);
-      }
-    }
-  },
-
-  /**
    * 刷新拉取最新用户资料与记账统计
    */
   async loadUserData(showLoading = true) {
+    const seq = (this._loadSeq || 0) + 1;
+    this._loadSeq = seq;
+
     if (showLoading) {
       this.setData({ loading: true });
     }
 
-    const userAtRequest = app.globalData.user;
+    const userAtRequest = app.globalData && app.globalData.user;
     try {
       const data = await callCloud("auth/login", {}, { showError: false });
-      if (data && userAtRequest !== app.globalData.user) {
+      if (seq !== this._loadSeq) return;
+      if (data && app.globalData && userAtRequest !== app.globalData.user) {
         data.user = app.globalData.user;
       }
       if (data) {
         this.initUserData(data);
-        if (data.currentLedger) {
+        if (data.currentLedger && typeof app.setCurrentLedger === "function") {
           app.setCurrentLedger(data.currentLedger);
         }
       }
       this.setData({ loading: false, refreshing: false });
     } catch (err) {
+      if (seq !== this._loadSeq) return;
       console.warn("loadUserData fail:", err);
       this.setData({ loading: false, refreshing: false });
     }
@@ -303,7 +154,6 @@ Page({
    */
   async onPullDownRefresh() {
     this.setData({ refreshing: true });
-    this.updateGreeting();
     await this.loadUserData(false);
     wx.stopPullDownRefresh();
   },

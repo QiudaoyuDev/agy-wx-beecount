@@ -14,46 +14,54 @@
     <!-- 1. 用户个人信息卡片 (BeeProfileCard) -->
     <view class="profile-card-wrapper fade-in">
       <view class="profile-card bee-card">
-        <!-- 头像与基本信息 -->
+        <!-- 头像与身份主体 -->
         <view class="user-row">
           <view class="profile-setting" bindtap="openProfileEdit" hover-class="touch-active" role="button" aria-label="编辑个人资料">
-            <image class="profile-setting-icon" src="/icons/ui/ProfileSettings.svg" mode="aspectFit"></image>
+            <view class="profile-setting-box">
+              <image class="profile-setting-icon" src="/icons/ui/ProfileSettings.svg" mode="aspectFit" aria-hidden="true"></image>
+            </view>
           </view>
+
           <button
             class="avatar-btn"
             bindtap="openProfileEdit"
             hover-class="avatar-btn-hover"
+            aria-label="编辑头像与资料"
           >
             <image class="user-avatar" src="{{user.avatarUrl || '/images/logo_216.png'}}" mode="aspectFill"></image>
-            <view class="avatar-edit-badge">
+            <view class="avatar-edit-badge" aria-hidden="true">
               <view class="avatar-edit-icon"></view>
             </view>
           </button>
 
           <view class="user-info-col">
-            <view class="greeting-banner">
-              <image class="greeting-icon-svg" src="{{greeting.icon || '/icons/ui/Sun.svg'}}" mode="aspectFit"></image>
-              <text class="greeting-text">{{greeting.text}}</text>
-            </view>
             <!-- 点击昵称可编辑资料 -->
             <view class="nickname-row" hover-class="touch-active" bindtap="openProfileEdit">
               <text class="user-nickname">{{user.nickName || '勤劳蜜友'}}</text>
             </view>
 
-            <!-- 用户编号与账本角标 -->
+            <!-- 用户编号与当前账本快捷入口 -->
             <view class="tags-row">
               <view class="user-no-tag">
-                <text class="tag-text">ID: #{{user.userNo || '1001'}}</text>
+                <text class="tag-text tabular-nums">ID #{{user.userNo || '1001'}}</text>
               </view>
-              <view class="current-ledger-tag">
-                <image class="tag-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
+              <view
+                class="current-ledger-tag"
+                hover-class="touch-active"
+                bindtap="navigateTo"
+                data-url="/pkg-ledger/ledgers/ledgers"
+                role="button"
+                aria-label="当前账本 {{currentLedger.name || '默认账本'}}，点击切换或管理账本"
+              >
+                <image class="tag-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true"></image>
                 <text class="tag-text">{{currentLedger.name || '默认账本'}}</text>
+                <image class="tag-arrow-icon" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
               </view>
             </view>
           </view>
         </view>
 
-        <!-- 2. 核心统计三格栏 (3 Stats: 记账天数, 累计记账, 参与账本) -->
+        <!-- 核心统计三格栏 (记账天数 / 累计记账 / 参与账本) -->
         <view class="stats-card-row">
           <view class="stat-cell">
             <text class="stat-number amount-font tabular-nums">{{stats.recordDays}}</text>
@@ -65,148 +73,228 @@
             <text class="stat-desc">累计记账</text>
           </view>
           <view class="stat-v-divider"></view>
-          <view class="stat-cell">
+          <view
+            class="stat-cell stat-cell--interactive"
+            hover-class="touch-active"
+            bindtap="navigateTo"
+            data-url="/pkg-ledger/ledgers/ledgers"
+            role="button"
+            aria-label="参与账本 {{stats.ledgerCount}} 本，点击管理账本"
+          >
             <text class="stat-number amount-font tabular-nums">{{stats.ledgerCount}}</text>
             <text class="stat-desc">参与账本</text>
           </view>
         </view>
-
       </view>
     </view>
 
-    <!-- 3. 功能导航菜单组 1: 资产与记账配置 (BeeSurface Group) -->
+    <!-- 2. 菜单组 1：账本与记账（4 项） -->
     <view class="menu-section fade-in">
       <view class="menu-group-title">
-        <text>资产与记账配置</text>
+        <text>账本与记账</text>
       </view>
       <view class="menu-card bee-card">
 
         <!-- 账本管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/ledgers/ledgers">
-          <view class="menu-icon-box icon-ledger">
-            <image class="menu-svg-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit"></image>
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-ledger/ledgers/ledgers"
+          role="button"
+          aria-label="账本管理"
+        >
+          <view class="menu-icon-box menu-icon-box--ledger">
+            <image class="menu-svg-icon" src="/icons/ui/mine/ledger.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">账本管理</text>
           </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 成员管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/members/members">
-          <view class="menu-icon-box icon-ledger">
-            <image class="menu-svg-icon" src="/icons/ui/UsersRound.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">成员管理</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 数据管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/data-management/data-management">
-          <view class="menu-icon-box icon-category">
-            <image class="menu-svg-icon" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">数据管理</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
         <view class="menu-divider"></view>
 
         <!-- 预算管理 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-ledger/budget/budget">
-          <view class="menu-icon-box icon-report">
-            <image class="menu-svg-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-ledger/budget/budget"
+          role="button"
+          aria-label="预算管理"
+        >
+          <view class="menu-icon-box menu-icon-box--budget">
+            <image class="menu-svg-icon" src="/icons/ui/mine/budget.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">预算管理</text>
           </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 分类与标签 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-settings/data-management/data-management"
+          role="button"
+          aria-label="分类与标签"
+        >
+          <view class="menu-icon-box menu-icon-box--category">
+            <image class="menu-svg-icon" src="/icons/ui/mine/category.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">分类与标签</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 成员管理 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-ledger/members/members"
+          role="button"
+          aria-label="成员管理"
+        >
+          <view class="menu-icon-box menu-icon-box--members">
+            <image class="menu-svg-icon" src="/icons/ui/mine/members.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">成员管理</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
       </view>
     </view>
 
-    <!-- 4. 功能导航菜单组 2: 视图与实用工具 -->
+    <!-- 3. 菜单组 2：账单回顾（2 项） -->
     <view class="menu-section fade-in">
       <view class="menu-group-title">
-        <text>视图与实用工具</text>
+        <text>账单回顾</text>
       </view>
       <view class="menu-card bee-card">
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/personalize">
-          <view class="menu-icon-box icon-search">
-            <image class="menu-svg-icon" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">个性化设置</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-        <view class="menu-divider"></view>
 
         <!-- 月度海报分享 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-report/report/share_card">
-          <view class="menu-icon-box icon-poster">
-            <image class="menu-svg-icon" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-report/report/share_card"
+          role="button"
+          aria-label="月度海报分享"
+        >
+          <view class="menu-icon-box menu-icon-box--poster">
+            <image class="menu-svg-icon" src="/icons/ui/mine/poster.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">月度海报分享</text>
           </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
         <view class="menu-divider"></view>
 
         <!-- 年度账单回顾 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-report/report/annual_report">
-          <view class="menu-icon-box icon-report">
-            <image class="menu-svg-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-report/report/annual_report"
+          role="button"
+          aria-label="年度账单回顾"
+        >
+          <view class="menu-icon-box menu-icon-box--annual">
+            <image class="menu-svg-icon" src="/icons/ui/mine/annual.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
           <view class="menu-content">
             <text class="menu-title">年度账单回顾</text>
           </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 帮助中心 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/help_center">
-          <view class="menu-icon-box icon-category">
-            <image class="menu-svg-icon" src="/icons/ui/CircleHelp.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">帮助中心</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-
-        <view class="menu-divider"></view>
-
-        <!-- 关于蜜记 -->
-        <view class="menu-item" hover-class="touch-active" bindtap="navigateTo" data-url="/pkg-settings/settings/about">
-          <view class="menu-icon-box icon-about">
-            <image class="menu-svg-icon" src="/icons/ui/Info.svg" mode="aspectFit"></image>
-          </view>
-          <view class="menu-content">
-            <text class="menu-title">关于蜜记</text>
-          </view>
-          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
       </view>
     </view>
 
-    <!-- 底部品牌标语 -->
+    <!-- 4. 菜单组 3：偏好与帮助（3 项） -->
+    <view class="menu-section fade-in">
+      <view class="menu-group-title">
+        <text>偏好与帮助</text>
+      </view>
+      <view class="menu-card bee-card">
+
+        <!-- 个性化设置 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-settings/settings/personalize"
+          role="button"
+          aria-label="个性化设置"
+        >
+          <view class="menu-icon-box menu-icon-box--personalize">
+            <image class="menu-svg-icon" src="/icons/ui/mine/personalize.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">个性化设置</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 帮助中心 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-settings/settings/help_center"
+          role="button"
+          aria-label="帮助中心"
+        >
+          <view class="menu-icon-box menu-icon-box--help">
+            <image class="menu-svg-icon" src="/icons/ui/mine/help.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">帮助中心</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+        <view class="menu-divider"></view>
+
+        <!-- 关于蜜记 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-settings/settings/about"
+          role="button"
+          aria-label="关于蜜记"
+        >
+          <view class="menu-icon-box menu-icon-box--about">
+            <image class="menu-svg-icon" src="/icons/ui/mine/about.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">关于蜜记</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+      </view>
+    </view>
+
+    <!-- 底部品牌标语（透明背景小蜜蜂主体） -->
     <view class="app-branding-footer">
-      <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit"></image>
+      <image class="footer-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true"></image>
       <text class="footer-slogan">蜜记 · 点滴积累，酿造甜蜜生活</text>
     </view>
 

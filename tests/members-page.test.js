@@ -88,43 +88,137 @@ test('成员管理不显示加入其他账本，账本页仍保留加入入口',
   assert.match(ledgerTemplate, /bindtap="onJoinLedger"/);
 });
 
-test('有效邀请使用更多操作触发器弹出 bee-action-sheet，支持复制、查看分享与撤销', () => {
+test('有效邀请去掉更多按钮与 action-sheet，独立呈现撤销/分享并支持长按复制邀请码', () => {
   const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxss'), 'utf8');
   const pageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.json'), 'utf8'));
-  assert.equal(pageJson.usingComponents['bee-action-sheet'], '/components/bee-action-sheet/index');
-  assert.match(template, /class="btn-more-trigger btn-invite-more"[^>]*bindtap="onOpenInviteActions"/);
-  assert.match(template, /<bee-action-sheet[\s\S]*bind:select="onSelectInviteAction"/);
+
+  // 去掉有效邀请右侧 ... 按钮及 action sheet 入口
+  assert.equal(pageJson.usingComponents['bee-action-sheet'], undefined);
+  assert.doesNotMatch(template, /btn-invite-more|onOpenInviteActions|onSelectInviteAction|<bee-action-sheet/);
   assert.doesNotMatch(template, /btn-revoke-pill/);
 
+  // 独立呈现“撤销”与“分享”（open-type="share"）按钮
+  assert.match(template, /class="invite-action-btn invite-btn-revoke"[\s\S]*?disabled="\{\{busy\}\}"[\s\S]*?bindtap="onRevoke"/);
+  assert.match(template, /class="invite-action-btn invite-btn-share"[\s\S]*?open-type="share"[\s\S]*?disabled="\{\{busy\}\}"/);
+
+  // 长按复制区域（bindlongpress，不绑定冲突的 bindtap）与轻提示文案
+  const copyAreaMatch = template.match(/<view\s+class="invite-copy-area"[^>]*>/);
+  assert.ok(copyAreaMatch, '应存在长按复制区域 .invite-copy-area');
+  assert.match(copyAreaMatch[0], /bindlongpress="onCopyInviteCode"/);
+  assert.doesNotMatch(copyAreaMatch[0], /\bbindtap=/);
+  assert.match(template, /长按复制/);
+  assert.match(wxss, /\.invite-action-btn\s*\{[^}]*min-height:\s*var\(--bee-touch-target,\s*88rpx\)/);
+
+  // 运行时行为验证：长按复制、撤销确认、微信分享、权限与 busy 保护
   let copied = '';
-  let navigatedUrl = '';
+  const toasts = [];
   mockCloud(() => {});
+  global.wx.showToast = (opts) => { toasts.push(opts); };
+  global.wx.vibrateShort = () => {};
   global.wx.setClipboardData = ({ data, success: onSuccess }) => {
     copied = data;
     if (onSuccess) onSuccess();
   };
-  global.wx.navigateTo = ({ url }) => { navigatedUrl = url; };
 
   const p = page();
   p.data.loading = false;
+  p.data.error = false;
   p.data.ledgerId = 'ledger-1';
+  p.data.ledger = { name: '小家账本', type: 'shared' };
   p.data.canManage = true;
   const invite = { id: 'inv-1', token: 'BEE8K2M9', displayToken: 'BEE8 K2M9', mode: 'member', expiresText: '2026-11-22 10:00' };
 
-  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
-  assert.equal(p.data.inviteActionSheetVisible, true);
-  assert.deepEqual(p.data.inviteActionItems.map((item) => item.id), ['copy', 'view', 'revoke']);
-
-  p.onSelectInviteAction({ detail: { id: 'copy' } });
+  // 1) 长按复制成功 + 卡片内联状态反馈（不弹出原生 toast）
+  p.onCopyInviteCode({ currentTarget: { dataset: { id: invite.id, token: invite.token, code: invite.displayToken } } });
   assert.equal(copied, 'BEE8K2M9');
-  assert.equal(p.data.inviteActionSheetVisible, false);
+  assert.equal(p.data.copiedInviteId, 'inv-1');
+  assert.equal(toasts.length, 0);
 
-  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
-  p.onSelectInviteAction({ detail: { id: 'view' } });
-  assert.equal(navigatedUrl, '/pages/share/invite?ledgerId=ledger-1');
+  // 仅传 displayToken（带空格）也能提取干净 8 位邀请码
+  copied = '';
+  p.onCopyInviteCode({ currentTarget: { dataset: { id: invite.id, code: 'BEE8 K2M9' } } });
+  assert.equal(copied, 'BEE8K2M9');
 
-  p.onOpenInviteActions({ currentTarget: { dataset: { invite } } });
-  p.onSelectInviteAction({ detail: { id: 'revoke' } });
+  // 2) busy 或无权限时禁止复制与撤销
+  copied = '';
+  p.data.busy = true;
+  p.onCopyInviteCode({ currentTarget: { dataset: { id: invite.id, token: invite.token } } });
+  p.onRevoke({ currentTarget: { dataset: { id: invite.id, code: invite.displayToken } } });
+  assert.equal(copied, '');
+  assert.equal(p.data.confirmModal.visible, false);
+
+  p.data.busy = false;
+  p.data.canManage = false;
+  p.onCopyInviteCode({ currentTarget: { dataset: { id: invite.id, token: invite.token } } });
+  p.onRevoke({ currentTarget: { dataset: { id: invite.id, code: invite.displayToken } } });
+  assert.equal(copied, '');
+  assert.equal(p.data.confirmModal.visible, false);
+
+  // 3) 有权限时撤销触发 danger 态 bee-confirm
+  p.data.canManage = true;
+  p.onRevoke({ currentTarget: { dataset: { id: invite.id, code: invite.displayToken } } });
   assert.equal(p.data.confirmModal.visible, true);
+  assert.equal(p.data.confirmModal.variant, 'danger');
   assert.match(p.data.confirmModal.content, /BEE8 K2M9/);
+
+  // 4) 微信分享：按钮分享返回带 inviteCode 的深链；菜单分享或无权限不泄露邀请码
+  const shareFromBtn = p.onShareAppMessage({
+    from: 'button',
+    target: { dataset: { id: invite.id, token: invite.token, mode: invite.mode } },
+  });
+  assert.equal(shareFromBtn.title, '邀请你加入账本「小家账本」');
+  assert.equal(shareFromBtn.path, '/pages/share/invite?inviteCode=BEE8K2M9');
+  assert.equal(shareFromBtn.imageUrl, '/images/launcher_legacy.png');
+
+  const shareFromMenu = p.onShareAppMessage({ from: 'menu' });
+  assert.equal(shareFromMenu.path, '/pages/index/index');
+
+  p.data.canManage = false;
+  const shareNoPerm = p.onShareAppMessage({
+    from: 'button',
+    target: { dataset: { token: invite.token } },
+  });
+  assert.equal(shareNoPerm.path, '/pages/index/index');
+
+  // 清理定时器避免悬空句柄
+  p.onUnload();
+});
+
+test('撤销邀请等确认操作成功后不再弹出原生 success toast，失败仍保留错误提示', async () => {
+  const toasts = [];
+  const calls = [];
+  mockCloud((options) => {
+    calls.push(options.data.route);
+    if (options.data.route === 'invite/revoke') {
+      success(options, {});
+    } else if (options.data.route === 'ledger/members/get') {
+      success(options, { ledger: { id: 'ledger-1', type: 'shared' }, canManage: true, members: [] });
+    } else if (options.data.route === 'invite/list') {
+      success(options, { invites: [] });
+    } else {
+      options.fail(new Error('操作失败'));
+    }
+  });
+  global.wx.showToast = (opts) => { toasts.push(opts); };
+
+  const p = page();
+  p.data.loading = false;
+  p.data.error = false;
+  p.data.ledgerId = 'ledger-1';
+  p.data.canManage = true;
+
+  p.onRevoke({ currentTarget: { dataset: { id: 'inv-1', code: 'BEE8 K2M9' } } });
+  p.onConfirmModalAction();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+
+  assert.equal(calls[0], 'invite/revoke');
+  assert.equal(toasts.length, 0, '成功操作不再弹出原生 toast');
+
+  p.confirmAction('移除成员', '确认移除？', 'ledger/members/remove', { targetOpenid: 'u2' }, false);
+  p.onConfirmModalAction();
+  await new Promise(setImmediate);
+  assert.equal(toasts.length, 1, '失败操作仍保留错误提示');
+  assert.equal(toasts[0].icon, 'none');
 });
