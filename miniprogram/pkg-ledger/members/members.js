@@ -2,6 +2,14 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
 
+const MEMBERS_CACHE_TTL_MS = 30000;
+const _membersCache = new Map();
+
+function getMembersCacheKey(ledgerId) {
+  const openid = (app && app.globalData && app.globalData.openid) || 'anon';
+  return `${openid}:${ledgerId || ''}`;
+}
+
 /** 与邀请结果页一致：8 位码统一以 XXXX XXXX 分组展示。 */
 function formatGroupedCode(value) {
   const raw = String(value || '').toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
@@ -26,13 +34,13 @@ Page({
       const tabBar = this.getTabBar && this.getTabBar();
       if (tabBar) tabBar.setData({ modalHidden: false });
     } catch (_) {}
-    if (this._ready && this._wasHidden) { this._wasHidden = false; this.loadMembers(); }
+    if (this._ready && this._wasHidden) { this._wasHidden = false; this.refreshMembersOnShow(); }
   },
   onHide() { this._wasHidden = true; this.setData({ appearanceVisible: false }); },
   onUnload() { this._unloaded = true; if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; } if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; } if (wx.offThemeChange && this._themeListener) wx.offThemeChange(this._themeListener); if (this._unsubscribeAppearance) this._unsubscribeAppearance(); },
   /** 统一弹层退出：保留节点播放退出动画后再卸载。 */
-  scheduleOverlayExit(name) {
-    this.setData({ overlayClosing: name });
+  scheduleOverlayExit(name, skipSetData = false) {
+    if (!skipSetData) this.setData({ overlayClosing: name });
     if (this._overlayExitTimer) clearTimeout(this._overlayExitTimer);
     this._overlayExitTimer = setTimeout(() => {
       this._overlayExitTimer = null;
@@ -60,7 +68,7 @@ Page({
     } catch (_) { if (!this._unloaded && sequence === this._ledgerListSequence) this.setData({ ledgerListLoading: false, ledgerListError: true }); }
   },
   onOpenLedgerPicker() { if (!this.data.busy) this.setData({ ledgerPickerVisible: true, overlayClosing: "" }); },
-  onCloseLedgerPicker() { this.setData({ ledgerPickerVisible: false }); this.scheduleOverlayExit("picker"); },
+  onCloseLedgerPicker() { this.setData({ ledgerPickerVisible: false, overlayClosing: "picker" }); this.scheduleOverlayExit("picker", true); },
   onSelectLedger(e) {
     const id = String(e.currentTarget.dataset.id || '');
     if (this.data.busy || !this.data.ledgerOptions.some((item) => String(item._id) === id)) return;
@@ -70,13 +78,33 @@ Page({
     this._selectedId = id;
     this.loadMembers();
   },
-  async loadMembers() {
+  refreshMembersOnShow() {
+    const ledgerId = this._selectedId || this._requestedId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
+    if (!ledgerId) return this.loadMembers();
+    const dirty = app && app.globalData && app.globalData.membersDirtyLedgerId === ledgerId;
+    if (dirty && app.globalData) {
+      app.globalData.membersDirtyLedgerId = '';
+      _membersCache.delete(getMembersCacheKey(ledgerId));
+      return this.loadMembers({ silent: true });
+    }
+    const cached = _membersCache.get(getMembersCacheKey(ledgerId));
+    const hasCurrentView = this.data.ledgerId === ledgerId && !this.data.loading && !this.data.error && !this.data.noLedger;
+    if (cached && hasCurrentView && (Date.now() - cached.fetchedAt < MEMBERS_CACHE_TTL_MS)) {
+      return;
+    }
+    return this.loadMembers({ silent: hasCurrentView });
+  },
+  async loadMembers({ silent = false } = {}) {
     const ledgerId = this._selectedId || this._requestedId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '';
     const sequence = this._loadSequence = (this._loadSequence || 0) + 1;
     this._inviteSequence = (this._inviteSequence || 0) + 1;
     if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; }
     const selectedLedger = this.data.ledgerOptions.find((item) => String(item._id) === ledgerId);
-    this.setData({ loading: true, error: false, noLedger: false, ledger: selectedLedger ? { name: selectedLedger.name } : {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, copiedInviteId: '', ledgerId });
+    const cacheKey = getMembersCacheKey(ledgerId);
+    const keepVisible = silent && this.data.ledgerId === ledgerId && !this.data.error;
+    if (!keepVisible) {
+      this.setData({ loading: true, error: false, noLedger: false, ledger: selectedLedger ? { name: selectedLedger.name } : {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, copiedInviteId: '', ledgerId });
+    }
     // 「还没有账本」不是网络错误：单独用空态承接，避免误报并给出真实下一步。
     if (!ledgerId) { this.setData({ loading: false, noLedger: true, error: false }); return; }
     try {
@@ -88,24 +116,45 @@ Page({
         roleDesc: item.role === 'owner' ? '账本所有者 · 拥有全部管理权限' : item.role === 'member' ? '协作成员 · 可共同记账与查看' : '只读访客 · 仅支持查看账目'
       }));
       const canManage = !!result.canManage;
-      this.setData({ loading: canManage, ledger: result.ledger || {}, members, canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: canManage });
+      this.setData({ loading: canManage && !keepVisible, error: false, ledger: result.ledger || {}, members, canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: canManage && !keepVisible });
       if (canManage) {
-        await this.loadInvites(ledgerId, sequence);
-        if (!this._unloaded && sequence === this._loadSequence) this.setData({ loading: false });
+        await this.loadInvites(ledgerId, sequence, { silent: keepVisible });
+        if (!this._unloaded && sequence === this._loadSequence) {
+          this.setData({ loading: false });
+          _membersCache.set(cacheKey, { fetchedAt: Date.now() });
+        }
+      } else {
+        _membersCache.set(cacheKey, { fetchedAt: Date.now() });
       }
-    } catch (_) { if (!this._unloaded && sequence === this._loadSequence) this.setData({ loading: false, error: true, canManage: false, members: [] }); }
+    } catch (_) {
+      if (!this._unloaded && sequence === this._loadSequence) {
+        if (keepVisible) {
+          this.setData({ loading: false });
+        } else {
+          this.setData({ loading: false, error: true, canManage: false, members: [] });
+        }
+      }
+    }
   },
-  async loadInvites(ledgerId = this.data.ledgerId, sequence = this._loadSequence) {
+  async loadInvites(ledgerId = this.data.ledgerId, sequence = this._loadSequence, { silent = false } = {}) {
     if (typeof ledgerId !== 'string') ledgerId = this.data.ledgerId;
     if (!this.data.canManage || !ledgerId) return;
     const inviteSequence = this._inviteSequence = (this._inviteSequence || 0) + 1;
-    this.setData({ invitesLoading: true, invitesError: false });
+    if (!silent) this.setData({ invitesLoading: true, invitesError: false });
     try {
       const result = await callCloud('invite/list', { ledgerId }, { showError: false });
       if (this._unloaded || sequence !== this._loadSequence || inviteSequence !== this._inviteSequence || ledgerId !== this.data.ledgerId) return;
       const invites = (result.invites || []).map((item) => { const date = new Date(Number(item.expiresAt)); return { ...item, displayToken: formatGroupedCode(item.token), expiresText: Number.isNaN(date.getTime()) ? '时间未知' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` }; });
       this.setData({ invites, invitesError: false, invitesLoading: false });
-    } catch (_) { if (!this._unloaded && sequence === this._loadSequence && inviteSequence === this._inviteSequence && ledgerId === this.data.ledgerId) this.setData({ invites: [], invitesError: true, invitesLoading: false }); }
+    } catch (_) {
+      if (!this._unloaded && sequence === this._loadSequence && inviteSequence === this._inviteSequence && ledgerId === this.data.ledgerId) {
+        if (silent) {
+          this.setData({ invitesLoading: false });
+        } else {
+          this.setData({ invites: [], invitesError: true, invitesLoading: false });
+        }
+      }
+    }
   },
   confirmAction(title, content, route, payload = {}, afterLeave = false) {
     if (this.data.busy || this.data.loading || this.data.error || !this.data.ledgerId) return;
@@ -124,7 +173,10 @@ Page({
             try { const list = await callCloud('ledger/list', {}, { showError: false }); if (list.ledgers && list.ledgers.length) { await callCloud('ledger/current/set', { ledgerId: list.ledgers[0]._id }, { showError: false }); app.setCurrentLedger(list.ledgers[0]); } } catch (_) { wx.showToast({ title: '已退出，请重新选择账本', icon: 'none' }); }
           }
           wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) });
-        } else await this.loadMembers();
+        } else {
+          _membersCache.delete(getMembersCacheKey(ledgerId));
+          await this.loadMembers({ silent: true });
+        }
       } catch (error) { if (!this._unloaded) wx.showToast({ title: error.message || '操作失败，请重试', icon: 'none' }); }
       finally { if (!this._unloaded) this.setData({ busy: false }); }
     };
@@ -157,8 +209,8 @@ Page({
     if (member) this.setData({ activeMemberSheet: member, overlayClosing: "" });
   },
   onCloseMemberActions() {
-    this.setData({ activeMemberSheet: null });
-    this.scheduleOverlayExit("memberSheet");
+    this.setData({ activeMemberSheet: null, overlayClosing: "memberSheet" });
+    this.scheduleOverlayExit("memberSheet", true);
   },
   onRemove(e) {
     this.setData({ activeMemberSheet: null });

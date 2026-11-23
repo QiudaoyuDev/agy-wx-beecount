@@ -305,22 +305,47 @@
 
         <view class="achievements-grid">
           <view
-            class="achievement-item {{item.unlocked ? 'ach-unlocked' : 'ach-locked'}}"
+            class="achievement-card {{item.unlocked ? 'ach-unlocked' : 'ach-locked'}} {{!item.unlocked && expandedAchievementId === item.id ? 'ach-expanded' : ''}}"
             wx:for="{{achievements}}"
             wx:key="id"
           >
-            <view class="ach-icon-box">
-              <text class="ach-icon">{{item.icon}}</text>
-            </view>
-            <view class="ach-text-col">
-              <view class="ach-title-line">
-                <text class="ach-title">{{item.title}}</text>
-                <text class="ach-level-tag" wx:if="{{item.unlocked}}">Lv.1</text>
+            <view
+              class="achievement-item"
+              bindtap="onToggleAchievementHint"
+              data-id="{{item.id}}"
+              data-unlocked="{{item.unlocked}}"
+              hover-class="{{item.unlocked ? '' : 'touch-active'}}"
+              role="{{item.unlocked ? '' : 'button'}}"
+              aria-expanded="{{!item.unlocked && expandedAchievementId === item.id}}"
+              aria-label="{{item.title}}，{{item.unlocked ? '已达成' : '待解锁，点击查看解锁条件'}}"
+            >
+              <view class="ach-icon-box">
+                <text class="ach-icon">{{item.icon}}</text>
               </view>
-              <text class="ach-desc">{{item.desc}}</text>
+              <view class="ach-text-col">
+                <view class="ach-title-line">
+                  <text class="ach-title">{{item.title}}</text>
+                  <text class="ach-level-tag" wx:if="{{item.unlocked}}">Lv.1</text>
+                </view>
+                <text class="ach-desc">{{item.desc}}</text>
+              </view>
+              <view class="ach-badge-col">
+                <text class="ach-badge {{item.unlocked ? 'badge-yes' : 'badge-no'}}">{{item.unlocked ? '已达成' : '待解锁'}}</text>
+                <image wx:if="{{!item.unlocked}}" class="ach-help-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" aria-hidden="true" />
+              </view>
             </view>
-            <view class="ach-badge-col">
-              <text class="ach-badge {{item.unlocked ? 'badge-yes' : 'badge-no'}}">{{item.unlocked ? '已达成' : '待解锁'}}</text>
+
+            <view wx:if="{{!item.unlocked && expandedAchievementId === item.id}}" class="ach-guide-drawer">
+              <view class="ach-guide-box">
+                <view class="ach-guide-head">
+                  <text class="ach-guide-rule">{{item.unlockRule}}</text>
+                  <text class="ach-guide-prog font-tabular">{{item.progressText}}</text>
+                </view>
+                <view class="ach-prog-track" aria-hidden="true">
+                  <view class="ach-prog-fill" style="width: {{item.progressPercent}}%;"></view>
+                </view>
+                <text class="ach-guide-tip">{{item.id === 'saver' && hidePosterAmount ? '已开启金额隐藏：全年总收入大于总支出即可解锁' : item.unlockTip}}</text>
+              </view>
             </view>
           </view>
         </view>

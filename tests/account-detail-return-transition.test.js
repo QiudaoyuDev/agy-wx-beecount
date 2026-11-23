@@ -334,7 +334,7 @@ test('过期 handoff 不会在正常切回资产 Tab 时误触过渡遮罩，冷
   }
 });
 
-test('端到端闭环（记一笔 & 快捷转账）：detail -> editor -> 直接返回，切 Tab 前已遮罩且全程不闪现资产列表', () => {
+test('端到端闭环（记一笔 & 快捷转账）：detail -> 分包栈页 editor -> 直接返回，原生 navigateBack 零闪现', () => {
   const appMock = {
     globalData: {
       openid: 'u-e2e',
@@ -346,49 +346,39 @@ test('端到端闭环（记一笔 & 快捷转账）：detail -> editor -> 直接
     whenLoginReady(cb) { cb({ currentLedger: appMock.globalData.currentLedger }); },
   };
   const events = [];
-  const titles = [];
-  let accountPage;
   let detailPage;
-  const tabBar = { data: { selected: 3, modalHidden: false }, setData(p) { Object.assign(this.data, p); } };
 
   const wxMock = {
     getStorageSync: () => undefined,
     setStorageSync: () => {},
     getStorageInfoSync: () => ({ keys: [] }),
-    setNavigationBarTitle: ({ title }) => titles.push(title),
+    setNavigationBarTitle: () => {},
     showToast: () => {},
-    switchTab: ({ url, success, complete }) => {
-      events.push(['switchTab', url, accountPage ? accountPage.data.returningToAccountDetail : null, tabBar.data.modalHidden]);
-      if (url === '/pages/account/account' && accountPage) {
-        accountPage.onShow();
-      }
+    switchTab: ({ url, success }) => {
+      events.push(['switchTab', url]);
       if (success) success();
-      if (complete) complete();
     },
     navigateTo: ({ url, success }) => {
-      events.push(['navigateTo', url, accountPage ? accountPage.data.returningToAccountDetail : null]);
-      if (url.startsWith('/pkg-record/account/detail') && detailPage) {
-        const query = url.split('?')[1] || '';
-        const params = Object.fromEntries(query.split('&').filter(Boolean).map((kv) => kv.split('=')));
-        detailPage.onLoad(params);
-      }
+      events.push(['navigateTo', url]);
+      if (success) success();
+    },
+    navigateBack: ({ success }) => {
+      events.push(['navigateBack']);
       if (success) success();
     },
   };
 
   const prevGetCurrentPages = global.getCurrentPages;
-  global.getCurrentPages = () => [{ route: 'pages/record/editor' }];
+  global.getCurrentPages = () => [
+    { route: 'pages/account/account' },
+    { route: 'pkg-record/account/detail' },
+    { route: 'pkg-record/record/editor' },
+  ];
 
-  const accLoader = loadPageDef('../miniprogram/pages/account/account.js', appMock, wxMock);
   const detLoader = loadPageDef('../miniprogram/pkg-record/account/detail.js', appMock, wxMock);
-  const edLoader = loadPageDef('../miniprogram/pages/record/editor.js', appMock, wxMock);
+  const stackEdLoader = loadPageDef('../miniprogram/pkg-record/record/editor.js', appMock, wxMock);
 
   try {
-    let loadAccountsCalls = 0;
-    accountPage = createPageInstance(accLoader.def, {
-      getTabBar: () => tabBar,
-      loadAccounts: async () => { loadAccountsCalls += 1; return true; },
-    });
     detailPage = createPageInstance(detLoader.def, {
       loadAccountInfo: async () => {},
       loadAccountTransactions: async () => {},
@@ -398,69 +388,35 @@ test('端到端闭环（记一笔 & 快捷转账）：detail -> editor -> 直接
     detailPage.data.ledgerId = 'ledger-e2e';
     detailPage.data.account = { id: 'acc-cmb', name: '招行储蓄卡', typeKey: 'debit', isLiability: false };
 
-    const editorPage = createPageInstance(edLoader.def, {
+    const stackEditorPage = createPageInstance(stackEdLoader.def, {
       fetchAssetAccounts: async () => {},
       fetchCustomCategories: async () => {},
       fetchTags: async () => {},
       loadAssetAccountOptions: async () => [{ id: 'acc-cmb', name: '招行储蓄卡' }],
     });
 
-    // 资产页已加载
-    accountPage.onLoad();
-    loadAccountsCalls = 0;
-
-    // 链路 1：账户明细 -> 记一笔 -> 直接返回
+    // 链路 1：账户明细 -> 压栈打开分包记一笔 -> 直接返回（零 switchTab、直接 navigateBack）
     detailPage.onAddTransaction();
-    editorPage.consumePendingRecordContext();
+    assert.deepEqual(events, [['navigateTo', '/pkg-record/record/editor']]);
+    stackEditorPage.consumePendingRecordContext();
     events.length = 0;
 
-    editorPage.handleBack();
-    assert.deepEqual(events[0], ['switchTab', '/pages/account/account', true, true], '记一笔返回切 Tab 瞬间资产页必须已处于遮罩且 TabBar 隐藏');
-    assert.equal(events[1][0], 'navigateTo');
-    assert.match(events[1][1], /^\/pkg-record\/account\/detail\?id=acc-cmb/);
-    assert.equal(loadAccountsCalls, 0, '过渡态期间不得拉取资产列表');
-    assert.equal(titles.at(-1), '账户明细');
+    stackEditorPage.handleBack();
+    assert.deepEqual(events, [['navigateBack']], '不操作直接返回应直接 navigateBack 回原明细页，不经过资产 Tab');
 
-    // 明细页就绪后后台解除过渡态，再从明细页原生返回资产页
-    detailPage.onReady();
-    assert.equal(accountPage.data.returningToAccountDetail, false);
-    assert.equal(tabBar.data.modalHidden, false);
-    accountPage.onShow();
-    assert.equal(titles.at(-1), '资产');
-    assert.equal(loadAccountsCalls, 1);
-
-    // 链路 2：账户明细 -> 快捷转账 -> 直接返回
-    loadAccountsCalls = 0;
+    // 链路 2：账户明细 -> 压栈打开分包快捷转账 -> 直接返回
+    events.length = 0;
     detailPage.onTransferTransaction();
-    editorPage.consumePendingRecordContext();
+    assert.deepEqual(events, [['navigateTo', '/pkg-record/record/editor']]);
+    stackEditorPage.consumePendingRecordContext();
     events.length = 0;
 
-    editorPage.handleBack();
-    assert.deepEqual(events[0], ['switchTab', '/pages/account/account', true, true], '快捷转账返回切 Tab 瞬间资产页必须已处于遮罩且 TabBar 隐藏');
-    assert.equal(events[1][0], 'navigateTo');
-    assert.match(events[1][1], /^\/pkg-record\/account\/detail\?id=acc-cmb/);
-    assert.equal(loadAccountsCalls, 0);
-
-    detailPage.onReady();
-    assert.equal(accountPage.data.returningToAccountDetail, false);
-
-    // 链路 3：在 editor 内直接点底部“资产”Tab，不应触发账户明细过渡遮罩
-    detailPage.onAddTransaction();
-    editorPage.consumePendingRecordContext();
-    events.length = 0;
-    loadAccountsCalls = 0;
-
-    editorPage.navigateAfterExit('/pages/account/account');
-    assert.deepEqual(events[0], ['switchTab', '/pages/account/account', false, false], '直接切到资产 Tab 不应启用明细返回遮罩');
-    assert.equal(events.length, 1);
-    assert.equal(loadAccountsCalls, 1);
-
-    accountPage.onUnload();
+    stackEditorPage.handleBack();
+    assert.deepEqual(events, [['navigateBack']]);
   } finally {
     global.getCurrentPages = prevGetCurrentPages;
-    edLoader.restore();
+    stackEdLoader.restore();
     detLoader.restore();
-    accLoader.restore();
   }
 });
 

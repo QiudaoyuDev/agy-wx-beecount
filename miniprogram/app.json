@@ -13,6 +13,7 @@
       "name": "pkgRecord",
       "pages": [
         "record/detail",
+        "record/editor",
         "record/search",
         "calendar/calendar",
         "account/detail",

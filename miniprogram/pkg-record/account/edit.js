@@ -56,7 +56,40 @@ Page({
     wx.setNavigationBarTitle({ title: mode === "create" ? "新增账户" : "编辑账户" });
     const sys = app.globalData.safeAreaInsets || {};
     this.setData({ safeBottom: sys.bottom || 0 });
-    app.whenLoginReady(() => this.loadAccountData());
+    const hydrated = mode === "edit" && this.hydrateFromSnapshot(accountId);
+    app.whenLoginReady(() => this.loadAccountData(hydrated));
+  },
+
+  hydrateFromSnapshot(accountId) {
+    if (!accountId) return false;
+    const currentOpenid = (app && app.globalData && app.globalData.openid) || "";
+    const pending = app && app.globalData && app.globalData.pendingAccountEditSnapshot;
+    if (pending && app && app.globalData) {
+      app.globalData.pendingAccountEditSnapshot = null;
+    }
+    if (
+      pending &&
+      pending.accountId === accountId &&
+      (!pending.openid || !currentOpenid || pending.openid === currentOpenid) &&
+      (!pending.createdAt || Date.now() - Number(pending.createdAt) < 5 * 60 * 1000) &&
+      pending.account &&
+      pending.account.id === accountId
+    ) {
+      const list = Array.isArray(pending.accounts) && pending.accounts.length ? pending.accounts : [pending.account];
+      this.applyAccount(pending.account, Number(pending.revision || 0), true, list);
+      return true;
+    }
+    try {
+      const cached = wx.getStorageSync(`bee_account_list_${currentOpenid || "anonymous"}`);
+      if (Array.isArray(cached) && cached.length) {
+        const hit = cached.find((item) => item && item.id === accountId);
+        if (hit && hit.typeKey) {
+          this.applyAccount(hit, 0, true, cached);
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
   },
 
   onShow() {
@@ -91,7 +124,7 @@ Page({
         this.setData({
           allAccounts: accounts,
           assetRevision: revision,
-          editingAssetRevision: this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision,
+          editingAssetRevision: !this._dirty ? revision : (this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision),
           remoteUpdateHint: "",
         });
       }
@@ -116,7 +149,7 @@ Page({
       account,
       allAccounts: accounts || this.data.allAccounts,
       assetRevision: revision,
-      editingAssetRevision: this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision,
+      editingAssetRevision: !this._dirty ? revision : (this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision),
       inputName: account.name || "",
       inputBalance,
       isNegative,

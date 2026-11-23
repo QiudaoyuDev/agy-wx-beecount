@@ -278,6 +278,7 @@ Page({
       );
       if (this._unloaded) return;
       if (!validCode(res.token)) throw new Error("邀请码生成结果无效");
+      if (app && app.globalData) app.globalData.membersDirtyLedgerId = ledgerId;
       const grouped = formatGroupedCode(res.token);
       this.setData({
         generatedToken: res.token,
@@ -352,6 +353,7 @@ Page({
       if (!inviteId) throw new Error("无法定位当前邀请，请到成员管理页撤销后再试");
       await callCloud("invite/revoke", { ledgerId: this.data.ledgerId, inviteId }, { showError: false });
       if (this._unloaded) return;
+      if (app && app.globalData) app.globalData.membersDirtyLedgerId = this.data.ledgerId;
       if (this._copyResetTimer) {
         clearTimeout(this._copyResetTimer);
         this._copyResetTimer = null;
@@ -397,6 +399,7 @@ Page({
       if (!inviteId) throw new Error("无法定位当前邀请，请到成员管理页撤销");
       await callCloud("invite/revoke", { ledgerId: this.data.ledgerId, inviteId }, { showError: false });
       if (this._unloaded) return;
+      if (app && app.globalData) app.globalData.membersDirtyLedgerId = this.data.ledgerId;
       if (this._copyResetTimer) {
         clearTimeout(this._copyResetTimer);
         this._copyResetTimer = null;

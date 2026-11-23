@@ -758,7 +758,7 @@ test('明细首页 -> 账单详情 -> 编辑账单 -> 返回详情 -> 再返回�
   assert.equal(app.globalData.previousTabPath, '/pages/index/index');
   assert.equal(app.globalData.pendingRecordContext.returnTab, '/pages/index/index');
   assert.equal(app.globalData.pendingRecordContext.returnUrl, '/pkg-record/record/detail?id=rec_1&ledgerId=ledger_1');
-  assert.deepEqual(calls, [['switchTab', '/pages/record/editor']]);
+  assert.deepEqual(calls, [['navigateTo', '/pkg-record/record/editor']]);
 
   calls.length = 0;
   const editorDef = loadEditorDefinition(app);

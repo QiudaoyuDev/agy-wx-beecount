@@ -64,10 +64,26 @@
   margin: 0 4rpx 24rpx;
 }
 
+.sheet-title-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.sheet-title-logo {
+  width: 52rpx;
+  height: 52rpx;
+  display: block;
+  flex-shrink: 0;
+}
+
 .sheet-title-group {
   display: flex;
   flex-direction: column;
   gap: 6rpx;
+  min-width: 0;
 }
 
 .sheet-title {

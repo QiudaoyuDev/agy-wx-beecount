@@ -21,6 +21,10 @@ Component({
       type: String,
       value: '',
     },
+    titleIcon: {
+      type: String,
+      value: '',
+    },
     subtitle: {
       type: String,
       value: '',

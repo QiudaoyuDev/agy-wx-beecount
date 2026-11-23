@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "记账",
+  "navigationBarBackgroundColor": "#F8C91C",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F8FA",
+  "usingComponents": {
+    "appearance": "/components/appearance/appearance"
+  }
+}

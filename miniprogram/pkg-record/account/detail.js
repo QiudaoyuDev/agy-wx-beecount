@@ -250,9 +250,29 @@ Page({
     const accountId = this.data.accountId;
     if (!accountId || !this.data.account || this._openingAccountSettings) return;
     this._openingAccountSettings = true;
+    const openid = (app && app.globalData && app.globalData.openid) || "";
+    let accountsSnapshot = [];
+    try {
+      const cached = wx.getStorageSync(`bee_account_list_${openid || "anonymous"}`);
+      if (Array.isArray(cached)) accountsSnapshot = cached;
+    } catch (_) {}
+    if (!accountsSnapshot.length && this.data.account) {
+      accountsSnapshot = [this.data.account];
+    }
+    if (app && app.globalData) {
+      app.globalData.pendingAccountEditSnapshot = {
+        openid,
+        accountId,
+        account: this.data.account,
+        accounts: accountsSnapshot,
+        revision: Number(this.data.assetRevision || 0),
+        createdAt: Date.now(),
+      };
+    }
     wx.navigateTo({
       url: `/pkg-record/account/edit?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(this.data.account.name || this.data.accountName || "")}`,
       fail: () => {
+        if (app && app.globalData) app.globalData.pendingAccountEditSnapshot = null;
         wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" });
       },
       complete: () => { this._openingAccountSettings = false; },
@@ -496,20 +516,27 @@ Page({
     });
   },
 
-  // 快速记一笔并默认带入当前账户
+  // 快速记一笔并默认带入当前账户（使用分包栈页压栈打开，返回直接 navigateBack 零闪现）
   onAddTransaction() {
     const { accountName, accountId, ledgerId } = this.data;
-    if (app && app.globalData) {
-      app.globalData.previousTabPath = '/pages/account/account';
-    }
-    app.globalData.pendingRecordContext = {
+    if (!accountId || this._openingRecordEditor) return;
+    const context = {
       type: 'expense',
       ledgerId,
       defaultAccountId: accountId,
       defaultAccount: accountName,
       returnUrl: `/pkg-record/account/detail?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(accountName)}`,
     };
-    wx.switchTab({ url: '/pages/record/editor' });
+    app.globalData.pendingRecordContext = context;
+    this._openingRecordEditor = true;
+    wx.navigateTo({
+      url: '/pkg-record/record/editor',
+      fail: () => {
+        if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
+        wx.showToast({ title: '无法打开记账页，请重试', icon: 'none' });
+      },
+      complete: () => { this._openingRecordEditor = false; },
+    });
   },
 
   onAddRecordTap() {
@@ -521,9 +548,6 @@ Page({
     const { account, accountId, ledgerId, accountName } = this.data;
     if (!accountId || this._openingTransfer) return;
     const isCredit = account && (account.isLiability || account.typeKey === 'credit' || account.type === 'credit_card');
-    if (app && app.globalData) {
-      app.globalData.previousTabPath = '/pages/account/account';
-    }
     const context = {
       type: 'transfer',
       ledgerId: ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id) || '',
@@ -538,8 +562,8 @@ Page({
     };
     app.globalData.pendingRecordContext = context;
     this._openingTransfer = true;
-    wx.switchTab({
-      url: '/pages/record/editor',
+    wx.navigateTo({
+      url: '/pkg-record/record/editor',
       fail: () => {
         if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
         wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });

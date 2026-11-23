@@ -124,6 +124,7 @@ Page({
 
     // 年度勋章成就
     achievements: [],
+    expandedAchievementId: '',
 
     loading: true,
     annualLoadError: '',
@@ -186,6 +187,16 @@ Page({
     if (this.data.ledgerId) {
       this.loadAnnualData({ silent: true });
     }
+  },
+
+  onToggleAchievementHint(e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const id = String(dataset.id || '');
+    const unlocked = !!dataset.unlocked;
+    if (!id || unlocked) return;
+    this.setData({
+      expandedAchievementId: this.data.expandedAchievementId === id ? '' : id,
+    });
   },
 
   prevYear() {
@@ -472,6 +483,11 @@ Page({
         incSum > 0 ? `${((balance / incSum) * 100).toFixed(1)}%` : '0%';
 
       // 6. 年度记账成就
+      const consistentProgress = Math.min(maxConsecutive, 7);
+      const detailedProgress = Math.min(records.length, 100);
+      const saverPercent = balance > 0
+        ? 100
+        : (incSum > 0 ? Math.min(90, Math.max(15, Math.round((incSum / Math.max(expSum, 1)) * 100))) : 0);
       const achievements = [
         {
           id: 'consistent',
@@ -479,6 +495,10 @@ Page({
           desc: `全年最长连续记账达 ${maxConsecutive} 天`,
           unlocked: maxConsecutive >= 7,
           icon: '🔥',
+          unlockRule: '解锁条件：全年最长连续记账 ≥ 7 天',
+          progressText: `${consistentProgress} / 7 天`,
+          progressPercent: Math.min(100, Math.round((consistentProgress / 7) * 100)),
+          unlockTip: maxConsecutive >= 7 ? '已达成连续记账目标' : `再连续记账 ${Math.max(1, 7 - maxConsecutive)} 天即可点亮勋章`,
         },
         {
           id: 'saver',
@@ -486,6 +506,10 @@ Page({
           desc: balance > 0 ? '年度收入大于支出，实现财富结余' : '再接再厉，合理规划支出',
           unlocked: balance > 0,
           icon: '💰',
+          unlockRule: '解锁条件：年度总收入大于总支出',
+          progressText: balance > 0 ? '已结余' : '待结余',
+          progressPercent: saverPercent,
+          unlockTip: '记入年度收入或控制支出，实现正结余即可解锁',
         },
         {
           id: 'detailed',
@@ -493,6 +517,10 @@ Page({
           desc: `全年累计认真记录了 ${records.length} 笔流水`,
           unlocked: records.length >= 100,
           icon: '✨',
+          unlockRule: '解锁条件：全年累计记账 ≥ 100 笔',
+          progressText: `${detailedProgress} / 100 笔`,
+          progressPercent: Math.min(100, Math.round((detailedProgress / 100) * 100)),
+          unlockTip: records.length >= 100 ? '已达成百笔记账目标' : `再记录 ${Math.max(1, 100 - records.length)} 笔流水即可点亮勋章`,
         },
       ];
 
@@ -501,6 +529,7 @@ Page({
       this.setData({
         loading: false,
         annualLoadError: '',
+        expandedAchievementId: '',
         posterCanvasHeight: annualPosterLayout({ annualCategories, largestExpenseRecord: formattedMaxExp, largestIncomeRecord: formattedMaxInc, firstRecord: formattedFirst }).height,
         annualExpense: expSum,
         annualIncome: incSum,

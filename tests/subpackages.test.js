@@ -31,7 +31,7 @@ test('app.json 主包与 4 个分包配置完整，所有注册页面文件均�
     ...appJson.pages,
     ...appJson.subpackages.flatMap((pkg) => pkg.pages.map((p) => `${pkg.root}/${p}`)),
   ];
-  assert.equal(allRegistered.length, 27, '总注册页面数为 27 个');
+  assert.equal(allRegistered.length, 28, '总注册页面数为 28 个');
 
   for (const pagePath of allRegistered) {
     for (const ext of ['js', 'json', 'wxml', 'wxss']) {

@@ -293,13 +293,13 @@ test('账本弹窗：点遮罩/取消不直接丢弃草稿，确认后才关闭'
   assert.equal(p.data.showEditDialog, false);
 });
 
-test('账本操作面板：副标题按实际可选项动态生成', async (t) => {
+test('账本操作面板：标题带图标且不展示冗余副标题', async (t) => {
   const { instance: p, restore } = loadPageWithCloud('miniprogram/pkg-ledger/ledgers/ledgers.js', async () => ({}));
   t.after(restore);
   p.onLedgerActionMenu({ currentTarget: { dataset: { ledger: { _id: 'L1', name: '账本A', role: 'owner', isActive: true } } } });
-  assert.doesNotMatch(p.data.actionSheetSubtitle, /切换/);
+  assert.equal(p.data.actionSheetSubtitle, '');
   p.onLedgerActionMenu({ currentTarget: { dataset: { ledger: { _id: 'L2', name: '账本B', role: 'owner', isActive: false } } } });
-  assert.match(p.data.actionSheetSubtitle, /切换/);
+  assert.equal(p.data.actionSheetSubtitle, '');
 });
 
 // ---------------------------------------------------------------------------
@@ -415,7 +415,7 @@ test('静态契约：权限按钮、隐私遮罩、单行时间、邀请结果�
   assert.match(ledgers, /maxlength="16"/);
   assert.match(ledgers, /maxlength="160"/);
   assert.match(ledgers, /\{\{nameLength\}\}\/8/);
-  assert.match(ledgers, /subtitle="\{\{actionSheetSubtitle\}\}"/);
+  assert.match(ledgers, /titleIcon="\/images\/logo_216\.png"/);
 
   const members = read('miniprogram/pkg-ledger/members/members.wxml');
   assert.match(members, /item\.displayToken \|\| item\.token/);

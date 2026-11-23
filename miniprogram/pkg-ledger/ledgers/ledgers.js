@@ -101,8 +101,8 @@ Page({
   },
 
   /** 统一弹层退出：wx:if 即时卸载会让退出动画没有播放窗口。 */
-  scheduleOverlayExit(name) {
-    this.setData({ overlayClosing: name });
+  scheduleOverlayExit(name, skipSetData = false) {
+    if (!skipSetData) this.setData({ overlayClosing: name });
     if (this._overlayExitTimer) clearTimeout(this._overlayExitTimer);
     this._overlayExitTimer = setTimeout(() => {
       this._overlayExitTimer = null;
@@ -351,7 +351,6 @@ Page({
       actionItems.push({
         id: "edit",
         label: "编辑账本信息",
-        description: "修改账本名称与用途描述",
         icon: "/icons/ui/PencilLine.svg",
         showArrow: true,
       });
@@ -362,7 +361,6 @@ Page({
       actionItems.push({
         id: "invite",
         label: "邀请访问账本",
-        description: item.isShared ? "生成邀请码，邀家人或伴侣共同记账" : "生成只读邀请，分享给访客查看",
         icon: "/icons/ui/UserPlus.svg",
         showArrow: true,
       });
@@ -373,7 +371,6 @@ Page({
       actionItems.push({
         id: "activate",
         label: "设为当前账本",
-        description: "首页与记账页将默认切至该账本",
         icon: "/icons/ui/Check.svg",
         showArrow: true,
       });
@@ -384,7 +381,6 @@ Page({
       actionItems.push({
         id: "leave",
         label: "退出账本",
-        description: "退出后将无法继续查看该账本账单",
         icon: "/icons/ui/LogOut.svg",
         danger: true,
         showArrow: true,
@@ -396,7 +392,6 @@ Page({
       actionItems.push({
         id: "delete",
         label: "删除账本",
-        description: "移除该账本及其账单记录，需二次确认",
         icon: "/icons/ui/Trash2.svg",
         danger: true,
         showArrow: true,
@@ -408,8 +403,7 @@ Page({
     this.setData({
       showActionMenu: true,
       actionMenuItems: actionItems,
-      // 副标题只承诺实际存在的能力：当前账本没有「设为当前账本」时不写「切换」。
-      actionSheetSubtitle: !item.isActive ? "管理或切换当前账本" : "管理该账本的信息与成员",
+      actionSheetSubtitle: "",
       activeLedgerItem: item,
     });
   },
@@ -490,8 +484,8 @@ Page({
       });
       return;
     }
-    this.setData({ showEditDialog: false });
-    this.scheduleOverlayExit("edit");
+    this.setData({ showEditDialog: false, overlayClosing: "edit" });
+    this.scheduleOverlayExit("edit", true);
   },
 
   onEditNameInput(e) {
@@ -603,13 +597,13 @@ Page({
 
     // 草稿丢弃确认不走业务接口，也没有 confirmModalItem。
     if (confirmModalAction === "discard-create") {
-      this.setData({ showConfirmModal: false, showCreateDialog: false, createDialogDirty: false, confirmModalAction: "" });
-      this.scheduleOverlayExit("create");
+      this.setData({ showConfirmModal: false, showCreateDialog: false, overlayClosing: "create", createDialogDirty: false, confirmModalAction: "" });
+      this.scheduleOverlayExit("create", true);
       return;
     }
     if (confirmModalAction === "discard-edit") {
-      this.setData({ showConfirmModal: false, showEditDialog: false, editDialogDirty: false, confirmModalAction: "" });
-      this.scheduleOverlayExit("edit");
+      this.setData({ showConfirmModal: false, showEditDialog: false, overlayClosing: "edit", editDialogDirty: false, confirmModalAction: "" });
+      this.scheduleOverlayExit("edit", true);
       return;
     }
     if (!confirmModalItem) return;
@@ -688,33 +682,10 @@ Page({
   },
 
   /**
-   * 结束创建成功展示态并平滑收起弹层
-   */
-  finishCreateSuccess() {
-    if (this._createSuccessTimer) {
-      clearTimeout(this._createSuccessTimer);
-      this._createSuccessTimer = null;
-    }
-    if (this._pageUnloaded || !this.data.showCreateDialog) return;
-    this.setData({
-      showCreateDialog: false,
-      createPhase: "idle",
-      creatingLedgerName: "",
-      createdLedgerSummary: null,
-      createDialogDirty: false,
-    });
-    this.scheduleOverlayExit("create");
-  },
-
-  /**
    * 关闭创建弹窗：X 按钮、取消按钮、遮罩统一走这里，有草稿时先确认。
    */
   closeCreateDialog() {
     if (this.data.creating || this.data.createPhase === "loading") return;
-    if (this.data.createPhase === "success") {
-      this.finishCreateSuccess();
-      return;
-    }
     if (this.data.createDialogDirty) {
       this.setData({
         showConfirmModal: true,
@@ -728,8 +699,8 @@ Page({
       });
       return;
     }
-    this.setData({ showCreateDialog: false, createFocusedField: "" });
-    this.scheduleOverlayExit("create");
+    this.setData({ showCreateDialog: false, overlayClosing: "create", createFocusedField: "" });
+    this.scheduleOverlayExit("create", true);
   },
 
   onCreateFieldFocus(e) {
@@ -843,21 +814,17 @@ Page({
 
       if (this._pageUnloaded) return;
       this.setData({
+        showCreateDialog: false,
+        overlayClosing: "create",
         creating: false,
-        createPhase: "success",
+        createPhase: "idle",
         createDialogDirty: false,
-        createdLedgerSummary: {
-          name: trimmed,
-          isShared: newLedgerType === "shared",
-        },
+        creatingLedgerName: "",
+        createdLedgerSummary: null,
       });
+      this.scheduleOverlayExit("create", true);
+      wx.showToast({ title: "已创建并切换", icon: "success" });
       this.loadLedgers(false);
-
-      if (this._createSuccessTimer) clearTimeout(this._createSuccessTimer);
-      this._createSuccessTimer = setTimeout(() => {
-        this._createSuccessTimer = null;
-        this.finishCreateSuccess();
-      }, 1350);
     } catch (err) {
       if (this._pageUnloaded) return;
       this.setData({ creating: false, createPhase: "idle", creatingLedgerName: "" });

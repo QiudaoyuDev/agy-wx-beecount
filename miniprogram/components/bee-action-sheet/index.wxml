@@ -17,9 +17,12 @@
 
     <!-- 标题与关闭按钮 -->
     <view class="sheet-header" wx:if="{{title || subtitle}}">
-      <view class="sheet-title-group">
-        <text class="sheet-title" wx:if="{{title}}">{{title}}</text>
-        <text class="sheet-subtitle" wx:if="{{subtitle}}">{{subtitle}}</text>
+      <view class="sheet-title-row">
+        <image wx:if="{{titleIcon}}" class="sheet-title-logo" src="{{titleIcon}}" mode="aspectFit" aria-hidden="true"></image>
+        <view class="sheet-title-group">
+          <text class="sheet-title" wx:if="{{title}}">{{title}}</text>
+          <text class="sheet-subtitle" wx:if="{{subtitle}}">{{subtitle}}</text>
+        </view>
       </view>
       <view class="sheet-close-btn" bindtap="onCancel" role="button" aria-label="关闭操作面板">
         <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>

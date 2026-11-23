@@ -313,7 +313,10 @@ Page({
       returnTab,
       returnUrl: `/pkg-record/record/detail?id=${encodeURIComponent(record.id)}&ledgerId=${encodeURIComponent(ledgerId)}`,
     };
-    wx.switchTab({ url: '/pages/record/editor' });
+    wx.navigateTo({
+      url: '/pkg-record/record/editor',
+      fail: () => { wx.switchTab({ url: '/pages/record/editor' }); },
+    });
   },
 
   /** 触发删除账单确认 */

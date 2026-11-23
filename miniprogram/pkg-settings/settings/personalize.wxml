@@ -3,7 +3,6 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
   <view wx:if="{{section === 'overview'}}" class="overview">
-    <view class="overview-caption">自定义应用的外观与显示方式</view>
     <view class="menu-group">
       <view class="menu-row" data-section="theme" bindtap="openSection">
         <image class="menu-icon-svg" src="/icons/ui/Palette.svg" mode="aspectFit"></image>
@@ -50,7 +49,7 @@
     <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
   </view>
 
-</block><block wx:if="{{section === 'skin'}}"><view class="overview-caption">选择喜欢的皮肤，装点记账空间</view>
+</block><block wx:if="{{section === 'skin'}}"><view class="overview-caption">跟随主题色，叠在头部纸上</view>
   <view class="filters"><view class="filter {{filter === 'all' ? 'active' : ''}}" data-value="all" bindtap="onFilter">全部</view><view class="filter {{filter === 'animated' ? 'active' : ''}}" data-value="animated" bindtap="onFilter">动态</view><view class="filter {{filter === 'static' ? 'active' : ''}}" data-value="static" bindtap="onFilter">静态</view></view>
   <view class="skin-grid">
     <block wx:for="{{skins}}" wx:key="id"><view wx:if="{{filter === 'all' || (filter === 'animated' && item.animated) || (filter === 'static' && !item.animated)}}" class="skin-card {{settings.skinId === item.id ? 'skin-selected' : ''}}" data-id="{{item.id}}" bindtap="onSkin" role="button" aria-label="{{item.name}}">

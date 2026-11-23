@@ -12,13 +12,14 @@ const COLORS = [
   ['珊瑚粉','#FF8A80'],['墨绿色','#2E7D32'],['紫罗兰','#673AB7'],
   ['日落橙','#FF5722'],['孔雀蓝','#00ACC1'],['柠檬绿','#CDDC39']
 ].map(([name, color]) => ({ name, color }));
-const SKINS = [
+const ALL_SKINS = [
   { id:'none', name:'无', animated:false },
-  { id:'anniversary', name:'一岁星座', animated:true, fixed:true },
+  { id:'anniversary', name:'星座', animated:true, fixed:true },
   { id:'anniv_cake', name:'周年蛋糕', animated:true, fixed:true },
   { id:'aurora', name:'极光', animated:false },
   { id:'mountains', name:'山峦', animated:false }
 ];
+const SKINS = ALL_SKINS.filter(item => item.id !== 'anniv_cake');
 function hsvToHex(h, s, v) {
   h = ((h % 360) + 360) % 360;
   s /= 100; v /= 100;
@@ -64,7 +65,7 @@ module.exports = {
     const resolved = appearance.getResolvedAppearance();
     // The host currently uses a light page palette; previews must match the page scene.
     const dark = false;
-    const skin = SKINS.find(item => item.id === settings.skinId);
+    const skin = ALL_SKINS.find(item => item.id === settings.skinId);
     this.setData({ settings, resolved, dark, locked: resolved.primaryLocked, skinName:skin ? skin.name : '无', transparency:Math.round((1 - settings.materialOpacity) * 100) });
   },
   update(patch) { appearance.updateAppearance(patch); this.refresh(appearance.getAppearance()); },

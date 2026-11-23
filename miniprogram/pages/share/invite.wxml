@@ -35,7 +35,6 @@
               <text class="pass-brand-slogan">{{ledgerName ? ('账本「' + ledgerName + '」') : '点滴采蜜，见账心悦'}}</text>
             </view>
           </view>
-          <text class="pass-type-pill">{{isShared ? '多人协同' : '个人专属'}}</text>
         </view>
 
         <!-- 极简虚线分界（零实心挖孔，兼容透明皮肤） -->
@@ -46,12 +45,12 @@
           <block wx:if="{{isOwner}}">
             <!-- 共享账本：双列权限选择卡 -->
             <block wx:if="{{isShared}}">
-              <view class="pass-section-label">加入权限</view>
-              <view class="permission-matrix" role="radiogroup" aria-label="加入权限">
+              <view class="pass-section-label">成员权限</view>
+              <view class="permission-matrix" role="radiogroup" aria-label="成员权限">
                 <view
                   class="permission-card role-choice-card choice {{selectedMode === 'member' ? 'choice-selected selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}"
                   role="radio"
-                  aria-label="协作成员，可记账 · 查看报表"
+                  aria-label="协作成员，共同记账与查看"
                   aria-checked="{{selectedMode === 'member'}}"
                   aria-disabled="{{!isOwner || isGenerating}}"
                   bindtap="onSelectMode"
@@ -66,13 +65,13 @@
                       <view class="choice-radio-inner role-radio-inner"></view>
                     </view>
                   </view>
-                  <text class="permission-desc role-choice-desc">可记账 · 查看收支与报表</text>
+                  <text class="permission-desc role-choice-desc">共同记账与查看</text>
                 </view>
 
                 <view
                   class="permission-card role-choice-card choice {{selectedMode === 'visitor' ? 'choice-selected selected' : ''}} {{!isOwner || isGenerating ? 'choice-disabled' : ''}}"
                   role="radio"
-                  aria-label="只读访客，仅查看 · 不可编辑"
+                  aria-label="只读访客，仅查看不可编辑"
                   aria-checked="{{selectedMode === 'visitor'}}"
                   aria-disabled="{{!isOwner || isGenerating}}"
                   bindtap="onSelectMode"
@@ -87,7 +86,7 @@
                       <view class="choice-radio-inner role-radio-inner"></view>
                     </view>
                   </view>
-                  <text class="permission-desc role-choice-desc">仅查看账单与报表 · 不可编辑</text>
+                  <text class="permission-desc role-choice-desc">仅查看不可编辑</text>
                 </view>
               </view>
             </block>

@@ -179,18 +179,22 @@ test('全链路返回 URL 闭环配合：detail.js onTransferTap 与 onAddRecord
   mockApp.globalData.previousTabPath = '';
   mockApp.globalData.pendingRecordContext = null;
 
-  // 1. onAddRecordTap / onAddTransaction
-  d.onAddRecordTap();
-  assert.equal(mockApp.globalData.previousTabPath, '/pages/account/account');
-  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pkg-record/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
-  assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
+  let navigatedUrl = '';
+  const prevNavigateTo = global.wx.navigateTo;
+  global.wx.navigateTo = ({ url }) => { navigatedUrl = url; };
 
-  // 2. onTransferTap / onTransferTransaction
+  // 1. onAddRecordTap / onAddTransaction -> 压栈打开分包记账页，不销毁当前明细页
+  d.onAddRecordTap();
+  assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pkg-record/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
+  assert.equal(navigatedUrl, '/pkg-record/record/editor');
+
+  // 2. onTransferTap / onTransferTransaction -> 压栈打开分包记账页
+  navigatedUrl = '';
   d.onTransferTap();
-  assert.equal(mockApp.globalData.previousTabPath, '/pages/account/account');
   assert.equal(mockApp.globalData.pendingRecordContext.returnUrl, '/pkg-record/account/detail?id=acc_det_01&name=%E6%B5%8B%E8%AF%95%E6%8B%9B%E8%A1%8C%E5%8D%A1');
   assert.equal(mockApp.globalData.pendingRecordContext.type, 'transfer');
-  assert.equal(global.wx._lastSwitchTab.url, '/pages/record/editor');
+  assert.equal(navigatedUrl, '/pkg-record/record/editor');
+  global.wx.navigateTo = prevNavigateTo;
 });
 
 test('A.4 资产趋势图缓存优化避免重复切入时图表重绘闪烁', async () => {
