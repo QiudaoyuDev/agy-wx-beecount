@@ -1,6 +1,4 @@
 # Agent and IDE
-.agents/
-.gemini/
 
 # Dependencies
 node_modules/
@@ -21,11 +19,14 @@ yarn-error.log*
 *.log
 
 # Build and Temp
+.docs/
 dist/
 dist-*/
 tmp/
 temp/
 .temp/
+__pycache__/
+*.py[cod]
 
 # WeChat DevTools private config
 project.private.config.json

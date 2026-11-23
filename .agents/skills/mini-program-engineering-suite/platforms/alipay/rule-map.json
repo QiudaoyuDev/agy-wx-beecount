@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "platform": "alipay",
+  "allowed_domains": [
+    "opendocs.alipay.com",
+    "open.alipay.com"
+  ],
+  "detection": "manual-only",
+  "detection_note": "Alipay opendocs is a client-side rendered SPA: two different doc URLs return byte-identical HTML shells, so deterministic L0/L1 fingerprinting cannot observe content. Automated drift detection is disabled for this platform; freshness relies on the runtime gate (agents check current official docs at platform-touching steps) and voluntary user reports. L2 via a JS-capable engine may be added later.",
+  "rules": [
+    {
+      "id": "release-review-flow",
+      "step_class": "upload/review/release",
+      "ttl_days": 0,
+      "official": {
+        "url": "https://opendocs.alipay.com/mini/introduce/release",
+        "title": "小程序提审、发布与运营 - 支付宝文档中心",
+        "section": "上线 / 小程序提审、发布与运营"
+      },
+      "verify_points": [
+        "版本上传与提审入口",
+        "审核时限与驳回处理",
+        "发布与回滚流程"
+      ]
+    },
+    {
+      "id": "privacy-protection",
+      "step_class": "privacy/permission",
+      "ttl_days": 30,
+      "official": {
+        "url": "https://opendocs.alipay.com/mini/03lwro",
+        "title": "小程序隐私政策 - 支付宝文档中心",
+        "section": "隐私与安全 / 小程序隐私政策"
+      },
+      "verify_points": [
+        "隐私接口声明要求",
+        "用户授权与撤回路径",
+        "隐私协议配置入口"
+      ]
+    }
+  ]
+}

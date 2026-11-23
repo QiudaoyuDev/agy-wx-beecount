@@ -4,6 +4,17 @@
 
 适用于本仓库内的代码分析、开发、测试与文档维护。本文依据当前源码、配置及本地测试梳理；描述“现状”的内容不代表已经完成真机、云端或生产验证。修改相关实现时同步维护本文，避免把历史问题永久当成约定。
 
+## 0. 规范体系与工程工作流（`spec/`）
+
+本项目在 [spec/](<spec/README.md>) 目录维护工程协作与 UI 设计规范，与本文共同作为开发与评审基准：
+
+- **工程工作流与评审规范**：[spec/engineering-workflow.md](<spec/engineering-workflow.md>)
+  - **任务分级分流**：边界内常规变更直接做最小范围实现与测试；涉及跨端契约演进、数据结构/权限变更、多模块协同、迁移回滚或高影响云端操作时，先输出完整方案并取得用户明确确认再实施。
+  - **工程评审五维门禁**：编码与验收前核对 **Canonical Owner（唯一事实源）**、**Minimum-Sufficient（最小充分设计）**、**Same-Class Coverage（同类面覆盖）**、**Failure Semantics（fail-closed 失败语义）** 与 **Clean Retirement（干净退场）**。
+  - **UI 先出稿门禁**：涉及新页面、布局重组、入口移动及重要交互变化时，先使用 [beecount-ui-design](<.agents/skills/beecount-ui-design/SKILL.md>) Skill 在 `.docs/design/<feature>.html`（已忽略目录）制作可交互 HTML 设计稿并附小程序实现验收点，确认后再落原生代码。
+  - **分层验证与事实回写**：明确区分本地 `node:test`、语法/模板检查、微信开发者工具编译、云端联调与真机验证；任务结束时将变更的持久事实回写到本文或 `spec/` 对应文档。未经明确授权不执行 `git commit`、`git push`、云函数部署或线上数据操作。
+- **UI 与交互设计规范**：[spec/ui-design-spec.md](<spec/ui-design-spec.md>) 与 [brand-spec.md](<brand-spec.md>)（规定 `--bee-*` 语义令牌、皮肤与 `appearanceStyle` 透传、`bee-*` 状态/弹窗组件边界、安全区避让、金额隐私掩码与分包约束）。
+
 ## 1. 先遵守这些边界
 
 - **这是原生微信小程序 + 微信云开发项目**，不是 React/Vue/Web 应用。不要引入 DOM、Web 路由、浏览器存储或新的前端构建体系来解决原生页面问题。
