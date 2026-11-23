@@ -4,7 +4,7 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <scroll-view class="mine-scroll" scroll-y enable-passive>
+  <scroll-view class="mine-scroll" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
 
     <!-- 首屏骨架：仅当正在加载且尚无可信用户数据时显示，避免占位内容跳变 -->
     <bee-skeleton wx:if="{{loading && !user}}" variant="profile" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在进入个人中心" />

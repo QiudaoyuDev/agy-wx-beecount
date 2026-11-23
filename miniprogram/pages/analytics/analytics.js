@@ -112,8 +112,12 @@ Page({
     pieGradientStyle: "",
     hasPieData: false,
 
-    // 趋势迷你柱状图
+    // 趋势波动曲线图
     trendBars: [],
+    trendSelectedIndex: 0,
+    selectedTrendPoint: null,
+    trendAverageVal: 0,
+    trendAverageFormatted: "0.00",
     maxTrendVal: 1,
   },
 
@@ -893,9 +897,11 @@ Page({
       selectedPieItem = pieCategories[pieSelectedIndex] || pieCategories[0];
     }
 
-    // 趋势图数据 (最近6个月趋势)
+    // 趋势图数据 (最近6个月波动曲线)
     let trendBars = [];
     let maxTrend = 1;
+    let trendSum = 0;
+    let trendSelectedIndex = 0;
     if (Array.isArray(res.recentMonths) && res.recentMonths.length > 0) {
       res.recentMonths.forEach((m) => {
         let val = 0;
@@ -910,28 +916,44 @@ Page({
       });
 
       const activeKey = `${this.data.currentYear}-${String(this.data.currentMonth).padStart(2, "0")}`;
-      trendBars = res.recentMonths.map((m) => {
+      trendBars = res.recentMonths.map((m, idx) => {
         let val = 0;
+        let signedVal = 0;
         let isNegative = false;
         if (type === "expense") {
           val = Number(m.expense || 0);
+          signedVal = val;
         } else if (type === "income") {
           val = Number(m.income || 0);
+          signedVal = val;
         } else {
           const net = Number(m.income || 0) - Number(m.expense || 0);
           val = Math.abs(net);
+          signedVal = net;
           isNegative = net < 0;
         }
+        trendSum += signedVal;
         const heightPercent = maxTrend > 0 ? Math.max(10, Math.round((val / maxTrend) * 100)) : 10;
+        const isActive = m.key === activeKey;
+        if (isActive) trendSelectedIndex = idx;
         return {
+          key: m.key || m.label,
           label: m.label,
+          value: signedVal,
+          absValue: val,
           amount: (isNegative ? "-" : "") + val.toFixed(0),
           height: heightPercent,
           isNegative,
-          isActive: m.key === activeKey,
+          isActive,
         };
       });
+      if (!trendBars.some((b) => b.isActive)) {
+        trendSelectedIndex = Math.max(0, trendBars.length - 1);
+      }
     }
+    const trendAverageVal = trendBars.length > 0 ? trendSum / trendBars.length : 0;
+    const trendAverageFormatted = trendAverageVal.toFixed(2);
+    const selectedTrendPoint = trendBars[trendSelectedIndex] || null;
 
     this._currentRange = res.range || null;
     const allRangeLabel =
@@ -955,13 +977,202 @@ Page({
       categoriesList,
       hasData: type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0,
       trendBars,
+      trendSelectedIndex,
+      selectedTrendPoint,
+      trendAverageVal,
+      trendAverageFormatted,
       maxTrendVal: maxTrend,
       pieCategories,
       pieSelectedIndex,
       selectedPieItem,
       pieGradientStyle,
       hasPieData,
+    }, () => {
+      this.drawTrendWaveChart();
     });
+  },
+
+  /**
+   * 选择趋势曲线节点
+   */
+  onSelectTrendPoint(e) {
+    const idx = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
+    const bars = this.data.trendBars || [];
+    if (!Number.isInteger(idx) || idx < 0 || idx >= bars.length) return;
+    if (idx === this.data.trendSelectedIndex) return;
+    this.setData({
+      trendSelectedIndex: idx,
+      selectedTrendPoint: bars[idx],
+    }, () => {
+      this.drawTrendWaveChart();
+    });
+  },
+
+  /**
+   * 点击曲线画布自动吸附最近节点
+   */
+  onTrendCanvasTap(e) {
+    const pts = this._trendCanvasPoints;
+    if (!Array.isArray(pts) || pts.length === 0) return;
+    const detailX = e && e.detail && typeof e.detail.x === "number" ? e.detail.x : null;
+    if (detailX === null || !this._trendCanvasLeft) return;
+    const localX = detailX - this._trendCanvasLeft;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    pts.forEach((pt, idx) => {
+      const dist = Math.abs(pt.x - localX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = idx;
+      }
+    });
+    const bars = this.data.trendBars || [];
+    if (bars[bestIdx]) {
+      this.setData({
+        trendSelectedIndex: bestIdx,
+        selectedTrendPoint: bars[bestIdx],
+      }, () => {
+        this.drawTrendWaveChart();
+      });
+    }
+  },
+
+  /**
+   * Canvas 2D 绘制平滑波动趋势曲线与柔和面积渐变
+   */
+  drawTrendWaveChart() {
+    const bars = this.data.trendBars || [];
+    if (bars.length === 0) return;
+    if (typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") return;
+    const query = typeof this.createSelectorQuery === "function"
+      ? this.createSelectorQuery()
+      : wx.createSelectorQuery().in(this);
+    if (!query || typeof query.select !== "function") return;
+
+    query
+      .select("#trendWaveCanvas")
+      .fields({ node: true, size: true, rect: true })
+      .exec((res) => {
+        const target = res && res[0];
+        if (!target || !target.node || !target.width || !target.height) return;
+
+        const canvas = target.node;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        let dpr = 2;
+        try {
+          const info = wx.getWindowInfo ? wx.getWindowInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
+          if (info && info.pixelRatio) dpr = info.pixelRatio;
+        } catch (_) {}
+
+        const width = target.width;
+        const height = target.height;
+        this._trendCanvasLeft = target.left || 0;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const appState = this.data.appearance || {};
+        const type = this.data.type;
+        const strokeColor =
+          type === "income"
+            ? (appState.incomeColor || "#EF4444")
+            : type === "balance"
+              ? (appState.primaryColor || "#F8C91C")
+              : (appState.expenseColor || "#22C55E");
+
+        const values = bars.map((b) => Number(b.value || 0));
+        const minVal = Math.min(0, ...values);
+        const maxVal = Math.max(1, ...values);
+        const span = Math.max(1, maxVal - minVal);
+
+        const padL = 18;
+        const padR = 18;
+        const padT = 18;
+        const padB = 14;
+        const plotW = Math.max(1, width - padL - padR);
+        const plotH = Math.max(1, height - padT - padB);
+
+        const points = values.map((val, idx) => {
+          const ratioX = values.length === 1 ? 0.5 : idx / (values.length - 1);
+          const ratioY = (val - minVal) / (span * 1.12);
+          return {
+            x: padL + plotW * ratioX,
+            y: padT + plotH * (1 - Math.max(0, Math.min(1, ratioY))),
+          };
+        });
+        this._trendCanvasPoints = points;
+
+        // 1. 均值虚线参考线
+        const avgVal = Number(this.data.trendAverageVal || 0);
+        const avgRatioY = (avgVal - minVal) / (span * 1.12);
+        const avgY = padT + plotH * (1 - Math.max(0, Math.min(1, avgRatioY)));
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(156, 163, 175, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, avgY);
+        ctx.lineTo(width - padR, avgY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. 平滑三次贝塞尔波动曲线路径
+        const traceCurve = () => {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          if (points.length === 1) {
+            ctx.lineTo(points[0].x + 0.1, points[0].y);
+            return;
+          }
+          for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i];
+            const p1 = points[i + 1];
+            const midX = (p0.x + p1.x) / 2;
+            ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
+          }
+        };
+
+        // 3. 曲线下方柔和垂直渐变面积填充
+        traceCurve();
+        ctx.lineTo(points[points.length - 1].x, height - padB);
+        ctx.lineTo(points[0].x, height - padB);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, padT, 0, height - padB);
+        grad.addColorStop(0, `${strokeColor}40`);
+        grad.addColorStop(1, `${strokeColor}03`);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 4. 绘制主曲线
+        traceCurve();
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        // 5. 绘制节点圆点与当前选中态光晕
+        const selectedIdx = this.data.trendSelectedIndex || 0;
+        points.forEach((pt, idx) => {
+          const isSel = idx === selectedIdx;
+          if (isSel) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+            ctx.fillStyle = `${strokeColor}28`;
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isSel ? 4.8 : 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = isSel ? strokeColor : "#FFFFFF";
+          ctx.fill();
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      });
   },
 
   retryAnalysis() {

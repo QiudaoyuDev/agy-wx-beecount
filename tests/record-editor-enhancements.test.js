@@ -4,65 +4,38 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('module');
 
-// 1. 数字键盘电话布局检查
-test('数字键盘按键严格采用电话拨号盘 123/456/789/.0⌫ 布局与按键映射', () => {
+// 1. 数字键盘四则计算器布局检查 (123÷ / 456× / 789− / .0⌫+)
+test('数字键盘采用 123÷/456×/789−/.0⌫+ 布局与等高底部操作行', () => {
   const wxmlPath = path.join(__dirname, '../miniprogram/pages/record/editor.wxml');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
 
-  // 提取 keypad-grid 内容
-  const gridMatch = wxml.match(/<view class="keypad-grid">([\s\S]*?)<\/view>\s*<\/view>/);
+  const gridMatch = wxml.match(/<view class="keypad-grid">([\s\S]*?)<\/view>\s*\n\s*<!-- 底部主操作条/);
   assert.ok(gridMatch, '必须包含 keypad-grid');
   const gridContent = gridMatch[1];
 
-  // 匹配所有 data-key 与文本
   const keyMatches = [...gridContent.matchAll(/data-key="([^"]+)"[^>]*>([^<]+)<\/view>/g)].map(m => ({
     key: m[1],
     text: m[2].trim()
   }));
 
-  // 前3行第1列-第3列数字键顺序验证
-  assert.equal(keyMatches[0].key, '1');
-  assert.equal(keyMatches[0].text, '1');
-  assert.equal(keyMatches[1].key, '2');
-  assert.equal(keyMatches[1].text, '2');
-  assert.equal(keyMatches[2].key, '3');
-  assert.equal(keyMatches[2].text, '3');
+  assert.deepEqual(
+    keyMatches.map((k) => k.key),
+    ['1', '2', '3', '÷', '4', '5', '6', '×', '7', '8', '9', '-', '.', '0', '+']
+  );
 
-  assert.equal(keyMatches[3].key, '4');
-  assert.equal(keyMatches[3].text, '4');
-  assert.equal(keyMatches[4].key, '5');
-  assert.equal(keyMatches[4].text, '5');
-  assert.equal(keyMatches[5].key, '6');
-  assert.equal(keyMatches[5].text, '6');
-  assert.equal(keyMatches[6].key, '+');
-
-  assert.equal(keyMatches[7].key, '7');
-  assert.equal(keyMatches[7].text, '7');
-  assert.equal(keyMatches[8].key, '8');
-  assert.equal(keyMatches[8].text, '8');
-  assert.equal(keyMatches[9].key, '9');
-  assert.equal(keyMatches[9].text, '9');
-
-  // 第4行验证: ., 0
-  const dotKey = keyMatches.find(k => k.key === '.');
-  const zeroKey = keyMatches.find(k => k.key === '0');
-  assert.ok(dotKey, '必须包含小数点键');
-  assert.ok(zeroKey, '必须包含数字0键');
-
-  // 退格键与完成键
   assert.match(gridContent, /bindtap="onBackspace"/);
-  assert.match(gridContent, /bindtap="onDoneOrEquals"/);
+  assert.match(wxml, /bindtap="onEqualsTap"/);
+  assert.match(wxml, /bindtap="onDoneOrEquals"/);
 });
 
 // 2. 标签选择视觉与结构规范
-test('标签选择 UI 规范：蜂蜜质感药丸、无 Unicode ›、包含 Action Sheet 弹窗', () => {
+test('标签选择 UI 规范：底部快捷胶囊、无 Unicode ›、包含 Action Sheet 弹窗', () => {
   const wxmlPath = path.join(__dirname, '../miniprogram/pages/record/editor.wxml');
   const wxssPath = path.join(__dirname, '../miniprogram/pages/record/editor.wxss');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(wxssPath, 'utf8');
 
-  // WXML
-  assert.match(wxml, /class="record-tags-section"/);
+  assert.match(wxml, /record-tags-section/);
   assert.match(wxml, /class="record-tags-header"/);
   assert.match(wxml, /class="selected-tag-pill"/);
   assert.match(wxml, /class="tag-modal-mask"/);
@@ -70,11 +43,8 @@ test('标签选择 UI 规范：蜂蜜质感药丸、无 Unicode ›、包含 Act
   assert.match(wxml, /class="tag-option-item/);
   assert.match(wxml, /class="tag-complete-btn"/);
 
-  // 不存在原生粗糙的 Unicode ›
   assert.doesNotMatch(wxml, /›/);
 
-  // WXSS
-  assert.match(wxss, /\.record-tags-section\s*\{/);
   assert.match(wxss, /\.tag-modal-sheet\s*\{/);
   assert.match(wxss, /\.tag-complete-btn\s*\{/);
 });
@@ -428,42 +398,29 @@ test('editor.js loadRecordForEdit: 正确加载并回显标签，无 rawTagIds R
   }
 });
 
-test('标签行直接在标题行内展示已选标签胶囊，支持流式换行与点击取消/打开选择器', () => {
+test('底部录入面板内嵌已选标签胶囊与 +N 计数，点击可打开标签选择器', () => {
   const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxss'), 'utf8');
 
-  // .record-tags-pills 位于 .record-tags-header 内部（.tags-header-left 与 .tags-header-right 之间）
-  const headerMatch = wxml.match(/<view class="record-tags-header"[\s\S]*?<view class="tags-header-right">/);
-  assert.ok(headerMatch, 'should find record-tags-header block');
-  assert.match(headerMatch[0], /class="record-tags-pills"/);
-  assert.match(headerMatch[0], /class="selected-tag-pill"/);
-  assert.match(headerMatch[0], /catchtap="toggleTag"/);
-
-  // 紧凑流式换行样式
-  assert.match(wxss, /\.record-tags-pills\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*flex-wrap:\s*wrap;/s);
-  assert.doesNotMatch(wxss, /\.record-tags-pills\s*\{[^}]*border-top:/s);
+  assert.match(wxml, /class="dock-chip dock-tag-chip record-tags-section"[^>]*bindtap="openTagPicker"/);
+  assert.match(wxml, /class="selected-tag-pill"/);
+  assert.match(wxml, /class="dock-tag-more"/);
+  assert.match(wxss, /\.dock-tag-chip\s*\{/);
 });
 
-test('账单编辑凭证条：移除“点击可全屏预览”文案，采用紧凑横排卡片与更换/删除按钮', () => {
+test('账单编辑凭证交互：角标展示数量不占新行，点击进入凭证管理弹窗支持查看/更换/删除', () => {
   const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxss'), 'utf8');
 
   assert.doesNotMatch(wxml, /点击可全屏预览/);
-  assert.doesNotMatch(wxml, /receipt-del-badge/);
-  assert.match(wxml, /class="receipt-card" wx:if="\{\{receiptImage\}\}"/);
-  assert.match(wxml, /class="receipt-action-btn receipt-action-replace"[\s\S]*catchtap="chooseReceiptImage"/);
-  assert.match(wxml, /class="receipt-action-btn receipt-action-delete"[\s\S]*catchtap="removeReceipt"/);
-  assert.match(wxml, /form-content-card--has-receipt/);
-  assert.match(wxss, /\.receipt-card\s*\{/);
-  assert.match(wxss, /\.form-content-card--has-receipt\s*\{/);
-
-  // 信息层级：标签区位于备注输入框与快捷便签上方（新建与编辑共用同一表单）
-  const tagsIdx = wxml.indexOf('class="record-tags-section"');
-  const noteIdx = wxml.indexOf('class="note-input-wrap"');
-  const quickNotesIdx = wxml.indexOf('class="quick-notes-wrap"');
-  assert.ok(tagsIdx > 0 && noteIdx > 0 && quickNotesIdx > 0);
-  assert.ok(tagsIdx < noteIdx, '标签区应位于备注输入框上方');
-  assert.ok(noteIdx < quickNotesIdx, '快捷备注便签应位于备注输入框下方');
+  assert.doesNotMatch(wxml, /dock-receipt-strip/);
+  assert.match(wxml, /bindtap="onReceiptBtnTap"/);
+  assert.match(wxml, /class="dock-receipt-badge" wx:if="\{\{receiptImage\}\}">1<\/view>/);
+  assert.match(wxml, /class="receipt-modal-mask" wx:if="\{\{showReceiptModal && receiptImage\}\}"/);
+  assert.match(wxml, /bindtap="chooseReceiptImage"[^>]*aria-label="更换凭证"/);
+  assert.match(wxml, /bindtap="removeReceipt"[^>]*aria-label="删除凭证"/);
+  assert.match(wxss, /\.receipt-modal-sheet\s*\{/);
+  assert.match(wxss, /\.dock-chips-row\s*\{/);
 });
 
 test('editor.js 账户图标解析与资产页/account-types/详情页保持一致（含普通账户与转账编辑）', async () => {

@@ -19,7 +19,6 @@ yarn-error.log*
 *.log
 
 # Build and Temp
-.docs/
 dist/
 dist-*/
 tmp/

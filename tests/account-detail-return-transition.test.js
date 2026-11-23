@@ -121,7 +121,7 @@ test('资产页过渡态在切 Tab 前完成就绪，onShow 保持遮罩不触�
     assert.equal(accountPage.data.returningToAccountDetail, true);
     assert.equal(tabBar.data.modalHidden, true);
     assert.equal(loadAccountsCalls, 0, '过渡期间不应触发资产列表刷新');
-    assert.equal(titles.at(-1), '招行卡 · 账户明细');
+    assert.equal(titles.at(-1), '账户明细');
 
     // 4. navigateTo 打开账户明细：detail onLoad 立即消费 pending，onReady 静默恢复资产页且不覆盖 detail 标题
     detailPage.onLoad({ id: 'acc-1', name: encodeURIComponent('招行卡') });
@@ -419,7 +419,7 @@ test('端到端闭环（记一笔 & 快捷转账）：detail -> editor -> 直接
     assert.equal(events[1][0], 'navigateTo');
     assert.match(events[1][1], /^\/pkg-record\/account\/detail\?id=acc-cmb/);
     assert.equal(loadAccountsCalls, 0, '过渡态期间不得拉取资产列表');
-    assert.equal(titles.at(-1), '招行储蓄卡 · 账户明细');
+    assert.equal(titles.at(-1), '账户明细');
 
     // 明细页就绪后后台解除过渡态，再从明细页原生返回资产页
     detailPage.onReady();

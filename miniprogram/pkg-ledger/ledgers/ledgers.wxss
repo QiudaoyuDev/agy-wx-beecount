@@ -62,8 +62,20 @@
    2. 固定底部操作入口栏（横向等高轻底色工具位 + 暖蜜金主 CTA）
    ======================================================= */
 
-.bottom-padding {
-  height: calc(156rpx + env(safe-area-inset-bottom));
+.safe-bottom-spacer {
+  height: env(safe-area-inset-bottom);
+}
+
+.ledgers-create-wrap {
+  margin-top: 8rpx;
+  margin-bottom: 8rpx;
+}
+
+button.create-entry--full,
+.create-entry--full {
+  width: 100% !important;
+  height: 92rpx;
+  min-height: var(--bee-touch-target, 88rpx);
 }
 
 .ledger-entry-bar {

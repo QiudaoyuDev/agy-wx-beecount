@@ -4,7 +4,7 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <scroll-view class="ledgers-scroll" scroll-y enable-passive>
+  <scroll-view class="ledgers-scroll" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
 
     <!-- 加载中（统一 bee-loading） -->
     <bee-loading wx:if="{{loading && !refreshing}}" variant="block"
@@ -74,6 +74,20 @@
         </view>
       </block>
 
+      <!-- 列表下方全宽新建账本按钮（随账本数量自然跟随，便于快速操作） -->
+      <view class="ledgers-create-wrap">
+        <button
+          class="ledger-entry-btn create-entry create-entry--full"
+          hover-class="touch-active"
+          bindtap="openCreateDialog"
+          role="button"
+          aria-label="新建账本"
+        >
+          <image class="create-entry-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" aria-hidden="true" />
+          <text>新建账本</text>
+        </button>
+      </view>
+
       <!-- 底部品牌标语 -->
       <view class="ledgers-branding-footer" aria-hidden="true">
         <image class="footer-bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
@@ -81,46 +95,10 @@
       </view>
     </view>
 
-    <!-- 底部留白 -->
-    <view wx:if="{{!(loading && !refreshing) && !(loadError && !ledgers.length)}}" class="bottom-padding safe-bottom"></view>
+    <!-- 底部安全区留白 -->
+    <view class="safe-bottom-spacer safe-bottom"></view>
 
   </scroll-view>
-
-  <!-- 底部固定操作入口（加载与整页错误态隐藏；横向等高胶囊工具位 + 暖蜜金主 CTA） -->
-  <view wx:if="{{!(loading && !refreshing) && !(loadError && !ledgers.length)}}" class="ledger-entry-bar">
-    <view class="ledger-entry-tools">
-      <button
-        class="ledger-tool-btn join-entry"
-        hover-class="touch-active"
-        bindtap="onJoinLedger"
-        role="button"
-        aria-label="加入账本"
-      >
-        <image class="ledger-tool-svg" src="/icons/ui/LogIn.svg" mode="aspectFit" aria-hidden="true" />
-        <text class="ledger-tool-label">加入</text>
-      </button>
-      <button
-        class="ledger-tool-btn invite-entry {{inviteEntryMuted ? 'tool-muted' : ''}}"
-        hover-class="touch-active"
-        bindtap="onInviteMembers"
-        role="button"
-        aria-label="邀请成员"
-      >
-        <image class="ledger-tool-svg" src="/icons/ui/UserPlus.svg" mode="aspectFit" aria-hidden="true" />
-        <text class="ledger-tool-label">邀请</text>
-      </button>
-    </view>
-    <button
-      class="ledger-entry-btn create-entry"
-      hover-class="touch-active"
-      bindtap="openCreateDialog"
-      role="button"
-      aria-label="新建账本"
-    >
-      <image class="create-entry-plus-svg" src="/icons/ui/Plus.svg" mode="aspectFit" aria-hidden="true" />
-      <text>新建账本</text>
-    </button>
-  </view>
 
   <!-- 创建新账本对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showCreateDialog ? 'show' : ''}} {{overlayClosing === 'create' ? 'overlay-exit' : ''}}" bindtap="closeCreateDialog" catchtouchmove="preventTouchMove" wx:if="{{showCreateDialog || overlayClosing === 'create'}}">

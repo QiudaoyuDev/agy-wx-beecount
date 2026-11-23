@@ -74,8 +74,8 @@
       </view>
     </view>
 
-    <!-- 统计卡片 (仅当有搜索结果或处于筛选状态时展示) -->
-    <view class="search-summary-card" wx:if="{{records.length > 0}}">
+    <!-- 统计卡片 (仅当非加载中且有搜索结果时展示，避免切换类型时旧汇总与底部 loading 并存) -->
+    <view class="search-summary-card" wx:if="{{!isLoading && records.length > 0}}">
       <view class="summary-item">
         <text class="summary-label">找到账单</text>
         <text class="summary-val">{{records.length}} 笔</text>
@@ -102,6 +102,8 @@
     bindrefresherrefresh="onRefresh"
     bindtap="onPageTap"
     enable-passive
+    enhanced="{{true}}"
+    show-scrollbar="{{false}}"
   >
     <!-- 正在加载状态（统一 bee-loading） -->
     <bee-loading wx:if="{{isLoading}}" variant="block"
@@ -166,15 +168,19 @@
           </view>
         </view>
       </view>
-      <view class="list-end-hint">已展示全部结果</view>
+      <view class="list-end-hint" aria-hidden="true">
+        <image class="list-end-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+        <text class="list-end-text">共 {{records.length}} 笔账单 · 见账心悦，点滴微甜存进蜜罐</text>
+      </view>
     </view>
 
     <!-- 空状态 (未找到结果) -->
     <bee-empty wx:elif="{{hasSearched}}" icon="/icons/ui/Search.svg" compact
-               title="未找到相关账单" desc="尝试换个关键词，或清除筛选条件"
-               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
-      <button class="empty-reset-btn" bindtap="resetFilters" wx:if="{{isFiltered}}">清除所有筛选</button>
-    </bee-empty>
+               title="{{isFiltered ? '未找到匹配的账单' : '暂无账单记录'}}"
+               desc="{{isFiltered ? '当前筛选条件下暂无记录，试试调整关键词或筛选范围' : '当前账本还没有任何收支记录'}}"
+               cta-text="{{isFiltered ? '清除筛选条件' : ''}}"
+               bind:action="resetFilters"
+               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </scroll-view>
 
   <!-- 自定义删除确认弹窗 (bee-confirm) -->

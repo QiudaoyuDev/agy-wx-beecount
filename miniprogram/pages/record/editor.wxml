@@ -4,7 +4,7 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
-  <!-- 编辑账单数据加载中：先展示统一品牌 loading，待全部数据就绪后整体渲染编辑布局 -->
+  <!-- 编辑账单数据加载中：统一品牌 loading -->
   <view class="edit-loading-stage" wx:if="{{editLoading}}">
     <bee-loading
       variant="block"
@@ -24,66 +24,59 @@
   </view>
 
   <block wx:else>
-  <!-- 顶部主色卡片：分类切换与金额大字展示 -->
-  <view class="header-card {{entryStep === 'category' ? 'header-category' : 'header-form'}}">
-    <!-- 类型切换分段器：支出 / 收入 / 转账 与 返回/取消按钮 -->
-    <view class="segment-wrap" wx:if="{{entryStep === 'category'}}">
+    <!-- 1. 顶部操作栏：左返回、中类型切换、右管理/取消 -->
+    <view class="editor-top-bar">
       <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
         <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
       </view>
+
       <view class="segment-pill" wx:if="{{!isEdit}}">
         <view
           class="segment-item {{recordType === 'expense' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="expense"
-        >
-          支出
-        </view>
+        >支出</view>
         <view
           class="segment-item {{recordType === 'income' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="income"
-        >
-          收入
-        </view>
+        >收入</view>
         <view
           class="segment-item {{recordType === 'transfer' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="transfer"
-        >
-          转账
-        </view>
+        >转账</view>
       </view>
-      <text wx:else class="edit-category-title">选择{{recordType === 'income' ? '收入' : '支出'}}分类</text>
+      <view wx:else class="edit-mode-badge">
+        <text>编辑{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}}</text>
+      </view>
+
+      <view
+        wx:if="{{recordType !== 'transfer'}}"
+        class="nav-more-btn"
+        bindtap="openCategoryManagement"
+        hover-class="nav-back-btn-hover"
+        aria-role="button"
+        aria-label="管理分类"
+      >
+        <image class="nav-more-icon" src="/icons/ui/Ellipsis.svg" mode="aspectFit"></image>
+      </view>
+      <view
+        wx:else
+        class="form-cancel-btn"
+        bindtap="handleBack"
+        hover-class="nav-back-btn-hover"
+        aria-role="button"
+        aria-label="取消记账"
+      >
+        <image class="form-cancel-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
+      </view>
     </view>
 
-    <!-- 金额展示区域 -->
-    <view class="form-navigation" wx:if="{{entryStep === 'form'}}">
-      <view class="form-back-group">
-        <view class="form-back" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="backToCategories" hover-class="form-back-hover" aria-role="button" aria-label="返回分类">
-          <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-          <text>返回分类</text>
-        </view>
-        <view class="form-back" wx:else bindtap="handleBack" hover-class="form-back-hover" aria-role="button" aria-label="{{returnLabel}}">
-          <image src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-          <text>{{returnLabel}}</text>
-        </view>
-      </view>
-      <view class="form-nav-right">
-        <text class="form-type-label">{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '账户划拨' : '支出')}}</text>
-        <view class="form-cancel-btn" wx:if="{{!isEdit && recordType !== 'transfer'}}" bindtap="handleBack" aria-role="button" aria-label="取消记账" hover-class="form-cancel-btn-hover">
-          <image class="form-cancel-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
-        </view>
-      </view>
-    </view>
-
-    <view class="category-heading" wx:if="{{entryStep === 'category'}}">
-      <text class="category-subtitle">{{recordType === 'income' ? '这笔收入来自哪里？' : '这笔钱花在了哪里？'}}</text>
-    </view>
-
-    <view class="amount-display-box" wx:if="{{entryStep === 'form'}}">
-      <view class="amount-meta-row">
-        <view class="selected-category-pill" wx:if="{{recordType !== 'transfer'}}" bindtap="backToCategories">
+    <!-- 2. 金额展示卡（选定分类后 / 编辑模式 / 转账模式下展示） -->
+    <view class="amount-card bee-card" wx:if="{{entryStep === 'form'}}">
+      <view class="amount-card-top">
+        <view class="amount-cat-pill" wx:if="{{recordType !== 'transfer'}}">
           <bee-category-icon
             class="pill-cat-badge"
             icon="{{selectedCategory.icon || selectedCategory.name}}"
@@ -92,212 +85,107 @@
             size="xs"
             appearance-style="{{appearance.style}}"
           />
-          <text class="pill-name">{{selectedCategory.name || '其他'}}</text>
-          <image class="pill-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+          <text class="pill-name">{{selectedCategory.name || '请选择分类'}}</text>
         </view>
-        <view class="selected-category-pill transfer-pill" wx:else>
-          <image class="pill-cat-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
-          <text class="pill-name">账户间转账</text>
+        <view class="amount-cat-pill" wx:else>
+          <image class="pill-transfer-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
+          <text class="pill-name">CNY · 转账</text>
         </view>
 
-        <!-- 表达式预览 (若处于 +/- 运算状态) -->
-        <view class="formula-preview tabular-nums" wx:if="{{op}}">
-          <text class="formula-text">{{formulaPreview}}</text>
-          <text class="formula-result" wx:if="{{formulaResult}}">{{formulaResult}}</text>
-        </view>
+        <text class="amount-ledger-name" wx:if="{{currentLedgerName}}">{{currentLedgerName}}</text>
       </view>
 
-      <!-- 大字金额实时输入 (tabular-nums) -->
       <view class="amount-main-row tabular-nums">
         <text class="currency-symbol">¥</text>
         <text class="amount-number {{amountStr === '0' ? 'amount-placeholder' : ''}}">{{amountStr}}</text>
         <view class="cursor-blink"></view>
+        <text wx:if="{{op}}" class="formula-live">{{formulaPreview}} {{formulaResult}}</text>
       </view>
     </view>
-  </view>
 
-  <!-- 主体内容区域 (分类列表或转账表单) -->
-  <scroll-view scroll-y class="editor-content-scroll" enable-passive>
-    <!-- 分类网格 (支出 / 收入，矢量 SVG 图标) -->
-    <view class="category-grid-section" wx:if="{{entryStep === 'category'}}">
-      <view class="category-grid">
-        <view
-          wx:for="{{categories}}"
-          wx:key="name"
-          class="category-item {{selectedCategory.name === item.name ? 'category-active' : ''}}"
-          bindtap="selectCategory"
-          data-category="{{item}}"
-          hover-class="category-hover"
-          hover-stay-time="100"
-        >
-          <bee-category-icon
-            icon="{{item.icon || item.name}}"
-            src="{{item.iconPath}}"
-            family="{{item.colorFamily}}"
-            size="lg"
-            active="{{selectedCategory.name === item.name}}"
-            appearance-style="{{appearance.style}}"
-          />
-          <text class="category-label">{{item.name}}</text>
+    <!-- 3. 中部可滚动区：收支模式始终展示分类网格支持一键切换，转账模式展示垂直账户卡 -->
+    <scroll-view scroll-y class="editor-content-scroll" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
+      <!-- 分类网格（新建先选分类；选定后/编辑时保留在上方，点击任意分类即刻切换） -->
+      <view class="category-grid-section" wx:if="{{recordType !== 'transfer'}}">
+        <view class="category-prompt-bar" wx:if="{{entryStep === 'category'}}">
+          <text class="category-subtitle">{{recordType === 'income' ? '选择收入分类，开始记录' : '选择支出分类，开始记录'}}</text>
+        </view>
+        <view class="category-grid-card bee-card">
+          <view class="category-grid">
+            <view
+              wx:for="{{categories}}"
+              wx:key="name"
+              class="category-item {{(entryStep === 'form' && selectedCategory.name === item.name) ? 'category-active' : ''}}"
+              bindtap="selectCategory"
+              data-category="{{item}}"
+              hover-class="category-hover"
+              hover-stay-time="100"
+            >
+              <bee-category-icon
+                icon="{{item.icon || item.name}}"
+                src="{{item.iconPath}}"
+                family="{{item.colorFamily}}"
+                size="{{entryStep === 'form' ? 'md' : 'lg'}}"
+                active="{{entryStep === 'form' && selectedCategory.name === item.name}}"
+                appearance-style="{{appearance.style}}"
+              />
+              <text class="category-label">{{item.name}}</text>
+            </view>
+          </view>
         </view>
       </view>
-      <view class="manage-categories" bindtap="openCategoryManagement" hover-class="manage-categories-hover">
-        <text>管理分类</text>
-        <image class="manage-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-      </view>
-    </view>
 
-    <!-- 转账表单卡片 -->
-    <view class="transfer-card-section" wx:if="{{entryStep === 'form' && recordType === 'transfer'}}">
-      <view class="transfer-box bee-card {{transferAccountsState === 'loading' || transferAccountsState === 'error' ? 'transfer-accounts-pending' : ''}}">
-        <view class="transfer-account-item" bindtap="openAccountPicker" data-target="from">
-          <text class="transfer-label">转出账户</text>
-          <view class="transfer-account-value">
+      <!-- 转账账户卡片（垂直转出 -> 互换 -> 转入） -->
+      <view class="transfer-card-section" wx:else>
+        <view class="transfer-box bee-card {{transferAccountsState === 'loading' || transferAccountsState === 'error' ? 'transfer-accounts-pending' : ''}}">
+          <view class="transfer-account-row" bindtap="openAccountPicker" data-target="from" hover-class="row-hover">
             <image class="account-svg-tag" src="{{fromAccountIcon}}" mode="aspectFit"></image>
-            <text class="account-name-text">{{fromAccount || '不选择账户'}}</text>
-            <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+            <view class="transfer-account-info">
+              <text class="account-name-text">{{fromAccount || '选择账户'}}</text>
+              <text class="transfer-sub-label">转出账户 · CNY</text>
+            </view>
+            <image class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
-        </view>
 
-        <view class="transfer-swap-btn" bindtap="swapTransferAccounts" hover-class="swap-hover">
-          <image class="swap-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
-        </view>
+          <view class="transfer-divider-row">
+            <view class="transfer-swap-btn" bindtap="swapTransferAccounts" hover-class="swap-hover" role="button" aria-label="互换转出与转入账户">
+              <image class="swap-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
+            </view>
+            <view class="transfer-hairline"></view>
+          </view>
 
-        <view class="transfer-account-item" bindtap="openAccountPicker" data-target="to">
-          <text class="transfer-label">转入账户</text>
-          <view class="transfer-account-value">
+          <view class="transfer-account-row" bindtap="openAccountPicker" data-target="to" hover-class="row-hover">
             <image class="account-svg-tag" src="{{toAccountIcon}}" mode="aspectFit"></image>
-            <text class="account-name-text">{{toAccount || '不选择账户'}}</text>
-            <image class="arrow-down-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+            <view class="transfer-account-info">
+              <text class="account-name-text">{{toAccount || '选择账户'}}</text>
+              <text class="transfer-sub-label">转入账户</text>
+            </view>
+            <image class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
+        </view>
+
+        <view class="transfer-tip" aria-live="polite">
+          <text wx:if="{{transferAccountsState === 'loading'}}">正在确认可用账户…</text>
+          <block wx:elif="{{transferAccountsState === 'error'}}">
+            <text>账户加载失败</text>
+            <text class="transfer-retry" bindtap="retryQuickTransferAccounts" role="button">重试</text>
+          </block>
+          <text wx:elif="{{transferAccountsState === 'unavailable'}}">原账户不可用于当前账本，请重新选择</text>
+          <text wx:else>转账只划拨账户资金，不计入收支</text>
         </view>
       </view>
-      <view class="transfer-tip" aria-live="polite">
-        <text wx:if="{{transferAccountsState === 'loading'}}">正在确认可用账户…</text>
-        <block wx:elif="{{transferAccountsState === 'error'}}">
-          <text>账户加载失败</text>
-          <text class="transfer-retry" bindtap="retryQuickTransferAccounts" role="button">重试</text>
-        </block>
-        <text wx:elif="{{transferAccountsState === 'unavailable'}}">原账户不可用于当前账本，请重新选择</text>
-        <text wx:else>转账只划拨账户资金，不计入收支</text>
-      </view>
-    </view>
+    </scroll-view>
 
-    <!-- 辅助工具栏：账户、日期、凭证、备注、精选快捷便签 -->
-    <view class="auxiliary-section" wx:if="{{entryStep === 'form'}}">
-      <view class="form-content-card {{receiptImage ? 'form-content-card--has-receipt' : ''}}">
-        <!-- 账户、日期、凭证 3个大功能按钮 (普通收支模式，平分整行，触摸面积加大) -->
-        <view class="aux-btn-row" wx:if="{{recordType !== 'transfer'}}">
-          <view class="aux-btn-card aux-chip" bindtap="openAccountPicker" data-target="normal" hover-class="btn-card-hover">
-            <image class="aux-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
-            <text class="aux-text">{{selectedAccount || '不选账户'}}</text>
-            <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
-          </view>
-
-          <picker mode="date" value="{{date}}" bindchange="onDateChange" class="aux-picker-item">
-            <view class="aux-btn-card aux-chip" hover-class="btn-card-hover">
-              <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-              <text class="aux-text">{{displayDate}}</text>
-              <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
-            </view>
-          </picker>
-
-          <view class="aux-btn-card aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage" hover-class="btn-card-hover">
-            <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-            <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
-          </view>
-        </view>
-
-        <!-- 转账模式下的日期与凭证行 (2个大按钮平分整行) -->
-        <view class="aux-btn-row aux-btn-row-2" wx:else>
-          <picker mode="date" value="{{date}}" bindchange="onDateChange" class="aux-picker-item">
-            <view class="aux-btn-card aux-chip" hover-class="btn-card-hover">
-              <image class="aux-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-              <text class="aux-text">{{displayDate}}</text>
-              <image class="aux-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
-            </view>
-          </picker>
-
-          <view class="aux-btn-card aux-chip {{receiptImage ? 'aux-chip-active' : ''}}" bindtap="chooseReceiptImage" hover-class="btn-card-hover">
-            <image class="aux-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
-            <text class="aux-text">{{receiptImage ? '已附凭证' : '加凭证'}}</text>
-          </view>
-        </view>
-
-        <!-- 凭证附件条（紧凑横排：缩略图可点大图，右侧提供更换与删除操作） -->
-        <view class="receipt-card" wx:if="{{receiptImage}}">
-          <image
-            class="receipt-thumb"
-            src="{{receiptImage}}"
-            mode="aspectFill"
-            bindtap="previewReceipt"
-            role="button"
-            aria-label="查看账单凭证"
-          ></image>
-          <view class="receipt-card-info" bindtap="previewReceipt">
-            <text class="receipt-card-title">账单凭证</text>
-            <text class="receipt-card-meta">已附图片</text>
-          </view>
-          <view class="receipt-card-actions">
-            <view
-              class="receipt-action-btn receipt-action-replace"
-              catchtap="chooseReceiptImage"
-              hover-class="receipt-action-hover"
-              role="button"
-              aria-label="更换凭证"
-            >
-              <text>更换</text>
-            </view>
-            <view
-              class="receipt-action-btn receipt-action-delete"
-              catchtap="removeReceipt"
-              hover-class="receipt-action-hover"
-              role="button"
-              aria-label="删除凭证"
-            >
-              <image class="receipt-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit" aria-hidden="true"></image>
-              <text>删除</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 标签选择与展示区 (蜜糖温润 Pill 视觉：已选标签直接行内流式展示，位于备注上方) -->
-        <view class="record-tags-section">
-          <view class="record-tags-header" bindtap="openTagPicker" hover-class="tags-header-hover" role="button" aria-label="{{selectedTags.length ? '修改标签，已选' + selectedTags.length + '个' : '添加标签'}}">
-            <view class="tags-header-left">
-              <image class="tags-icon-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
-              <text class="tags-section-title">标签</text>
-            </view>
-            <view class="record-tags-pills" wx:if="{{selectedTags.length}}">
-              <view
-                wx:for="{{selectedTags}}"
-                wx:key="_id"
-                class="selected-tag-pill"
-                style="background-color: {{item.color}}18; border-color: {{item.color}}40; color: {{item.color}};"
-                catchtap="toggleTag"
-                data-id="{{item._id}}"
-                hover-class="tag-pill-hover"
-                role="button"
-                aria-label="取消标签 {{item.name}}"
-              >
-                <text class="tag-pill-dot" style="background-color: {{item.color}};"></text>
-                <text class="tag-pill-name">{{item.name}}</text>
-                <image class="tag-pill-remove" src="/icons/ui/X.svg" mode="aspectFit"></image>
-              </view>
-            </view>
-            <view class="tags-header-right">
-              <text class="tags-action-hint" wx:if="{{!selectedTags.length}}">添加标签</text>
-              <image class="tags-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-            </view>
-          </view>
-        </view>
-
-        <!-- 备注输入框 -->
-        <view class="note-input-wrap">
+    <!-- 4. 底部记账录入面板（选定分类后 / 编辑 / 转账时展开：备注、凭证、账户、日期、标签 + 四则数字键盘） -->
+    <view class="bottom-input-dock {{recordType === 'transfer' && (transferAccountsState === 'loading' || transferAccountsState === 'error') ? 'transfer-accounts-pending' : ''}}" wx:if="{{entryStep === 'form'}}">
+      <!-- 紧凑信息录入卡片 -->
+      <view class="dock-meta-card">
+        <!-- 第一行：备注输入 + 凭证入口 -->
+        <view class="dock-note-row">
           <image class="note-prefix-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
           <input
             class="note-input"
-            placeholder="点击写备注..."
+            placeholder="备注..."
             placeholder-class="note-placeholder"
             value="{{note}}"
             bindinput="onNoteInput"
@@ -307,26 +195,113 @@
           <view class="note-clear-box" wx:if="{{note}}" bindtap="clearNote" role="button" aria-label="清空备注">
             <image class="note-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
           </view>
+          <view class="dock-receipt-btn {{receiptImage ? 'dock-receipt-btn--active' : ''}}" bindtap="onReceiptBtnTap" hover-class="btn-hover" role="button" aria-label="{{receiptImage ? '查看或管理凭证，已附1张' : '添加凭证'}}">
+            <image class="dock-receipt-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+            <view class="dock-receipt-badge" wx:if="{{receiptImage}}">1</view>
+          </view>
         </view>
 
-        <!-- 常用快捷场景备注便签 (精选 5 个核心便签，单行等宽排布) -->
-        <view class="quick-notes-wrap">
-          <view
-            wx:for="{{frequentNotes}}"
-            wx:key="*this"
-            class="quick-tag-item"
-            bindtap="appendQuickNote"
-            data-text="{{item}}"
-            hover-class="quick-tag-hover"
-          >
-            {{item}}
+        <!-- 第二行：账户 / 日期 / 标签 等宽三列对齐条 -->
+        <view class="dock-chips-row {{recordType === 'transfer' ? 'dock-chips-row--2' : ''}}">
+          <view class="dock-chip" wx:if="{{recordType !== 'transfer'}}" bindtap="openAccountPicker" data-target="normal" hover-class="btn-hover" role="button">
+            <image class="dock-chip-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
+            <text class="dock-chip-text">{{selectedAccount || '选择账户'}}</text>
+            <image class="dock-chip-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+          </view>
+
+          <picker mode="date" value="{{date}}" bindchange="onDateChange" class="dock-date-picker">
+            <view class="dock-chip" hover-class="btn-hover" role="button">
+              <image class="dock-chip-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+              <text class="dock-chip-text">{{displayDate}}</text>
+            </view>
+          </picker>
+
+          <view class="dock-chip dock-tag-chip record-tags-section" bindtap="openTagPicker" hover-class="btn-hover" role="button" aria-label="{{selectedTags.length ? '修改标签，已选' + selectedTags.length + '个' : '选择标签'}}">
+            <view class="record-tags-header" wx:if="{{selectedTags.length > 0}}">
+              <view class="selected-tag-pill" style="background-color: {{selectedTags[0].color}}20; border-color: {{selectedTags[0].color}}55; color: {{selectedTags[0].color}};">
+                <text class="tag-pill-name">{{selectedTags[0].name}}</text>
+              </view>
+              <text class="dock-tag-more" wx:if="{{selectedTags.length > 1}}">+{{selectedTags.length - 1}}</text>
+            </view>
+            <view class="record-tags-header" wx:else>
+              <image class="dock-chip-svg" src="/icons/ui/Tag.svg" mode="aspectFit"></image>
+              <text class="dock-chip-text">选择标签</text>
+            </view>
           </view>
         </view>
       </view>
-    </view>
-  </scroll-view>
 
-  <!-- 标签选择底部弹窗 (Warm Action Sheet / Tag Picker) -->
+      <!-- 四则运算数字键盘 (123÷ / 456× / 789− / .0⌫+) -->
+      <view class="keypad-grid">
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
+        <view class="key-btn key-btn-op {{op === '÷' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="÷" hover-class="key-hover">÷</view>
+
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="4" hover-class="key-hover">4</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="5" hover-class="key-hover">5</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
+        <view class="key-btn key-btn-op {{op === '×' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="×" hover-class="key-hover">×</view>
+
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
+        <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
+
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
+        <view class="key-btn key-btn-backspace" bindtap="onBackspace" bindlongpress="onClearAmount" hover-class="key-hover" role="button" aria-label="退格">
+          <image class="key-del-svg" src="/icons/ui/Backspace.svg" mode="aspectFit"></image>
+        </view>
+        <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
+      </view>
+
+      <!-- 底部主操作条：严格与上方四列像素对齐（再记一笔 | = | 完成入账[跨2列]） -->
+      <view class="keypad-action-row {{(isEdit || recordType === 'transfer') ? 'keypad-action-row--compact' : ''}}">
+        <view
+          wx:if="{{!isEdit && recordType !== 'transfer'}}"
+          class="action-btn-secondary"
+          bindtap="saveAndContinue"
+          hover-class="key-hover"
+          role="button"
+        >
+          <text>再记一笔</text>
+        </view>
+        <view class="action-btn-equals {{op ? 'equals-active' : ''}}" bindtap="onEqualsTap" hover-class="key-hover" role="button" aria-label="计算结果">
+          <text>=</text>
+        </view>
+        <view class="action-btn-primary" bindtap="onDoneOrEquals" hover-class="key-submit-hover" role="button">
+          <text wx:if="{{isSaving}}">保存中...</text>
+          <text wx:elif="{{op}}">计算结果</text>
+          <text wx:elif="{{isEdit}}">保存修改</text>
+          <text wx:elif="{{recordType === 'transfer'}}">完成转账</text>
+          <text wx:else>完成入账</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 凭证预览与管理弹窗（对标 BeeCount：点击角标数字进入预览、更换、删除，不在主录入区额外占行） -->
+  <view class="receipt-modal-mask" wx:if="{{showReceiptModal && receiptImage}}" bindtap="closeReceiptModal" catchtouchmove="stopPropagation">
+    <view class="receipt-modal-sheet" catchtap="stopPropagation" role="dialog" aria-label="账单凭证">
+      <view class="modal-header">
+        <text class="modal-title">账单凭证 (1)</text>
+        <view class="modal-close" bindtap="closeReceiptModal" role="button" aria-label="关闭凭证管理">
+          <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+      <view class="receipt-preview-stage" bindtap="previewReceipt" role="button" aria-label="全屏查看原图">
+        <image class="receipt-preview-img" src="{{receiptImage}}" mode="aspectFit"></image>
+      </view>
+      <view class="receipt-modal-actions">
+        <view class="receipt-modal-btn" bindtap="previewReceipt" hover-class="btn-hover" role="button" aria-label="查看原图">查看原图</view>
+        <view class="receipt-modal-btn receipt-modal-btn--primary" bindtap="chooseReceiptImage" hover-class="btn-hover" role="button" aria-label="更换凭证">更换凭证</view>
+        <view class="receipt-modal-btn receipt-modal-btn--danger" bindtap="removeReceipt" hover-class="btn-hover" role="button" aria-label="删除凭证">删除凭证</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 标签选择底部弹窗 -->
   <view class="tag-modal-mask" wx:if="{{showTagModal}}" bindtap="closeTagPicker" catchtouchmove="stopPropagation">
     <view class="tag-modal-sheet" catchtap="stopPropagation">
       <view class="modal-header">
@@ -338,7 +313,7 @@
           <image class="modal-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
       </view>
-      <scroll-view class="tag-scroll-body" scroll-y enable-passive>
+      <scroll-view class="tag-scroll-body" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
         <view class="tag-options-flow">
           <view
             wx:for="{{tagOptions}}"
@@ -366,59 +341,7 @@
     </view>
   </view>
 
-  <!-- 底部定制数字键盘 (4x4 坚固网格) -->
-  <view class="keypad-container {{recordType === 'transfer' && (transferAccountsState === 'loading' || transferAccountsState === 'error') ? 'transfer-accounts-pending' : ''}}" wx:if="{{entryStep === 'form'}}">
-    <!-- 键盘上方的快捷操作条 -->
-    <view class="keypad-action-bar">
-      <view class="action-btn-secondary" bindtap="saveAndContinue" hover-class="btn-hover">
-        <image class="action-svg" src="/icons/ui/Plus.svg" mode="aspectFit"></image>
-        <text>再记一笔</text>
-      </view>
-      <view class="action-btn-primary" bindtap="submitRecord" hover-class="btn-hover">
-        <text wx:if="{{!isSaving}}">完成入账</text>
-        <text wx:else>保存中...</text>
-      </view>
-    </view>
-
-    <!-- 4x4 数字键盘按键矩阵 -->
-    <view class="keypad-grid">
-      <!-- 第一行: 1, 2, 3, 日期快捷 -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
-      <picker mode="date" value="{{date}}" bindchange="onDateChange">
-        <view class="key-btn key-btn-secondary key-btn-date" hover-class="key-hover">
-          <image class="key-date-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-          <text class="key-sub-label">{{dateKeyLabel}}</text>
-        </view>
-      </picker>
-
-      <!-- 第二行: 4, 5, 6, + -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="4" hover-class="key-hover">4</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="5" hover-class="key-hover">5</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
-      <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
-
-      <!-- 第三行: 7, 8, 9, - -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
-      <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
-
-      <!-- 第四行: ., 0, 删除(SVG), 完成/等号 -->
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
-      <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
-      <view class="key-btn key-btn-delete" bindtap="onBackspace" bindlongpress="onClearAmount" hover-class="key-hover">
-        <image class="key-del-svg" src="/icons/ui/Delete.svg" mode="aspectFit"></image>
-      </view>
-      <view class="key-btn key-btn-submit" bindtap="onDoneOrEquals" hover-class="key-submit-hover">
-        <text>{{op ? '=' : '确认'}}</text>
-      </view>
-    </view>
-  </view>
-  </block>
-
-  <!-- 账户选择底部弹窗 (Action Sheet) -->
+  <!-- 账户选择底部弹窗 -->
   <view class="account-modal-mask" wx:if="{{showAccountModal}}" bindtap="closeAccountModal" catchtouchmove="stopPropagation">
     <view class="account-modal-sheet" catchtap="stopPropagation">
       <view class="modal-header">
@@ -450,13 +373,12 @@
     </view>
   </view>
 
-  <!-- 统一高质感放弃记录确认弹窗 (Unslop) -->
+  <!-- 统一放弃记录确认弹窗 -->
   <view class="bee-modal-overlay {{showAbandonModal ? 'modal-show' : ''}}"
         wx:if="{{showAbandonModal}}"
         catchtouchmove="stopPropagation"
         bindtap="onCancelAbandon">
     <view class="bee-modal-card" catchtap="stopPropagation">
-      <!-- 顶部警示微徽标 (纯 SVG 矢量) -->
       <view class="modal-badge-wrapper">
         <view class="modal-badge-outer">
           <view class="modal-badge-inner">
@@ -465,13 +387,11 @@
         </view>
       </view>
 
-      <!-- 弹窗标题与描述 -->
       <view class="modal-text-content">
         <text class="modal-title">放弃这笔记录？</text>
         <text class="modal-desc">当前填写的内容尚未保存，离开后将丢失。</text>
       </view>
 
-      <!-- 待放弃草稿摘要信息卡片 (Moment) -->
       <view class="modal-record-card">
         <view class="modal-record-left">
           <view class="modal-cat-icon">
@@ -491,14 +411,9 @@
         </view>
       </view>
 
-      <!-- 底部操作按钮组 (主次分明：主操作黄色挽留，次操作放弃) -->
       <view class="modal-btn-row">
-        <button class="modal-btn btn-abandon" bindtap="onConfirmAbandon" hover-class="btn-abandon-hover">
-          放弃
-        </button>
-        <button class="modal-btn btn-continue" bindtap="onCancelAbandon" hover-class="btn-continue-hover">
-          继续记账
-        </button>
+        <button class="modal-btn btn-abandon" bindtap="onConfirmAbandon" hover-class="btn-abandon-hover">放弃</button>
+        <button class="modal-btn btn-continue" bindtap="onCancelAbandon" hover-class="btn-continue-hover">继续记账</button>
       </view>
     </view>
   </view>

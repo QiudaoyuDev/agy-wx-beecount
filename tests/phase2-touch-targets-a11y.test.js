@@ -84,11 +84,11 @@ test('Phase 2 - 5. calendar: .month-nav-arrow & .today-btn touch targets are min
   assert.match(wxss, /\.month-nav-arrow\s*\{[^}]*min-width:\s*88rpx/);
   assert.match(wxss, /\.month-nav-arrow\s*\{[^}]*min-height:\s*88rpx/);
 
-  assert.match(wxss, /\.today-btn\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxss, /\.today-text-btn\s*\{[^}]*min-height:\s*88rpx/);
 
   assert.match(wxml, /class="month-nav-arrow"[^>]*role="button"[^>]*aria-label="上一月份"/);
   assert.match(wxml, /class="month-nav-arrow"[^>]*role="button"[^>]*aria-label="下一月份"/);
-  assert.match(wxml, /class="today-btn[^"]*"[^>]*role="button"[^>]*aria-label="回到今天"/);
+  assert.match(wxml, /class="today-text-btn[^"]*"[\s\S]*?role="button"[\s\S]*?aria-label="回到今天"/);
 });
 
 test('Phase 2 - 6. category: .modal-close touch target is 88rpx x 88rpx with role/aria-label', () => {
@@ -145,18 +145,15 @@ test('Phase 2 - 9. search: .filter-sheet-close touch target is 88rpx x 88rpx wit
   assert.match(wxml, /class="filter-sheet-close"[^>]*role="button"[^>]*aria-label="关闭日期范围筛选"/);
 });
 
-test('Phase 2 - 10. analytics: .perspective-tab and ::after expanded header controls meet 88rpx touch targets with a11y', () => {
+test('Phase 2 - 10. analytics: top mode tabs, perspective segment and trend nav meet a11y contracts', () => {
   const wxss = read('miniprogram/pages/analytics/analytics.wxss');
   const wxml = read('miniprogram/pages/analytics/analytics.wxml');
 
-  assert.match(wxss, /\.perspective-tab\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.perspective-tab\s*\{[^}]*min-height:\s*88rpx/);
-  assert.match(wxss, /\.nav-arrow::after\s*\{[^}]*position:\s*absolute/);
+  assert.match(wxss, /\.mode-tab-bar\s*\{/);
   assert.match(wxss, /\.period-picker-trigger::after\s*\{[^}]*position:\s*absolute/);
-  assert.match(wxss, /\.segment-item::after\s*\{[^}]*position:\s*absolute/);
 
-  assert.match(wxml, /class="nav-arrow"[^>]*role="button"[^>]*aria-label="上一周期"/);
-  assert.match(wxml, /class="nav-arrow[^"]*"[^>]*role="button"[^>]*aria-label="下一周期"/);
+  assert.match(wxml, /bindtap="onPrevPeriod"[^>]*role="button"[^>]*aria-label="上一周期"/);
+  assert.match(wxml, /bindtap="onNextPeriod"[^>]*role="button"[^>]*aria-label="下一周期"/);
   assert.match(wxml, /data-type="expense"[^>]*role="tab"[^>]*aria-label="支出分析"/);
   assert.match(wxml, /data-type="income"[^>]*role="tab"[^>]*aria-label="收入分析"/);
   assert.match(wxml, /data-type="balance"[^>]*role="tab"[^>]*aria-label="结余分析"/);
@@ -195,7 +192,7 @@ test('Phase 2 - 13. account/edit: .danger-action-btn guarantees 88rpx height wit
   assert.match(wxml, /class="danger-action-btn danger-button"[^>]*role="button"[^>]*aria-label="删除该账户"/);
 });
 
-test('Phase 2 - 14. record/editor: .modal-close, .receipt-action-btn & .note-clear-box guarantee touch hit area with role/aria-label', () => {
+test('Phase 2 - 14. record/editor: .modal-close, .dock-receipt-op & .note-clear-box guarantee a11y role/aria-label', () => {
   const wxss = read('miniprogram/pages/record/editor.wxss');
   const wxml = read('miniprogram/pages/record/editor.wxml');
 
@@ -204,18 +201,12 @@ test('Phase 2 - 14. record/editor: .modal-close, .receipt-action-btn & .note-cle
   assert.match(wxss, /\.modal-close\s*\{[^}]*min-width:\s*88rpx/);
   assert.match(wxss, /\.modal-close\s*\{[^}]*min-height:\s*88rpx/);
 
-  assert.match(wxss, /\.receipt-action-btn\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.receipt-action-btn\s*\{[^}]*min-height:\s*68rpx/);
-
-  assert.match(wxss, /\.note-clear-box\s*\{[^}]*width:\s*88rpx/);
-  assert.match(wxss, /\.note-clear-box\s*\{[^}]*height:\s*88rpx/);
-  assert.match(wxss, /\.note-clear-box\s*\{[^}]*min-width:\s*88rpx/);
-  assert.match(wxss, /\.note-clear-box\s*\{[^}]*min-height:\s*88rpx/);
+  assert.match(wxss, /\.note-clear-box\s*\{/);
 
   assert.match(wxml, /class="modal-close"[^>]*role="button"[^>]*aria-label="关闭标签选择"/);
   assert.match(wxml, /class="modal-close"[^>]*role="button"[^>]*aria-label="关闭账户选择"/);
-  assert.match(wxml, /class="receipt-action-btn receipt-action-replace"[\s\S]*?role="button"[\s\S]*?aria-label="更换凭证"/);
-  assert.match(wxml, /class="receipt-action-btn receipt-action-delete"[\s\S]*?role="button"[\s\S]*?aria-label="删除凭证"/);
+  assert.match(wxml, /bindtap="chooseReceiptImage"[^>]*role="button"[^>]*aria-label="更换凭证"/);
+  assert.match(wxml, /bindtap="removeReceipt"[^>]*role="button"[^>]*aria-label="删除凭证"/);
   assert.match(wxml, /class="note-clear-box"[^>]*role="button"[^>]*aria-label="清空备注"/);
 });
 

@@ -320,7 +320,7 @@
       <view wx:elif="{{!ledgerOptions.length}}" class="state-box empty-state">
         <bee-empty compact title="暂无可切换的账本" />
       </view>
-      <scroll-view wx:else scroll-y class="picker-list">
+      <scroll-view wx:else scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" class="picker-list">
         <view class="ledger-choice-card {{item._id === ledgerId ? 'choice-active' : ''}}"
               wx:for="{{ledgerOptions}}"
               wx:key="_id"

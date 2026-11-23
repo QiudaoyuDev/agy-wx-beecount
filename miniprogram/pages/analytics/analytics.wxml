@@ -4,70 +4,25 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部控制面板 (方案 A：暖金双层秩序流 —— 视角 Tab 承接顶栏 + 时空工具条) -->
+  <!-- 顶部三段时间维度切换 Tab（月 / 年 / 全部） -->
   <view class="control-header">
-    <!-- 第一层：收支视角切换 (支出 / 收入 / 结余，语义色点实时响应个性化收支配色) -->
-    <view class="perspective-bar" role="tablist" aria-label="统计视角">
-      <view class="perspective-tab {{type === 'expense' ? 'active' : ''}}" hover-class="perspective-tab-hover" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
-        <view class="perspective-dot perspective-dot-expense" aria-hidden="true"></view>
-        <text class="perspective-label">支出</text>
-        <view class="perspective-indicator {{!appearance.animationEnabled ? 'no-motion' : ''}}" aria-hidden="true"></view>
+    <view class="mode-tab-bar" role="tablist" aria-label="时间粒度">
+      <view class="mode-tab-slider {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{modeIndex * 100}}%);" aria-hidden="true">
+        <view class="mode-tab-slider-accent"></view>
       </view>
-      <view class="perspective-tab {{type === 'income' ? 'active' : ''}}" hover-class="perspective-tab-hover" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
-        <view class="perspective-dot perspective-dot-income" aria-hidden="true"></view>
-        <text class="perspective-label">收入</text>
-        <view class="perspective-indicator {{!appearance.animationEnabled ? 'no-motion' : ''}}" aria-hidden="true"></view>
+      <view class="mode-tab-item {{mode === 'month' ? 'active' : ''}}" bindtap="onModeChange" data-mode="month" role="tab" aria-selected="{{mode === 'month'}}" aria-label="月度">
+        <text class="mode-tab-text">月</text>
       </view>
-      <view class="perspective-tab {{type === 'balance' ? 'active' : ''}}" hover-class="perspective-tab-hover" bindtap="onTypeChange" data-type="balance" role="tab" aria-selected="{{type === 'balance'}}" aria-label="结余分析">
-        <view class="perspective-dot perspective-dot-balance" aria-hidden="true"></view>
-        <text class="perspective-label">结余</text>
-        <view class="perspective-indicator {{!appearance.animationEnabled ? 'no-motion' : ''}}" aria-hidden="true"></view>
+      <view class="mode-tab-item {{mode === 'year' ? 'active' : ''}}" bindtap="onModeChange" data-mode="year" role="tab" aria-selected="{{mode === 'year'}}" aria-label="年度">
+        <text class="mode-tab-text">年</text>
       </view>
-    </view>
-
-    <!-- 第二层：统一时空工具条 (88rpx 恒定行高，月/年/全切换零跳动) -->
-    <view class="control-top-row">
-      <!-- 周期步进与原生日期直选 -->
-      <view class="period-navigator" wx:if="{{mode !== 'all'}}">
-        <view class="nav-arrow" hover-class="nav-arrow-hover" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
-          <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-        </view>
-        <picker class="period-picker" mode="date" fields="{{mode === 'year' ? 'year' : 'month'}}" value="{{pickerValue}}" end="{{maxPickerDate}}" bindchange="onPickerChange">
-          <view class="period-picker-trigger" hover-class="touch-active" role="button" aria-label="选择账期，当前{{displayPeriod}}">
-            <text class="current-period-text tabular-nums">{{displayPeriod}}</text>
-            <image class="period-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true"></image>
-          </view>
-        </picker>
-        <view class="nav-arrow {{!canGoNext ? 'disabled' : ''}}" hover-class="{{canGoNext ? 'nav-arrow-hover' : 'none'}}" bindtap="onNextPeriod" role="button" aria-label="下一周期" aria-disabled="{{!canGoNext}}">
-          <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
-        </view>
-        <view wx:if="{{showBackToCurrent}}" class="back-current-pill" hover-class="touch-active" bindtap="onBackToCurrentPeriod" role="button" aria-label="回到{{backToCurrentLabel}}">
-          <image class="back-current-svg" src="/icons/ui/RotateCcw.svg" mode="aspectFit" aria-hidden="true"></image>
-          <text class="back-current-text">{{backToCurrentLabel}}</text>
-        </view>
-      </view>
-      <view class="period-navigator period-navigator-all" wx:else>
-        <image class="all-range-svg" src="/icons/ui/Calendar.svg" mode="aspectFit" aria-hidden="true"></image>
-        <text class="current-period-text current-period-all tabular-nums">{{allRangeLabel}}</text>
-      </view>
-
-      <!-- 时间粒度分段器 (月 / 年 / 全) -->
-      <view class="segmented-control mode-segment" role="tablist" aria-label="时间粒度">
-        <view class="segment-slider {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{modeIndex * 100}}%);" aria-hidden="true"></view>
-        <view class="segment-item {{mode === 'month' ? 'active' : ''}}" bindtap="onModeChange" data-mode="month" role="tab" aria-selected="{{mode === 'month'}}" aria-label="月度">
-          <text class="segment-text">月</text>
-        </view>
-        <view class="segment-item {{mode === 'year' ? 'active' : ''}}" bindtap="onModeChange" data-mode="year" role="tab" aria-selected="{{mode === 'year'}}" aria-label="年度">
-          <text class="segment-text">年</text>
-        </view>
-        <view class="segment-item {{mode === 'all' ? 'active' : ''}}" bindtap="onModeChange" data-mode="all" role="tab" aria-selected="{{mode === 'all'}}" aria-label="全部">
-          <text class="segment-text">全</text>
-        </view>
+      <view class="mode-tab-item {{mode === 'all' ? 'active' : ''}}" bindtap="onModeChange" data-mode="all" role="tab" aria-selected="{{mode === 'all'}}" aria-label="全部">
+        <text class="mode-tab-text">全部</text>
       </view>
     </view>
   </view>
 
-  <scroll-view class="content-scroll" scroll-y enable-passive>
+  <scroll-view class="content-scroll" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
 
     <!-- 统一骨架屏（bee-skeleton，替代原先页内重复的内联骨架） -->
     <bee-skeleton wx:if="{{loading}}" variant="analytics"
@@ -77,13 +32,41 @@
     <bee-error wx:elif="{{loadError}}" message="统计数据加载失败" desc="请检查网络后重试"
                retry-text="重新加载" bind:retry="retryAnalysis" />
     <block wx:else>
-    <!-- 4. 统计总览大卡片 (BeeSummaryCard) -->
+    <!-- 4. 统计总览大卡片 (内嵌账期选择器 + 支出/收入/结余紧凑分段器) -->
     <view class="analytics-card-wrapper fade-in">
       <view class="analytics-summary-card">
         <view class="card-top-row">
-          <text class="summary-card-title">{{type === 'expense' ? '总支出金额' : (type === 'income' ? '总收入金额' : '当期净结余')}}</text>
-          <text class="summary-period-tag">{{mode === 'all' ? allRangeLabel : displayPeriod}}</text>
+          <view class="summary-period-wrap">
+            <picker wx:if="{{mode !== 'all'}}" class="period-picker" mode="date" fields="{{mode === 'year' ? 'year' : 'month'}}" value="{{pickerValue}}" end="{{maxPickerDate}}" bindchange="onPickerChange">
+              <view class="period-picker-trigger" hover-class="touch-active" role="button" aria-label="选择账期，当前{{displayPeriod}}">
+                <text class="current-period-text tabular-nums">{{displayPeriod}}</text>
+                <image class="period-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true"></image>
+              </view>
+            </picker>
+            <text wx:else class="summary-period-tag">{{allRangeLabel}}</text>
+            <view wx:if="{{showBackToCurrent}}" class="back-current-pill" hover-class="touch-active" bindtap="onBackToCurrentPeriod" role="button" aria-label="回到{{backToCurrentLabel}}">
+              <text class="back-current-text">{{backToCurrentLabel}}</text>
+            </view>
+          </view>
+
+          <!-- 收支视角紧凑分段器 (支出 / 收入 / 结余) -->
+          <view class="perspective-segment" role="tablist" aria-label="统计视角">
+            <view class="perspective-seg-item {{type === 'expense' ? 'active' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
+              <view class="perspective-dot perspective-dot-expense" aria-hidden="true"></view>
+              <text class="perspective-seg-text">支出</text>
+            </view>
+            <view class="perspective-seg-item {{type === 'income' ? 'active' : ''}}" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
+              <view class="perspective-dot perspective-dot-income" aria-hidden="true"></view>
+              <text class="perspective-seg-text">收入</text>
+            </view>
+            <view class="perspective-seg-item {{type === 'balance' ? 'active' : ''}}" bindtap="onTypeChange" data-type="balance" role="tab" aria-selected="{{type === 'balance'}}" aria-label="结余分析">
+              <view class="perspective-dot perspective-dot-balance" aria-hidden="true"></view>
+              <text class="perspective-seg-text">结余</text>
+            </view>
+          </view>
         </view>
+
+        <text class="summary-card-title">{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}}{{currentLedger && currentLedger.name ? ' · ' + currentLedger.name : ''}}</text>
 
         <view class="summary-big-amount">
           <text class="amount-symbol" wx:if="{{!hideAmounts}}">¥</text>
@@ -104,22 +87,60 @@
       </view>
     </view>
 
-    <!-- 6. 趋势对比柱状图 (Trend Bar Chart) -->
+    <!-- 6. 近期趋势波动曲线图 (Smooth Wave Line Chart) -->
     <view class="trend-section fade-in" wx:if="{{trendBars.length > 0}}">
-      <view class="section-title-row">
-        <text class="section-title">{{type === 'expense' ? '近期支出趋势' : (type === 'income' ? '近期收入趋势' : '近期收支结余走势')}}</text>
-      </view>
       <view class="trend-chart-box bee-card">
-        <block wx:for="{{trendBars}}" wx:key="label">
-          <view class="trend-bar-col">
-            <view class="bar-track">
-              <view class="bar-fill {{item.isActive ? 'active-bar' : ''}} {{item.isNegative ? 'negative-bar' : ''}}" style="height: {{item.height}}%;">
-                <text class="bar-val-tip amount-font tabular-nums" wx:if="{{item.isActive && !hideAmounts}}">¥{{item.amount}}</text>
-              </view>
-            </view>
-            <text class="bar-label {{item.isActive ? 'active-label' : ''}}">{{item.label}}</text>
+        <view class="trend-card-header">
+          <text class="section-title">{{type === 'expense' ? '近期支出趋势' : (type === 'income' ? '近期收入趋势' : '近期收支结余走势')}}</text>
+          <text class="trend-unit-text">单位: {{currentLedger && currentLedger.currency ? currentLedger.currency : 'CNY'}}</text>
+        </view>
+
+        <!-- 选中节点数值提示条 -->
+        <view class="trend-readout-row" wx:if="{{selectedTrendPoint}}">
+          <view class="trend-readout-pill">
+            <text class="trend-readout-label">{{selectedTrendPoint.label}}</text>
+            <text class="trend-readout-val amount-font tabular-nums {{type === 'income' ? 'text-income' : (type === 'expense' ? 'text-expense' : '')}}">{{hideAmounts ? '••••' : ('¥' + selectedTrendPoint.amount)}}</text>
           </view>
-        </block>
+          <text class="trend-avg-badge amount-font tabular-nums">均值 {{hideAmounts ? '••••' : ('¥' + trendAverageFormatted)}}</text>
+        </view>
+
+        <!-- Canvas 2D 平滑波动曲线 + 面积渐变 -->
+        <view class="trend-canvas-wrap">
+          <canvas
+            type="2d"
+            id="trendWaveCanvas"
+            class="trend-wave-canvas"
+            bindtap="onTrendCanvasTap"
+            aria-label="近期收支趋势曲线图"
+          />
+        </view>
+
+        <!-- X 轴刻度标签（支持点击切换选中节点） -->
+        <view class="trend-x-axis">
+          <view
+            wx:for="{{trendBars}}"
+            wx:key="label"
+            class="trend-x-item {{trendSelectedIndex === index ? 'active' : ''}}"
+            bindtap="onSelectTrendPoint"
+            data-index="{{index}}"
+            role="button"
+          >
+            <text class="trend-x-label">{{item.label}}</text>
+          </view>
+        </view>
+
+        <!-- 底部周期翻页与交互提示 -->
+        <view class="trend-nav-footer">
+          <view class="trend-nav-btn {{mode === 'all' ? 'disabled' : ''}}" hover-class="touch-active" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
+            <image class="trend-nav-arrow" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
+            <text>上一期</text>
+          </view>
+          <text class="trend-nav-hint">点击节点，查看对应收支</text>
+          <view class="trend-nav-btn {{mode === 'all' || !canGoNext ? 'disabled' : ''}}" hover-class="{{canGoNext ? 'touch-active' : 'none'}}" bindtap="onNextPeriod" role="button" aria-label="下一周期" aria-disabled="{{!canGoNext}}">
+            <text>下一期</text>
+            <image class="trend-nav-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+          </view>
+        </view>
       </view>
     </view>
 

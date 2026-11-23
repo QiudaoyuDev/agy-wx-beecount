@@ -20,7 +20,7 @@
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   <bee-error wx:elif="{{reportError}}" message="月度报告加载失败" desc="请检查网络后重试"
              retry-text="重试" bind:retry="loadMonthReportData" />
-  <scroll-view wx:else scroll-y class="poster-scroll-wrapper" enable-passive>
+  <scroll-view wx:else scroll-y class="poster-scroll-wrapper" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
     <view class="poster-card">
       <!-- 海报头部：品牌与账本属性 -->
       <view class="poster-header">

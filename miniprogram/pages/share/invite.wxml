@@ -32,7 +32,7 @@
             <image class="bee-logo-transparent pass-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
             <view class="pass-brand-texts">
               <text class="pass-brand-title">蜜记账本 · 邀请函</text>
-              <text class="pass-brand-slogan">点滴采蜜，见账心悦</text>
+              <text class="pass-brand-slogan">{{ledgerName ? ('账本「' + ledgerName + '」') : '点滴采蜜，见账心悦'}}</text>
             </view>
           </view>
           <text class="pass-type-pill">{{isShared ? '多人协同' : '个人专属'}}</text>
@@ -66,7 +66,7 @@
                       <view class="choice-radio-inner role-radio-inner"></view>
                     </view>
                   </view>
-                  <text class="permission-desc role-choice-desc">可记账 · 查看报表</text>
+                  <text class="permission-desc role-choice-desc">可记账 · 查看收支与报表</text>
                 </view>
 
                 <view
@@ -87,7 +87,7 @@
                       <view class="choice-radio-inner role-radio-inner"></view>
                     </view>
                   </view>
-                  <text class="permission-desc role-choice-desc">仅查看 · 不可编辑</text>
+                  <text class="permission-desc role-choice-desc">仅查看账单与报表 · 不可编辑</text>
                 </view>
               </view>
             </block>
@@ -211,7 +211,7 @@
       <image class="bee-logo-transparent join-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
       <view class="join-header-texts">
         <text class="join-header-title intro-title">凭邀请码加入账本</text>
-        <text class="join-header-sub intro-desc">点滴采蜜，见账心悦 · 协作或查阅由邀请权限决定</text>
+        <text class="join-header-sub intro-desc">输入 8 位邀请码，加入好友分享的个人或协同账本</text>
       </view>
     </view>
 
@@ -224,7 +224,7 @@
     <!-- 路径 A：4+4 弹性等宽邀请码输入卡 -->
     <view wx:elif="{{!previewData}}" class="panel join-panel join-input-card">
       <view class="join-card-top-row input-heading">
-        <label class="join-code-label section-title" for="invite-code-input">邀请码</label>
+        <label class="join-code-label section-title" for="invite-code-input">8 位邀请码</label>
         <view class="join-quick-actions">
           <view wx:if="{{inputCode.length > 0}}" class="clear-code-action" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
             <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
@@ -316,7 +316,7 @@
         <view class="envelope-body preview-ledger">
           <view class="envelope-inviter-row">
             <image class="inviter-mail-svg" src="/icons/ui/Mail.svg" mode="aspectFit" aria-hidden="true" />
-            <text class="preview-inviter">{{previewData.ownerName}} 邀请你加入</text>
+            <text class="preview-inviter">{{previewData.ownerName || '好友'}} 邀请你加入账本</text>
           </view>
 
           <text class="envelope-ledger-title preview-name">{{previewData.ledgerName}}</text>

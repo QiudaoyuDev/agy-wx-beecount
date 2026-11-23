@@ -9,7 +9,7 @@
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:elif="{{record}}">
-    <scroll-view scroll-y class="detail-scroll" enable-passive>
+    <scroll-view scroll-y class="detail-scroll" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
       <view class="detail-scroll-inner">
         <!-- 静默刷新失败：保留原内容，只给一条可重试的轻提示 -->
         <view wx:if="{{refreshFailed}}" class="refresh-hint" hover-class="touch-active" bindtap="onRefreshTap" role="button" aria-label="重试刷新账单详情">

@@ -272,6 +272,15 @@ Page({
     }
     this._lastAppliedTheme = { darkMode, primaryColor, onPrimary };
 
+    const frontColor = onPrimary.toUpperCase() === '#FFFFFF' ? '#ffffff' : '#000000';
+    if (typeof wx !== 'undefined' && wx.setNavigationBarColor) {
+      wx.setNavigationBarColor({
+        frontColor,
+        backgroundColor: primaryColor,
+        fail() {},
+      });
+    }
+
     if (appearance && appearance.applyThemeBackgrounds) {
       appearance.applyThemeBackgrounds(currentAppearance, darkMode, true, true);
     } else {

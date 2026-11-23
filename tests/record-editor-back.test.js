@@ -22,9 +22,8 @@ test('记账页面 WXML 与 WXSS 包含规范的顶部返回按钮与样式', ()
   assert.match(wxml, /aria-label="取消记账"/);
   assert.match(wxml, /X\.svg/);
 
-  // WXSS: 包含 nav-back-btn 绝对定位与半透明背景，保持居中分段器不冲突
-  assert.match(wxss, /\.nav-back-btn\s*\{/);
-  assert.match(wxss, /border-radius:\s*50%;/);
+  // WXSS: 包含 nav-back-btn 与 form-cancel-btn 样式
+  assert.match(wxss, /\.nav-back-btn[\s\S]*?border-radius:\s*50%;/);
   assert.match(wxss, /\.nav-back-btn-hover\s*\{/);
   assert.match(wxss, /\.form-cancel-btn\s*\{/);
 });
@@ -712,7 +711,7 @@ test('分类页不显示继续填写，切换类型后需要重新选择分类',
 test('编辑分类界面只展示当前收支类型，不提供更改交易类型入口', () => {
   const wxml = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/record/editor.wxml'), 'utf8');
   assert.match(wxml, /class="segment-pill" wx:if="\{\{!isEdit\}\}"/);
-  assert.match(wxml, /选择\{\{recordType === 'income' \? '收入' : '支出'\}\}分类/);
+  assert.match(wxml, /编辑\{\{recordType === 'income' \? '收入' : \(recordType === 'transfer' \? '转账' : '支出'\)\}\}/);
 });
 
 test('从分类管理返回时，新增草稿的预选日期与备注不被刷新为今天', () => {

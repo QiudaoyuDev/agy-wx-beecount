@@ -246,7 +246,7 @@
         </view>
       </view>
 
-      <scroll-view class="modal-body" scroll-y catchtouchmove="stopModalScroll">
+      <scroll-view class="modal-body" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" catchtouchmove="stopModalScroll">
         <view class="account-form-card">
           <!-- 账户名称 -->
           <view class="form-item">

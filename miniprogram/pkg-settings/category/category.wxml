@@ -136,7 +136,7 @@
 
         <view class="form-item">
           <text class="form-label">选择图标</text>
-          <scroll-view class="icon-scroll" scroll-y>
+          <scroll-view class="icon-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
             <view class="icon-grid">
               <view wx:for="{{presetIcons}}" wx:key="name" class="icon-choice {{selectedIcon === item.name ? 'icon-selected' : ''}}" bindtap="onSelectIcon" data-icon="{{item.name}}" aria-label="{{item.name}}">
                 <image class="category-icon-image" src="{{item.path}}" mode="aspectFit"></image>

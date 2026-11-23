@@ -114,6 +114,7 @@ Page({
     recordId: '',
     syncVersion: 1,
     ledgerId: '',
+    currentLedgerName: '',
 
     // 类型：支出 (expense) / 收入 (income) / 转账 (transfer)
     recordType: 'expense',
@@ -165,6 +166,7 @@ Page({
     isSaving: false,
     showAccountModal: false,
     showAbandonModal: false,
+    showReceiptModal: false,
     pickingAccountTarget: 'normal', // 'normal' | 'from' | 'to'
     currentPickedAccountName: '',
     accountOptions: [],
@@ -364,11 +366,12 @@ Page({
       isEdit: isEditEntry, recordId: isEditEntry ? context.id : '', syncVersion: 1, isSaving: false,
       editLoading: isEditEntry,
       editLoadError: '',
-      showAbandonModal: false, showAccountModal: false,
+      showAbandonModal: false, showAccountModal: false, showReceiptModal: false,
       recordType: type,
       entryStep: (isEditEntry || type === 'transfer') ? 'form' : 'category',
       categoryReturnToForm: false,
       ledgerId,
+      currentLedgerName: (app.globalData.currentLedger && app.globalData.currentLedger.name) || '',
       amountStr: '0', acc: 0, op: null, formulaPreview: '', formulaResult: '',
       note: '', receiptImage: '',
       selectedTagIds: [],
@@ -475,7 +478,10 @@ Page({
       const requestId = this._entryContextRequestId;
       const currentLedger = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (currentLedger ? currentLedger._id : '');
-      this.setData({ ledgerId });
+      this.setData({
+        ledgerId,
+        currentLedgerName: (currentLedger && currentLedger.name) || '',
+      });
 
       if (ledgerId && !options.id) {
         const cached = getCachedCategories(ledgerId, this.data.recordType);
@@ -1226,14 +1232,15 @@ Page({
 
 
   /**
-   * 数字键盘按键点击
+   * 数字键盘按键点击（支持 + - × ÷ 四则运算）
    */
   onKeyTap(e) {
     const key = e.currentTarget.dataset.key;
     this._draftDirty = true;
 
-    if (key === '+' || key === '-') {
-      this.handleOperator(key);
+    if (key === '+' || key === '-' || key === '×' || key === '÷' || key === '*' || key === '/') {
+      const normalizedOp = key === '*' ? '×' : (key === '/' ? '÷' : key);
+      this.handleOperator(normalizedOp);
       return;
     }
 
@@ -1268,14 +1275,22 @@ Page({
   },
 
   /**
-   * 处理加减运算逻辑
+   * 处理四则运算逻辑
    */
   handleOperator(newOp) {
     const currentVal = parseFloat(this.data.amountStr) || 0;
 
     let acc = this.data.acc;
     if (this.data.op) {
-      // 链式计算
+      // 若尚未输入第二个数且仅切换运算符，直接替换运算符
+      if (this.data.amountStr === '0' && (newOp === '×' || newOp === '÷' || this.data.op === '×' || this.data.op === '÷')) {
+        this.setData({
+          op: newOp,
+          formulaPreview: `${this.formatNumber(acc)} ${newOp} `,
+          formulaResult: `= ${this.formatNumber(acc)}`,
+        });
+        return;
+      }
       acc = this.compute(acc, this.data.op, currentVal);
     } else {
       acc = currentVal;
@@ -1297,6 +1312,10 @@ Page({
     if (!this.data.op) return;
 
     const currentVal = parseFloat(currentAmountStr) || 0;
+    if (this.data.op === '÷' && currentVal === 0) {
+      this.setData({ formulaResult: '' });
+      return;
+    }
     const total = this.compute(this.data.acc, this.data.op, currentVal);
 
     this.setData({
@@ -1305,7 +1324,7 @@ Page({
   },
 
   /**
-   * 精度安全的双精度四则运算
+   * 精度安全的四则运算（+ - × ÷）
    */
   compute(a, op, b) {
     let result = b;
@@ -1313,8 +1332,35 @@ Page({
       result = (Math.round(a * 100) + Math.round(b * 100)) / 100;
     } else if (op === '-') {
       result = (Math.round(a * 100) - Math.round(b * 100)) / 100;
+    } else if (op === '×' || op === '*') {
+      result = Math.round(a * b * 100) / 100;
+    } else if (op === '÷' || op === '/') {
+      if (!b) {
+        if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
+          wx.showToast({ title: '除数不能为 0', icon: 'none' });
+        }
+        return a;
+      }
+      result = Math.round((a / b) * 100) / 100;
     }
+    if (!Number.isFinite(result)) return 0;
     return Math.max(0, result);
+  },
+
+  /**
+   * 点击专用等号键：仅结算表达式，不直接提交
+   */
+  onEqualsTap() {
+    if (!this.data.op) return;
+    const currentVal = parseFloat(this.data.amountStr) || 0;
+    const total = this.compute(this.data.acc, this.data.op, currentVal);
+    this.setData({
+      amountStr: this.formatNumber(total),
+      acc: 0,
+      op: null,
+      formulaPreview: '',
+      formulaResult: '',
+    });
   },
 
   /**
@@ -1458,11 +1504,27 @@ Page({
   },
 
   /**
+   * 点击凭证图标：无图时直接选图，有图时打开凭证预览与管理弹窗（对标 BeeCount）
+   */
+  onReceiptBtnTap() {
+    if (this.data.isSaving) return;
+    if (!this.data.receiptImage) {
+      this.chooseReceiptImage();
+      return;
+    }
+    this.setData({ showReceiptModal: true });
+  },
+
+  closeReceiptModal() {
+    this.setData({ showReceiptModal: false });
+  },
+
+  /**
    * 移除凭证
    */
   removeReceipt() {
     this._draftDirty = true;
-    this.setData({ receiptImage: '' });
+    this.setData({ receiptImage: '', showReceiptModal: false });
   },
 
   /**

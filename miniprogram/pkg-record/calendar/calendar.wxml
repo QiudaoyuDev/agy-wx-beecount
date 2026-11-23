@@ -3,164 +3,158 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
-  <!-- 顶部月份导航与控制栏 -->
-  <view class="calendar-top-bar">
-    <view class="month-selector-wrap">
-      <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover" role="button" aria-label="上一月份">
-        <image class="month-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
-      </view>
 
-      <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
-        <view class="current-month-display">
-          <text class="month-text">{{displayYearMonth}}</text>
-          <image class="month-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
-        </view>
-      </picker>
-
-      <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover" role="button" aria-label="下一月份">
-        <image class="month-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
-      </view>
-    </view>
-
-    <!-- 回到今天快捷按钮 -->
-    <view class="today-btn {{isCurrentMonthAndToday ? 'today-btn-active' : ''}}" bindtap="jumpToToday" hover-class="btn-hover" role="button" aria-label="回到今天">
-      <text class="today-btn-text">今天</text>
-    </view>
-  </view>
-
-  <!-- 首屏骨架：正在加载时覆盖数据区域，避免空统计/空网格/伪空态暴露 -->
+  <!-- 首屏骨架：加载时覆盖数据区 -->
   <bee-skeleton wx:if="{{loading}}" variant="calendar" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在加载日历账单" />
 
   <block wx:else>
-
-  <!-- 月度统计概览卡片 -->
-  <view class="month-stat-card bee-card">
-    <view class="stat-col">
-      <text class="stat-label">当月支出</text>
-      <text class="stat-val expense-color font-tabular">{{hideAmount ? '••••' : monthExpenseFormatted}}</text>
-    </view>
-    <view class="stat-divider"></view>
-    <view class="stat-col">
-      <text class="stat-label">当月收入</text>
-      <text class="stat-val income-color font-tabular">{{hideAmount ? '••••' : monthIncomeFormatted}}</text>
-    </view>
-    <view class="stat-divider"></view>
-    <view class="stat-col">
-      <text class="stat-label">记账天数</text>
-      <text class="stat-val font-tabular">{{activeDaysCount}} <text class="stat-unit">天</text></text>
-    </view>
-  </view>
-
-  <!-- 星期表头 -->
-  <view class="weekday-header">
-    <view class="weekday-cell" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
-  </view>
-
-  <!-- 日历网格区域 -->
-  <view class="calendar-grid-card bee-card">
-    <view class="calendar-grid">
-      <!-- 月前空白占位格子 -->
-      <view class="day-cell day-empty" wx:for="{{emptyLeadingDays}}" wx:key="*this"></view>
-
-      <!-- 当月有效日期单元格 -->
-      <view
-        wx:for="{{calendarDays}}"
-        wx:key="dateStr"
-        class="day-cell {{selectedDate === item.dateStr ? 'day-selected' : ''}} {{item.isToday ? 'day-today' : ''}} {{item.hasRecords ? 'day-has-records' : ''}}"
-        bindtap="onSelectDay"
-        data-date="{{item.dateStr}}"
-        hover-class="day-cell-hover"
-      >
-        <view class="day-num-wrap">
-          <text class="day-number font-tabular">{{item.dayNum}}</text>
-          <view class="today-dot" wx:if="{{item.isToday}}"></view>
-        </view>
-
-        <!-- 金额简标：优先显示支出，有收入无支出则显示收入 -->
-        <view class="day-amount-area">
-          <text
-            wx:if="{{item.hasExpense}}"
-            class="micro-amount expense-micro font-tabular"
-          >{{hideAmount ? '••••' : '-' + item.expenseShort}}</text>
-          <text
-            wx:elif="{{item.hasIncome}}"
-            class="micro-amount income-micro font-tabular"
-          >{{hideAmount ? '••••' : '+' + item.incomeShort}}</text>
-          <!-- 无记录时不显示任何内容，避免出现空白或 '--' -->
-        </view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 选中日期的流水明细区域 -->
-  <view class="day-records-section">
-    <!-- 选中日期的表头 -->
-    <view class="day-records-header">
-      <view class="header-date-box">
-        <text class="header-day-title">{{selectedDayTitle}}</text>
-        <text class="header-weekday-tag">{{selectedDayWeekday}}</text>
-      </view>
-      <view class="header-day-totals font-tabular">
-        <text class="day-exp" wx:if="{{selectedDayExpense > 0}}">支 {{hideAmount ? '••••' : '-¥' + selectedDayExpenseFormatted}}</text>
-        <text class="day-inc" wx:if="{{selectedDayIncome > 0}}">收 {{hideAmount ? '••••' : '+¥' + selectedDayIncomeFormatted}}</text>
-      </view>
-    </view>
-
-    <!-- 当天账单列表 -->
-    <view class="day-records-list" wx:if="{{selectedDayRecords.length > 0}}">
-      <view
-        wx:for="{{selectedDayRecords}}"
-        wx:key="id"
-        class="record-item bee-card"
-        bindtap="onRecordTap"
-        data-record="{{item}}"
-        hover-class="card-hover"
-      >
-        <bee-category-icon
-          class="record-cat-badge"
-          icon="{{item.categoryIcon || item.categoryName}}"
-          src="{{item.iconPath || '/icons/category/category-other.svg'}}"
-          size="sm"
-          appearance-style="{{appearance.style}}"
-        />
-
-        <view class="record-content">
-          <view class="record-top-row">
-            <text class="record-name">{{item.categoryName || '其他'}}</text>
-            <text class="record-note" wx:if="{{item.note}}">{{item.note}}</text>
+    <!-- 一体化月历卡片：内置月份切换组 + 右侧「今天」按钮 + 周一至周日表头 + 含跨月灰格的完整日历网格 -->
+    <view class="calendar-card bee-card">
+      <view class="calendar-card-header">
+        <view class="month-stepper-group">
+          <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover" role="button" aria-label="上一月份">
+            <image class="month-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
           </view>
-          <view class="record-bottom-row">
-            <text class="record-time">{{item.time ? item.time : '今日记录'}}</text>
-            <view class="account-pill">{{item.account || '默认账户'}}</view>
-            <view class="receipt-tag" wx:if="{{item.attachmentUrl}}">
-              <image class="receipt-tag-icon" src="/icons/ui/Camera.svg" mode="aspectFit" />
-              <text>凭证</text>
+
+          <view class="current-month-trigger" bindtap="openMonthPicker" hover-class="btn-hover" role="button" aria-label="选择年月，当前{{displayYearMonth}}">
+            <text class="month-text font-tabular">{{displayYearMonth}}</text>
+            <image class="month-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
+          </view>
+
+          <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover" role="button" aria-label="下一月份">
+            <image class="month-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view class="today-text-btn {{isCurrentMonthAndToday ? 'today-text-btn--muted' : 'today-text-btn--active'}}"
+              bindtap="jumpToToday"
+              hover-class="btn-hover"
+              role="button"
+              aria-label="回到今天">
+          <text class="today-pill-inner">今天</text>
+        </view>
+      </view>
+
+      <!-- 星期表头 -->
+      <view class="weekday-header">
+        <view class="weekday-cell" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
+      </view>
+
+      <!-- 日历网格（含跨月前后占位日期，单日可同时显示支出与收入简标） -->
+      <view class="calendar-grid">
+        <view
+          wx:for="{{calendarDays}}"
+          wx:key="dateStr"
+          class="day-cell {{item.isOutside ? 'day-outside' : ''}} {{!item.isOutside && selectedDate === item.dateStr ? 'day-selected' : ''}} {{!item.isOutside && item.isToday ? 'day-today' : ''}}"
+          bindtap="onSelectDay"
+          data-date="{{item.dateStr}}"
+          data-outside="{{item.isOutside}}"
+          hover-class="day-cell-hover"
+          role="button"
+          aria-label="{{item.dateStr}}"
+        >
+          <view class="day-badge">
+            <text class="day-number font-tabular">{{item.dayNum}}</text>
+          </view>
+
+          <view class="day-amount-stack" wx:if="{{!item.isOutside && (item.hasExpense || item.hasIncome)}}">
+            <text wx:if="{{item.hasExpense}}" class="micro-amount expense-micro font-tabular">{{hideAmount ? '••' : '-' + item.expenseShort}}</text>
+            <text wx:if="{{item.hasIncome}}" class="micro-amount income-micro font-tabular">{{hideAmount ? '••' : '+' + item.incomeShort}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 选中日期表头 + 「+ 在该日记账」主操作按钮 -->
+    <view class="day-records-section">
+      <view class="day-records-header">
+        <view class="header-date-box">
+          <text class="header-day-title font-tabular">{{selectedDayTitle}}</text>
+          <text class="header-weekday-tag">{{selectedDayWeekday}}</text>
+        </view>
+        <view class="add-for-day-btn" bindtap="addRecordForSelectedDate" hover-class="btn-hover" role="button" aria-label="在{{selectedDayTitle}}记账">
+          <image class="add-for-day-icon" src="/icons/ui/Plus.svg" mode="aspectFit" />
+          <text class="add-for-day-text">在该日记账</text>
+        </view>
+      </view>
+
+      <!-- 当天账单统一卡片 -->
+      <view class="day-records-card bee-card" wx:if="{{selectedDayRecords.length > 0}}">
+        <view
+          wx:for="{{selectedDayRecords}}"
+          wx:key="id"
+          class="record-row"
+          bindtap="onRecordTap"
+          data-record="{{item}}"
+          hover-class="row-hover"
+          role="button"
+        >
+          <view class="transfer-icon-badge" wx:if="{{item.isTransfer}}">
+            <image class="transfer-icon-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit" />
+          </view>
+          <bee-category-icon
+            wx:else
+            class="record-cat-badge"
+            icon="{{item.categoryIcon || item.categoryName}}"
+            src="{{item.iconPath || '/icons/category/category-other.svg'}}"
+            size="sm"
+            appearance-style="{{appearance.style}}"
+          />
+
+          <view class="record-content">
+            <text class="record-title">{{item.displayTitle}}</text>
+            <view class="record-sub-row" wx:if="{{item.displaySubtitle}}">
+              <image wx:if="{{item.isTransfer}}" class="record-sub-transfer-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit" />
+              <text class="record-sub-text">{{item.displaySubtitle}}</text>
             </view>
           </view>
-        </view>
 
-        <view class="record-amount-wrap">
-          <text class="record-amount {{item.type === 'income' ? 'income-color' : 'expense-color'}} font-tabular">
-            {{hideAmount ? '••••' : (item.type === 'income' ? '+' : '-') + '¥' + item.amountFormatted}}
-          </text>
+          <view class="record-amount-wrap">
+            <text class="record-amount font-tabular {{item.isTransfer ? 'transfer-color' : (item.isIncome ? 'income-color' : 'expense-color')}}">
+              {{hideAmount ? '••••' : item.displayAmount}}
+            </text>
+          </view>
         </view>
       </view>
-    </view>
 
-    <!-- 当天无记录的空状态：点击可为所选日期添加账单 -->
-    <view class="day-empty-state" wx:else bindtap="addRecordForSelectedDate" hover-class="empty-touch-active" role="button" aria-label="当天没有账单，点击添加">
-      <view class="day-empty-icon-wrap">
-        <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+      <!-- 当天无记录的空状态 -->
+      <view class="day-empty-card bee-card" wx:else>
+        <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit" />
+        <text class="empty-title">当天没有账单</text>
+        <text class="empty-desc">点击右上角「在该日记账」快速记录</text>
       </view>
-      <text class="empty-title">当天没有账单</text>
-      <text class="empty-desc">点击可为所选日期记一笔</text>
     </view>
-  </view>
-
   </block>
 
-  <!-- 右下角悬浮记账 FAB 按钮（唯一记账入口，始终可见） -->
-  <view class="calendar-fab" bindtap="addRecordForSelectedDate" hover-class="fab-hover" role="button" aria-label="记一笔">
-    <image class="fab-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
+  <!-- 自定义底部滚轮年月选择面板 -->
+  <view class="month-picker-mask" wx:if="{{showMonthPicker}}" bindtap="closeMonthPicker" catchtouchmove="noop">
+    <view class="month-picker-sheet" catchtap="noop" role="dialog" aria-label="选择日期">
+      <view class="sheet-handle-bar"></view>
+      <view class="sheet-header">
+        <text class="sheet-title">选择日期</text>
+        <view class="sheet-close-btn" bindtap="closeMonthPicker" hover-class="btn-hover" role="button" aria-label="关闭选择日期">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <picker-view
+        class="month-picker-view"
+        indicator-class="month-picker-indicator"
+        indicator-style="height: 88rpx; background-color: rgba(17, 24, 39, 0.04);"
+        value="{{pickerValue}}"
+        bindchange="onMonthPickerViewChange"
+      >
+        <picker-view-column>
+          <view class="picker-col-item font-tabular" wx:for="{{pickerYears}}" wx:key="*this">{{item}}年</view>
+        </picker-view-column>
+        <picker-view-column>
+          <view class="picker-col-item font-tabular" wx:for="{{pickerMonths}}" wx:key="*this">{{item}}月</view>
+        </picker-view-column>
+      </picker-view>
+
+      <view class="sheet-confirm-btn" bindtap="confirmMonthPicker" hover-class="btn-hover" role="button">
+        <text>确定</text>
+      </view>
+    </view>
   </view>
 </view>

@@ -9,7 +9,7 @@
 本项目在 [spec/](<spec/README.md>) 目录维护工程协作与 UI 设计规范，与本文共同作为开发与评审基准：
 
 - **工程工作流与评审规范**：[spec/engineering-workflow.md](<spec/engineering-workflow.md>)
-  - **任务分级分流**：边界内常规变更直接做最小范围实现与测试；涉及跨端契约演进、数据结构/权限变更、多模块协同、迁移回滚或高影响云端操作时，先输出完整方案并取得用户明确确认再实施。
+  - **任务分级分流与变更归档**：边界内常规单文件极简微调直接做最小范围实现与测试；当涉及**需求开发（Feature）**或**多模块代码 Bug 定位与修复（Multi-module Bugfix）**时，必须在 [changes/](<changes/README.md>) 目录下按时间创建独立记录（`changes/YYYY/MM/DD/<change-id>/change.md`），结构化记录问题现象/根因、设计决策与跨模块影响面、改动实施与分层验证、持久事实回写与自动化 Harness 评测支撑，方便全流程追溯与沉淀 Ground Truth。
   - **工程评审五维门禁**：编码与验收前核对 **Canonical Owner（唯一事实源）**、**Minimum-Sufficient（最小充分设计）**、**Same-Class Coverage（同类面覆盖）**、**Failure Semantics（fail-closed 失败语义）** 与 **Clean Retirement（干净退场）**。
   - **UI 先出稿门禁**：涉及新页面、布局重组、入口移动及重要交互变化时，先使用 [beecount-ui-design](<.agents/skills/beecount-ui-design/SKILL.md>) Skill 在 `.docs/design/<feature>.html`（已忽略目录）制作可交互 HTML 设计稿并附小程序实现验收点，确认后再落原生代码。
   - **分层验证与事实回写**：明确区分本地 `node:test`、语法/模板检查、微信开发者工具编译、云端联调与真机验证；任务结束时将变更的持久事实回写到本文或 `spec/` 对应文档。未经明确授权不执行 `git commit`、`git push`、云函数部署或线上数据操作。
@@ -78,7 +78,7 @@
 - 影响首页的写操作要核对 `app.invalidateDashboardCache(ledgerId)`。它不仅删除 storage，还增加 revision 并通知存活首页；只删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
 - 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
-- 记账表单内返回分类只是切换步骤：保留金额、账户、日期、备注、凭证、编辑 ID 和版本；新增记录选择分类后返回表单，分类页返回则退出并按草稿状态确认。编辑时分类页返回编辑表单，分类只允许在当前收支类型中选择；真正退出才触发草稿离开保护。
+- 记账页采用单屏统一交互：新增收支先展示分类网格，选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。
 
 ### 统一云调用
 

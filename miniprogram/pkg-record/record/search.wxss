@@ -416,10 +416,26 @@
 }
 
 .list-end-hint {
-  text-align: center;
-  font-size: 22rpx;
-  color: #BFBFBF;
-  padding: 24rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 36rpx 0 48rpx;
+  opacity: 0.85;
+}
+
+.list-end-bee {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.list-end-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  letter-spacing: 0.5rpx;
+  line-height: 1.4;
 }
 
 /* =======================================================

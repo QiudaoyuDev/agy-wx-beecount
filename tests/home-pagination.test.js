@@ -310,7 +310,7 @@ test('首页 WXML/WXSS 分页结构契约：scroll-view 触底绑定、四态 96
   assert.match(wxml, /bindtap="retryLoadMore"[^>]*role="button"[^>]*aria-label="加载更多失败，点击重试"/);
   assert.match(wxml, /wx:elif="\{\{hasMore\}\}"[^>]*class="list-footer-idle"/);
   assert.match(wxml, /已显示本月全部 \{\{recordCount\}\} 笔账单/);
-  assert.match(wxml, /class="records-loading-state\s+\{\{appearance\.animationEnabled && appearanceVisible \? '' : 'records-loading-state--still'\}\}"/);
+  assert.match(wxml, /class="home-loading-overlay\s+\{\{appearance\.animationEnabled && appearanceVisible \? '' : 'home-loading-overlay--still'\}\}"/);
 
   assert.match(wxss, /\.list-footer-slot\s*\{[^}]*min-height:\s*96rpx;/s);
   assert.match(wxss, /\.list-footer-retry-btn\s*\{[^}]*min-height:\s*var\(--bee-touch-target,\s*88rpx\);/s);

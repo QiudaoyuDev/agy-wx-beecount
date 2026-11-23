@@ -16,67 +16,143 @@
 }
 
 /* =======================================================
-   1. 顶部控制面板 (方案 A：暖金双层秩序流)
+   1. 顶部三段高对比胶囊切换 Tab（月 / 年 / 全部）
    ======================================================= */
 
 .control-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background-color: transparent;
-  padding: 0;
-  box-shadow: none;
-}
-
-/* 第一层：顶栏承接品牌主色 + 收支视角 Tab (88rpx 实体触控高度) */
-.perspective-bar {
-  display: flex;
-  align-items: stretch;
-  height: 88rpx;
-  padding: 0 var(--bee-page-inset, 34rpx);
-  background-color: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #111827);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  background-color: var(--bee-surface, #FFFFFF);
+  padding: 18rpx var(--bee-page-inset, 34rpx) 20rpx;
+  border-bottom: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.06));
   box-sizing: border-box;
 }
 
-.appearance-skinned .perspective-bar {
-  background-color: var(--bee-surface, rgba(255, 255, 255, 0.72));
-  color: var(--bee-text-primary, #111827);
-  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
-  backdrop-filter: var(--bee-card-blur, blur(0px));
-  border-bottom: 1rpx solid rgba(17, 24, 39, 0.06);
+.appearance-skinned .control-header {
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.82));
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
+  backdrop-filter: var(--bee-card-blur, blur(12px));
 }
 
-.perspective-tab {
-  flex: 1;
-  height: 88rpx;
-  min-height: 88rpx;
+.mode-tab-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 84rpx;
+  padding: 6rpx;
+  border-radius: 26rpx;
+  background-color: rgba(17, 24, 39, 0.075);
+  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  box-sizing: border-box;
+}
+
+.mode-tab-slider {
+  position: absolute;
+  top: 6rpx;
+  left: 6rpx;
+  width: calc((100% - 12rpx) / 3);
+  height: calc(100% - 12rpx);
+  border-radius: 20rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  box-shadow: 0 4rpx 14rpx rgba(17, 24, 39, 0.11), 0 1rpx 3rpx rgba(17, 24, 39, 0.06);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8rpx;
+  box-sizing: border-box;
+}
+
+.mode-tab-slider-accent {
+  width: 36rpx;
+  height: 5rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-primary, #F8C91C);
+}
+
+.mode-tab-slider.no-motion {
+  transition: none;
+}
+
+.mode-tab-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
-  position: relative;
-  opacity: 0.72;
-  transition: opacity 0.15s ease;
+  height: 100%;
+  border-radius: 20rpx;
+  padding-bottom: 4rpx;
   box-sizing: border-box;
 }
 
-.perspective-tab.active {
-  opacity: 1;
+.mode-tab-text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  transition: color 0.15s ease;
 }
 
-.perspective-tab-hover {
-  opacity: 0.9;
+.mode-tab-item.active .mode-tab-text {
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+/* 总览卡内嵌账期与收支视角紧凑分段器 */
+.summary-period-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.perspective-segment {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx;
+  border-radius: 20rpx;
+  background-color: rgba(17, 24, 39, 0.065);
+  flex-shrink: 0;
+}
+
+.perspective-seg-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  height: 56rpx;
+  padding: 0 18rpx;
+  border-radius: 16rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.perspective-seg-item.active {
+  background-color: var(--bee-surface, #FFFFFF);
+  color: var(--bee-text-primary, #111827);
+  box-shadow: 0 2rpx 8rpx rgba(17, 24, 39, 0.09);
+}
+
+.perspective-seg-text {
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .perspective-dot {
-  width: 16rpx;
-  height: 16rpx;
+  width: 11rpx;
+  height: 11rpx;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 0 0 3rpx rgba(255, 255, 255, 0.92);
-  transition: background-color 0.2s ease;
+  opacity: 0.34;
+  transition: opacity 0.15s ease;
+}
+
+.perspective-seg-item.active .perspective-dot {
+  opacity: 1;
 }
 
 /* 严格绑定个性化收支语义变量，切换收支颜色方案后自动更新 */
@@ -89,63 +165,7 @@
 }
 
 .perspective-dot-balance {
-  background-color: var(--bee-on-primary, #111827);
-}
-
-.appearance-skinned .perspective-dot-balance {
   background-color: var(--bee-primary, #F8C91C);
-}
-
-.perspective-label {
-  font-size: 28rpx;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.perspective-tab.active .perspective-label {
-  font-weight: 700;
-}
-
-.perspective-indicator {
-  position: absolute;
-  bottom: 4rpx;
-  left: 50%;
-  width: 48rpx;
-  height: 6rpx;
-  border-radius: 9999rpx;
-  background-color: currentColor;
-  transform: translateX(-50%) scaleX(0);
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.perspective-tab.active .perspective-indicator {
-  transform: translateX(-50%) scaleX(1);
-}
-
-.perspective-indicator.no-motion {
-  transition: none;
-}
-
-.appearance-skinned .perspective-tab.active .perspective-indicator {
-  background-color: var(--bee-text-primary, #111827);
-}
-
-/* 第二层：统一时空工具条 (恒定高度，月/年/全零跳动) */
-.control-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  height: 108rpx;
-  padding: 12rpx var(--bee-page-inset, 34rpx) 8rpx;
-  box-sizing: border-box;
-  background-color: var(--bee-canvas, #F5F6F7);
-}
-
-.appearance-skinned .control-top-row {
-  background-color: var(--bee-surface, rgba(255, 255, 255, 0.72));
-  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
-  backdrop-filter: var(--bee-card-blur, blur(0px));
 }
 
 .period-navigator {
@@ -594,12 +614,130 @@
 .trend-chart-box {
   background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-radius-card, 44rpx);
-  padding: 40rpx 24rpx 24rpx;
+  padding: 28rpx 28rpx 24rpx;
   display: flex;
-  justify-content: space-around;
-  align-items: flex-end;
-  height: 250rpx;
+  flex-direction: column;
   box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+}
+
+.trend-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.trend-unit-text {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.trend-readout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.trend-readout-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+.trend-readout-label {
+  font-size: 22rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
+}
+
+.trend-readout-val {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.trend-avg-badge {
+  font-size: 21rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.trend-canvas-wrap {
+  width: 100%;
+  height: 260rpx;
+  position: relative;
+}
+
+.trend-wave-canvas {
+  width: 100%;
+  height: 260rpx;
+  display: block;
+}
+
+.trend-x-axis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6rpx 8rpx 16rpx;
+}
+
+.trend-x-item {
+  flex: 1;
+  min-height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+}
+
+.trend-x-label {
+  font-size: 21rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
+}
+
+.trend-x-item.active .trend-x-label {
+  color: var(--bee-text-primary, #111827);
+  font-weight: 700;
+}
+
+.trend-nav-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+
+.trend-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  min-height: 60rpx;
+  padding: 0 10rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.trend-nav-btn.disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.trend-nav-arrow {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.72;
+}
+
+.trend-nav-hint {
+  font-size: 21rpx;
+  color: var(--text-muted, #9CA3AF);
 }
 
 .trend-bar-col {

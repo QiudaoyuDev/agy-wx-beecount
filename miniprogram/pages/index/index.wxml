@@ -2,7 +2,7 @@
 <page-meta page-style="background-color: {{appearance.primaryColor}};" />
 <view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{statusBarHeight}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{0}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
   <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
@@ -23,22 +23,31 @@
     </button>
   </view>
 
-  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" top-inset="{{statusBarHeight}}" initial-code="{{pendingInviteCode}}" />
+  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" top-inset="{{0}}" initial-code="{{pendingInviteCode}}" />
 
   <block wx:else>
 
-  <!-- 1. 自定义沉浸式头部 (BeeHomeIdentity) -->
-  <view class="custom-header" style="padding-top: {{statusBarHeight}}px;">
-    <!-- 品牌与账本单行呈现，右侧为微信胶囊预留呼吸空间 -->
-    <view class="nav-bar" style="height: {{navBarContentHeight}}px; padding-right: {{capsuleRightOffset}}px;">
-      <view class="header-left">
-        <image class="bee-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-        <view wx:if="{{currentLedger.name}}" class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name}}">
-          <text class="ledger-pill-name">{{currentLedger.name}}</text>
-        </view>
-        <text wx:else class="app-title">蜜记</text>
-      </view>
+  <!-- 1.5 首页整体同步 Loading 浮层：无快照首屏加载、切月或切换账本时覆盖整个主内容区，待汇总与明细全部就绪后同步呈现 -->
+  <view class="home-loading-overlay {{appearance.animationEnabled && appearanceVisible ? '' : 'home-loading-overlay--still'}}"
+        wx:if="{{(!hasDashboardSnapshot && (loading || refreshing) && !dashboardError) || switchingLedgerId}}"
+        style="top: 0;"
+        catchtouchmove="preventTouchMove"
+        role="status"
+        aria-label="{{switchingLedgerId ? '正在切换账本' : '正在加载本月账单数据'}}"
+        aria-live="polite">
+    <view class="home-loading-visual" aria-hidden="true">
+      <view class="home-loading-ring"></view>
+      <image class="home-loading-logo" src="/images/logo_216.png" mode="aspectFit"></image>
     </view>
+    <text class="home-loading-title">{{switchingLedgerId ? '正在切换账本' : '正在加载本月账单'}}</text>
+    <text class="home-loading-desc">{{switchingLedgerId ? '同步目标账本收支数据中' : '同步当月收支汇总与明细中'}}</text>
+  </view>
+
+  <!-- 首屏无快照且加载失败：整体错误态，避免上方汇总卡片暴露短横线 -->
+  <view class="home-error-stage"
+        wx:elif="{{dashboardError && !hasDashboardSnapshot}}"
+        style="top: 0;">
+    <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="retryDashboardLoad" />
   </view>
 
   <!-- 页面主体滚动内容 -->
@@ -47,10 +56,6 @@
     <!-- 2. BeeSummaryCard -->
     <view class="summary-card-wrapper">
       <view class="bee-summary-card">
-        <!-- 切换账本期间遮住上一个账本的汇总，避免串账误读；与抽屉内「切换中…」同步 -->
-        <view wx:if="{{switchingLedgerId}}" class="summary-switching-mask" aria-live="polite">
-          <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-        </view>
         <!-- Top row: Month picker trigger ("2026年 11月 ▾") left, report/share trigger right -->
         <view class="card-top-row">
           <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
@@ -59,9 +64,10 @@
               <image class="month-picker-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
             </view>
           </picker>
-          <view wx:if="{{false}}" class="report-entry-btn" hover-class="touch-active" bindtap="openHomeMoreMenu" role="button" aria-label="账单工具与报告">
-            <image class="report-entry-icon" src="/icons/ui/ChartNoAxesCombined.svg" mode="aspectFit"></image>
-            <text class="report-entry-text">账单报告</text>
+          <view wx:if="{{currentLedger.name}}" class="ledger-pill" hover-class="touch-active" bindtap="onTapLedgerSelector" role="button" aria-label="切换账本，当前{{currentLedger.name}}">
+            <image class="ledger-pill-icon" src="{{currentLedger.type === 'shared' ? '/icons/ui/Users.svg' : '/icons/ui/BookOpen.svg'}}" mode="aspectFit" aria-hidden="true"></image>
+            <text class="ledger-pill-name">{{currentLedger.name}}</text>
+            <image class="ledger-pill-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
         </view>
 
@@ -141,33 +147,15 @@
         <text class="dashboard-sync-retry" bindtap="retryDashboardLoad">重试</text>
       </view>
 
-      <!-- 仅在无账单明细且正在加载/刷新时展示品牌加载态；已有明细数据时后台静默刷新，避免小图标 loading 与账单并存 -->
-      <view class="records-loading-state {{appearance.animationEnabled && appearanceVisible ? '' : 'records-loading-state--still'}}"
-            wx:if="{{!hasRecords && (loading || refreshing)}}"
-            role="status"
-            aria-label="正在加载本月明细"
-            aria-live="polite">
-        <view class="records-loading-visual" aria-hidden="true">
-          <view class="records-loading-ring"></view>
-          <image class="records-loading-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-        </view>
-        <text class="records-loading-title">正在加载本月明细</text>
-        <text class="records-loading-desc">同步最新收支记录中</text>
-      </view>
-
-      <view class="loading-state" wx:elif="{{dashboardError && !hasDashboardSnapshot}}">
-        <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="retryDashboardLoad" />
-      </view>
-
       <!-- 空数据状态：统一 bee-empty，CTA 走 slot 以保留页面级记账入口契约 -->
-      <bee-empty class="fade-in" wx:elif="{{!hasRecords}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
+      <bee-empty class="fade-in" wx:if="{{!hasRecords && hasDashboardSnapshot}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord" role="button" aria-label="随手记一笔，进入记账页">
           <text class="btn-text">随手记一笔</text>
         </view>
       </bee-empty>
 
       <!-- 有记录的分组列表 -->
-      <view class="day-group-list" wx:else>
+      <view class="day-group-list" wx:elif="{{hasRecords}}">
         <block wx:for="{{groupedRecords}}" wx:key="date">
           <view class="day-group fade-in">
             <!-- DaySectionHeader with "11月16日 星期一" and subtotal "支 128.00  收 500.00" -->
@@ -337,10 +325,10 @@
 
   <!-- 首页账本选择抽屉 -->
   <view wx:if="{{showLedgerSheet || overlayClosing === 'ledger'}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}} {{overlayClosing === 'ledger' ? 'overlay-exit' : ''}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">
-    <view class="ledger-sheet-panel" role="dialog" aria-label="切换账本" catchtap="preventBubble">
+    <view class="ledger-sheet-panel" role="dialog" aria-label="选择账本" catchtap="preventBubble">
       <view class="ledger-sheet-handle"></view>
       <view class="ledger-sheet-heading">
-        <view><view class="ledger-sheet-title">切换账本</view><view class="ledger-sheet-subtitle">选择一个账本查看收支明细</view></view>
+        <view><view class="ledger-sheet-title">选择账本</view></view>
         <view class="ledger-sheet-close" role="button" aria-label="关闭账本选择" bindtap="closeLedgerSheet">
           <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
         </view>
@@ -359,7 +347,7 @@
         </view>
       </scroll-view>
       <view class="ledger-sheet-manage" bindtap="goToLedgerManagement" hover-class="touch-active" role="button">
-        <text>管理 / 新建账本</text>
+        <text>管理账本</text>
         <image class="ledger-manage-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
       </view>
     </view>

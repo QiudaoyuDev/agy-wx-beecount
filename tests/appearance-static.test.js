@@ -44,7 +44,7 @@ test('explicit home inset is applied and retained on resize and property changes
     component.observers['primary, dark, topInset'].call(instance, '#F8C91C', false, 20);
     assert.match(style, /--page-anchor:217px;/);
     const home = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxml'), 'utf8');
-    assert.match(home, /<appearance\b[^>]*\btop-inset="{{statusBarHeight}}"/);
+    assert.match(home, /<appearance\b[^>]*\btop-inset="\{\{0\}\}"/);
   } finally { delete global.wx; }
 });
 

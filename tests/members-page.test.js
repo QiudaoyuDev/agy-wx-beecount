@@ -81,11 +81,11 @@ test('账本列表失败显示错误且非所有者不能邀请', async () => {
   mockCloud((o) => o.fail(new Error('offline'))); const p = page(); await p.loadLedgers(); assert.equal(p.data.ledgerListError, true); let navigated = false; global.wx.navigateTo = () => { navigated = true; }; p.data.loading = false; p.data.ledgerId = 'x'; p.onInvite(); assert.equal(navigated, false);
 });
 
-test('成员管理不显示加入其他账本，账本页仍保留加入入口', () => {
+test('成员管理不显示加入其他账本，账本页已移除底部三按钮固定栏', () => {
   const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/members/members.wxml'), 'utf8');
   const ledgerTemplate = fs.readFileSync(path.join(__dirname, '../miniprogram/pkg-ledger/ledgers/ledgers.wxml'), 'utf8');
   assert.doesNotMatch(template, /onJoinLedger|加入其他账本/);
-  assert.match(ledgerTemplate, /bindtap="onJoinLedger"/);
+  assert.doesNotMatch(ledgerTemplate, /ledger-entry-bar|bindtap="onJoinLedger"|bindtap="onInviteMembers"/);
 });
 
 test('有效邀请去掉更多按钮与 action-sheet，独立呈现撤销/分享并支持长按复制邀请码', () => {

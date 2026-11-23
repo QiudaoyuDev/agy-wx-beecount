@@ -3,27 +3,46 @@
 .calendar-page {
   min-height: 100vh;
   background-color: var(--bee-canvas, #F5F6F7);
-  padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 60rpx);
+  padding: 12rpx var(--bee-page-inset, 30rpx) calc(env(safe-area-inset-bottom) + 48rpx);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
 
-/* =======================================================
-   1. 顶部月份导航
-   ======================================================= */
-
-.calendar-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8rpx 8rpx 16rpx;
+.font-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-.month-selector-wrap {
+/* =======================================================
+   1. 一体化月历卡片（含内置月份切换组 + 右侧「今天」按钮）
+   ======================================================= */
+
+.btn-hover {
+  opacity: 0.78;
+}
+
+.calendar-card {
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 40rpx);
+  padding: 16rpx 16rpx 24rpx;
+  box-shadow: var(--bee-shadow-card, 0 4rpx 20rpx rgba(17, 24, 39, 0.04));
+  margin-bottom: 32rpx;
+  box-sizing: border-box;
+}
+
+.calendar-card-header {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  justify-content: space-between;
+  padding: 0 4rpx 18rpx;
+  gap: 8rpx;
+}
+
+.month-stepper-group {
+  display: flex;
+  align-items: center;
+  gap: 2rpx;
+  min-width: 0;
 }
 
 .month-nav-arrow {
@@ -32,294 +51,191 @@
   min-width: 88rpx;
   min-height: 88rpx;
   border-radius: 50%;
-  background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
   box-sizing: border-box;
 }
 
-.arrow-hover {
-  background-color: #ECEEF2;
+.today-text-btn {
+  min-height: 88rpx;
+  padding: 0 4rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.arrow-icon {
-  font-size: 38rpx;
+.today-pill-inner {
+  height: 58rpx;
+  line-height: 58rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
   font-weight: 600;
-  color: #1F1F1F;
-  line-height: 1;
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-secondary, #6B7280);
+  display: inline-block;
+}
+
+.today-text-btn--active .today-pill-inner {
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.18));
+  color: var(--bee-text-primary, #111827);
+}
+
+.arrow-hover {
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
 .month-arrow-svg {
-  width: 36rpx;
-  height: 36rpx;
+  width: 34rpx;
+  height: 34rpx;
+  opacity: 0.75;
   display: block;
 }
 
-.current-month-display {
-  display: flex;
+.current-month-trigger {
+  display: inline-flex;
   align-items: center;
-  background: #FFFFFF;
-  padding: 10rpx 24rpx;
+  justify-content: center;
+  min-height: 76rpx;
+  padding: 0 24rpx;
   border-radius: 999rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
   gap: 8rpx;
 }
 
 .month-text {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
-  color: #1F1F1F;
-}
-
-.month-arrow {
-  font-size: 18rpx;
-  color: #8C8C8C;
+  color: var(--bee-text-primary, #111827);
+  letter-spacing: -0.4rpx;
 }
 
 .month-dropdown-svg {
-  width: 22rpx;
-  height: 22rpx;
-  opacity: 0.5;
-  display: inline-block;
-  margin-left: 6rpx;
-  vertical-align: middle;
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.6;
+  display: block;
 }
-
-.today-btn {
-  background: #FFFFFF;
-  height: 88rpx;
-  min-height: 88rpx;
-  padding: 0 28rpx;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-  border: 1rpx solid #EAEAEA;
-  box-sizing: border-box;
-}
-
-.today-btn-active {
-  background: var(--bee-primary-light, #FFF8E1);
-  border-color: var(--bee-primary);
-}
-
-.today-btn-text {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #1F1F1F;
-}
-
-.btn-hover {
-  opacity: 0.85;
-}
-
-/* =======================================================
-   2. 月度统计概览卡片
-   ======================================================= */
-
-.month-stat-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 24rpx 16rpx;
-  margin-bottom: 20rpx;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
-}
-
-.stat-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.stat-label {
-  font-size: 22rpx;
-  color: #8C8C8C;
-  margin-bottom: 6rpx;
-}
-
-.stat-val {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #1F1F1F;
-}
-
-.stat-unit {
-  font-size: 22rpx;
-  font-weight: 400;
-  color: #8C8C8C;
-}
-
-.expense-color {
-  color: var(--bee-expense);
-}
-
-.income-color {
-  color: var(--bee-income);
-}
-
-.font-tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-divider {
-  width: 1rpx;
-  height: 48rpx;
-  background: #F0F0F0;
-}
-
-/* =======================================================
-   3. 星期表头与日历网格
-   ======================================================= */
 
 .weekday-header {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
-  margin-bottom: 8rpx;
-  padding: 0 12rpx;
+  margin-bottom: 12rpx;
 }
 
 .weekday-cell {
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 500;
-  color: #8C8C8C;
+  color: var(--text-muted, #9CA3AF);
   padding: 6rpx 0;
-}
-
-.calendar-grid-card {
-  background: #FFFFFF;
-  border-radius: 28rpx;
-  padding: 16rpx 12rpx 20rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.03);
-  margin-bottom: 24rpx;
 }
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  row-gap: 8rpx;
+  row-gap: 10rpx;
 }
 
 .day-cell {
-  height: 96rpx;
-  border-radius: 18rpx;
+  min-height: 112rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  position: relative;
-  transition: all 0.15s ease;
+  justify-content: flex-start;
+  padding-top: 4rpx;
   box-sizing: border-box;
-  padding: 6rpx 2rpx;
+  border-radius: 20rpx;
 }
 
 .day-cell-hover {
-  background-color: #F5F6F8;
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
-.day-empty {
-  visibility: hidden;
-}
-
-.day-num-wrap {
+.day-badge {
+  width: 66rpx;
+  height: 66rpx;
+  border-radius: 22rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  line-height: 1;
+  box-sizing: border-box;
+  border: 2rpx solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .day-number {
   font-size: 28rpx;
   font-weight: 600;
-  color: #1F1F1F;
+  color: var(--bee-text-primary, #111827);
   line-height: 1;
 }
 
-.today-dot {
-  position: absolute;
-  top: -4rpx;
-  right: -8rpx;
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-  background-color: var(--bee-primary);
+.day-outside .day-number {
+  color: var(--text-muted, #9CA3AF);
+  opacity: 0.42;
+  font-weight: 500;
 }
 
-.day-today .day-number {
-  color: var(--bee-primary);
-  font-weight: 700;
+.day-today .day-badge {
+  border-color: var(--bee-primary, #F8C91C);
 }
 
-/* 选中日高亮 */
-.day-selected {
-  background: var(--bee-primary-light, #FFF8E1);
-  border: 2rpx solid var(--bee-primary);
-  box-shadow: 0 4rpx 12rpx var(--bee-primary-soft-35);
+.day-selected .day-badge {
+  background: var(--bee-primary, #F8C91C);
+  border-color: var(--bee-primary, #F8C91C);
+  box-shadow: 0 4rpx 14rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
 }
 
 .day-selected .day-number {
-  color: #1F1F1F;
+  color: var(--bee-on-primary, #111827);
   font-weight: 700;
 }
 
-/* 收支指示点 (移除，改为直接显示金额) */
-
-/* 日期格金额区域 */
-.day-amount-area {
-  height: 24rpx;
+.day-amount-stack {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  margin-top: 2rpx;
+  justify-content: flex-start;
+  margin-top: 4rpx;
+  gap: 2rpx;
+  width: 100%;
   overflow: hidden;
 }
 
-/* 微量金额文字 */
 .micro-amount {
-  font-size: 17rpx;
+  font-size: 18rpx;
   font-weight: 600;
-  line-height: 1;
-  display: inline-block;
-  transform: scale(0.9);
-  transform-origin: center;
-  letter-spacing: -0.5rpx;
+  line-height: 1.15;
+  letter-spacing: -0.4rpx;
+  white-space: nowrap;
 }
 
 .expense-micro {
-  color: var(--bee-expense);
+  color: var(--bee-expense, #22C55E);
 }
 
 .income-micro {
-  color: var(--bee-income);
-}
-
-/* 有记录的日期格底部微线指示 */
-.day-has-records::after {
-  content: '';
-  display: none; /* 通过金额文字代替点指示 */
+  color: var(--bee-income, #EF4444);
 }
 
 /* =======================================================
-   4. 当天账单明细列表
+   3. 选中日期明细区
    ======================================================= */
 
 .day-records-section {
   display: flex;
   flex-direction: column;
+  gap: 20rpx;
 }
 
 .day-records-header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: baseline;
-  padding: 8rpx 8rpx 16rpx;
+  padding: 0 6rpx;
 }
 
 .header-date-box {
@@ -329,73 +245,96 @@
 }
 
 .header-day-title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: #1F1F1F;
+  color: var(--bee-text-primary, #111827);
 }
 
 .header-weekday-tag {
   font-size: 24rpx;
-  color: #8C8C8C;
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
 }
 
-.header-day-totals {
-  display: flex;
-  gap: 16rpx;
-  font-size: 24rpx;
-  font-weight: 600;
+.add-for-day-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 76rpx;
+  padding: 0 28rpx;
+  border-radius: 999rpx;
+  background: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
+  box-sizing: border-box;
 }
 
-.day-exp {
-  color: var(--bee-expense);
+.add-for-day-icon {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
-.day-inc {
-  color: var(--bee-income);
+.add-for-day-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.day-records-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
+/* 当日统一账单卡片 */
+.day-records-card {
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 36rpx);
+  box-shadow: var(--bee-shadow-card, 0 4rpx 20rpx rgba(17, 24, 39, 0.04));
+  overflow: hidden;
 }
 
-.record-item {
+.record-row {
   display: flex;
   align-items: center;
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 24rpx 28rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
-  margin-bottom: 0;
-  transition: transform 0.1s ease;
+  padding: 26rpx 28rpx;
+  gap: 22rpx;
+  position: relative;
 }
 
-.card-hover {
-  transform: scale(0.99);
-  background-color: #FAFBFD;
+.record-row::after {
+  content: "";
+  position: absolute;
+  left: 118rpx;
+  right: 28rpx;
+  bottom: 0;
+  height: 1rpx;
+  background-color: var(--bee-divider, #ECEEEF);
 }
 
-.record-cat-badge {
-  flex-shrink: 0;
-  margin-right: 20rpx;
+.record-row:last-child::after {
+  display: none;
 }
 
-.record-icon-box {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 24rpx;
-  background: var(--bee-soft, #f3f4f5);
+.row-hover {
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+.transfer-icon-badge {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-right: 20rpx;
 }
 
-.record-svg-icon {
-  width: 42rpx;
-  height: 42rpx;
+.transfer-icon-svg {
+  width: 34rpx;
+  height: 34rpx;
+  opacity: 0.78;
+}
+
+.record-cat-badge {
+  flex-shrink: 0;
 }
 
 .record-content {
@@ -406,66 +345,40 @@
   gap: 6rpx;
 }
 
-.record-top-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12rpx;
-  overflow: hidden;
-}
-
-.record-name {
+.record-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #1F1F1F;
-}
-
-.record-note {
-  font-size: 26rpx;
-  color: #8C8C8C;
+  color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.record-bottom-row {
+.record-sub-row {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 6rpx;
+  min-width: 0;
 }
 
-.record-time {
-  font-size: 22rpx;
-  color: #BFBFBF;
+.record-sub-transfer-svg {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.55;
+  flex-shrink: 0;
 }
 
-.account-pill {
-  font-size: 20rpx;
-  background: #F5F5F5;
-  color: #595959;
-  padding: 2rpx 10rpx;
-  border-radius: 6rpx;
-}
-
-.receipt-tag {
-  font-size: 20rpx;
-  background: #FFF8E1;
-  color: #EF6C00;
-  padding: 2rpx 10rpx;
-  border-radius: 6rpx;
-  display: inline-flex;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.receipt-tag-icon {
-  width: 20rpx;
-  height: 20rpx;
-  display: block;
+.record-sub-text {
+  font-size: 23rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .record-amount-wrap {
-  margin-left: 16rpx;
   flex-shrink: 0;
+  margin-left: 12rpx;
 }
 
 .record-amount {
@@ -473,96 +386,139 @@
   font-weight: 700;
 }
 
-/* 空状态：品牌小蜜蜂 + 温暖文案 + 快捷胶囊 */
-.day-empty-state {
+.expense-color {
+  color: var(--bee-expense, #22C55E);
+}
+
+.income-color {
+  color: var(--bee-income, #EF4444);
+}
+
+.transfer-color {
+  color: var(--bee-text-primary, #111827);
+}
+
+/* 当天无记录空态 */
+.day-empty-card {
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 36rpx);
+  padding: 64rpx 32rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 56rpx 32rpx 40rpx;
-  border-radius: var(--bee-radius-card, 44rpx);
-  transition: opacity 0.15s ease;
-}
-
-.empty-touch-active {
-  opacity: 0.82;
-}
-
-.day-empty-icon-wrap {
-  width: 112rpx;
-  height: 112rpx;
-  border-radius: 50%;
-  background: rgba(248, 201, 28, 0.14);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16rpx;
+  text-align: center;
+  box-shadow: var(--bee-shadow-card, 0 4rpx 20rpx rgba(17, 24, 39, 0.04));
 }
 
 .day-empty-bee {
-  width: 72rpx;
-  height: 72rpx;
+  width: 96rpx;
+  height: 96rpx;
+  margin-bottom: 18rpx;
 }
 
 .empty-title {
   font-size: 28rpx;
-  color: var(--bee-text-primary, #111827);
   font-weight: 600;
-  margin-bottom: 6rpx;
+  color: var(--bee-text-primary, #111827);
 }
 
 .empty-desc {
-  font-size: 24rpx;
+  margin-top: 8rpx;
+  font-size: 23rpx;
   color: var(--bee-text-secondary, #6B7280);
-  margin-bottom: 0;
 }
 
 /* =======================================================
-   5. 右下角悬浮记账 FAB 按钮
+   4. 自定义底部年月滚轮选择面板
    ======================================================= */
 
-.calendar-fab {
+.month-picker-mask {
   position: fixed;
-  right: 40rpx;
-  bottom: calc(env(safe-area-inset-bottom) + 50rpx);
-  width: 104rpx;
-  height: 104rpx;
-  border-radius: 50%;
-  background: var(--bee-primary);
+  inset: 0;
+  z-index: var(--bee-z-sheet, 200);
+  background: rgba(15, 23, 42, 0.45);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  box-shadow: 0 8rpx 24rpx var(--bee-primary-soft-40);
-  z-index: 100;
-  transition: transform 0.15s ease;
+  align-items: flex-end;
 }
 
-.fab-hover {
-  transform: scale(0.92);
-}
-
-.fab-icon {
-  font-size: 56rpx;
-  font-weight: 300;
-  color: var(--bee-on-primary, #111827);
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fab-icon-svg {
-  width: 48rpx;
-  height: 48rpx;
-  display: block;
-}
-
-/* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
-.appearance-skinned .month-stat-card,
-.appearance-skinned .calendar-grid-card,
-.appearance-skinned .record-item {
+.month-picker-sheet {
+  width: 100%;
   background: var(--bee-surface, #FFFFFF);
-  -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
-  backdrop-filter: var(--bee-card-blur, blur(0px));
+  border-radius: var(--bee-radius-sheet, 48rpx) var(--bee-radius-sheet, 48rpx) 0 0;
+  padding: 20rpx 34rpx calc(env(safe-area-inset-bottom) + 34rpx);
+  box-sizing: border-box;
+}
+
+.sheet-handle-bar {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 999rpx;
+  background: var(--bee-divider, #E5E7EB);
+  margin: 0 auto 20rpx;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+
+.sheet-close-btn {
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: -20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-close-svg {
+  width: 36rpx;
+  height: 36rpx;
+  opacity: 0.7;
+}
+
+.month-picker-view {
+  width: 100%;
+  height: 360rpx;
+  margin-bottom: 24rpx;
+}
+
+/* 注意：微信小程序 picker-view 的 indicator-class 盖在列内容上方，必须使用透明/极低透明度背景，绝不可用实色遮挡文字 */
+.month-picker-indicator {
+  height: 88rpx;
+  background-color: rgba(17, 24, 39, 0.04);
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+
+.picker-col-item {
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.sheet-confirm-btn {
+  width: 100%;
+  height: 92rpx;
+  border-radius: 999rpx;
+  background: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  box-shadow: 0 6rpx 20rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
 }

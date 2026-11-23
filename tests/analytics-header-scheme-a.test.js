@@ -77,19 +77,20 @@ function loadAnalyticsWithFixedNow(nowDate, t) {
   return { page, requests };
 }
 
-test('方案 A 静态契约：个性化收支语义变量绑定与高对比样式、移除硬编码琥珀胶囊', () => {
+test('洞察页顶部三段 Tab 与内嵌视角切换、个性化收支语义变量绑定与波形趋势图契约', () => {
   const wxml = read('miniprogram/pages/analytics/analytics.wxml');
   const wxss = read('miniprogram/pages/analytics/analytics.wxss');
 
   // WXML 结构与无障碍契约
-  assert.match(wxml, /class="perspective-bar"[^>]*role="tablist"/);
+  assert.match(wxml, /class="mode-tab-bar"[^>]*role="tablist"/);
+  assert.match(wxml, /class="mode-tab-slider[^"]*"[^>]*style="transform: translateX\(\{\{modeIndex \* 100\}\}%\);"/);
+  assert.match(wxml, /class="perspective-segment"[^>]*role="tablist"/);
   assert.match(wxml, /class="perspective-dot perspective-dot-expense"/);
   assert.match(wxml, /class="perspective-dot perspective-dot-income"/);
   assert.match(wxml, /class="perspective-dot perspective-dot-balance"/);
   assert.match(wxml, /<picker[^>]*mode="date"[^>]*end="\{\{maxPickerDate\}\}"[^>]*bindchange="onPickerChange"/);
   assert.match(wxml, /bindtap="onBackToCurrentPeriod"/);
-  assert.match(wxml, /class="segment-slider[^"]*"[^>]*style="transform: translateX\(\{\{modeIndex \* 100\}\}%\);"/);
-  assert.match(wxml, /class="summary-period-tag">\{\{mode === 'all' \? allRangeLabel : displayPeriod\}\}<\/text>/);
+  assert.match(wxml, /<canvas[\s\S]*?id="trendWaveCanvas"/);
 
   // WXSS 收支色必须绑定 --bee-expense / --bee-income，fallback 与 app.wxss 默认方向一致
   assert.match(wxss, /\.perspective-dot-expense\s*\{[^}]*background-color:\s*var\(--bee-expense,\s*#22C55E\)/);

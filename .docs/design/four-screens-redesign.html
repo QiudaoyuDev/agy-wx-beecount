@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>蜜记账本（BeeCount）四项核心体验改版设计稿 · Baseline f460838</title>
+  <style>
+    :root {
+      --bee-primary: #F8C91C;
+      --bee-primary-soft: rgba(248, 201, 28, 0.18);
+      --bee-primary-soft-35: rgba(248, 201, 28, 0.35);
+      --bee-on-primary: #111827;
+      --bee-canvas: #F5F6F7;
+      --bee-surface: #FFFFFF;
+      --bee-soft: #F3F4F5;
+      --bee-divider: #ECEEEF;
+      --bee-text-primary: #111827;
+      --bee-text-secondary: #6B7280;
+      --bee-text-muted: #9CA3AF;
+      --bee-income: #EF4444;
+      --bee-expense: #22C55E;
+      --bee-transfer: #3B82F6;
+      --bee-danger: #DC2626;
+      --bee-radius-card: 22px;
+      --bee-radius-control: 13px;
+      --bee-shadow: 0 4px 16px rgba(17, 24, 39, 0.05);
+    }
+
+    body.dark {
+      --bee-canvas: #141517;
+      --bee-surface: #1E2024;
+      --bee-soft: #272A30;
+      --bee-divider: #2F333B;
+      --bee-text-primary: #F3F4F6;
+      --bee-text-secondary: #9CA3AF;
+      --bee-text-muted: #6B7280;
+      --bee-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    body.income-green {
+      --bee-income: #22C55E;
+      --bee-expense: #EF4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: #E5E7EB;
+      color: var(--bee-text-primary);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    body.dark { background: #0B0C0E; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--bee-surface);
+      padding: 12px 16px;
+      border-radius: 16px;
+      box-shadow: var(--bee-shadow);
+      max-width: 900px;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tb-btn {
+      border: 1px solid var(--bee-divider);
+      background: var(--bee-soft);
+      color: var(--bee-text-primary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tb-btn.active {
+      background: var(--bee-primary);
+      color: var(--bee-on-primary);
+      border-color: var(--bee-primary);
+    }
+
+    .phone-frame {
+      width: 375px;
+      height: 780px;
+      background: var(--bee-canvas);
+      border-radius: 38px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+      border: 8px solid #1F2937;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: width 0.2s ease;
+    }
+    .phone-frame.compact { width: 320px; }
+
+    .status-bar {
+      height: 40px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .wx-capsule {
+      width: 78px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(128,128,128,0.3);
+      background: rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      font-size: 11px;
+    }
+
+    .screen {
+      flex: 1;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+      position: relative;
+    }
+    .screen.active { display: flex; }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .card {
+      background: var(--bee-surface);
+      border-radius: var(--bee-radius-card);
+      box-shadow: var(--bee-shadow);
+    }
+
+    /* ============ SCREEN 1: CALENDAR ============ */
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px 12px;
+    }
+    .cal-title { font-size: 17px; font-weight: 700; }
+    .cal-today-btn {
+      font-size: 13px; font-weight: 600; color: var(--bee-text-primary);
+      padding: 6px 12px; border-radius: 999px; background: var(--bee-soft); cursor: pointer;
+    }
+    .cal-card { margin: 0 14px 16px; padding: 14px 10px 16px; }
+    .cal-month-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 6px 14px;
+    }
+    .cal-arrow {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--bee-text-secondary); font-size: 18px;
+    }
+    .cal-month-trigger {
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11px; color: var(--bee-text-muted);
+      margin-bottom: 8px;
+    }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px;
+    }
+    .cal-cell {
+      height: 54px; display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-start; cursor: pointer;
+      padding-top: 2px;
+    }
+    .cal-day-badge {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600;
+    }
+    .cal-cell.outside .cal-day-badge { color: var(--bee-text-muted); opacity: 0.45; }
+    .cal-cell.today .cal-day-badge { border: 1.5px solid var(--bee-primary); }
+    .cal-cell.selected .cal-day-badge {
+      background: var(--bee-primary); color: var(--bee-on-primary); font-weight: 700;
+    }
+    .cal-amounts {
+      display: flex; flex-direction: column; align-items: center;
+      line-height: 1.1; margin-top: 2px;
+    }
+    .cal-amt { font-size: 9px; font-weight: 600; }
+    .cal-amt.exp { color: var(--bee-expense); }
+    .cal-amt.inc { color: var(--bee-income); }
+
+    .cal-day-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px 10px;
+    }
+    .cal-day-title { font-size: 15px; font-weight: 700; }
+    .cal-day-week { font-size: 12px; color: var(--bee-text-secondary); margin-left: 6px; }
+    .cal-add-btn {
+      background: var(--bee-primary); color: var(--bee-on-primary);
+      border: none; border-radius: 999px; padding: 8px 14px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .cal-tx-card { margin: 0 14px 20px; overflow: hidden; }
+    .tx-row {
+      display: flex; align-items: center; gap: 12px; padding: 13px 14px;
+      border-bottom: 1px solid var(--bee-divider);
+    }
+    .tx-row:last-child { border-bottom: none; }
+    .tx-icon {
+      width: 36px; height: 36px; border-radius: 12px; background: var(--bee-soft);
+      display: flex; align-items: center; justify-content: center; font-size: 15px;
+    }
+    .tx-info { flex: 1; }
+    .tx-name { font-size: 14px; font-weight: 600; }
+    .tx-sub { font-size: 11px; color: var(--bee-text-secondary); margin-top: 2px; }
+    .tx-amt { font-size: 14px; font-weight: 700; }
+    .tx-amt.exp { color: var(--bee-expense); }
+    .tx-amt.inc { color: var(--bee-income); }
+    .tx-amt.trn { color: var(--bee-text-primary); }
+
+    /* Month picker sheet */
+    .sheet-mask {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: flex-end; z-index: 50;
+    }
+    .sheet-mask.open { display: flex; }
+    .sheet-panel {
+      width: 100%; background: var(--bee-surface);
+      border-radius: 24px 24px 0 0; padding: 14px 18px 24px;
+    }
+    .sheet-handle {
+      width: 36px; height: 4px; border-radius: 99px;
+      background: var(--bee-divider); margin: 0 auto 12px;
+    }
+    .sheet-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .wheel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .wheel-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .wheel-opt {
+      width: 100%; text-align: center; padding: 8px; border-radius: 12px;
+      font-size: 15px; color: var(--bee-text-muted); cursor: pointer;
+    }
+    .wheel-opt.active {
+      background: var(--bee-soft); color: var(--bee-text-primary); font-weight: 700;
+    }
+    .primary-full-btn {
+      width: 100%; height: 44px; border-radius: 999px; border: none;
+      background: var(--bee-primary); color: var(--bee-on-primary);
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    /* ============ SCREEN 2: ANALYTICS ============ */
+    .ana-wrap { padding: 8px 14px 24px; display: flex; flex-direction: column; gap: 14px; }
+    .ana-top-seg {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--bee-soft); padding: 3px; border-radius: 14px;
+      border: 1px solid var(--bee-divider);
+    }
+    .ana-seg-btn {
+      height: 34px; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600; color: var(--bee-text-secondary);
+      border-radius: 11px; cursor: pointer;
+    }
+    .ana-seg-btn.active {
+      background: var(--bee-surface); color: var(--bee-text-primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .ana-summary { padding: 16px; }
+    .ana-sum-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .ana-period-btn { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+    .ana-type-seg {
+      display: inline-flex; background: var(--bee-soft); padding: 2px; border-radius: 10px;
+    }
+    .ana-type-item {
+      padding: 5px 10px; font-size: 12px; font-weight: 600;
+      color: var(--bee-text-secondary); border-radius: 8px; cursor: pointer;
+    }
+    .ana-type-item.active {
+      background: var(--bee-surface); color: var(--bee-text-primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .ana-caption { font-size: 12px; color: var(--bee-text-secondary); }
+    .ana-big-amt { font-size: 30px; font-weight: 800; margin: 6px 0 16px; }
+    .ana-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .ana-sub-label { font-size: 11px; color: var(--bee-text-secondary); }
+    .ana-sub-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+
+    .trend-card { padding: 16px; }
+    .trend-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    .trend-title { font-size: 15px; font-weight: 700; }
+    .trend-unit { font-size: 11px; color: var(--bee-text-muted); }
+    .trend-canvas-wrap { position: relative; height: 165px; }
+    .trend-foot {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 10px; font-size: 12px; color: var(--bee-text-secondary);
+    }
+    .trend-nav-btn { color: var(--bee-primary); font-weight: 600; cursor: pointer; }
+
+    /* ============ SCREEN 3: RECORD EDITOR ============ */
+    .ed-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .ed-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 14px 10px; flex-shrink: 0;
+    }
+    .ed-icon-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bee-soft); font-size: 16px; cursor: pointer;
+    }
+    .ed-type-seg {
+      display: flex; background: var(--bee-soft); padding: 3px; border-radius: 14px;
+    }
+    .ed-type-tab {
+      padding: 6px 16px; font-size: 13px; font-weight: 600;
+      border-radius: 11px; color: var(--bee-text-secondary); cursor: pointer;
+    }
+    .ed-type-tab.active {
+      background: var(--bee-surface); color: var(--bee-text-primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .ed-amount-card {
+      margin: 0 14px 10px; padding: 12px 14px; flex-shrink: 0;
+    }
+    .ed-amt-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--bee-text-secondary); margin-bottom: 4px;
+    }
+    .ed-amt-val { font-size: 28px; font-weight: 800; display: flex; align-items: baseline; gap: 4px; }
+    .ed-amt-hint { font-size: 11px; color: var(--bee-text-muted); margin-top: 2px; }
+
+    .ed-mid-scroll { flex: 1; overflow-y: auto; padding: 0 14px 10px; }
+    .ed-cat-card { padding: 12px 8px; }
+    .ed-cat-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px;
+    }
+    .ed-cat-item {
+      display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer;
+      padding: 6px 2px; border-radius: 14px;
+    }
+    .ed-cat-icon {
+      width: 42px; height: 42px; border-radius: 14px; background: var(--bee-soft);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+      border: 2px solid transparent;
+    }
+    .ed-cat-item.active .ed-cat-icon {
+      background: var(--bee-primary-soft); border-color: var(--bee-primary);
+    }
+    .ed-cat-name { font-size: 11px; color: var(--bee-text-secondary); font-weight: 500; }
+    .ed-cat-item.active .ed-cat-name { color: var(--bee-text-primary); font-weight: 700; }
+
+    .ed-transfer-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .ed-tr-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 14px; background: var(--bee-soft);
+    }
+
+    .ed-bottom-dock {
+      background: var(--bee-surface);
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.08);
+      padding: 10px 12px 14px;
+      flex-shrink: 0;
+    }
+    .ed-meta-box {
+      background: var(--bee-soft); border-radius: 14px; padding: 8px 10px;
+      margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .ed-note-row { display: flex; align-items: center; gap: 8px; }
+    .ed-note-input {
+      flex: 1; border: none; background: transparent; color: var(--bee-text-primary);
+      font-size: 13px; outline: none;
+    }
+    .ed-chips-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; }
+    .ed-chip {
+      padding: 4px 8px; border-radius: 8px; background: var(--bee-surface);
+      color: var(--bee-text-primary); font-weight: 600; cursor: pointer;
+    }
+    .ed-keypad {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .kp-btn {
+      height: 40px; border-radius: 10px; border: none;
+      background: var(--bee-soft); color: var(--bee-text-primary);
+      font-size: 17px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .kp-op { background: var(--bee-primary-soft); color: var(--bee-text-primary); }
+    .ed-action-row {
+      display: grid; grid-template-columns: 1.1fr 0.8fr 2fr; gap: 6px; margin-top: 6px;
+    }
+    .kp-confirm {
+      background: var(--bee-primary); color: var(--bee-on-primary);
+      font-size: 14px; font-weight: 700;
+    }
+
+    /* ============ SCREEN 4: HOME LOADING ============ */
+    .home-header {
+      background: var(--bee-primary); color: var(--bee-on-primary);
+      padding: 8px 16px 14px; display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0;
+    }
+    .home-body { flex: 1; position: relative; padding: 12px 14px; overflow-y: auto; }
+    .home-overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: var(--bee-canvas);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px;
+      transition: opacity 0.25s ease;
+    }
+    .home-overlay.hidden { opacity: 0; pointer-events: none; }
+    .bee-ring {
+      width: 78px; height: 78px; border-radius: 50%;
+      border: 3px solid var(--bee-primary-soft);
+      border-top-color: var(--bee-primary);
+      display: flex; align-items: center; justify-content: center;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .bee-ring-inner {
+      width: 50px; height: 50px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; animation: spin-rev 0.9s linear infinite;
+    }
+    @keyframes spin-rev { to { transform: rotate(-360deg); } }
+
+    .acceptance {
+      max-width: 900px; width: 100%;
+      background: var(--bee-surface); border-radius: 16px;
+      padding: 16px 20px; box-shadow: var(--bee-shadow);
+      font-size: 12px; line-height: 1.7;
+    }
+    .acceptance h3 { font-size: 14px; margin-bottom: 8px; }
+    .acceptance ul { padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="tb-btn active" onclick="switchScreen('calendar', this)">1. 日历改版</button>
+      <button class="tb-btn" onclick="switchScreen('analytics', this)">2. 洞察改版</button>
+      <button class="tb-btn" onclick="switchScreen('editor', this)">3. 记账大改版</button>
+      <button class="tb-btn" onclick="switchScreen('home', this)">4. 首页整体Loading</button>
+    </div>
+    <div class="toolbar-group">
+      <button class="tb-btn" id="btnDark" onclick="toggleDark()">浅/深色</button>
+      <button class="tb-btn" id="btnColor" onclick="toggleIncomeColor()">收红支绿</button>
+      <button class="tb-btn" id="btnPrivacy" onclick="togglePrivacy()">金额可见</button>
+      <button class="tb-btn" id="btnSize" onclick="toggleSize()">375px</button>
+    </div>
+  </div>
+
+  <div class="phone-frame" id="phone">
+    <div class="status-bar">
+      <span>11:02</span>
+      <div class="wx-capsule">••• | ◉</div>
+    </div>
+
+    <!-- 1. CALENDAR -->
+    <div class="screen active" id="screen-calendar">
+      <div class="cal-nav">
+        <span class="cal-title">日历</span>
+        <span class="cal-today-btn" onclick="selectCalDay(22)">今天</span>
+      </div>
+      <div class="card cal-card">
+        <div class="cal-month-row">
+          <div class="cal-arrow">‹</div>
+          <div class="cal-month-trigger" onclick="openMonthSheet()">2026年11月 ▾</div>
+          <div class="cal-arrow">›</div>
+        </div>
+        <div class="cal-weekdays">
+          <span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="cal-day-header">
+        <div>
+          <span class="cal-day-title" id="calSelectedTitle">11月16日</span>
+          <span class="cal-day-week" id="calSelectedWeek">周一</span>
+        </div>
+        <button class="cal-add-btn" onclick="switchScreen('editor', document.querySelectorAll('.tb-btn')[2])">+ 在该日记账</button>
+      </div>
+      <div class="card cal-tx-card" id="calTxList"></div>
+
+      <div class="sheet-mask" id="monthSheet" onclick="closeMonthSheet()">
+        <div class="sheet-panel" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <div class="sheet-head">
+            <strong>选择日期</strong>
+            <span style="cursor:pointer;font-size:18px" onclick="closeMonthSheet()">✕</span>
+          </div>
+          <div class="wheel-cols">
+            <div class="wheel-col">
+              <div class="wheel-opt">2025</div>
+              <div class="wheel-opt active">2026</div>
+              <div class="wheel-opt">2027</div>
+            </div>
+            <div class="wheel-col">
+              <div class="wheel-opt">10</div>
+              <div class="wheel-opt active">11</div>
+              <div class="wheel-opt">12</div>
+            </div>
+          </div>
+          <button class="primary-full-btn" onclick="closeMonthSheet()">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. ANALYTICS -->
+    <div class="screen" id="screen-analytics">
+      <div class="ana-wrap">
+        <div class="ana-top-seg">
+          <div class="ana-seg-btn active" onclick="setAnaMode(this,'month')">月</div>
+          <div class="ana-seg-btn" onclick="setAnaMode(this,'year')">年</div>
+          <div class="ana-seg-btn" onclick="setAnaMode(this,'all')">全部</div>
+        </div>
+        <div class="card ana-summary">
+          <div class="ana-sum-top">
+            <div class="ana-period-btn" id="anaPeriodLabel">2026年11月 ▾</div>
+            <div class="ana-type-seg">
+              <div class="ana-type-item active" onclick="setAnaType(this,'expense')">支出</div>
+              <div class="ana-type-item" onclick="setAnaType(this,'income')">收入</div>
+              <div class="ana-type-item" onclick="setAnaType(this,'balance')">结余</div>
+            </div>
+          </div>
+          <div class="ana-caption" id="anaCaption">总支出 · 日常账本</div>
+          <div class="ana-big-amt tabular" id="anaBigAmt">¥2,845.00</div>
+          <div class="ana-sub-grid">
+            <div>
+              <div class="ana-sub-label">记账笔数</div>
+              <div class="ana-sub-val tabular">18</div>
+            </div>
+            <div>
+              <div class="ana-sub-label" id="anaAvgLabel">日均支出</div>
+              <div class="ana-sub-val tabular" id="anaAvgVal">¥123.70</div>
+            </div>
+          </div>
+        </div>
+        <div class="card trend-card">
+          <div class="trend-head">
+            <span class="trend-title" id="trendTitle">近期支出趋势</span>
+            <span class="trend-unit">单位: CNY</span>
+          </div>
+          <div class="trend-canvas-wrap">
+            <canvas id="protoWave" width="315" height="160" style="width:100%;height:160px;"></canvas>
+          </div>
+          <div class="trend-foot">
+            <span class="trend-nav-btn">‹ 上一期</span>
+            <span>点击曲线节点查看对应收支</span>
+            <span class="trend-nav-btn">下一期 ›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. RECORD EDITOR -->
+    <div class="screen" id="screen-editor">
+      <div class="ed-wrap">
+        <div class="ed-header">
+          <div class="ed-icon-btn">‹</div>
+          <div class="ed-type-seg">
+            <div class="ed-type-tab active" onclick="setEdType(this,'expense')">支出</div>
+            <div class="ed-type-tab" onclick="setEdType(this,'income')">收入</div>
+            <div class="ed-type-tab" onclick="setEdType(this,'transfer')">转账</div>
+          </div>
+          <div class="ed-icon-btn">⋯</div>
+        </div>
+
+        <div class="card ed-amount-card" id="edAmountCard" style="display:none;">
+          <div class="ed-amt-top">
+            <span id="edCatPill">餐饮 · CNY</span>
+            <span>日常账本</span>
+          </div>
+          <div class="ed-amt-val tabular">
+            <span style="font-size:18px;">¥</span>
+            <span id="edAmtText">0.00</span>
+          </div>
+          <div class="ed-amt-hint">支持 + − × ÷ 四则运算</div>
+        </div>
+
+        <div class="ed-mid-scroll">
+          <div class="card ed-cat-card" id="edCatCard">
+            <div class="ed-cat-grid" id="edCatGrid"></div>
+          </div>
+          <div class="card ed-transfer-card" id="edTransferCard" style="display:none;">
+            <div class="ed-tr-row">
+              <div><strong>微信</strong><div style="font-size:11px;color:var(--bee-text-secondary)">转出账户 · CNY</div></div>
+              <span>›</span>
+            </div>
+            <div style="text-align:center;font-size:14px;color:var(--bee-text-secondary)">↓ 互换</div>
+            <div class="ed-tr-row">
+              <div><strong>招商银行</strong><div style="font-size:11px;color:var(--bee-text-secondary)">转入账户</div></div>
+              <span>›</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ed-bottom-dock" id="edDock" style="display:none;">
+          <div class="ed-meta-box">
+            <div class="ed-note-row">
+              <span>✎</span>
+              <input class="ed-note-input" placeholder="备注..." />
+              <span style="cursor:pointer;">🖼</span>
+            </div>
+            <div class="ed-chips-row">
+              <span class="ed-chip">💳 微信 ▾</span>
+              <span class="ed-chip">📅 11月23日</span>
+              <span class="ed-chip">🏷 选择标签</span>
+            </div>
+          </div>
+          <div class="ed-keypad">
+            <button class="kp-btn" onclick="tapKey('7')">7</button>
+            <button class="kp-btn" onclick="tapKey('8')">8</button>
+            <button class="kp-btn" onclick="tapKey('9')">9</button>
+            <button class="kp-btn kp-op" onclick="tapKey('÷')">÷</button>
+            <button class="kp-btn" onclick="tapKey('4')">4</button>
+            <button class="kp-btn" onclick="tapKey('5')">5</button>
+            <button class="kp-btn" onclick="tapKey('6')">6</button>
+            <button class="kp-btn kp-op" onclick="tapKey('×')">×</button>
+            <button class="kp-btn" onclick="tapKey('1')">1</button>
+            <button class="kp-btn" onclick="tapKey('2')">2</button>
+            <button class="kp-btn" onclick="tapKey('3')">3</button>
+            <button class="kp-btn kp-op" onclick="tapKey('-')">−</button>
+            <button class="kp-btn" onclick="tapKey('.')">.</button>
+            <button class="kp-btn" onclick="tapKey('0')">0</button>
+            <button class="kp-btn" onclick="tapKey('⌫')">⌫</button>
+            <button class="kp-btn kp-op" onclick="tapKey('+')">+</button>
+          </div>
+          <div class="ed-action-row">
+            <button class="kp-btn" style="font-size:13px;">再记一笔</button>
+            <button class="kp-btn kp-op">=</button>
+            <button class="kp-btn kp-confirm">✓ 完成入账</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. HOME LOADING -->
+    <div class="screen" id="screen-home">
+      <div class="home-header">
+        <strong>🐝 日常账本</strong>
+        <button class="tb-btn" style="margin-left:auto;" onclick="toggleHomeLoading()">切换加载态/完成态</button>
+      </div>
+      <div class="home-body">
+        <div class="home-overlay" id="homeOverlay">
+          <div class="bee-ring"><div class="bee-ring-inner">🐝</div></div>
+          <strong style="font-size:15px;">正在加载账单数据</strong>
+          <span style="font-size:12px;color:var(--bee-text-secondary);">同步当月汇总与明细中…</span>
+        </div>
+        <div class="card" style="padding:16px;margin-bottom:14px;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">2026年 11月 ▾</div>
+          <div style="font-size:12px;color:var(--bee-text-secondary);">当月支出</div>
+          <div class="tabular" style="font-size:28px;font-weight:800;margin:4px 0 12px;" id="homeExp">¥ 2,845.00</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;background:var(--bee-soft);padding:10px;border-radius:12px;">
+            <div><div style="font-size:11px;color:var(--bee-text-secondary);">当月收入</div><div class="tabular" style="font-weight:700;color:var(--bee-income);" id="homeInc">¥ 8,500.00</div></div>
+            <div><div style="font-size:11px;color:var(--bee-text-secondary);">当月结余</div><div class="tabular" style="font-weight:700;" id="homeBal">¥ 5,655.00</div></div>
+          </div>
+        </div>
+        <div class="card" style="overflow:hidden;">
+          <div class="tx-row"><div class="tx-icon">🍽</div><div class="tx-info"><div class="tx-name">餐饮</div><div class="tx-sub">12:30 · 微信</div></div><div class="tx-amt exp tabular">-¥38.00</div></div>
+          <div class="tx-row"><div class="tx-icon">🚇</div><div class="tx-info"><div class="tx-name">交通</div><div class="tx-sub">08:45 · 微信</div></div><div class="tx-amt exp tabular">-¥6.00</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="acceptance">
+    <h3>小程序原生实现验收点（基线 commit: f460838）</h3>
+    <ul>
+      <li><strong>日历页 (<code>pkg-record/calendar/calendar.*</code>)</strong>：移除顶部月度统计卡，单一月历卡片内含月份切换栏 + 周一至周日表头 + 含跨月灰格的完整网格；单日同时展示支出与收入简标且排除转账误算入支出；自定义底部滚轮年月选择器；选中日标题右侧提供「+ 在该日记账」主按钮，下方单卡片聚合当日流水。</li>
+      <li><strong>洞察页 (<code>pages/analytics/analytics.*</code>)</strong>：顶部 3 段「月 / 年 / 全部」胶囊 Tab；总览卡片内嵌账期选择器与「支出 / 收入 / 结余」分段器；趋势图升级为 Canvas 2D 平滑波动曲线 + 面积渐变 + 均值虚线 + 可点击节点提示，底栏提供「‹ 上一期 / 下一期 ›」。</li>
+      <li><strong>记账页 (<code>pages/record/editor.*</code>)</strong>：先选分类后底部平滑展开录入面板（备注、凭证、账户、日期、标签 + 支持 +-×÷ 的数字键盘），上方保留滚动分类网格支持编辑/新建时一键切换分类；转账模式直接展示金额卡 + 垂直转出/转入账户卡 + 底部键盘；完整保留草稿离开保护、编辑版本锁、<code>pendingRecordContext</code> 与缓存失效契约。</li>
+      <li><strong>首页明细 (<code>pages/index/index.*</code>)</strong>：无缓存快照加载时使用覆盖整个主内容区（含汇总卡与明细列表）的统一品牌 Loading 浮层，待汇总与首屏明细全部就绪后同步揭幕，彻底消除“上方短横线 + 下方转圈”的割裂感；命中缓存时维持零遮挡静默刷新。</li>
+    </ul>
+  </div>
+
+  <script>
+    let hideAmount = false;
+    let selectedCalDay = 16;
+    let edAmt = '0';
+    let edCat = null;
+    let edType = 'expense';
+    let anaType = 'expense';
+
+    function switchScreen(name, btn) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.querySelectorAll('.toolbar-group:first-child .tb-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (name === 'analytics') drawWave();
+    }
+    function toggleDark() {
+      document.body.classList.toggle('dark');
+      drawWave();
+    }
+    function toggleIncomeColor() {
+      document.body.classList.toggle('income-green');
+      document.getElementById('btnColor').textContent = document.body.classList.contains('income-green') ? '收绿支红' : '收红支绿';
+      drawWave();
+    }
+    function togglePrivacy() {
+      hideAmount = !hideAmount;
+      document.getElementById('btnPrivacy').textContent = hideAmount ? '金额隐藏' : '金额可见';
+      renderCal();
+      document.getElementById('anaBigAmt').textContent = hideAmount ? '••••' : '¥2,845.00';
+      document.getElementById('anaAvgVal').textContent = hideAmount ? '••••' : '¥123.70';
+      document.getElementById('homeExp').textContent = hideAmount ? '••••' : '¥ 2,845.00';
+      document.getElementById('homeInc').textContent = hideAmount ? '••••' : '¥ 8,500.00';
+      document.getElementById('homeBal').textContent = hideAmount ? '••••' : '¥ 5,655.00';
+    }
+    function toggleSize() {
+      const p = document.getElementById('phone');
+      p.classList.toggle('compact');
+      document.getElementById('btnSize').textContent = p.classList.contains('compact') ? '320px' : '375px';
+    }
+    function openMonthSheet() { document.getElementById('monthSheet').classList.add('open'); }
+    function closeMonthSheet() { document.getElementById('monthSheet').classList.remove('open'); }
+
+    function renderCal() {
+      const grid = document.getElementById('calGrid');
+      const days = [
+        { d: 26, out: true }, { d: 27, out: true }, { d: 28, out: true }, { d: 29, out: true }, { d: 30, out: true }, { d: 31, out: true }, { d: 1 },
+        ...Array.from({ length: 29 }, (_, i) => ({ d: i + 2 })),
+        { d: 1, out: true }, { d: 2, out: true }, { d: 3, out: true }, { d: 4, out: true }, { d: 5, out: true }, { d: 6, out: true }
+      ];
+      grid.innerHTML = days.map(item => {
+        const isSel = !item.out && item.d === selectedCalDay;
+        const isToday = !item.out && item.d === 22;
+        const has16 = !item.out && item.d === 16;
+        return `<div class="cal-cell ${item.out ? 'outside' : ''} ${isSel ? 'selected' : ''} ${isToday ? 'today' : ''}" onclick="${item.out ? '' : 'selectCalDay(' + item.d + ')'}">
+          <div class="cal-day-badge tabular">${item.d}</div>
+          <div class="cal-amounts">
+            ${has16 ? `<span class="cal-amt exp tabular">${hideAmount ? '••' : '-9'}</span><span class="cal-amt inc tabular">${hideAmount ? '••' : '+99'}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      const tx = document.getElementById('calTxList');
+      if (selectedCalDay === 16) {
+        tx.innerHTML = `
+          <div class="tx-row"><div class="tx-icon">⇄</div><div class="tx-info"><div class="tx-name">转账</div><div class="tx-sub">⇄ 微信</div></div><div class="tx-amt trn tabular">${hideAmount ? '••••' : '69.00'}</div></div>
+          <div class="tx-row"><div class="tx-icon">💼</div><div class="tx-info"><div class="tx-name">工资</div><div class="tx-sub">银行卡</div></div><div class="tx-amt inc tabular">${hideAmount ? '••••' : '+99.00'}</div></div>
+          <div class="tx-row"><div class="tx-icon">🍽</div><div class="tx-info"><div class="tx-name">餐饮</div><div class="tx-sub">微信</div></div><div class="tx-amt exp tabular">${hideAmount ? '••••' : '-9.00'}</div></div>
+        `;
+      } else {
+        tx.innerHTML = `<div style="padding:28px;text-align:center;font-size:12px;color:var(--bee-text-secondary);">当天没有账单</div>`;
+      }
+    }
+    function selectCalDay(d) {
+      selectedCalDay = d;
+      document.getElementById('calSelectedTitle').textContent = `11月${d}日`;
+      renderCal();
+    }
+
+    function setAnaMode(el, mode) {
+      el.parentNode.querySelectorAll('.ana-seg-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('anaPeriodLabel').textContent = mode === 'month' ? '2026年11月 ▾' : mode === 'year' ? '2026年 ▾' : '全部历史';
+      drawWave();
+    }
+    function setAnaType(el, type) {
+      anaType = type;
+      el.parentNode.querySelectorAll('.ana-type-item').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('anaCaption').textContent = (type === 'expense' ? '总支出' : type === 'income' ? '总收入' : '当期结余') + ' · 日常账本';
+      document.getElementById('trendTitle').textContent = type === 'expense' ? '近期支出趋势' : type === 'income' ? '近期收入趋势' : '近期结余走势';
+      drawWave();
+    }
+    function drawWave() {
+      const canvas = document.getElementById('protoWave');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const cs = getComputedStyle(document.body);
+      const color = anaType === 'income' ? cs.getPropertyValue('--bee-income').trim() : anaType === 'balance' ? cs.getPropertyValue('--bee-primary').trim() : cs.getPropertyValue('--bee-expense').trim();
+      const vals = [1800, 2600, 1450, 3200, 2100, 2845];
+      const labels = ['6月', '7月', '8月', '9月', '10月', '11月'];
+      const max = Math.max(...vals) * 1.15;
+      const padL = 18, padR = 18, padT = 24, padB = 26;
+      const pts = vals.map((v, i) => ({
+        x: padL + (w - padL - padR) * (i / (vals.length - 1)),
+        y: padT + (h - padT - padB) * (1 - v / max)
+      }));
+      // avg dashed line
+      const avgY = padT + (h - padT - padB) * (1 - 2332 / max);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(156,163,175,0.5)';
+      ctx.beginPath(); ctx.moveTo(padL, avgY); ctx.lineTo(w - padR, avgY); ctx.stroke();
+      ctx.restore();
+
+      // smooth curve
+      const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      grad.addColorStop(0, color + '44');
+      grad.addColorStop(1, color + '02');
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cx = (pts[i].x + pts[i+1].x) / 2;
+        ctx.bezierCurveTo(cx, pts[i].y, cx, pts[i+1].y, pts[i+1].x, pts[i+1].y);
+      }
+      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.lineTo(pts[pts.length-1].x, h - padB);
+      ctx.lineTo(pts[0].x, h - padB);
+      ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+      // points & labels
+      pts.forEach((p, i) => {
+        ctx.beginPath(); ctx.arc(p.x, p.y, i === pts.length - 1 ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = i === pts.length - 1 ? color : '#fff'; ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = cs.getPropertyValue('--bee-text-secondary').trim();
+        ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(labels[i], p.x, h - 8);
+      });
+    }
+
+    const cats = [
+      ['餐饮','🍽'],['交通','🚇'],['购物','🛒'],['娱乐','🎬'],
+      ['居家','🏠'],['家庭','👨‍👩‍👧'],['通讯','📞'],['水电','⚡'],
+      ['住房','🏢'],['医疗','🏥'],['教育','🎓'],['宠物','🐾']
+    ];
+    function renderCats() {
+      document.getElementById('edCatGrid').innerHTML = cats.map(([name, icon]) =>
+        `<div class="ed-cat-item ${edCat === name ? 'active' : ''}" onclick="pickCat('${name}')">
+          <div class="ed-cat-icon">${icon}</div>
+          <span class="ed-cat-name">${name}</span>
+        </div>`
+      ).join('');
+    }
+    function pickCat(name) {
+      edCat = name;
+      renderCats();
+      document.getElementById('edCatPill').textContent = name + ' · CNY';
+      document.getElementById('edAmountCard').style.display = 'block';
+      document.getElementById('edDock').style.display = 'block';
+    }
+    function setEdType(el, type) {
+      edType = type;
+      el.parentNode.querySelectorAll('.ed-type-tab').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      if (type === 'transfer') {
+        document.getElementById('edCatCard').style.display = 'none';
+        document.getElementById('edTransferCard').style.display = 'flex';
+        document.getElementById('edAmountCard').style.display = 'block';
+        document.getElementById('edDock').style.display = 'block';
+        document.getElementById('edCatPill').textContent = '账户转账 · CNY';
+      } else {
+        document.getElementById('edCatCard').style.display = 'block';
+        document.getElementById('edTransferCard').style.display = 'none';
+        document.getElementById('edAmountCard').style.display = edCat ? 'block' : 'none';
+        document.getElementById('edDock').style.display = edCat ? 'block' : 'none';
+      }
+    }
+    function tapKey(k) {
+      if (k === '⌫') edAmt = edAmt.length > 1 ? edAmt.slice(0, -1) : '0';
+      else if ('0123456789.'.includes(k)) edAmt = edAmt === '0' && k !== '.' ? k : edAmt + k;
+      document.getElementById('edAmtText').textContent = edAmt;
+    }
+    function toggleHomeLoading() {
+      document.getElementById('homeOverlay').classList.toggle('hidden');
+    }
+
+    renderCal();
+    renderCats();
+  </script>
+</body>
+</html>

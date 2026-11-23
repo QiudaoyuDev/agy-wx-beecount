@@ -131,7 +131,7 @@ Page({
       if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
         this._detailReturnTitleApplied = true;
         wx.setNavigationBarTitle({
-          title: activeHandoff.navTitle || (activeHandoff.accountName ? `${activeHandoff.accountName} · 账户明细` : "账户明细"),
+          title: activeHandoff.navTitle || "账户明细",
         });
       }
       return;

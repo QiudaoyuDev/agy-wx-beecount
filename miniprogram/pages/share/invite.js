@@ -84,7 +84,7 @@ function formatExpiry(expiresAt) {
   const d = new Date(Number(expiresAt));
   if (Number.isNaN(d.getTime())) return "24 小时内有效";
   const pad = (n) => String(n).padStart(2, "0");
-  return `有效至 ${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `有效期至 ${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function safeToast(title) {

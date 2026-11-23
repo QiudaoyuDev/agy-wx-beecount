@@ -313,7 +313,7 @@ Page({
 
     if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
       wx.setNavigationBarTitle({
-        title: `${displayAccount.name} · 账户明细`,
+        title: "账户明细",
       });
     }
     return { ok: cloudOk, revision: latestRevision };

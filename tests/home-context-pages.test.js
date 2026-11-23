@@ -52,7 +52,7 @@ test('calendar ignores stale cross-month responses and propagates privacy on edi
 
 test('calendar template masks every rendered amount', () => {
   const wxml = fs.readFileSync('miniprogram/pkg-record/calendar/calendar.wxml', 'utf8');
-  for (const field of ['monthExpenseFormatted', 'monthIncomeFormatted', 'item.expenseShort', 'item.incomeShort', 'selectedDayExpenseFormatted', 'selectedDayIncomeFormatted', 'item.amountFormatted']) {
+  for (const field of ['item.expenseShort', 'item.incomeShort', 'item.displayAmount']) {
     assert.match(wxml, new RegExp('hideAmount[^\\n]*' + field.replace('.', '\\.')));
   }
 });

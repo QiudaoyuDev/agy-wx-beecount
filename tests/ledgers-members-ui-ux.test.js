@@ -6,28 +6,26 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('账本管理底栏：加载/错误态隐藏，横向等高轻底色工具位 + 暖蜜金主 CTA，统一 88rpx/24rpx 无光晕规范', () => {
+test('账本管理：移除底部固定三按钮栏，全宽新建账本按钮随账本列表下方呈现，统一 88rpx/24rpx 无光晕规范', () => {
   const wxml = read('miniprogram/pkg-ledger/ledgers/ledgers.wxml');
   const wxss = read('miniprogram/pkg-ledger/ledgers/ledgers.wxss');
 
-  // 加载中或整页错误态不得提前露出底部操作栏
-  assert.match(wxml, /<view wx:if="\{\{!\(loading && !refreshing\) && !\(loadError && !ledgers\.length\)\}\}" class="ledger-entry-bar">/);
+  // 已移除底部固定三按钮操作栏
+  assert.doesNotMatch(wxml, /class="ledger-entry-bar"/);
+  assert.doesNotMatch(wxml, /class="ledger-tool-btn join-entry"/);
+  assert.doesNotMatch(wxml, /class="ledger-tool-btn invite-entry/);
 
-  // 结构：加入 / 邀请 横向轻底色工具位 + 主新建 CTA + 专属邀请选择弹层
-  assert.match(wxml, /class="ledger-entry-tools"/);
-  assert.match(wxml, /src="\/icons\/ui\/LogIn\.svg"/);
-  assert.match(wxml, /src="\/icons\/ui\/UserPlus\.svg"/);
+  // 全宽新建账本按钮位于 .ledgers-list 内部且在账本循环之后
+  const listIdx = wxml.indexOf('<view class="ledgers-list" wx:else>');
+  const createIdx = wxml.indexOf('class="ledgers-create-wrap"');
+  const footerIdx = wxml.indexOf('class="ledgers-branding-footer"');
+  assert.ok(listIdx > 0 && createIdx > listIdx && footerIdx > createIdx, '全宽新建账本按钮应置于账本列表下方、品牌脚注之前');
   assert.match(wxml, /src="\/icons\/ui\/Plus\.svg"/);
-  assert.match(wxml, /class="ledger-tool-btn join-entry"[^>]*bindtap="onJoinLedger"[^>]*role="button"[^>]*aria-label="加入账本"/);
-  assert.match(wxml, /class="ledger-tool-btn invite-entry[^"]*"[^>]*bindtap="onInviteMembers"[^>]*role="button"[^>]*aria-label="邀请成员"/);
-  assert.match(wxml, /class="ledger-entry-btn create-entry"[^>]*bindtap="openCreateDialog"[^>]*role="button"[^>]*aria-label="新建账本"/);
+  assert.match(wxml, /class="ledger-entry-btn create-entry create-entry--full"[^>]*bindtap="openCreateDialog"[^>]*role="button"[^>]*aria-label="新建账本"/);
   assert.match(wxml, /<bee-action-sheet[\s\S]*visible="\{\{showInvitePicker\}\}"[\s\S]*bind:select="onSelectInviteLedger"[\s\S]*bind:cancel="onCloseInvitePicker"/);
 
-  // 样式：统一 88rpx 触控热区、24rpx 圆角、横向排布、去掉按钮发光阴影
-  assert.match(wxss, /\.ledger-tool-btn\s*\{[^}]*flex:\s*1;/);
-  assert.match(wxss, /\.ledger-tool-btn\s*\{[^}]*flex-direction:\s*row;/);
-  assert.match(wxss, /\.ledger-tool-btn\s*\{[^}]*height:\s*var\(--bee-button-height,\s*88rpx\)/);
-  assert.match(wxss, /\.ledger-tool-btn\s*\{[^}]*border-radius:\s*var\(--bee-button-radius,\s*24rpx\)/);
+  // 样式：统一 88rpx 触控热区、24rpx 圆角、全宽铺满、去掉按钮发光阴影
+  assert.match(wxss, /\.create-entry--full\s*\{[^}]*width:\s*100%\s*!important;/);
   assert.match(wxss, /\.ledger-entry-btn\s*\{[^}]*height:\s*var\(--bee-button-height,\s*88rpx\)/);
   assert.match(wxss, /\.ledger-entry-btn\s*\{[^}]*border-radius:\s*var\(--bee-button-radius,\s*24rpx\)/);
   assert.match(wxss, /\.create-entry\s*\{[^}]*box-shadow:\s*none;/);

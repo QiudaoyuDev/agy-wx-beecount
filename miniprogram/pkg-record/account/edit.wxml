@@ -6,7 +6,7 @@
   </view>
   <bee-error wx:elif="{{loadError}}" message="{{loadError}}" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="onRetry" />
-  <scroll-view wx:else class="edit-content" scroll-y>
+  <scroll-view wx:else class="edit-content" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
     <view wx:if="{{remoteUpdateHint}}" class="inline-hint warning-hint">{{remoteUpdateHint}}</view>
     <view wx:if="{{conflictHint}}" class="inline-hint danger-hint">{{conflictHint}}</view>
 

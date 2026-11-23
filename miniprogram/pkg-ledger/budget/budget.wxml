@@ -259,7 +259,7 @@
         </view>
       </view>
 
-      <scroll-view scroll-y class="modal-body-scroll" enable-passive>
+      <scroll-view scroll-y class="modal-body-scroll" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
         <view class="modal-body">
           <!-- 新增分类预算：4列分类网格（已设分类置灰防重） -->
           <view wx:if="{{modalType === 'category' && !editingCategoryBudget}}" class="form-item">
@@ -267,7 +267,7 @@
               <text class="form-label">选择支出分类</text>
               <text class="form-label-link" bindtap="openCategorySheet" role="button">全部列表</text>
             </view>
-            <scroll-view scroll-y class="cat-grid-scroll {{keyboardHeight > 0 ? 'cat-grid-scroll--compact' : ''}}">
+            <scroll-view scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" class="cat-grid-scroll {{keyboardHeight > 0 ? 'cat-grid-scroll--compact' : ''}}">
               <view class="cat-pick-grid">
                 <view
                   wx:for="{{availableCategories}}"

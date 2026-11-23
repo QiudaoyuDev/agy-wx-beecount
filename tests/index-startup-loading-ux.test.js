@@ -142,40 +142,41 @@ test('问题 1：启动恢复态移除“正在同步账号和账本”副文案
   assert.match(wxss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test('问题 3：本月明细区域移除已有数据时的 inline 小图标 loading，空态加载使用舒展大品牌视觉并遵守主题/动效/透明 logo 契约', () => {
+test('问题 3：首页使用整体同步 Loading 浮层覆盖汇总与明细区，命中快照静默刷新，遵守主题/动效/透明 logo 契约', () => {
   const wxml = fs.readFileSync(indexWxmlPath, 'utf8');
   const wxss = fs.readFileSync(indexWxssPath, 'utf8');
   const json = JSON.parse(fs.readFileSync(indexJsonPath, 'utf8'));
 
-  // 不再在已有快照/明细上方渲染小品牌 inline loading
+  // 不再在已有快照/明细上方渲染小品牌 inline loading，也不再割裂渲染局部 records-loading-state
   assert.doesNotMatch(wxml, /dashboard-sync-loading/);
   assert.doesNotMatch(wxml, /refreshing && hasDashboardSnapshot/);
+  assert.doesNotMatch(wxml, /records-loading-state/);
   assert.equal('dashboard-skeleton' in (json.usingComponents || {}), false);
 
-  // 仅在无数据且加载/刷新时展示升级后的品牌加载态
-  assert.match(wxml, /class="records-loading-state\s+\{\{appearance\.animationEnabled && appearanceVisible \? '' : 'records-loading-state--still'\}\}"[\s\S]*?wx:if="\{\{!hasRecords && \(loading \|\| refreshing\)\}\}"/);
-  assert.match(wxml, /class="records-loading-logo"[^>]*src="\/images\/logo_216\.png"/);
+  // 无快照首屏加载或切换账本时展示整体同步品牌加载浮层
+  assert.match(wxml, /class="home-loading-overlay\s+\{\{appearance\.animationEnabled && appearanceVisible \? '' : 'home-loading-overlay--still'\}\}"/);
+  assert.match(wxml, /wx:if="\{\{\(!hasDashboardSnapshot && \(loading \|\| refreshing\) && !dashboardError\) \|\| switchingLedgerId\}\}"/);
+  assert.match(wxml, /class="home-loading-logo"[^>]*src="\/images\/logo_216\.png"/);
   assert.match(wxml, /role="status"/);
-  assert.match(wxml, /aria-label="正在加载本月明细"/);
   assert.match(wxml, /<view wx:if="\{\{dashboardError && hasDashboardSnapshot\}\}" class="dashboard-sync-note dashboard-sync-error">/);
-  assert.match(wxml, /<bee-empty class="fade-in" wx:elif="\{\{!hasRecords\}\}"/);
-  assert.match(wxml, /<view class="day-group-list" wx:else>/);
+  assert.match(wxml, /<bee-empty class="fade-in" wx:if="\{\{!hasRecords && hasDashboardSnapshot\}\}"/);
+  assert.match(wxml, /<view class="day-group-list" wx:elif="\{\{hasRecords\}\}">/);
 
   // 视觉尺寸与透明背景契约：放大品牌图标、使用 --bee-* 变量、不加纯色底板、支持皮肤与动效降级
-  const visualRule = wxss.match(/\.records-loading-visual\s*\{([^}]+)\}/);
-  const logoRule = wxss.match(/\.records-loading-logo\s*\{([^}]+)\}/);
-  assert.ok(visualRule, 'missing .records-loading-visual');
-  assert.ok(logoRule, 'missing .records-loading-logo');
+  const visualRule = wxss.match(/\.home-loading-visual\s*\{([^}]+)\}/);
+  const logoRule = wxss.match(/\.home-loading-logo\s*\{([^}]+)\}/);
+  assert.ok(visualRule, 'missing .home-loading-visual');
+  assert.ok(logoRule, 'missing .home-loading-logo');
   const visualWidth = Number(visualRule[1].match(/width:\s*(\d+)rpx/)[1]);
   const logoWidth = Number(logoRule[1].match(/width:\s*(\d+)rpx/)[1]);
-  assert.ok(visualWidth >= 160, `records-loading-visual width (${visualWidth}rpx) should be generous (>=160rpx)`);
-  assert.ok(logoWidth >= 96, `records-loading-logo width (${logoWidth}rpx) should be prominent (>=96rpx)`);
+  assert.ok(visualWidth >= 160, `home-loading-visual width (${visualWidth}rpx) should be generous (>=160rpx)`);
+  assert.ok(logoWidth >= 96, `home-loading-logo width (${logoWidth}rpx) should be prominent (>=96rpx)`);
   assert.doesNotMatch(logoRule[1], /background/, '品牌 logo 保持透明底，不加纯色底板');
 
-  assert.match(wxss, /\.records-loading-ring\s*\{[^}]*var\(--bee-primary-soft-20[^}]*var\(--bee-primary/s);
-  assert.match(wxss, /\.appearance-skinned\s+\.records-loading-state/);
-  assert.match(wxss, /\.records-loading-state--still\s+\.records-loading-ring\s*\{\s*animation:\s*none;\s*\}/);
-  assert.match(wxss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.records-loading-ring\s*\{\s*animation:\s*none;\s*\}\s*\}/);
+  assert.match(wxss, /\.home-loading-ring\s*\{[^}]*var\(--bee-primary-soft-20[^}]*var\(--bee-primary/s);
+  assert.match(wxss, /\.appearance-skinned\s+\.home-loading-overlay/);
+  assert.match(wxss, /\.home-loading-overlay--still\s+\.home-loading-ring\s*\{\s*animation:\s*none;\s*\}/);
+  assert.match(wxss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.home-loading-ring\s*\{\s*animation:\s*none;\s*\}\s*\}/);
 });
 
 test('问题 3 行为验证：命中缓存或缓存失效后已有账单明细时不显示 loading，且静默刷新与 revision 竞态契约完好', async (t) => {

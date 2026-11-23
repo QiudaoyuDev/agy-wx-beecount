@@ -107,10 +107,7 @@ Page({
       const returnState = app.globalData.pendingRecordSearchState;
       app.globalData.pendingRecordSearchState = null;
 
-      const hasPrefill = Boolean(options.categoryName || options.keyword || options.start || options.end);
-      const shouldFocus = options.autoFocus !== undefined
-        ? (options.autoFocus === 'true' || options.autoFocus === '1' || options.autoFocus === true)
-        : !hasPrefill;
+      const shouldFocus = options.autoFocus === 'true' || options.autoFocus === '1' || options.autoFocus === true;
 
       const initialData = { ledgerId, inputFocus: shouldFocus, ...(returnState || {}) };
 
@@ -255,6 +252,8 @@ Page({
       return;
     }
 
+    const seq = this._fetchSeq = (this._fetchSeq || 0) + 1;
+
     if (!silent) {
       this.setData({ isLoading: true });
     }
@@ -279,6 +278,7 @@ Page({
       }
 
       const res = await callCloud('record/list', queryPayload, { showError: false });
+      if (seq !== this._fetchSeq) return;
       const rawList = res.records || [];
 
       this.data.rawRecords = rawList;
@@ -290,6 +290,7 @@ Page({
       });
     } catch (err) {
       console.warn('[Search] fetchRecords failed:', err);
+      if (seq !== this._fetchSeq) return;
       this.setData({
         hasSearched: true,
         isLoading: false,

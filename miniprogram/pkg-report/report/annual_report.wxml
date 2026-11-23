@@ -21,7 +21,7 @@
     </view>
   </view>
 
-  <scroll-view scroll-y class="report-scroll-container" enable-passive>
+  <scroll-view scroll-y class="report-scroll-container" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
     <!-- 正在加载状态（统一组件） -->
     <bee-loading wx:if="{{loading}}" variant="brand" title="正在盘点 {{selectedYear}} 年度账单"
                  subtitle="汇总全年收支与消费足迹，请稍候…"

@@ -6,7 +6,7 @@
     <text class="first-nav-title">{{stage === 'choose' ? '蜜记' : (stage === 'create' ? '新建账本' : '账本邀请')}}</text>
   </view>
 
-  <scroll-view class="first-scroll" scroll-y>
+  <scroll-view class="first-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
     <!-- 1. 首屏起点选择 (stage === 'choose') -->
     <view wx:if="{{stage === 'choose'}}" class="first-content">
       <view class="first-hero">

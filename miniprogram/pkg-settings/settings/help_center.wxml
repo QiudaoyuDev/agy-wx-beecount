@@ -22,7 +22,7 @@
   </view>
 
   <!-- 2. 分类标签胶囊栏 -->
-  <scroll-view class="category-scroll" scroll-x enable-flex>
+  <scroll-view class="category-scroll" scroll-x enable-flex enhanced="{{true}}" show-scrollbar="{{false}}">
     <view class="category-bar">
       <view
         class="cat-chip {{activeCategory === 'all' ? 'active' : ''}}"

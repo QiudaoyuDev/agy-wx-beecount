@@ -46,17 +46,19 @@ function query(url) {
   return { pathname, params: Object.fromEntries(new URLSearchParams(params)) };
 }
 
-test('首页提供标题、账本、搜索、日历及报表入口，并保留原有明细操作', () => {
+test('首页采用原生居中标题「蜜记账本」，汇总卡右上角提供账本切换胶囊并保留搜索、日历及明细操作', () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
-  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
-  assert.match(header, /logo_216\.png/);
-  assert.match(header, /wx:if="\{\{currentLedger\.name\}\}"/);
-  assert.match(header, /class="ledger-pill"/);
-  assert.match(header, /(?:bindtap|catchtap)="onTapLedgerSelector"/);
-  assert.match(header, /wx:else\s+class="app-title">蜜记<\/text>/);
+  const indexJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.json'), 'utf8'));
+  assert.equal(indexJson.navigationBarTitleText, '蜜记账本');
+  assert.notEqual(indexJson.navigationStyle, 'custom');
+  assert.doesNotMatch(wxml, /class="custom-header"/);
 
-  // 业务入口场景归位：报表在汇总卡片，搜索与日历在流水明细头部
-  assert.match(wxml, /(?:bindtap|catchtap)="openHomeMoreMenu"/, '提供报表/工具入口');
+  const summaryCard = wxml.slice(wxml.indexOf('<!-- 2. BeeSummaryCard -->'), wxml.indexOf('<!-- 3. 日期分组流水'));
+  assert.match(summaryCard, /wx:if="\{\{currentLedger\.name\}\}"/);
+  assert.match(summaryCard, /class="ledger-pill"/);
+  assert.match(summaryCard, /(?:bindtap|catchtap)="onTapLedgerSelector"/);
+
+  // 搜索与日历位于流水明细头部
   assert.match(wxml, /(?:bindtap|catchtap)="goToSearch"/, '提供搜索直接入口');
   assert.match(wxml, /(?:bindtap|catchtap)="goToCalendar"/, '提供日历直接入口');
 
@@ -137,15 +139,11 @@ test('报表菜单随系统深浅色变化，并使用我的页面对应图标',
   assert.match(wxml, /appearance\.animationEnabled/);
 });
 
-test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留无障碍标签', () => {
+test('账本胶囊位于汇总卡右上角，搜索与日历位于明细头部并保留无障碍标签', () => {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
 
-  // 顶栏单行药丸胶囊，移除旧版 48px 大黑块
-  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
-  assert.match(header, /class="ledger-pill"/);
-  assert.match(header, /aria-label="切换账本/);
-  assert.doesNotMatch(header, /header-right-tools/);
+  assert.doesNotMatch(wxml, /header-right-tools/);
   assert.doesNotMatch(wxss, /\.reports-tool\s*\{[^}]*background-color:\s*var\(--bee-text-primary/s);
 
   // 搜索和日历位于明细列表头部并保留无障碍标签
@@ -153,9 +151,10 @@ test('顶栏精简为单行药丸胶囊，搜索与工具场景归位并保留�
   assert.match(recordsHeading, /aria-label="搜索当前账本"/);
   assert.match(recordsHeading, /aria-label="日历查看"/);
 
-  // 报表工具位于汇总卡片并保留无障碍标签
+  // 账本切换胶囊位于汇总卡片并保留无障碍标签
   const summaryCard = wxml.slice(wxml.indexOf('<!-- 2. BeeSummaryCard -->'), wxml.indexOf('<!-- 3. 日期分组流水'));
-  assert.match(summaryCard, /aria-label="账单工具与报告"/);
+  assert.match(summaryCard, /class="ledger-pill"/);
+  assert.match(summaryCard, /aria-label="切换账本/);
 });
 
 test('账本抽屉展示完整列表并支持管理入口', () => {
@@ -279,22 +278,17 @@ test('汇总卡片与顶栏在切 Tab 时避免重复 fade-in 动画与无谓 se
   }
 });
 
-test('首页有账本名称时只展示账本名称选择器与Logo，无账本时退化展示蜜记文本', () => {
-  const wxml = fs.readFileSync(wxmlPath, 'utf8');
-  const header = wxml.slice(wxml.indexOf('<!-- 1.'), wxml.indexOf('<!-- 页面主体'));
-  // logo 始终展示
-  assert.match(header, /<image class="bee-logo"/);
-  // 当有 currentLedger.name 时只展示 ledger-pill
-  assert.match(header, /<view wx:if="\{\{currentLedger\.name\}\}" class="ledger-pill"/);
-  // 仅在无账本名称时退化展示“蜜记”文本，两者通过 wx:if / wx:else 互斥
-  assert.match(header, /<text wx:else class="app-title">蜜记<\/text>/);
+test('首页使用原生导航栏固化「蜜记账本」并适配主题色，无自定义顶栏闪烁', () => {
+  const indexJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.json'), 'utf8'));
+  const indexJs = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.js'), 'utf8');
+  assert.equal(indexJson.navigationBarTitleText, '蜜记账本');
+  assert.equal(indexJson.navigationBarBackgroundColor, '#F8C91C');
+  assert.notEqual(indexJson.navigationStyle, 'custom');
+  assert.match(indexJs, /wx\.setNavigationBarColor/);
 });
 
-test('顶部及工具栏基础选择器在静止状态无 transition，头部包含稳定回退背景色避免切 Tab 闪烁', () => {
+test('工具栏基础选择器在静止状态无 transition，避免切 Tab 闪烁', () => {
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
-
-  // .custom-header 具有回退色 #FACB16
-  assert.match(wxss, /\.custom-header\s*\{[^}]*background-color:\s*var\(--bee-primary,\s*#FACB16\);/);
 
   // 静止状态基础选择器不声明 transition
   const getRule = selector => {
@@ -384,9 +378,9 @@ test('首页方案A升级契约：报告文案正名、预算跳转与超支精�
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/index/index.wxss'), 'utf8');
 
-  // 1. 报告按钮文案正名为「账单报告」，不再使用易混淆的「月报海报」
+  // 1. 汇总卡顶栏右侧已迁移为账本切换胶囊（方案 A），不再使用易混淆的「月报海报」
   const summaryCard = wxml.slice(wxml.indexOf('<!-- 2. BeeSummaryCard -->'), wxml.indexOf('<!-- 3. 日期分组流水'));
-  assert.match(summaryCard, /<text class="report-entry-text">账单报告<\/text>/);
+  assert.match(summaryCard, /class="ledger-pill"/);
   assert.doesNotMatch(summaryCard, /月报海报/);
 
   // 2. 预算进度条可点击跳转预算管理页

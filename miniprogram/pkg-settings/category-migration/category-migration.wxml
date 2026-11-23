@@ -127,7 +127,7 @@
         </view>
       </view>
 
-      <scroll-view scroll-y class="picker-sheet-list" enable-passive>
+      <scroll-view scroll-y class="picker-sheet-list" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
         <view wx:if="{{pickerList.length === 0}}" class="picker-empty">
           <text class="picker-empty-text">暂无可用的分类</text>
         </view>

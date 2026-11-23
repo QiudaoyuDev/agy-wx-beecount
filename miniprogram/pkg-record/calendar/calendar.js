@@ -14,8 +14,26 @@ function validDate(value) {
   return day >= 1 && day <= getDaysInMonth(year, month);
 }
 
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const PICKER_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+function buildPickerYears(anchorYear) {
+  const maxYear = Math.max(anchorYear + 2, new Date().getFullYear() + 2);
+  const minYear = Math.min(2015, anchorYear - 5);
+  const years = [];
+  for (let y = minYear; y <= maxYear; y++) {
+    years.push(y);
+  }
+  return years;
+}
+
+function formatCompactAmount(val) {
+  const v = Number(val) || 0;
+  if (v >= 10000) return `${(v / 10000).toFixed(1)}w`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  return String(Math.round(v));
+}
 
 Page({
   data: {
@@ -27,18 +45,18 @@ Page({
     displayYearMonth: '', // "2026年11月"
     selectedDate: '', // "YYYY-MM-DD"
     selectedDayTitle: '', // "11月16日"
-    selectedDayWeekday: '', // "星期一"
+    selectedDayWeekday: '', // "周一"
 
     calendarDays: [],
-    emptyLeadingDays: [],
     isCurrentMonthAndToday: true,
-
-    // 月度统计
     monthExpense: 0,
     monthIncome: 0,
-    monthExpenseFormatted: '¥0.00',
-    monthIncomeFormatted: '¥0.00',
-    activeDaysCount: 0,
+
+    // 自定义年月滚轮选择面板
+    showMonthPicker: false,
+    pickerYears: [],
+    pickerMonths: PICKER_MONTHS,
+    pickerValue: [0, 0],
 
     // 选中日期的明细
     selectedDayRecords: [],
@@ -51,6 +69,8 @@ Page({
     loading: true,
   },
 
+  noop() {},
+
   onLoad(options = {}) {
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
@@ -59,15 +79,21 @@ Page({
     const initialDate = date && date.slice(0, 7) === initialMonth
       ? date : (todayStr.slice(0, 7) === initialMonth ? todayStr : `${initialMonth}-01`);
     const [initialYear, initialMonthNumber] = initialMonth.split('-');
+    const years = buildPickerYears(Number(initialYear));
 
     this.setData({
       selectedMonth: initialMonth,
       displayYearMonth: `${initialYear}年${Number(initialMonthNumber)}月`,
       selectedDate: initialDate,
       hideAmount: options.hideAmount === 'true' || options.hideAmount === true,
+      pickerYears: years,
+      pickerValue: [
+        Math.max(0, years.indexOf(Number(initialYear))),
+        Math.max(0, Number(initialMonthNumber) - 1),
+      ],
     });
 
-    app.whenLoginReady((loginData) => {
+    app.whenLoginReady(() => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
       this.setData({ ledgerId });
@@ -117,23 +143,51 @@ Page({
           ledgerId,
           start,
           end,
-          pageSize: 200, // 月度记录最多 200 条，确保全月数据不被截断
+          pageSize: 200,
         },
         { showError: false }
       );
 
       if (!isCurrent()) return;
-      const rawList = res.records || [];
+      const rawList = (res && res.records) || [];
       const records = rawList.map((item) => {
         const meta = getCategoryMeta(item.categoryIcon || item.categoryName);
         const num = Number(item.amount) || 0;
+        const isTransfer = item.type === 'transfer';
+        const isIncome = item.type === 'income';
+        const isExpense = !isTransfer && !isIncome;
+        const amountFormatted = formatAmount(num, { showSymbol: false });
+        const displayTitle = isTransfer
+          ? '转账'
+          : (item.note ? item.note : (item.categoryName || '其他'));
+        let displaySubtitle = '';
+        if (isTransfer) {
+          const fromName = item.account || '';
+          const toName = item.toAccount || '';
+          displaySubtitle = fromName && toName ? `${fromName} → ${toName}` : (fromName || toName || '账户划拨');
+        } else {
+          const parts = [];
+          if (item.note && item.categoryName) parts.push(item.categoryName);
+          if (item.account) parts.push(item.account);
+          displaySubtitle = parts.join(' · ');
+        }
+        const displayAmount = isTransfer
+          ? amountFormatted
+          : `${isIncome ? '+' : '−'}${amountFormatted}`;
+
         return {
           ...item,
           id: item._id || item.id,
+          isTransfer,
+          isIncome,
+          isExpense,
           iconPath: meta.iconPath || '/icons/category/category-other.svg',
           categoryEmoji: meta.emoji,
           categoryColor: meta.color,
-          amountFormatted: formatAmount(num, { showSymbol: false }),
+          amountFormatted,
+          displayTitle,
+          displaySubtitle,
+          displayAmount,
         };
       });
 
@@ -142,7 +196,6 @@ Page({
         loading: false,
       });
 
-      // 渲染日历网格并更新选中日期的流水
       this.renderCalendarGrid(year, month, records);
     } catch (err) {
       if (!isCurrent()) return;
@@ -152,98 +205,108 @@ Page({
   },
 
   /**
-   * 构造日历月度格子数据
+   * 构造完整月历格子（含跨月灰格、同日双收支简标、排除转账）
    */
   renderCalendarGrid(year, month, records) {
     const totalDays = getDaysInMonth(year, month);
     const firstDayDate = new Date(year, month - 1, 1);
-    let firstDayWeek = firstDayDate.getDay(); // 0(周日)-6(周六)
-    // 换算为周一为第0列: 周一=0, 周二=1, ..., 周日=6
-    const leadingEmptyCount = (firstDayWeek + 6) % 7;
-    const emptyLeadingDays = Array.from({ length: leadingEmptyCount }, (_, i) => i);
-
+    const leadingCount = (firstDayDate.getDay() + 6) % 7; // 周一为第 0 列
     const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
 
-    // 按日期归集流水
+    // 按日期归集收支（严格排除转账）
     const dayMap = {};
     let monthExp = 0;
     let monthInc = 0;
-
     records.forEach((r) => {
       const d = r.date;
       if (!dayMap[d]) {
-        dayMap[d] = {
-          expense: 0,
-          income: 0,
-          records: [],
-        };
+        dayMap[d] = { expense: 0, income: 0, records: [] };
       }
       const val = Number(r.amount) || 0;
       if (r.type === 'income') {
         dayMap[d].income += val;
         monthInc += val;
-      } else {
+      } else if (r.type !== 'transfer') {
         dayMap[d].expense += val;
         monthExp += val;
       }
       dayMap[d].records.push(r);
     });
 
-    const activeDaysCount = Object.keys(dayMap).length;
-
     const calendarDays = [];
-    for (let day = 1; day <= totalDays; day++) {
-      const dayPad = String(day).padStart(2, '0');
-      const dateStr = `${year}-${String(month).padStart(2, '0')}-${dayPad}`;
-      const isToday = dateStr === todayStr;
 
+    // 1. 上月补齐灰格
+    const prevMonthDate = new Date(year, month - 2, 1);
+    const prevY = prevMonthDate.getFullYear();
+    const prevM = prevMonthDate.getMonth() + 1;
+    const prevTotalDays = getDaysInMonth(prevY, prevM);
+    for (let i = leadingCount - 1; i >= 0; i--) {
+      const d = prevTotalDays - i;
+      const dateStr = `${prevY}-${String(prevM).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      calendarDays.push({
+        dayNum: d,
+        dateStr,
+        isOutside: true,
+        isToday: dateStr === todayStr,
+        hasExpense: false,
+        hasIncome: false,
+        hasRecords: false,
+        expenseShort: '',
+        incomeShort: '',
+      });
+    }
+
+    // 2. 本月有效日期格
+    for (let day = 1; day <= totalDays; day++) {
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const isToday = dateStr === todayStr;
       const dayData = dayMap[dateStr] || { expense: 0, income: 0, records: [] };
       const hasExpense = dayData.expense > 0;
       const hasIncome = dayData.income > 0;
 
-      let expenseShort = '';
-      if (hasExpense) {
-        const v = dayData.expense;
-        expenseShort = v >= 10000
-          ? `${(v / 10000).toFixed(1)}w`
-          : v >= 1000
-            ? `${(v / 1000).toFixed(1)}k`
-            : String(Math.round(v));
-      }
-
-      let incomeShort = '';
-      if (hasIncome) {
-        const v = dayData.income;
-        incomeShort = v >= 10000
-          ? `${(v / 10000).toFixed(1)}w`
-          : v >= 1000
-            ? `${(v / 1000).toFixed(1)}k`
-            : String(Math.round(v));
-      }
-
-      // hasRecords: 有任意记录（用于控制空状态样式）
-      const hasRecords = hasExpense || hasIncome;
-
       calendarDays.push({
         dayNum: day,
         dateStr,
+        isOutside: false,
         isToday,
         hasExpense,
         hasIncome,
-        hasRecords,
+        hasRecords: dayData.records.length > 0,
         expenseTotal: dayData.expense,
         incomeTotal: dayData.income,
-        expenseShort,
-        incomeShort,
+        expenseShort: hasExpense ? formatCompactAmount(dayData.expense) : '',
+        incomeShort: hasIncome ? formatCompactAmount(dayData.income) : '',
       });
     }
 
-    // 判断所选日期是否在当前月份内，不在则默认指向月首日或今日
+    // 3. 下月补齐灰格（凑满整周，至少 6 行或 5 行完整周）
+    const remainder = calendarDays.length % 7;
+    const trailingCount = remainder === 0 ? 0 : 7 - remainder;
+    const nextMonthDate = new Date(year, month, 1);
+    const nextY = nextMonthDate.getFullYear();
+    const nextM = nextMonthDate.getMonth() + 1;
+    for (let d = 1; d <= trailingCount; d++) {
+      const dateStr = `${nextY}-${String(nextM).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      calendarDays.push({
+        dayNum: d,
+        dateStr,
+        isOutside: true,
+        isToday: dateStr === todayStr,
+        hasExpense: false,
+        hasIncome: false,
+        hasRecords: false,
+        expenseShort: '',
+        incomeShort: '',
+      });
+    }
+
+    // 校验当前选中日是否仍在当月
     let selectedDate = this.data.selectedDate;
-    if (!selectedDate || !selectedDate.startsWith(`${year}-${String(month).padStart(2, '0')}`)) {
-      selectedDate = calendarDays.find((d) => d.isToday)
+    const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+    if (!selectedDate || !selectedDate.startsWith(monthPrefix)) {
+      selectedDate = calendarDays.find((d) => !d.isOutside && d.isToday)
         ? todayStr
-        : `${year}-${String(month).padStart(2, '0')}-01`;
+        : `${monthPrefix}-01`;
     }
 
     const curMonthStr = formatDate(new Date(), 'YYYY-MM');
@@ -251,14 +314,10 @@ Page({
       this.data.selectedMonth === curMonthStr && selectedDate === todayStr;
 
     this.setData({
-      emptyLeadingDays,
       calendarDays,
       selectedDate,
       monthExpense: monthExp,
       monthIncome: monthInc,
-      monthExpenseFormatted: formatAmount(monthExp),
-      monthIncomeFormatted: formatAmount(monthInc),
-      activeDaysCount,
       isCurrentMonthAndToday,
     });
 
@@ -277,12 +336,11 @@ Page({
       const val = Number(r.amount) || 0;
       if (r.type === 'income') {
         dayInc += val;
-      } else {
+      } else if (r.type !== 'transfer') {
         dayExp += val;
       }
     });
 
-    // 计算标题与星期
     const [y, m, d] = selectedDate.split('-').map(Number);
     const dateObj = new Date(y, m - 1, d);
     const weekdayName = WEEKDAY_NAMES[dateObj.getDay()] || '';
@@ -300,12 +358,26 @@ Page({
   },
 
   /**
-   * 点击日历单元格选择某天
+   * 点击日历单元格选择某天（支持点击跨月灰格直接切换月份）
    */
   onSelectDay(e) {
     const date = e.currentTarget.dataset.date;
-    if (!date || date === this.data.selectedDate) return;
+    const isOutside = e.currentTarget.dataset.outside;
+    if (!date) return;
 
+    if (isOutside) {
+      const targetMonth = date.slice(0, 7);
+      const [y, m] = targetMonth.split('-');
+      this.setData({
+        selectedMonth: targetMonth,
+        displayYearMonth: `${y}年${Number(m)}月`,
+        selectedDate: date,
+      });
+      this.loadMonthData();
+      return;
+    }
+
+    if (date === this.data.selectedDate) return;
 
     const todayStr = formatDate(new Date(), 'YYYY-MM-DD');
     const curMonthStr = formatDate(new Date(), 'YYYY-MM');
@@ -324,12 +396,11 @@ Page({
    * 上一月
    */
   prevMonth() {
-
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const prevDate = new Date(y, m - 2, 1);
     const newY = prevDate.getFullYear();
-    const newM = String(prevDate.getMonth() + 1).padStart(2, '0');
-    const newMonthStr = `${newY}-${newM}`;
+    const newM = prevDate.getMonth() + 1;
+    const newMonthStr = `${newY}-${String(newM).padStart(2, '0')}`;
 
     this.setData({
       selectedMonth: newMonthStr,
@@ -343,12 +414,11 @@ Page({
    * 下一月
    */
   nextMonth() {
-
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const nextDate = new Date(y, m, 1);
     const newY = nextDate.getFullYear();
-    const newM = String(nextDate.getMonth() + 1).padStart(2, '0');
-    const newMonthStr = `${newY}-${newM}`;
+    const newM = nextDate.getMonth() + 1;
+    const newMonthStr = `${newY}-${String(newM).padStart(2, '0')}`;
 
     this.setData({
       selectedMonth: newMonthStr,
@@ -359,16 +429,57 @@ Page({
   },
 
   /**
-   * Picker 月份切换
+   * 打开自定义底部年月选择弹窗
+   */
+  openMonthPicker() {
+    const [y, m] = this.data.selectedMonth.split('-').map(Number);
+    const years = buildPickerYears(y);
+    const yearIdx = Math.max(0, years.indexOf(y));
+    const monthIdx = Math.max(0, m - 1);
+    this._pendingPickerValue = [yearIdx, monthIdx];
+    this.setData({
+      pickerYears: years,
+      pickerValue: [yearIdx, monthIdx],
+      showMonthPicker: true,
+    });
+  },
+
+  closeMonthPicker() {
+    this.setData({ showMonthPicker: false });
+  },
+
+  onMonthPickerViewChange(e) {
+    const val = (e && e.detail && e.detail.value) || [0, 0];
+    this._pendingPickerValue = val;
+    this.setData({ pickerValue: val });
+  },
+
+  confirmMonthPicker() {
+    const [yearIdx, monthIdx] = this._pendingPickerValue || this.data.pickerValue || [0, 0];
+    const year = this.data.pickerYears[yearIdx];
+    const month = PICKER_MONTHS[monthIdx];
+    this.setData({ showMonthPicker: false });
+    if (!year || !month) return;
+    const val = `${year}-${String(month).padStart(2, '0')}`;
+    if (val === this.data.selectedMonth) return;
+    this.setData({
+      selectedMonth: val,
+      displayYearMonth: `${year}年${month}月`,
+    });
+    this.loadMonthData();
+  },
+
+  /**
+   * 兼容直接日期变更回调
    */
   onMonthChange(e) {
-    const val = e.detail.value; // "YYYY-MM"
+    const val = e && e.detail && e.detail.value;
     if (!validMonth(val) || val === this.data.selectedMonth) return;
 
     const [y, m] = val.split('-');
     this.setData({
       selectedMonth: val,
-      displayYearMonth: `${y}年${m}月`,
+      displayYearMonth: `${y}年${Number(m)}月`,
     });
 
     this.loadMonthData();
@@ -378,10 +489,10 @@ Page({
    * 回到今天
    */
   jumpToToday() {
-
     const now = new Date();
     const curYear = now.getFullYear();
-    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const curMonthNum = now.getMonth() + 1;
+    const curMonth = String(curMonthNum).padStart(2, '0');
     const todayStr = formatDate(now, 'YYYY-MM-DD');
     const monthStr = `${curYear}-${curMonth}`;
 
@@ -389,7 +500,7 @@ Page({
 
     this.setData({
       selectedMonth: monthStr,
-      displayYearMonth: `${curYear}年${curMonth}月`,
+      displayYearMonth: `${curYear}年${curMonthNum}月`,
       selectedDate: todayStr,
       isCurrentMonthAndToday: true,
     });
@@ -414,14 +525,13 @@ Page({
 
   /**
    * 为选中日期直接新增一笔交易
-   * editor 是 tabBar 页，不能用 navigateTo，改用 switchTab + 全局状态传参
    */
   addRecordForSelectedDate() {
-
     const date = this.data.selectedDate || formatDate(new Date(), 'YYYY-MM-DD');
-    // 通过一次性上下文传递日期，并在记账完成后返回当前日期的日历视图
     app.globalData.pendingRecordContext = {
-      type: 'expense', date, ledgerId: this.data.ledgerId,
+      type: 'expense',
+      date,
+      ledgerId: this.data.ledgerId,
       returnUrl: `/pkg-record/calendar/calendar?ledgerId=${encodeURIComponent(this.data.ledgerId)}&date=${encodeURIComponent(date)}&hideAmount=${this.data.hideAmount}`,
     };
 
