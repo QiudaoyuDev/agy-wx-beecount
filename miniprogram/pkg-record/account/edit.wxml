@@ -48,7 +48,7 @@
     <view wx:if="{{mode === 'edit'}}" class="danger-zone-card">
       <view class="danger-zone-actions">
         <button class="danger-action-btn danger-button" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onDeleteAccount" hover-class="touch-active" role="button" aria-label="删除该账户"><image class="action-btn-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" aria-hidden="true" /><text>删除</text></button>
-        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active" role="button" aria-label="隐藏该账户"><image class="action-btn-icon" src="/icons/ui/EyeOff.svg" mode="aspectFit" aria-hidden="true" /><text>隐藏</text></button>
+        <button class="danger-action-btn secondary-danger" loading="{{accountStateBusy}}" disabled="{{accountStateBusy}}" bindtap="onHideAccount" hover-class="touch-active" role="button" aria-label="{{account && account.hidden ? '取消隐藏该账户' : '隐藏该账户'}}"><image class="action-btn-icon" src="{{account && account.hidden ? '/icons/ui/Eye.svg' : '/icons/ui/EyeOff.svg'}}" mode="aspectFit" aria-hidden="true" /><text>{{account && account.hidden ? '取消隐藏' : '隐藏'}}</text></button>
         <button class="danger-action-btn save-action-btn" loading="{{saving}}" disabled="{{saving || accountStateBusy}}" bindtap="onSave" hover-class="btn-hover" role="button" aria-label="保存账户"><image class="action-btn-icon" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" /><text>保存</text></button>
       </view>
     </view>

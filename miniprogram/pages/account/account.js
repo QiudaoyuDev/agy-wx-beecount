@@ -18,6 +18,33 @@ function accountTypeChoices(category) {
     .filter((type) => type.category === category);
 }
 
+/** 解析账户创建时间戳（毫秒）；无 createdAt 时回退到 acc_<ms>_ 标识。 */
+function accountCreatedTimeMs(account) {
+  if (!account) return NaN;
+  const raw = account.createdAt;
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (raw instanceof Date && Number.isFinite(raw.getTime())) return raw.getTime();
+  if (typeof raw === "string" && raw.trim()) {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (raw && typeof raw === "object" && raw.$date != null) {
+    const nested = typeof raw.$date === "number" ? raw.$date : Date.parse(String(raw.$date));
+    if (Number.isFinite(nested)) return nested;
+  }
+  const idMatch = typeof account.id === "string" ? /^acc_(\d{13})_/.exec(account.id) : null;
+  return idMatch ? Number(idMatch[1]) : NaN;
+}
+
+function compareAccountsByCreatedAt(a, b) {
+  const aTime = accountCreatedTimeMs(a);
+  const bTime = accountCreatedTimeMs(b);
+  if (Number.isFinite(aTime) && Number.isFinite(bTime) && aTime !== bTime) {
+    return aTime - bTime;
+  }
+  return (a._originalIndex || 0) - (b._originalIndex || 0);
+}
+
 function showOverlay(page, opts) {
   if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
   const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
@@ -69,6 +96,7 @@ Page({
     accountGroups: [],
     allAccounts: [],
     hiddenAccounts: [],
+    hiddenAccountsCollapsed: true,
     deletedAccounts: [],
     deletedAccountsCollapsed: true,
     showAccountPurgeConfirm: false,
@@ -77,6 +105,7 @@ Page({
     accountStateBusy: false,
     accountStateTarget: null,
     assetFilter: "all",
+    sortBy: "createdAt",
     sortDirection: "desc",
     accountSearch: "",
     selectedTrendIndex: 5,
@@ -485,7 +514,7 @@ Page({
     let sumAssets = 0;
     let sumLiabilities = 0;
 
-    const formattedAccounts = accounts.map((acc) => {
+    const formattedAccounts = accounts.map((acc, index) => {
       const shownBalance = Number(acc.balance) || 0;
       const typeKey = accountTypeKey(acc);
       const typeMeta = ACCOUNT_TYPES.find((t) => t.key === typeKey) || {};
@@ -508,6 +537,7 @@ Page({
 
       return {
         ...acc,
+        _originalIndex: index,
         displayTypeKey: typeKey,
         displayTypeName: typeMeta.label || acc.typeName || "其他账户",
         isLiability,
@@ -612,7 +642,7 @@ Page({
       classificationSections,
       filteredClassifications,
       accountGroups,
-      hiddenAccounts: formattedAccounts.filter((account) => account.hidden),
+      hiddenAccounts: formattedAccounts.filter((account) => account.hidden).sort(compareAccountsByCreatedAt),
       compositionList,
       trendPoints,
       totalAssets: formatAmount(Math.abs(sumAssets), { showSymbol: false }),
@@ -634,9 +664,12 @@ Page({
         return matchesType && (!query || normalized(account.name).includes(query) || normalized(account.displayTypeName).includes(query));
       });
       accounts.sort((a, b) => {
-        const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
-        const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
-        return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
+        if (this.data.sortBy === "balance") {
+          const aBalance = a.isLiability ? Math.abs(Number(a.balance) || 0) : (Number(a.balance) || 0);
+          const bBalance = b.isLiability ? Math.abs(Number(b.balance) || 0) : (Number(b.balance) || 0);
+          return this.data.sortDirection === "asc" ? aBalance - bBalance : bBalance - aBalance;
+        }
+        return compareAccountsByCreatedAt(a, b);
       });
       return {
         ...section,
@@ -654,10 +687,20 @@ Page({
 
   onAssetFilterChange(e) {
     const assetFilter = e.currentTarget.dataset.filter;
-    const sortDirection = assetFilter === this.data.assetFilter
-      ? (this.data.sortDirection === "desc" ? "asc" : "desc")
-      : this.data.sortDirection;
-    this.setData({ assetFilter, sortDirection }, () => this.refreshVisibleClassifications());
+    let sortBy = this.data.sortBy || "createdAt";
+    let sortDirection = this.data.sortDirection || "desc";
+    if (assetFilter === this.data.assetFilter) {
+      if (sortBy !== "balance") {
+        sortBy = "balance";
+        sortDirection = "desc";
+      } else if (sortDirection === "desc") {
+        sortDirection = "asc";
+      } else {
+        sortBy = "createdAt";
+        sortDirection = "desc";
+      }
+    }
+    this.setData({ assetFilter, sortBy, sortDirection }, () => this.refreshVisibleClassifications());
   },
 
   onAccountSearch(e) {
@@ -952,6 +995,45 @@ Page({
 
   onToggleDeletedAccounts() {
     this.setData({ deletedAccountsCollapsed: !this.data.deletedAccountsCollapsed });
+  },
+
+  onToggleHiddenAccounts() {
+    this.setData({ hiddenAccountsCollapsed: !this.data.hiddenAccountsCollapsed });
+  },
+
+  async onUnhideAccount(e) {
+    const account = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
+    if (!account || !account.id || this._unhidingAccount) return;
+    this._unhidingAccount = true;
+    const openid = app.globalData.openid;
+    const loadingToken = showOverlay(this, "取消隐藏中…");
+    try {
+      const updatedList = (this.data.allAccounts || []).map((item) => (
+        item.id === account.id ? { ...item, hidden: false } : item
+      ));
+      const saved = await callCloud("asset/accounts/update", {
+        accounts: updatedList,
+        expectedRevision: this.data.assetRevision,
+      }, { showError: false });
+      if (openid !== app.globalData.openid) return;
+      this.setData({ assetRevision: Number(saved.revision || 0) });
+      try {
+        wx.setStorageSync(`bee_account_list_${openid || "anonymous"}`, updatedList);
+      } catch (storageErr) {
+        console.warn("[AccountPage] account cache update failed:", storageErr);
+      }
+      await this.loadAccounts(false);
+      wx.showToast({ title: "已取消隐藏", icon: "success" });
+    } catch (err) {
+      if (openid !== app.globalData.openid) return;
+      wx.showToast({ title: (err && err.message) || "取消隐藏失败", icon: "none" });
+      if (err && err.code === "ASSET_ACCOUNT_CONFLICT") {
+        this.loadAccounts(false);
+      }
+    } finally {
+      hideOverlay(this, loadingToken);
+      this._unhidingAccount = false;
+    }
   },
 
   onOpenPurgeAccount(e) {

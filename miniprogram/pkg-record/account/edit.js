@@ -256,7 +256,7 @@ Page({
         isLiability: type.isLiability,
         balance: amount,
         balanceAdjusted: Math.abs(amount - Number(current.balance || 0)) > 0.000001 || type.key !== accountTypeKey(current),
-        hidden: false,
+        hidden: Boolean(current.hidden),
       };
       const index = updatedList.findIndex((item) => item.id === current.id);
       if (index < 0) return wx.showToast({ title: "账户已不可用，请返回刷新", icon: "none" });
@@ -289,13 +289,24 @@ Page({
     }
   },
 
-  /** 隐藏账户：统一确认弹层，删除与隐藏视觉分级。 */
+  /** 隐藏 / 取消隐藏账户：统一确认弹层，删除与隐藏视觉分级。 */
   onHideAccount() {
     if (!this.data.account || this.data.accountStateBusy) return;
+    if (this.data.account.hidden) {
+      this.setData({
+        showStateConfirm: true,
+        stateConfirmTitle: "取消隐藏账户",
+        stateConfirmContent: `取消隐藏账户「${this.data.account.name}」？取消隐藏后将重新展示在常规资产列表中。`,
+        stateConfirmConfirmText: "确认取消隐藏",
+        stateConfirmVariant: "normal",
+        stateConfirmAction: "unhide",
+      });
+      return;
+    }
     this.setData({
       showStateConfirm: true,
       stateConfirmTitle: "隐藏账户",
-      stateConfirmContent: `隐藏账户「${this.data.account.name}」？隐藏后不会出现在常规资产列表中，但余额仍计入统计，历史记账保留；可在资产页「已隐藏账户」中恢复显示。`,
+      stateConfirmContent: `隐藏账户「${this.data.account.name}」？隐藏后不会出现在常规资产列表中，但余额仍计入统计，历史记账保留；可在资产页「隐藏账户」中恢复显示。`,
       stateConfirmConfirmText: "确认隐藏",
       stateConfirmVariant: "normal",
       stateConfirmAction: "hide",
@@ -324,9 +335,10 @@ Page({
     if (!this.data.account || this.data.accountStateBusy || !action) return;
     this.setData({ accountStateBusy: true });
     try {
-      if (action === "hide") {
-        const updatedList = this.data.allAccounts.map((item) => item.id === this.data.account.id ? { ...item, hidden: true } : item);
-        await this.updateAccounts(updatedList, "已隐藏");
+      if (action === "hide" || action === "unhide") {
+        const nextHidden = action === "hide";
+        const updatedList = this.data.allAccounts.map((item) => item.id === this.data.account.id ? { ...item, hidden: nextHidden } : item);
+        await this.updateAccounts(updatedList, nextHidden ? "已隐藏" : "已取消隐藏");
       } else {
         await callCloud("asset/accounts/delete", { accountId: this.data.account.id, expectedRevision: this.data.editingAssetRevision }, { showError: false });
         wx.showToast({ title: "账户已删除", icon: "success" });

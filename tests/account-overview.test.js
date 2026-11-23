@@ -72,17 +72,44 @@ test('首次进入不创建模拟资产账户', async () => {
   assert.equal(storage.has('bee_account_list_new-ledger-no-demo'), false);
 });
 
-test('重复点击当前分类切换组内余额正序倒序，切换分类保留筛选', () => {
+test('默认按创建时间排序，重复点击当前分类切换为按金额倒序/正序/恢复创建时间，切换分类保留排序', () => {
   const p = page();
-  p.calculateAndSetAccounts(accounts);
-  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
-  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  p.calculateAndSetAccounts([
+    { id: '2', name: '备用金', typeKey: 'cash', balance: '20', createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: '1', name: '现金', typeKey: 'cash', balance: '100', createdAt: '2026-01-02T00:00:00.000Z' },
+    { id: '3', name: '信用卡', typeKey: 'credit', balance: 40, createdAt: '2026-01-03T00:00:00.000Z' },
+  ]);
+  // 默认按创建时间升序（2026-01-01 在前，即使余额较小）
+  assert.equal(p.data.sortBy, 'createdAt');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
+
+  // 首次点击当前选中分类：切换为按金额倒序
+  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  assert.equal(p.data.sortBy, 'balance');
+  assert.equal(p.data.sortDirection, 'desc');
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
+
+  // 再次点击：切换为按金额正序
+  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  assert.equal(p.data.sortBy, 'balance');
+  assert.equal(p.data.sortDirection, 'asc');
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
+
+  // 切换分类保留当前排序状态
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
   assert.equal(p.data.filteredClassifications.length, 1);
+  assert.equal(p.data.sortBy, 'balance');
+  assert.equal(p.data.sortDirection, 'asc');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
+
+  // 再次点击当前分类：恢复默认按创建时间排序
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
-  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
+  assert.equal(p.data.sortBy, 'createdAt');
+  assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
+
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  assert.match(template, /assetFilter === 'all' && sortBy === 'balance'/);
 });
 
 test('新增与编辑弹窗显示时隐藏导航，关闭后恢复', () => {
@@ -532,4 +559,49 @@ test('资产列表透支/负余额方向明确：非负债账户余额小于0时
   const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
   assert.match(template, /\{\{\(item\.isLiability \|\| item\.isNegativeBalance\) \? 'text-expense' : ''\}\}/);
   assert.match(template, /\{\{\(item\.isLiability \|\| item\.isNegativeBalance\) \? '-¥ ' : '¥ '\}\}/);
+});
+
+test('隐藏账户按正常分类样式可展开收起，且右侧使用闭眼图标快捷取消隐藏', async () => {
+  const fs = require('node:fs');
+  const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
+  const hiddenStart = template.indexOf('wx:if="{{hiddenAccounts.length}}"');
+  const deletedStart = template.indexOf('wx:if="{{deletedAccounts.length}}"');
+  const hiddenBlock = template.slice(hiddenStart, deletedStart);
+
+  assert.match(hiddenBlock, /class="account-section bee-card type-group hidden-group"/);
+  assert.match(hiddenBlock, /bindtap="onToggleHiddenAccounts"/);
+  assert.match(hiddenBlock, /class="type-group-title">隐藏账户</);
+  assert.match(hiddenBlock, /class="type-group-count">\{\{hiddenAccounts\.length\}\}</);
+  assert.match(hiddenBlock, /class="type-group-chevron \{\{hiddenAccountsCollapsed \? '' : 'type-group-expanded'\}\}"/);
+  assert.match(hiddenBlock, /wx:if="\{\{!hiddenAccountsCollapsed\}\}"/);
+  assert.match(hiddenBlock, /catchtap="onUnhideAccount"/);
+  assert.match(hiddenBlock, /src="\/icons\/ui\/EyeOff\.svg"/);
+
+  const p = page();
+  assert.equal(p.data.hiddenAccountsCollapsed, true);
+  p.onToggleHiddenAccounts();
+  assert.equal(p.data.hiddenAccountsCollapsed, false);
+
+  const prevCall = global.wx.cloud.callFunction;
+  const calls = [];
+  global.wx.cloud.callFunction = (opts) => {
+    calls.push(opts.data);
+    if (opts.data.route === 'asset/accounts/update') {
+      opts.success({ result: { success: true, data: { revision: 12 } } });
+    } else if (opts.data.route === 'asset/accounts/get') {
+      opts.success({ result: { success: true, data: { revision: 12, accounts: [{ id: 'hid-1', name: '备用金', typeKey: 'cash', balance: 50, hidden: false }] } } });
+    }
+  };
+  p.data.allAccounts = [
+    { id: 'hid-1', name: '备用金', typeKey: 'cash', balance: 50, hidden: true },
+  ];
+  p.data.assetRevision = 11;
+  await p.onUnhideAccount({ currentTarget: { dataset: { account: { id: 'hid-1', name: '备用金', hidden: true } } } });
+  global.wx.cloud.callFunction = prevCall;
+
+  const updateCall = calls.find((c) => c.route === 'asset/accounts/update');
+  assert.ok(updateCall);
+  assert.equal(updateCall.payload.expectedRevision, 11);
+  assert.equal(updateCall.payload.accounts[0].hidden, false);
+  assert.equal(p.data.assetRevision, 12);
 });

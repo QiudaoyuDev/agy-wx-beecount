@@ -130,15 +130,15 @@
       <view class="filter-segments">
         <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">
           <text>全部</text>
-          <image wx:if="{{assetFilter === 'all'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+          <image wx:if="{{assetFilter === 'all' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
         </view>
         <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">
           <text>资产</text>
-          <image wx:if="{{assetFilter === 'assets'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+          <image wx:if="{{assetFilter === 'assets' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
         </view>
         <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">
           <text>负债</text>
-          <image wx:if="{{assetFilter === 'liabilities'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+          <image wx:if="{{assetFilter === 'liabilities' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
         </view>
       </view>
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
@@ -176,24 +176,43 @@
       </view>
     </block>
 
-    <view wx:if="{{hiddenAccounts.length}}" class="hidden-accounts-section bee-card">
-      <text class="hidden-accounts-title">已隐藏账户</text>
-      <block wx:for="{{hiddenAccounts}}" wx:key="id">
-        <view class="account-item" hover-class="touch-active" bindtap="onEditAccountPage" data-account="{{item}}">
-          <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
-            <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
-          </view>
-          <view class="account-info">
-            <text class="account-name">{{item.name}}</text>
-            <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
-          </view>
-          <view class="account-balance-wrap {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
-            <text class="balance-symbol" wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
-            <text class="balance-num amount-font tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
-          </view>
-          <text class="item-restore-tag">编辑恢复</text>
+    <view wx:if="{{hiddenAccounts.length}}" class="account-section bee-card type-group hidden-group">
+      <view class="type-group-header" bindtap="onToggleHiddenAccounts" role="button" aria-label="隐藏账户，{{hiddenAccounts.length}}个，{{hiddenAccountsCollapsed ? '展开' : '收起'}}" aria-expanded="{{!hiddenAccountsCollapsed}}">
+        <view class="type-group-heading">
+          <text class="type-group-title">隐藏账户</text>
+          <text class="type-group-count">{{hiddenAccounts.length}}</text>
         </view>
-      </block>
+        <image class="type-group-chevron {{hiddenAccountsCollapsed ? '' : 'type-group-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
+      <view class="account-list" wx:if="{{!hiddenAccountsCollapsed}}">
+        <block wx:for="{{hiddenAccounts}}" wx:key="id">
+          <view class="account-item type-account-item hidden-account-item" hover-class="touch-active" bindtap="onEditAccountPage" data-account="{{item}}">
+            <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
+              <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
+            </view>
+            <view class="account-info">
+              <text class="account-name">{{item.name}}</text>
+              <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
+            </view>
+            <view class="type-account-right hidden-account-right">
+              <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
+                <text wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
+                <text class="tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
+              </view>
+            </view>
+            <view
+              class="hidden-unhide-btn"
+              hover-class="touch-active"
+              catchtap="onUnhideAccount"
+              data-account="{{item}}"
+              role="button"
+              aria-label="取消隐藏账户{{item.name}}"
+            >
+              <image class="hidden-unhide-icon" src="/icons/ui/EyeOff.svg" mode="aspectFit" aria-hidden="true"></image>
+            </view>
+          </view>
+        </block>
+      </view>
     </view>
 
     <view wx:if="{{deletedAccounts.length}}" class="account-section bee-card type-group deleted-group">

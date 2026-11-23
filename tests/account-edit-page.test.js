@@ -143,3 +143,42 @@ test('账户编辑页按钮层次规范：保存主按钮为页面最后一步�
   assert.match(editWxss, /\.secondary-danger\s*\{/);
   assert.match(editWxss, /\.danger-button\s*\{/);
 });
+
+test('已隐藏账户进入编辑页时显示取消隐藏，确认后取消隐藏且常规保存保留隐藏状态', async () => {
+  const fs = require('node:fs');
+  const editWxml = fs.readFileSync(require.resolve('../miniprogram/pkg-record/account/edit.wxml'), 'utf8');
+  assert.match(editWxml, /account && account\.hidden \? '\/icons\/ui\/Eye\.svg' : '\/icons\/ui\/EyeOff\.svg'/);
+  assert.match(editWxml, /account && account\.hidden \? '取消隐藏' : '隐藏'/);
+
+  requests.length = 0;
+  const p = page();
+  p.data = {
+    ...p.data,
+    loading: false,
+    mode: 'edit',
+    accountId: 'hid-1',
+    account: { id: 'hid-1', name: '隐藏账户', typeKey: 'cash', balance: 100, hidden: true },
+    allAccounts: [{ id: 'hid-1', name: '隐藏账户', typeKey: 'cash', balance: 100, hidden: true }],
+    editingAssetRevision: 8,
+    selectedTypeIndex: 0,
+    inputName: '隐藏账户改名',
+    inputBalance: '100',
+  };
+
+  // 1. 常规保存不意外取消隐藏
+  await p.onSave();
+  assert.equal(requests[0].route, 'asset/accounts/update');
+  assert.equal(requests[0].payload.accounts[0].hidden, true);
+
+  // 2. 点击中间按钮弹出“取消隐藏账户”确认并执行取消隐藏
+  requests.length = 0;
+  p.onHideAccount();
+  assert.equal(p.data.showStateConfirm, true);
+  assert.equal(p.data.stateConfirmTitle, '取消隐藏账户');
+  assert.equal(p.data.stateConfirmConfirmText, '确认取消隐藏');
+  assert.equal(p.data.stateConfirmAction, 'unhide');
+
+  await p.onConfirmStateConfirm();
+  assert.equal(requests[0].route, 'asset/accounts/update');
+  assert.equal(requests[0].payload.accounts[0].hidden, false);
+});

@@ -188,7 +188,7 @@ test('Phase 2 - 13. account/edit: .danger-action-btn guarantees 88rpx height wit
   assert.match(wxss, /\.danger-action-btn\s*\{[^}]*height:\s*88rpx/);
   assert.match(wxss, /\.danger-action-btn\s*\{[^}]*min-height:\s*88rpx/);
 
-  assert.match(wxml, /class="danger-action-btn secondary-danger"[^>]*role="button"[^>]*aria-label="隐藏该账户"/);
+  assert.match(wxml, /class="danger-action-btn secondary-danger"[^>]*role="button"[^>]*aria-label="\{\{account && account\.hidden \? '取消隐藏该账户' : '隐藏该账户'\}\}"/);
   assert.match(wxml, /class="danger-action-btn danger-button"[^>]*role="button"[^>]*aria-label="删除该账户"/);
 });
 
