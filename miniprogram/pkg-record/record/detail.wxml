@@ -120,7 +120,7 @@
               </view>
             </view>
 
-            <!-- 共享账本家庭归属（复用 record/get 已返回的 familyDisplay / incomeOwnerName） -->
+            <!-- 共享账本家庭归属：暂屏蔽隐藏
             <view class="ticket-row" wx:if="{{record.familySummary}}">
               <view class="row-label">
                 <image class="row-svg-icon" src="/icons/ui/Users.svg" mode="aspectFit"></image>
@@ -130,6 +130,7 @@
                 <text class="val-text val-secondary">{{record.familySummary}}</text>
               </view>
             </view>
+            -->
 
             <!-- 关联标签（位于备注上方，与记账页信息层级保持一致） -->
             <view class="ticket-row tags-row" wx:if="{{record.tags && record.tags.length > 0}}">

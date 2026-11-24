@@ -113,12 +113,12 @@ test('账单详情 A-1 静态契约：左对齐票头、动态语义徽标、皮
   assert.ok(tagsRowIdx > 0 && noteBlockIdx > 0 && tagsRowIdx < noteBlockIdx, '账单详情关联标签应位于备注上方');
 });
 
-test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与备注复制', async (t) => {
+test('账单详情 A-1 行为：转账双边账户、共享账本不展示家庭归属与备注复制', async (t) => {
   let response;
   const { page, clipCalls, toasts, restore } = setupDetailPage(async () => response);
   t.after(restore);
 
-  // 1. 共享账本支出：展示付款与消费归属
+  // 1. 共享账本支出：不再拼接与展示家庭归属
   response = {
     record: {
       _id: 'r-shared',
@@ -128,7 +128,6 @@ test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与
       date: '2026-11-20',
       account: '',
       note: '周末盒马采买',
-      familyDisplay: { payerName: '小明', consumerName: '公共（按记录人展示）' },
     },
     ledger: { _id: 'L2', name: '我们的小家', type: 'shared' },
     canEdit: true,
@@ -136,31 +135,14 @@ test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与
   };
   await page.fetchRecordDetail('r-shared');
   assert.equal(page.data.record.displayAccount, '');
-  assert.equal(page.data.record.familySummary, '付款：小明 · 归属：公共（按记录人展示）');
+  assert.equal(page.data.record.familySummary, undefined);
 
   // 2. 复制备注：写入剪贴板并轻提示
   page.onCopyNote();
   assert.deepEqual(clipCalls, ['周末盒马采买']);
   assert.equal(toasts.at(-1).title, '已复制备注');
 
-  // 3. 共享账本收入：展示收入归属
-  response = {
-    record: {
-      _id: 'r-inc',
-      type: 'income',
-      categoryName: '工资',
-      amount: 12000,
-      date: '2026-11-20',
-      account: '招行卡',
-      incomeOwnerName: '小红',
-    },
-    ledger: { _id: 'L2', name: '我们的小家', type: 'shared' },
-    canEdit: true,
-  };
-  await page.fetchRecordDetail('r-inc');
-  assert.equal(page.data.record.familySummary, '收入归属：小红');
-
-  // 4. 转账记录：识别 isTransfer 与双边账户，不展示家庭消费归属
+  // 3. 转账记录：识别 isTransfer 与双边账户
   response = {
     record: {
       _id: 'r-trf',
@@ -178,7 +160,6 @@ test('账单详情 A-1 行为：转账双边账户、共享账本家庭归属与
   assert.equal(page.data.record.isTransfer, true);
   assert.equal(page.data.record.displayAccount, '招行储蓄卡');
   assert.equal(page.data.record.displayToAccount, '招行信用卡');
-  assert.equal(page.data.record.familySummary, '');
 
   // 无备注时调用 onCopyNote 不触发剪贴板
   page.onCopyNote();

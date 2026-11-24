@@ -518,34 +518,35 @@ async function getRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, record.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertReadable(role);
-  const familyAttribution = normalizeFamilyAttribution({
-    ledger,
-    openid,
-    existing: record.familyAttribution,
-    isImport: true,
-  });
+  // 暂屏蔽明细页家庭归属属性查询，避免额外解析与返回家庭成员信息
+  // const familyAttribution = normalizeFamilyAttribution({
+  //   ledger,
+  //   openid,
+  //   existing: record.familyAttribution,
+  //   isImport: true,
+  // });
   const [ownerMap, [recordWithAccount]] = await Promise.all([
     getUsersByOpenids([
       record.ownerOpenid,
-      record.type === "income" ? record.incomeOwnerOpenid : "",
-      familyAttribution.payerOpenid,
-      familyAttribution.consumerOpenid,
+      // record.type === "income" ? record.incomeOwnerOpenid : "",
+      // familyAttribution.payerOpenid,
+      // familyAttribution.consumerOpenid,
     ]),
     attachRecordAccounts([record], ledger, true),
   ]);
-  const memberName = (id) =>
-    id ? (ownerMap[id] || {}).nickName || (id === openid ? "我" : "历史成员") : "其他";
-  const familyDisplay = {
-    payerName: memberName(familyAttribution.payerOpenid),
-    consumerName:
-      familyAttribution.consumerKind === "personal"
-        ? memberName(familyAttribution.consumerOpenid)
-        : familyAttribution.consumerKind === "public"
-          ? "公共（按记录人展示）"
-          : familyAttribution.consumerKind === "multiple"
-            ? "多人（按记录人展示）"
-            : "其他",
-  };
+  // const memberName = (id) =>
+  //   id ? (ownerMap[id] || {}).nickName || (id === openid ? "我" : "历史成员") : "其他";
+  // const familyDisplay = {
+  //   payerName: memberName(familyAttribution.payerOpenid),
+  //   consumerName:
+  //     familyAttribution.consumerKind === "personal"
+  //       ? memberName(familyAttribution.consumerOpenid)
+  //       : familyAttribution.consumerKind === "public"
+  //         ? "公共（按记录人展示）"
+  //         : familyAttribution.consumerKind === "multiple"
+  //           ? "多人（按记录人展示）"
+  //           : "其他",
+  // };
   const canEdit = (role === "owner" || record.ownerOpenid === openid) && role !== "readonly";
   // 与 deleteRecord 的判定保持一致：可写角色 + (owner 或本人创建)。
   // 前端据此隐藏「删除账单」，避免先给按钮再被后端拒绝。
@@ -554,13 +555,13 @@ async function getRecord(openid, data = {}) {
   return ok({
     record: {
       ...attachRecordOwner(recordWithAccount, ownerMap, openid),
-      incomeOwnerOpenid: record.type === "income" ? record.incomeOwnerOpenid || "" : "",
-      incomeOwnerName:
-        record.type === "income" && record.incomeOwnerOpenid
-          ? memberName(record.incomeOwnerOpenid)
-          : "未指定",
-      familyAttribution,
-      familyDisplay,
+      // incomeOwnerOpenid: record.type === "income" ? record.incomeOwnerOpenid || "" : "",
+      // incomeOwnerName:
+      //   record.type === "income" && record.incomeOwnerOpenid
+      //     ? memberName(record.incomeOwnerOpenid)
+      //     : "未指定",
+      // familyAttribution,
+      // familyDisplay,
     },
     ledger: {
       _id: ledger._id,

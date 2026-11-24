@@ -131,7 +131,7 @@ test('后端 resolveUsersAvatarUrls：15 分钟内命中缓存、过期重取、
   assert.match(rRecovered.u3.avatarUrl, /^https:\/\/cdn\.example\.com\//);
 });
 
-test('后端 record/get：查用户与查账户并发执行，且不再调用 resolveUsersAvatarUrls 换链', async () => {
+test('后端 record/get：查用户与查账户并发执行，仅查记账人且不再解析头像与家庭归属', async () => {
   const handlerPath = require.resolve('../cloudfunctions/yueji/handlers/record.handler.js');
   const originalLoad = Module._load;
 
@@ -139,6 +139,7 @@ test('后端 record/get：查用户与查账户并发执行，且不再调用 re
   let accountsStarted = false;
   let usersSawAccountsStarted = false;
   let resolveAvatarCallCount = 0;
+  let queriedOpenids = [];
 
   const mockHelpers = {
     db: {
@@ -175,14 +176,13 @@ test('后端 record/get：查用户与查账户并发执行，且不再调用 re
       memberOpenids: ['u-owner', 'u-payer', 'u-consumer'],
       viewerOpenids: [],
     }),
-    getUsersByOpenids: async () => {
+    getUsersByOpenids: async (openids) => {
       usersStarted = true;
+      queriedOpenids = openids.slice();
       await new Promise((r) => setTimeout(r, 5));
       usersSawAccountsStarted = accountsStarted;
       return {
         'u-owner': { openid: 'u-owner', nickName: '记账人', avatarUrl: 'cloud://env/owner.png' },
-        'u-payer': { openid: 'u-payer', nickName: '付款人', avatarUrl: 'cloud://env/payer.png' },
-        'u-consumer': { openid: 'u-consumer', nickName: '消费人', avatarUrl: 'cloud://env/consumer.png' },
       };
     },
     resolveUsersAvatarUrls: async (usersMap) => {
@@ -234,9 +234,10 @@ test('后端 record/get：查用户与查账户并发执行，且不再调用 re
   assert.equal(accountsStarted, true);
   assert.equal(usersSawAccountsStarted, true, 'getUsersByOpenids 与 attachRecordAccounts 应并行启动');
   assert.equal(resolveAvatarCallCount, 0, '详情页不再展示头像，getRecord 不应调用 resolveUsersAvatarUrls');
+  assert.deepEqual(queriedOpenids, ['u-owner'], '详情页不再展示家庭归属，仅应查询记账人 openid');
   assert.equal(res.data.record.memberName, '记账人');
-  assert.equal(res.data.record.familyDisplay.payerName, '付款人');
-  assert.equal(res.data.record.familyDisplay.consumerName, '消费人');
+  assert.equal(res.data.record.familyDisplay, undefined);
+  assert.equal(res.data.record.incomeOwnerName, undefined);
   assert.equal(res.data.record.account, '招行卡');
 });
 
@@ -410,6 +411,7 @@ test('静态契约：4 个列表入口统一使用 navigateToRecordDetail，详�
   }
 
   const wxml = read('miniprogram/pkg-record/record/detail.wxml');
-  assert.match(wxml, /wx:if="\{\{!permissionsReady\}\}" class="action-bar-pending"/);
-  assert.doesNotMatch(wxml, /member-avatar|previewMemberAvatar|onMemberAvatarError/);
+  const activeWxml = wxml.replace(/<!--[\s\S]*?-->/g, '');
+  assert.match(activeWxml, /wx:if="\{\{!permissionsReady\}\}" class="action-bar-pending"/);
+  assert.doesNotMatch(activeWxml, /member-avatar|previewMemberAvatar|onMemberAvatarError|familySummary|家庭归属/);
 });

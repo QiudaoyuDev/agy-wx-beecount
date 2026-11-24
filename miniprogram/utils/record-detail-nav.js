@@ -71,8 +71,8 @@ function buildRecordDetailPrefill(item, options = {}) {
       memberName,
       memberAvatar,
       attachmentUrl: item.attachmentUrl || '',
-      familyDisplay: item.familyDisplay || null,
-      incomeOwnerName: item.incomeOwnerName || '',
+      // familyDisplay: item.familyDisplay || null,
+      // incomeOwnerName: item.incomeOwnerName || '',
     },
   };
 }

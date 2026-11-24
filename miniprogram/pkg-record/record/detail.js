@@ -81,7 +81,7 @@ function buildNoteLayout(note) {
 /** 统一构建详情页票据视图模型（预填充与 record/get 返回共用）。 */
 function buildDetailRecordView(record, {
   recordId = '',
-  isSharedLedger = false,
+  // isSharedLedger = false,
   canEdit = false,
   canDelete = false,
 } = {}) {
@@ -102,19 +102,20 @@ function buildDetailRecordView(record, {
   const dateLines = buildDateLines(record.date, record.time, relDate);
   const fullDateTimeStr = dateLines.primary;
 
-  let familySummary = '';
-  if (isSharedLedger && !isTransfer) {
-    if (record.type === 'income') {
-      if (record.incomeOwnerName && record.incomeOwnerName !== '未指定') {
-        familySummary = `收入归属：${record.incomeOwnerName}`;
-      }
-    } else if (record.familyDisplay) {
-      const parts = [];
-      if (record.familyDisplay.payerName) parts.push(`付款：${record.familyDisplay.payerName}`);
-      if (record.familyDisplay.consumerName) parts.push(`归属：${record.familyDisplay.consumerName}`);
-      familySummary = parts.join(' · ');
-    }
-  }
+  // 暂屏蔽明细页家庭归属展示
+  // let familySummary = '';
+  // if (isSharedLedger && !isTransfer) {
+  //   if (record.type === 'income') {
+  //     if (record.incomeOwnerName && record.incomeOwnerName !== '未指定') {
+  //       familySummary = `收入归属：${record.incomeOwnerName}`;
+  //     }
+  //   } else if (record.familyDisplay) {
+  //     const parts = [];
+  //     if (record.familyDisplay.payerName) parts.push(`付款：${record.familyDisplay.payerName}`);
+  //     if (record.familyDisplay.consumerName) parts.push(`归属：${record.familyDisplay.consumerName}`);
+  //     familySummary = parts.join(' · ');
+  //   }
+  // }
 
   const resolvedRecordId = record._id || record.id || recordId;
   const noteLayout = buildNoteLayout(record.note);
@@ -130,7 +131,7 @@ function buildDetailRecordView(record, {
       accountIcon,
       displayAccount,
       displayToAccount,
-      familySummary,
+      // familySummary,
       amountFormatted: formatAmount(amountNum, { showSymbol: false }),
       fullDateTimeStr,
       datePrimary: dateLines.primary,
@@ -177,7 +178,6 @@ Page({
     if (prefill && prefill.record) {
       const { resolvedRecordId, view } = buildDetailRecordView(prefill.record, {
         recordId,
-        isSharedLedger: prefill.ledgerType === 'shared',
         canEdit: false,
         canDelete: false,
       });
@@ -299,15 +299,12 @@ Page({
         (app.globalData.currentLedger && app.globalData.currentLedger.name) ||
         '日常账本';
 
-      const isSharedLedger = Boolean(res.ledger && res.ledger.type === 'shared');
-
       // 权限字段来自顶层响应；老版云函数没有 canDelete 时用 canEdit 兜底（两者判定一致）。
       // 字段缺失时一律按「无权限」处理，避免先给按钮再被后端拒绝。
       const canEdit = res.canEdit === true;
       const canDelete = typeof res.canDelete === 'boolean' ? res.canDelete : canEdit;
       const { resolvedRecordId, noteLayout, view } = buildDetailRecordView(record, {
         recordId,
-        isSharedLedger,
         canEdit,
         canDelete,
       });
