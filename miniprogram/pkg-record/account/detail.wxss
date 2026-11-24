@@ -546,3 +546,51 @@
 .list-footer--idle {
   pointer-events: none;
 }
+
+/* 页内刷新失败提示条（替代原生 wx.showToast，沿用蜜记卡片语义令牌） */
+.refresh-inline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 22rpx;
+  margin-bottom: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
+  background-color: rgba(217, 119, 6, 0.08);
+  border: 1rpx solid rgba(217, 119, 6, 0.18);
+}
+
+.refresh-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.refresh-banner-icon {
+  width: 30rpx;
+  height: 30rpx;
+  flex-shrink: 0;
+}
+
+.refresh-banner-text {
+  font-size: 24rpx;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.refresh-banner-retry {
+  padding: 8rpx 20rpx;
+  border-radius: 16rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  flex-shrink: 0;
+}
+
+.refresh-banner-retry-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+}

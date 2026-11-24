@@ -111,9 +111,19 @@ Page({
       const raw = (res && Array.isArray(res.ledgers)) ? res.ledgers : [];
       const currentLedger = app && app.globalData && app.globalData.currentLedger;
       const list = raw.length ? raw : (currentLedger && currentLedger._id ? [currentLedger] : []);
+      const myOpenid = (app && app.globalData && app.globalData.openid) || "";
       const selectedSet = new Set(this.data.allowedLedgerIds || []);
       const ledgerChoices = list.map((item) => {
-        const role = item.myRole || item.role || (item.type === "shared" ? "member" : "owner");
+        let role = item.myRole || item.role || "";
+        if (!role) {
+          if (myOpenid && item.ownerOpenid === myOpenid) {
+            role = "owner";
+          } else if (myOpenid && Array.isArray(item.viewerOpenids) && item.viewerOpenids.includes(myOpenid)) {
+            role = "readonly";
+          } else {
+            role = item.type === "shared" ? "member" : "owner";
+          }
+        }
         return {
           id: item._id,
           name: item.name || "未命名账本",
@@ -130,7 +140,7 @@ Page({
         .map((item) => ({
           id: item.id,
           label: item.name,
-          desc: item.isShared ? "共享账本" : "个人账本",
+          description: item.isShared ? "共享账本" : "个人账本",
         }));
       let targetLedgerId = this.data.targetLedgerId;
       if (!targetLedgerId && writableLedgerChoices.length) {
@@ -264,6 +274,28 @@ Page({
     });
   },
 
+  navigateBackToAssets() {
+    let delta = 1;
+    try {
+      const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+      if (pages.length >= 2) {
+        const prev = pages[pages.length - 2];
+        const route = String((prev && (prev.route || prev.__route__)) || "");
+        if (route.includes("pkg-record/account/detail")) {
+          delta = 2;
+        }
+      }
+    } catch (_) {}
+    wx.navigateBack({
+      delta,
+      fail: () => {
+        if (typeof wx.switchTab === "function") {
+          wx.switchTab({ url: "/pages/account/account" });
+        }
+      },
+    });
+  },
+
   async onConfirmMigrateToLedger() {
     const { account, migrateTargetLedgerId, editingAssetRevision, migratingScope } = this.data;
     if (!account || !migrateTargetLedgerId || migratingScope) return;
@@ -289,6 +321,12 @@ Page({
         app.invalidateDomain("asset", migrateTargetLedgerId);
         app.invalidateDomain("ledger", migrateTargetLedgerId);
       }
+      if (app && app.globalData) {
+        app.globalData.pendingAssetScopeSwitch = {
+          scope: "ledger",
+          ledgerId: migrateTargetLedgerId,
+        };
+      }
 
       this.setData({
         migratingScope: false,
@@ -296,7 +334,7 @@ Page({
       });
       this._dirty = false;
       wx.showToast({ title: "已转为账本专属", icon: "success" });
-      wx.navigateBack();
+      this.navigateBackToAssets();
     } catch (error) {
       this.setData({ migratingScope: false, showMigrateConfirm: false });
       if (error && error.code === "ASSET_ACCOUNT_CONFLICT") {
@@ -620,7 +658,7 @@ Page({
         }
         wx.showToast({ title: "账户已删除", icon: "success" });
         this.setData({ showStateConfirm: false });
-        wx.navigateBack();
+        this.navigateBackToAssets();
       }
     } catch (error) {
       wx.showToast({ title: error.message || "操作失败", icon: "none" });

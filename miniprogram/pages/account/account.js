@@ -207,6 +207,20 @@ Page({
     }
 
     this.syncCurrentLedgerFromApp();
+    const pendingScopeSwitch = app && app.globalData && app.globalData.pendingAssetScopeSwitch;
+    if (pendingScopeSwitch && app && app.globalData) {
+      app.globalData.pendingAssetScopeSwitch = null;
+      if (pendingScopeSwitch.scope === "ledger" &&
+          pendingScopeSwitch.ledgerId &&
+          pendingScopeSwitch.ledgerId === this.data.ledgerId &&
+          this.data.currentLedgerIsShared) {
+        this.setData({
+          assetScope: "ledger",
+          canManageAssets: this.data.currentLedgerRole === "owner" || this.data.currentLedgerRole === "member",
+          trendPoints: [],
+        });
+      }
+    }
     const pending = app.globalData.pendingAccountSettings;
     const sameOwner = pending && pending.openid && pending.openid === app.globalData.openid;
     const cachedAccount = sameOwner && this._loadedAccountsOwner === pending.openid &&

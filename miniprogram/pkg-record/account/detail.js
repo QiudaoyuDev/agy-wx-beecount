@@ -64,6 +64,8 @@ Page({
   data: {
     loading: true,
     loadError: false,
+    accountGone: false,
+    refreshBannerText: "",
     loadingMore: false,
     loadMoreError: false,
     hasMore: false,
@@ -117,6 +119,8 @@ Page({
       hideAmounts: readHideAmounts(),
       loading: true,
       loadError: false,
+      accountGone: false,
+      refreshBannerText: "",
       loadingMore: false,
       loadMoreError: false,
       hasMore: false,
@@ -485,6 +489,8 @@ Page({
       const patch = {
         loading: false,
         loadError: false,
+        accountGone: false,
+        refreshBannerText: "",
         loadingMore: false,
         loadMoreError: false,
         records: mergedRecords,
@@ -526,16 +532,44 @@ Page({
         return;
       }
 
+      if (err && err.code === "ACCOUNT_NOT_FOUND") {
+        this._rawRecords = [];
+        this.setData({
+          loading: false,
+          loadingMore: false,
+          loadError: true,
+          accountGone: true,
+          refreshBannerText: "",
+          records: [],
+          groupedRecords: [],
+        });
+        return;
+      }
+
       const hasExisting = (this._rawRecords || []).length > 0;
       this.setData({
         loading: false,
         loadingMore: false,
         loadError: !hasExisting,
+        refreshBannerText: hasExisting ? "刷新失败，当前显示上次记录" : "",
       });
-      if (hasExisting && typeof wx !== "undefined" && typeof wx.showToast === "function") {
-        wx.showToast({ title: "刷新失败，请稍后重试", icon: "none" });
-      }
     }
+  },
+
+  onRetryRefreshBanner() {
+    this.setData({ refreshBannerText: "" });
+    this.loadAccountInfo();
+    this.loadAccountTransactions({ reset: true, showLoading: false });
+  },
+
+  onBackToAssetList() {
+    wx.navigateBack({
+      fail: () => {
+        if (typeof wx.switchTab === "function") {
+          wx.switchTab({ url: "/pages/account/account" });
+        }
+      },
+    });
   },
 
   // 点击单笔流水跳转详情

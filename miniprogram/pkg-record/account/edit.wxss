@@ -271,6 +271,11 @@
   gap: 8rpx;
 }
 
+.scope-heading .form-label {
+  margin-bottom: 0;
+  line-height: 1.2;
+}
+
 .help-icon-btn {
   width: 44rpx;
   height: 44rpx;
@@ -281,6 +286,7 @@
 }
 
 .help-icon-svg {
+  display: block;
   width: 28rpx;
   height: 28rpx;
   opacity: 0.55;

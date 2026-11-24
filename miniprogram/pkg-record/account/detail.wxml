@@ -82,13 +82,25 @@
         <text class="section-count tabular-nums">共 {{recordCount}} 笔</text>
       </view>
 
-      <!-- 首屏加载失败 -->
-      <view wx:if="{{loadError && groupedRecords.length === 0}}" class="transactions-error-wrap">
+      <!-- 账户已迁移或删除 / 首屏加载失败 -->
+      <view wx:if="{{accountGone}}" class="transactions-error-wrap">
+        <bee-error message="该账户已迁移或删除" desc="请返回资产列表查看最新归属" retry-text="返回资产列表" bind:retry="onBackToAssetList" />
+      </view>
+      <view wx:elif="{{loadError && groupedRecords.length === 0}}" class="transactions-error-wrap">
         <bee-error message="流水暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="onRetryInitialLoad" />
       </view>
 
       <!-- 有记录 -->
       <block wx:elif="{{groupedRecords.length > 0}}">
+        <view wx:if="{{refreshBannerText}}" class="refresh-inline-banner" role="alert">
+          <view class="refresh-banner-left">
+            <image class="refresh-banner-icon" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
+            <text class="refresh-banner-text">{{refreshBannerText}}</text>
+          </view>
+          <view class="refresh-banner-retry" hover-class="touch-active" bindtap="onRetryRefreshBanner" role="button" aria-label="重新刷新账户流水">
+            <text class="refresh-banner-retry-text">重试</text>
+          </view>
+        </view>
         <view class="group-list">
           <block wx:for="{{groupedRecords}}" wx:key="date" wx:for-item="group">
             <view class="group-card bee-card">
