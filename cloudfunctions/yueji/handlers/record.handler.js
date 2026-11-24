@@ -524,14 +524,24 @@ async function getRecord(openid, data = {}) {
     existing: record.familyAttribution,
     isImport: true,
   });
-  const ownerMap = await resolveUsersAvatarUrls(
-    await getUsersByOpenids([
+  const [ownerMap, [recordWithAccount]] = await Promise.all([
+    getUsersByOpenids([
       record.ownerOpenid,
       record.type === "income" ? record.incomeOwnerOpenid : "",
       familyAttribution.payerOpenid,
       familyAttribution.consumerOpenid,
-    ])
-  );
+    ]).then(async (rawUsers) => {
+      if (!record.ownerOpenid || !rawUsers[record.ownerOpenid]) return rawUsers;
+      const resolvedOwner = await resolveUsersAvatarUrls({
+        [record.ownerOpenid]: rawUsers[record.ownerOpenid],
+      });
+      return {
+        ...rawUsers,
+        [record.ownerOpenid]: resolvedOwner[record.ownerOpenid] || rawUsers[record.ownerOpenid],
+      };
+    }),
+    attachRecordAccounts([record], ledger, true),
+  ]);
   const memberName = (id) =>
     id ? (ownerMap[id] || {}).nickName || (id === openid ? "我" : "历史成员") : "其他";
   const familyDisplay = {
@@ -550,7 +560,6 @@ async function getRecord(openid, data = {}) {
   // 前端据此隐藏「删除账单」，避免先给按钮再被后端拒绝。
   const canDelete = ["owner", "member"].includes(role) &&
     (role === "owner" || record.ownerOpenid === openid);
-  const [recordWithAccount] = await attachRecordAccounts([record], ledger, true);
   return ok({
     record: {
       ...attachRecordOwner(recordWithAccount, ownerMap, openid),

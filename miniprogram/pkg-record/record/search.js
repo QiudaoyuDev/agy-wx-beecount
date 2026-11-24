@@ -3,6 +3,7 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
+const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
 
 const ACCOUNT_OPTIONS = ['全部账户'];
 const DATE_RANGE_OPTIONS = ['全部时间', '今天', '本周', '本月', '上月', '今年'];
@@ -687,9 +688,11 @@ Page({
       return;
     }
 
-    // 直接跳转至明细详情页
-    wx.navigateTo({
-      url: `/pkg-record/record/detail?id=${item.id}&ledgerId=${this.data.ledgerId || item.ledgerId || ''}`,
+    // 直接跳转至明细详情页（附带预填充快照）
+    navigateToRecordDetail({
+      app,
+      item,
+      ledgerId: this.data.ledgerId || item.ledgerId || '',
     });
   },
 

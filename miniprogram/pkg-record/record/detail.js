@@ -5,6 +5,25 @@ const { formatAmount, formatRelativeDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { ACCOUNT_TYPES, accountTypeKey } = require('../../utils/account-types');
 const { readMigratedStorage } = require('../../utils/storage-migration');
+const { consumeRecordDetailPrefill } = require('../../utils/record-detail-nav');
+
+const DEFAULT_MEMBER_AVATAR = '/images/avatars/anon.svg';
+const FATAL_DETAIL_ERROR_CODES = new Set([
+  'RECORD_NOT_FOUND',
+  'NO_LEDGER_ACCESS',
+  'FORBIDDEN',
+  'LEDGER_NOT_FOUND',
+  'LEDGER_DELETED',
+]);
+
+function isFatalDetailError(err) {
+  const code = String((err && err.code) || '').toUpperCase();
+  return FATAL_DETAIL_ERROR_CODES.has(code);
+}
+
+function isPreviewableImageUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
 
 const ACCOUNT_ICONS = {
   微信: '/icons/account/wechat.svg',
@@ -64,6 +83,73 @@ function buildNoteLayout(note) {
   return { noteDisplay, isMultiline, collapsible };
 }
 
+/** 统一构建详情页票据视图模型（预填充与 record/get 返回共用）。 */
+function buildDetailRecordView(record, {
+  recordId = '',
+  isSharedLedger = false,
+  canEdit = false,
+  canDelete = false,
+} = {}) {
+  const meta = getCategoryMeta(record.categoryIcon || record.categoryName);
+  const isTransfer =
+    record.type === 'transfer' ||
+    record.categoryName === '转账' ||
+    (record.note && record.note.includes('转账:'));
+
+  const accountMeta = record.accountMeta;
+  const typeMeta = accountMeta && ACCOUNT_TYPES.find((type) => type.key === accountTypeKey(accountMeta));
+  const accountIcon = (accountMeta && accountMeta.icon) || (typeMeta && typeMeta.icon) ||
+    (!accountMeta && ACCOUNT_ICONS[record.account]) || '/icons/account/other_account.svg';
+  const displayAccount = String(record.account || '').trim();
+  const displayToAccount = String(record.toAccount || '').trim();
+  const amountNum = Number(record.amount) || 0;
+  const relDate = formatRelativeDate(record.date);
+  const dateLines = buildDateLines(record.date, record.time, relDate);
+  const fullDateTimeStr = dateLines.primary;
+
+  let familySummary = '';
+  if (isSharedLedger && !isTransfer) {
+    if (record.type === 'income') {
+      if (record.incomeOwnerName && record.incomeOwnerName !== '未指定') {
+        familySummary = `收入归属：${record.incomeOwnerName}`;
+      }
+    } else if (record.familyDisplay) {
+      const parts = [];
+      if (record.familyDisplay.payerName) parts.push(`付款：${record.familyDisplay.payerName}`);
+      if (record.familyDisplay.consumerName) parts.push(`归属：${record.familyDisplay.consumerName}`);
+      familySummary = parts.join(' · ');
+    }
+  }
+
+  const resolvedRecordId = record._id || record.id || recordId;
+  const noteLayout = buildNoteLayout(record.note);
+
+  return {
+    resolvedRecordId,
+    noteLayout,
+    view: {
+      ...record,
+      id: resolvedRecordId,
+      categoryIconPath: meta.iconPath || '/icons/category/category-other.svg',
+      categoryColor: meta.color || '#FACB16',
+      accountIcon,
+      displayAccount,
+      displayToAccount,
+      familySummary,
+      amountFormatted: formatAmount(amountNum, { showSymbol: false }),
+      fullDateTimeStr,
+      datePrimary: dateLines.primary,
+      dateSecondary: dateLines.secondary,
+      noteDisplay: noteLayout.noteDisplay,
+      noteIsMultiline: noteLayout.isMultiline,
+      noteCollapsible: noteLayout.collapsible,
+      isTransfer,
+      canEdit: Boolean(canEdit),
+      canDelete: Boolean(canDelete),
+    },
+  };
+}
+
 Page({
   data: {
     recordId: '',
@@ -71,6 +157,8 @@ Page({
     ledgerName: '',
     record: null,
     loading: true,
+    isPrefilled: false,
+    permissionsReady: false,
     loadError: '',
     refreshFailed: false,
     hideAmounts: false,
@@ -82,18 +170,56 @@ Page({
   },
 
   onLoad(options) {
+    this._unloaded = false;
+    this._requestSeq = 0;
     this.captureAccountDetailReturnHandoff();
     const recordId = options.id || options.recordId || '';
     const ledgerId = options.ledgerId || '';
     const hideAmounts = readPrivacySetting();
+    const amountMasked = hideAmounts && !this.data.amountRevealed;
+
+    const prefill = recordId ? consumeRecordDetailPrefill(app, recordId) : null;
+    if (prefill && prefill.record) {
+      const { resolvedRecordId, view } = buildDetailRecordView(prefill.record, {
+        recordId,
+        isSharedLedger: prefill.ledgerType === 'shared',
+        canEdit: false,
+        canDelete: false,
+      });
+      this._loadedNoteRecordId = resolvedRecordId;
+      this._skipNextOnShowRefresh = true;
+      this.setData({
+        recordId,
+        ledgerId: ledgerId || prefill.ledgerId || '',
+        ledgerName: prefill.ledgerName || '',
+        hideAmounts,
+        amountMasked,
+        loading: false,
+        isPrefilled: true,
+        permissionsReady: false,
+        loadError: '',
+        refreshFailed: false,
+        noteExpanded: false,
+        record: view,
+      });
+      if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+        wx.setNavigationBarTitle({ title: '账单详情' });
+      }
+      this.fetchRecordDetail(recordId, { silent: true, fromPrefill: true });
+      return;
+    }
+
     this.setData({
       recordId,
       ledgerId,
       hideAmounts,
-      amountMasked: hideAmounts && !this.data.amountRevealed,
+      amountMasked,
+      isPrefilled: false,
+      permissionsReady: false,
     });
 
     if (recordId) {
+      this._skipNextOnShowRefresh = true;
       this.fetchRecordDetail(recordId);
     } else {
       this.setData({ loading: false });
@@ -105,6 +231,7 @@ Page({
   },
 
   onUnload() {
+    this._unloaded = true;
     this.releaseAccountDetailReturnTransition();
   },
 
@@ -133,6 +260,11 @@ Page({
         this.setData({ hideAmounts, amountMasked: hideAmounts && !this.data.amountRevealed });
       }
     }
+    // 紧随 onLoad 触发的首次 onShow 不重复发起 record/get（预填充与非预填充均已在 onLoad 启动请求）。
+    if (this._skipNextOnShowRefresh) {
+      this._skipNextOnShowRefresh = false;
+      return;
+    }
     // 从编辑页返回时自动更新数据；失败保留原记录（见 fetchRecordDetail）。
     if (this.data.recordId && !this.data.loading) {
       this.fetchRecordDetail(this.data.recordId, { silent: true });
@@ -141,37 +273,30 @@ Page({
 
   /**
    * 拉取账单详情。
-   * silent 表示「从编辑页返回后的静默刷新」：这类失败只提示并保留原内容，
-   * 绝不能把一次网络抖动渲染成「账单不存在或已被删除」。
+   * silent 表示「预填充后的后台校验」或「从编辑页返回后的静默刷新」：
+   * - 网络抖动失败只提示并保留原内容，不放开未校验权限；
+   * - 记录不存在或无权限访问时，必须 fail-closed 清空预填充内容。
    */
-  async fetchRecordDetail(recordId, { silent = false } = {}) {
+  async fetchRecordDetail(recordId, { silent = false, fromPrefill = false } = {}) {
+    const seq = (this._requestSeq || 0) + 1;
+    this._requestSeq = seq;
     if (!silent) this.setData({ loading: true, loadError: '' });
 
     try {
       const res = await callCloud('record/get', { recordId }, { showError: !silent });
+      if (this._unloaded || seq !== this._requestSeq) return;
       const record = res && res.record;
 
       if (!record) {
-        this.setData({ record: null, loading: false, refreshFailed: false });
+        this.setData({
+          record: null,
+          loading: false,
+          isPrefilled: false,
+          permissionsReady: false,
+          refreshFailed: false,
+        });
         return;
       }
-
-      const meta = getCategoryMeta(record.categoryIcon || record.categoryName);
-      const isTransfer =
-        record.type === 'transfer' ||
-        record.categoryName === '转账' ||
-        (record.note && record.note.includes('转账:'));
-
-      const accountMeta = record.accountMeta;
-      const typeMeta = accountMeta && ACCOUNT_TYPES.find((type) => type.key === accountTypeKey(accountMeta));
-      const accountIcon = (accountMeta && accountMeta.icon) || (typeMeta && typeMeta.icon) ||
-        (!accountMeta && ACCOUNT_ICONS[record.account]) || '/icons/account/other_account.svg';
-      const displayAccount = String(record.account || '').trim();
-      const displayToAccount = String(record.toAccount || '').trim();
-      const amountNum = Number(record.amount) || 0;
-      const relDate = formatRelativeDate(record.date);
-      const dateLines = buildDateLines(record.date, record.time, relDate);
-      const fullDateTimeStr = dateLines.primary;
 
       // 后端在 res.ledger.name 返回该账单真实所属账本；不可用当前账本名兜底冒充。
       const ledgerName = (res.ledger && res.ledger.name) ||
@@ -179,71 +304,64 @@ Page({
         (app.globalData.currentLedger && app.globalData.currentLedger.name) ||
         '日常账本';
 
-      // 共享账本展示后端已返回的家庭付款/消费/收入归属，不额外发请求。
       const isSharedLedger = Boolean(res.ledger && res.ledger.type === 'shared');
-      let familySummary = '';
-      if (isSharedLedger && !isTransfer) {
-        if (record.type === 'income') {
-          if (record.incomeOwnerName && record.incomeOwnerName !== '未指定') {
-            familySummary = `收入归属：${record.incomeOwnerName}`;
-          }
-        } else if (record.familyDisplay) {
-          const parts = [];
-          if (record.familyDisplay.payerName) parts.push(`付款：${record.familyDisplay.payerName}`);
-          if (record.familyDisplay.consumerName) parts.push(`归属：${record.familyDisplay.consumerName}`);
-          familySummary = parts.join(' · ');
-        }
-      }
 
       // 权限字段来自顶层响应；老版云函数没有 canDelete 时用 canEdit 兜底（两者判定一致）。
       // 字段缺失时一律按「无权限」处理，避免先给按钮再被后端拒绝。
       const canEdit = res.canEdit === true;
       const canDelete = typeof res.canDelete === 'boolean' ? res.canDelete : canEdit;
-      const resolvedRecordId = record._id || record.id || recordId;
-      const noteLayout = buildNoteLayout(record.note);
+      const { resolvedRecordId, noteLayout, view } = buildDetailRecordView(record, {
+        recordId,
+        isSharedLedger,
+        canEdit,
+        canDelete,
+      });
       const isSameRecord = this._loadedNoteRecordId === resolvedRecordId;
       this._loadedNoteRecordId = resolvedRecordId;
       const noteExpanded = Boolean(silent && isSameRecord && noteLayout.collapsible && this.data.noteExpanded);
 
       this.setData({
         loading: false,
+        isPrefilled: false,
+        permissionsReady: true,
         loadError: '',
         refreshFailed: false,
         ledgerName,
         noteExpanded,
-        record: {
-          ...record,
-          id: resolvedRecordId,
-          categoryIconPath: meta.iconPath || '/icons/category/category-other.svg',
-          categoryColor: meta.color || '#FACB16',
-          accountIcon,
-          displayAccount,
-          displayToAccount,
-          familySummary,
-          amountFormatted: formatAmount(amountNum, { showSymbol: false }),
-          fullDateTimeStr,
-          datePrimary: dateLines.primary,
-          dateSecondary: dateLines.secondary,
-          noteDisplay: noteLayout.noteDisplay,
-          noteIsMultiline: noteLayout.isMultiline,
-          noteCollapsible: noteLayout.collapsible,
-          isTransfer,
-          canEdit,
-          canDelete,
-        },
+        record: view,
       });
 
-      wx.setNavigationBarTitle({ title: '账单详情' });
+      if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+        wx.setNavigationBarTitle({ title: '账单详情' });
+      }
     } catch (err) {
+      if (this._unloaded || seq !== this._requestSeq) return;
       console.error('[Detail] fetchRecordDetail error:', err);
+      if (isFatalDetailError(err)) {
+        this.setData({
+          record: null,
+          loading: false,
+          isPrefilled: false,
+          permissionsReady: false,
+          refreshFailed: false,
+          loadError: (err && err.message) || '账单不存在或无权查看',
+        });
+        return;
+      }
       if (silent && this.data.record) {
-        // 保留原记录，仅给出轻量可重试提示。
-        this.setData({ loading: false, refreshFailed: true });
+        // 保留原记录，仅给出轻量可重试提示；预填充态保持 permissionsReady=false 直到校验成功。
+        this.setData({
+          loading: false,
+          refreshFailed: true,
+          permissionsReady: fromPrefill ? false : this.data.permissionsReady,
+        });
         return;
       }
       this.setData({
         record: null,
         loading: false,
+        isPrefilled: false,
+        permissionsReady: false,
         refreshFailed: false,
         loadError: (err && err.message) || '账单加载失败，请重试',
       });
@@ -291,8 +409,21 @@ Page({
 
   previewMemberAvatar() {
     const url = this.data.record && this.data.record.memberAvatar;
-    if (!url) return;
-    wx.previewImage({ current: url, urls: [url] });
+    if (!isPreviewableImageUrl(url)) return;
+    if (typeof wx !== 'undefined' && typeof wx.previewImage === 'function') {
+      wx.previewImage({ current: url, urls: [url] });
+    }
+  },
+
+  onMemberAvatarError() {
+    const record = this.data.record;
+    if (!record || !record.memberAvatar || record.memberAvatar === DEFAULT_MEMBER_AVATAR) return;
+    this.setData({
+      record: {
+        ...record,
+        memberAvatar: DEFAULT_MEMBER_AVATAR,
+      },
+    });
   },
 
   /** 跳转前往编辑页 */

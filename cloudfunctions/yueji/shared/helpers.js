@@ -258,7 +258,38 @@ async function getUsersByOpenids(openids = []) {
   }, {});
 }
 
-async function resolveUsersAvatarUrls(users = {}) {
+const AVATAR_URL_CACHE_TTL_MS = 15 * 60 * 1000;
+const AVATAR_URL_CACHE_MAX_ENTRIES = 200;
+const avatarTempUrlCache = new Map();
+
+function clearAvatarUrlCache() {
+  avatarTempUrlCache.clear();
+}
+
+function getCachedAvatarTempUrl(fileId, nowMs = Date.now()) {
+  const entry = avatarTempUrlCache.get(fileId);
+  if (!entry) return "";
+  if (entry.expiresAt <= nowMs) {
+    avatarTempUrlCache.delete(fileId);
+    return "";
+  }
+  avatarTempUrlCache.delete(fileId);
+  avatarTempUrlCache.set(fileId, entry);
+  return entry.url;
+}
+
+function setCachedAvatarTempUrl(fileId, url, nowMs = Date.now()) {
+  if (!fileId || !url) return;
+  if (avatarTempUrlCache.has(fileId)) {
+    avatarTempUrlCache.delete(fileId);
+  } else if (avatarTempUrlCache.size >= AVATAR_URL_CACHE_MAX_ENTRIES) {
+    const oldestKey = avatarTempUrlCache.keys().next().value;
+    if (oldestKey !== undefined) avatarTempUrlCache.delete(oldestKey);
+  }
+  avatarTempUrlCache.set(fileId, { url, expiresAt: nowMs + AVATAR_URL_CACHE_TTL_MS });
+}
+
+async function resolveUsersAvatarUrls(users = {}, options = {}) {
   const fileIds = Array.from(
     new Set(
       Object.values(users)
@@ -268,24 +299,52 @@ async function resolveUsersAvatarUrls(users = {}) {
   );
   if (!fileIds.length) return users;
 
-  try {
-    const result = await cloud.getTempFileURL({ fileList: fileIds });
-    const urlMap = (result.fileList || []).reduce((map, item) => {
-      if (item.fileID && item.tempFileURL) map[item.fileID] = item.tempFileURL;
-      return map;
-    }, {});
-    return Object.keys(users).reduce((map, openid) => {
-      const user = users[openid];
-      map[openid] = {
-        ...user,
-        avatarUrl: urlMap[user.avatarUrl] || defaultAvatarUrl,
-      };
-      return map;
-    }, {});
-  } catch (error) {
-    console.warn("resolve users avatar URLs failed", error);
-    return users;
+  const nowMs = typeof options.now === "number" ? options.now : Date.now();
+  const urlMap = {};
+  const missingFileIds = [];
+  for (const fileId of fileIds) {
+    const cached = getCachedAvatarTempUrl(fileId, nowMs);
+    if (cached) {
+      urlMap[fileId] = cached;
+    } else {
+      missingFileIds.push(fileId);
+    }
   }
+
+  let fetchFailed = false;
+  if (missingFileIds.length) {
+    try {
+      const result = await cloud.getTempFileURL({ fileList: missingFileIds });
+      for (const item of result.fileList || []) {
+        if (item.fileID && item.tempFileURL) {
+          urlMap[item.fileID] = item.tempFileURL;
+          setCachedAvatarTempUrl(item.fileID, item.tempFileURL, nowMs);
+        }
+      }
+    } catch (error) {
+      fetchFailed = true;
+      console.warn("resolve users avatar URLs failed", error);
+      if (!Object.keys(urlMap).length) return users;
+    }
+  }
+
+  return Object.keys(users).reduce((map, openid) => {
+    const user = users[openid];
+    if (!user) {
+      map[openid] = user;
+      return map;
+    }
+    const rawAvatar = user.avatarUrl;
+    const isCloudFile = typeof rawAvatar === "string" && rawAvatar.startsWith("cloud://");
+    const resolvedAvatar = isCloudFile
+      ? urlMap[rawAvatar] || (fetchFailed ? rawAvatar : defaultAvatarUrl)
+      : rawAvatar || defaultAvatarUrl;
+    map[openid] = {
+      ...user,
+      avatarUrl: resolvedAvatar,
+    };
+    return map;
+  }, {});
 }
 
 async function getRecordById(id) {
@@ -384,6 +443,7 @@ Object.assign(module.exports, {
   assertLedgerSyncRevision,
   getUsersByOpenids,
   resolveUsersAvatarUrls,
+  clearAvatarUrlCache,
   getRecordById,
   getCategoryById,
   getLedgerInviteByToken,

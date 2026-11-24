@@ -9,6 +9,7 @@ const { getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const appearance = require("../../utils/appearance");
 const { dataCache, STALE_TIMES, getPeriodStaleTimeMs } = require("../../utils/data-cache");
+const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
 
 const HOME_PAGE_SIZE = 25;
 
@@ -1343,9 +1344,16 @@ Page({
       return;
     }
 
-    // 直接跳转至明细详情页
-    wx.navigateTo({
-      url: `/pkg-record/record/detail?id=${item.id}&ledgerId=${item.ledgerId || ""}`,
+    // 直接跳转至明细详情页（附带预填充快照，实现零等待首屏）
+    const currentLedger = this.data.currentLedger;
+    const itemLedgerId = item.ledgerId || (currentLedger && currentLedger._id) || "";
+    const matchesCurrentLedger = Boolean(currentLedger && currentLedger._id === itemLedgerId);
+    navigateToRecordDetail({
+      app,
+      item,
+      ledgerId: itemLedgerId,
+      ledgerName: matchesCurrentLedger ? (currentLedger.name || "") : "",
+      ledgerType: matchesCurrentLedger ? (currentLedger.type || "") : "",
     });
   },
 

@@ -6,6 +6,7 @@ const { callCloud } = require("../../utils/cloud");
 const { formatAmount, formatDate, formatRelativeDate } = require("../../utils/format");
 const { getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
+const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
 
 const ACCOUNT_RECORDS_PAGE_SIZE = 25;
 
@@ -511,8 +512,10 @@ Page({
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
-    wx.navigateTo({
-      url: `/pkg-record/record/detail?id=${item._id || item.id}&ledgerId=${item.ledgerId || this.data.ledgerId}`,
+    navigateToRecordDetail({
+      app,
+      item,
+      ledgerId: item.ledgerId || this.data.ledgerId,
     });
   },
 

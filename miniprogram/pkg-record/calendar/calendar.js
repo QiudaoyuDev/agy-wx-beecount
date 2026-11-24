@@ -4,6 +4,7 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { dataCache, getPeriodStaleTimeMs, createDeferredLoading } = require('../../utils/data-cache');
+const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
 
 function validMonth(value) {
   return typeof value === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -664,8 +665,10 @@ Page({
   onRecordTap(e) {
     const item = e.currentTarget.dataset.record;
     if (!item) return;
-    wx.navigateTo({
-      url: `/pkg-record/record/detail?id=${item.id}&ledgerId=${this.data.ledgerId}`,
+    navigateToRecordDetail({
+      app,
+      item,
+      ledgerId: item.ledgerId || this.data.ledgerId,
     });
   },
 

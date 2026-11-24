@@ -105,7 +105,7 @@
                 <text class="label-text">账本归属</text>
               </view>
               <view class="row-val">
-                <text class="val-text bold">{{ledgerName || '日常账本'}}</text>
+                <text class="val-text bold">{{ledgerName || (isPrefilled ? '加载中…' : '日常账本')}}</text>
               </view>
             </view>
 
@@ -116,7 +116,7 @@
                 <text class="label-text">记账成员</text>
               </view>
               <view class="row-val member-val">
-                <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" aria-label="查看记账成员头像"></image>
+                <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" binderror="onMemberAvatarError" aria-label="查看记账成员头像"></image>
                 <text class="val-text">{{record.memberName || '我'}}</text>
               </view>
             </view>
@@ -206,33 +206,37 @@
       </view>
     </scroll-view>
 
-    <!-- 底部固定操作栏：按服务端权限显隐 -->
+    <!-- 底部固定操作栏：按服务端权限显隐；预填充态权限未就绪时仅占位，不闪烁只读提示 -->
     <view class="detail-action-bar">
-      <view
-        class="action-btn-danger"
-        bindtap="onDeleteTap"
-        hover-class="btn-danger-hover"
-        wx:if="{{record.canDelete}}"
-        role="button"
-        aria-label="删除账单"
-      >
-        <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
-        <text class="action-btn-text">删除</text>
-      </view>
+      <view wx:if="{{!permissionsReady}}" class="action-bar-pending" aria-hidden="true"></view>
 
-      <view
-        class="action-btn-primary"
-        bindtap="onEditTap"
-        hover-class="btn-primary-hover"
-        wx:if="{{record.canEdit}}"
-        role="button"
-        aria-label="编辑修改"
-      >
-        <view class="action-btn-svg primary-action-icon"></view>
-        <text class="action-btn-text">编辑账单</text>
-      </view>
+      <block wx:else>
+        <view
+          class="action-btn-danger"
+          bindtap="onDeleteTap"
+          hover-class="btn-danger-hover"
+          wx:if="{{record.canDelete}}"
+          role="button"
+          aria-label="删除账单"
+        >
+          <image class="action-btn-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
+          <text class="action-btn-text">删除</text>
+        </view>
 
-      <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">当前权限仅可查看，无法编辑或删除这笔账单</view>
+        <view
+          class="action-btn-primary"
+          bindtap="onEditTap"
+          hover-class="btn-primary-hover"
+          wx:if="{{record.canEdit}}"
+          role="button"
+          aria-label="编辑修改"
+        >
+          <view class="action-btn-svg primary-action-icon"></view>
+          <text class="action-btn-text">编辑账单</text>
+        </view>
+
+        <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">当前权限仅可查看，无法编辑或删除这笔账单</view>
+      </block>
     </view>
   </block>
 
