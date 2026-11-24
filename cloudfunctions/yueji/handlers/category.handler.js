@@ -89,7 +89,7 @@ async function migrateCategory(openid, data = {}) {
   return ok({ ledgerId: ledger._id, migrated: rows.length, hasMore: rows.length === 50 });
 }
 
-const ALLOWED_COLOR_FAMILIES = new Set(["amber", "coral", "azure", "emerald", "indigo", "stone"]);
+const ALLOWED_COLOR_FAMILIES = new Set(["amber", "coral", "azure", "emerald", "indigo", "gold", "rose", "stone"]);
 
 async function saveCategory(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);

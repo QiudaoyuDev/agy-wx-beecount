@@ -277,7 +277,14 @@
                   bindtap="onPickCategoryGrid"
                   role="button"
                 >
-                  <image class="cat-pick-svg" src="{{item.iconPath || '/icons/category/other.svg'}}" mode="aspectFit" aria-hidden="true" />
+                  <bee-category-icon
+                    class="cat-pick-svg"
+                    icon="{{item.icon || item.name}}"
+                    src="{{item.iconPath}}"
+                    family="{{item.colorFamily}}"
+                    size="sm"
+                    appearance-style="{{appearance.style}}"
+                  />
                   <text class="cat-pick-name">{{item.name}}</text>
                 </view>
               </view>

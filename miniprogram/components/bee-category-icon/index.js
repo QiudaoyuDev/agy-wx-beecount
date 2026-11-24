@@ -1,4 +1,13 @@
 const { getCategoryMeta } = require("../../utils/icons");
+const { hasDuotoneGlyph, getDuotoneDataUri } = require("../../utils/category-svg");
+
+const FALLBACK_PATH = "/icons/category/category-other.svg";
+
+function extractPresetKey(str) {
+  if (typeof str !== "string" || !str) return "";
+  const match = str.match(/\/(category-[^/.]+)\.svg$/);
+  return match ? match[1] : str;
+}
 
 Component({
   options: {
@@ -27,6 +36,7 @@ Component({
     active: {
       type: Boolean,
       value: false,
+      observer: "syncMeta",
     },
     appearanceStyle: {
       type: String,
@@ -34,9 +44,10 @@ Component({
     },
   },
   data: {
-    resolvedPath: "/icons/category/category-other.svg",
-    pebbleBg: "linear-gradient(180deg, #78716C 0%, #57534E 100%)",
-    isLegacyLine: false,
+    resolvedPath: FALLBACK_PATH,
+    tileBg: "#F2F4F7",
+    tileBorder: "rgba(100, 112, 130, 0.14)",
+    isInverted: false,
   },
   lifetimes: {
     attached() {
@@ -45,14 +56,29 @@ Component({
   },
   methods: {
     syncMeta() {
-      const { icon, src, family } = this.data;
+      const { icon, src, family, active } = this.data;
       const meta = getCategoryMeta(icon, family);
-      const path = src || meta.iconPath || "/icons/category/category-other.svg";
-      const isLegacyLine = !/\/category-[^/]+\.svg$/.test(path);
+      const presetKey = hasDuotoneGlyph(meta.icon)
+        ? meta.icon
+        : extractPresetKey(src || meta.iconPath);
+
+      if (hasDuotoneGlyph(presetKey)) {
+        const glyphColor = active ? "#FFFFFF" : meta.ink;
+        this.setData({
+          resolvedPath: getDuotoneDataUri(presetKey, glyphColor),
+          tileBg: active ? meta.color : meta.softBg,
+          tileBorder: active ? meta.color : meta.softBorder,
+          isInverted: false,
+        });
+        return;
+      }
+
+      const path = src || meta.iconPath || FALLBACK_PATH;
       this.setData({
         resolvedPath: path,
-        pebbleBg: meta.pebbleBg || "linear-gradient(180deg, #78716C 0%, #57534E 100%)",
-        isLegacyLine,
+        tileBg: active ? meta.color : meta.softBg,
+        tileBorder: active ? meta.color : meta.softBorder,
+        isInverted: !!active,
       });
     },
   },

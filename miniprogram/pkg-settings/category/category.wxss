@@ -115,7 +115,7 @@
 
 .category-card {
   background: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-card, 24rpx);
+  border-radius: 28rpx;
   border: 1rpx solid var(--bee-border-subtle, rgba(0, 0, 0, 0.04));
   padding: 24rpx 10rpx 20rpx;
   display: flex;
@@ -363,11 +363,11 @@
   margin-left: 12rpx;
 }
 
-/* 6 大语义色族选择器 */
+/* 8 大语义色族选择器 */
 .family-swatch-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12rpx;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10rpx;
 }
 
 .family-swatch-item {
@@ -455,8 +455,8 @@
 }
 
 .btn-delete {
-  background: var(--bee-expense-soft, #FFF1F0);
-  color: var(--bee-expense, #EF4444);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--bee-danger, #DC2626);
   font-size: 28rpx;
   font-weight: 600;
   height: 84rpx;
