@@ -425,6 +425,7 @@ async function acceptOwnerTransfer(openid, data = {}) {
         ]),
         ownerTransfer: null,
         syncRevision: _.inc(1),
+        assetRevision: _.inc(1),
         updatedAt: now(),
       },
     });
@@ -818,7 +819,11 @@ async function runLedgerDeletion(openid, ledgerId) {
   if (!operation) throw new Error("LEDGER_NOT_FOUND");
   if (operation.stage === "records") {
     const deletedRecords = await deleteByQuery("records", { ledgerId });
-    operation = await advanceLedgerDeletion(operation, "records", "categories", { deletedRecords });
+    operation = await advanceLedgerDeletion(operation, "records", "accounts", { deletedRecords });
+  }
+  if (operation.stage === "accounts") {
+    const deletedAccounts = await deleteByQuery("accounts", { scope: "ledger", ledgerId });
+    operation = await advanceLedgerDeletion(operation, "accounts", "categories", { deletedAccounts });
   }
   if (operation.stage === "categories") {
     const deletedCategories = await deleteByQuery("categories", { ledgerId });

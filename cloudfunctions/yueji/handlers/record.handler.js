@@ -27,7 +27,7 @@ const {
 } = require("../shared/helpers");
 const { assertRecordPayload, isValidRecordDate } = require("../validators/schemas");
 const { assertLedgerActive } = require("../shared/ledger-state");
-const { getAccountForLedger, accountCanBeUsed } = require("../shared/asset-accounts");
+const { getAccountForLedger, accountCanBeUsed, normalizeAccountScope } = require("../shared/asset-accounts");
 
 function unavailableAccountError() {
   const error = new Error("账户已不可用，请重新选择");
@@ -48,21 +48,83 @@ function attachRecordOwner(record = {}, ownerMap = {}, currentOpenid = "") {
 }
 
 async function attachRecordAccounts(records = [], ledger, includeMetadata = false) {
-  const ownerOpenid = ledger && ledger.type === "shared" ? ledger.ownerOpenid : ledger && ledger.ownerOpenid;
-  const ids = [...new Set(records.flatMap((record) => [record.accountId, record.toAccountId]).filter(Boolean))];
-  if (!ownerOpenid || !ids.length) return records;
-  const accounts = await db.collection("accounts").where({ ownerOpenid, id: _.in(ids) }).limit(100).get();
-  const accountMap = new Map((accounts.data || []).map((account) => [account.id, account]));
-  return records.map((record) => ({
-    ...record,
-    account: (accountMap.get(record.accountId) || {}).name || record.account || "",
-    toAccount: (accountMap.get(record.toAccountId) || {}).name || record.toAccount || "",
-    ...(includeMetadata ? { accountMeta: accountMap.has(record.accountId) ? {
-      icon: accountMap.get(record.accountId).icon || "",
-      type: accountMap.get(record.accountId).type || "",
-      typeKey: accountMap.get(record.accountId).typeKey || "",
-    } : null } : {}),
-  }));
+  if (!records.length || !ledger) return records;
+  const fallbackOwner = ledger.ownerOpenid || "";
+  const ledgerAccIds = new Set();
+  const personalByOwner = new Map();
+  const addPersonalLookup = (owner, id) => {
+    if (!owner || !id) return;
+    if (!personalByOwner.has(owner)) personalByOwner.set(owner, new Set());
+    personalByOwner.get(owner).add(id);
+  };
+
+  for (const record of records) {
+    if (record.accountId) {
+      if (record.accountScope === "ledger") {
+        ledgerAccIds.add(record.accountId);
+      } else {
+        addPersonalLookup(record.accountOwnerOpenid || fallbackOwner, record.accountId);
+        if (!record.accountScope && ledger._id) ledgerAccIds.add(record.accountId);
+      }
+    }
+    if (record.toAccountId) {
+      if (record.toAccountScope === "ledger") {
+        ledgerAccIds.add(record.toAccountId);
+      } else {
+        addPersonalLookup(record.toAccountOwnerOpenid || fallbackOwner, record.toAccountId);
+        if (!record.toAccountScope && ledger._id) ledgerAccIds.add(record.toAccountId);
+      }
+    }
+  }
+
+  const ledgerMap = new Map();
+  if (ledger._id && ledgerAccIds.size) {
+    const res = await db.collection("accounts")
+      .where({ scope: "ledger", ledgerId: ledger._id, id: _.in([...ledgerAccIds]) })
+      .limit(100)
+      .get();
+    for (const acc of res.data || []) ledgerMap.set(acc.id, acc);
+  }
+
+  const personalMap = new Map();
+  for (const [owner, idSet] of personalByOwner.entries()) {
+    const res = await db.collection("accounts")
+      .where({ ownerOpenid: owner, id: _.in([...idSet]) })
+      .limit(100)
+      .get();
+    for (const acc of res.data || []) {
+      if (normalizeAccountScope(acc.scope) === "personal") {
+        personalMap.set(`${owner}:${acc.id}`, acc);
+      }
+    }
+  }
+
+  const resolveSide = (record, side) => {
+    const id = side === "to" ? record.toAccountId : record.accountId;
+    if (!id) return null;
+    const scope = side === "to" ? record.toAccountScope : record.accountScope;
+    const owner = (side === "to" ? record.toAccountOwnerOpenid : record.accountOwnerOpenid) || fallbackOwner;
+    if (scope === "ledger") return ledgerMap.get(id) || null;
+    if (scope === "personal") return personalMap.get(`${owner}:${id}`) || null;
+    return personalMap.get(`${owner}:${id}`) || ledgerMap.get(id) || null;
+  };
+
+  return records.map((record) => {
+    const fromAcc = resolveSide(record, "from");
+    const toAcc = resolveSide(record, "to");
+    return {
+      ...record,
+      account: (fromAcc && fromAcc.name) || record.account || "",
+      toAccount: (toAcc && toAcc.name) || record.toAccount || "",
+      ...(includeMetadata ? {
+        accountMeta: fromAcc ? {
+          icon: fromAcc.icon || "",
+          type: fromAcc.type || "",
+          typeKey: fromAcc.typeKey || "",
+        } : null,
+      } : {}),
+    };
+  });
 }
 
 async function resolveRecordCategory(ledgerId, type, categoryId, readCategory = getCategoryById) {
@@ -161,13 +223,34 @@ async function resolveRecordTags(ledgerId, tagIds, read = (id) => db.collection(
   return { tagIds: ids, tags: rows.map((row) => row.name) };
 }
 
+async function resolveUserDocMap(openids = []) {
+  const unique = [...new Set(openids.filter(Boolean))];
+  const map = new Map();
+  for (const id of unique) {
+    const user = await getUser(id);
+    if (user && user._id) map.set(id, user);
+  }
+  return map;
+}
+
+function accountMetaFields(account, fallbackOpenid) {
+  if (!account) return { scope: "", ownerOpenid: "" };
+  const scope = normalizeAccountScope(account.scope);
+  return {
+    scope,
+    ownerOpenid: scope === "personal" ? (account.ownerOpenid || fallbackOpenid || "") : "",
+  };
+}
+
 async function createRecord(openid, data = {}) {
   assertRecordPayload(data);
   const ledger = await getLedgerForUser(openid, data.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
-  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
-  const accountOwner = data.accountId || data.toAccountId ? await getUser(accountOwnerOpenid) : null;
+  const candidateOwners = data.accountId || data.toAccountId
+    ? [openid, ledger.type === "shared" ? ledger.ownerOpenid : ""]
+    : [];
+  const userDocMap = await resolveUserDocMap(candidateOwners);
   const category = await resolveRecordCategory(ledger._id, data.type, data.categoryId);
   const familyAttribution = normalizeFamilyAttribution({
     ledger,
@@ -199,8 +282,12 @@ async function createRecord(openid, data = {}) {
     tagIds: recordTags.tagIds,
     account: data.account || "",
     accountId: data.accountId || "",
+    accountScope: "",
+    accountOwnerOpenid: "",
     toAccount: data.toAccount || "",
     toAccountId: data.toAccountId || "",
+    toAccountScope: "",
+    toAccountOwnerOpenid: "",
     date: data.date || new Date().toISOString().slice(0, 10),
     time: data.time || "",
     attachmentUrl: data.attachmentUrl || "",
@@ -214,10 +301,16 @@ async function createRecord(openid, data = {}) {
     const currentLedger = (await ledgerRef.get()).data;
     assertWritable(getLedgerRole(openid, currentLedger));
     assertNoCategoryMigration(currentLedger);
-    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, data.accountId);
-    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, data.toAccountId);
+    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, data.accountId, {
+      accountScope: data.accountScope,
+    });
+    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, data.toAccountId, {
+      accountScope: data.toAccountScope,
+    });
     if ((data.accountId && !accountCanBeUsed(sourceAccount)) ||
         (data.toAccountId && !accountCanBeUsed(targetAccount))) throw unavailableAccountError();
+    const fromMeta = accountMetaFields(sourceAccount, openid);
+    const toMeta = accountMetaFields(targetAccount, openid);
     const currentCategory = await resolveRecordCategory(
       ledger._id,
       data.type,
@@ -228,7 +321,11 @@ async function createRecord(openid, data = {}) {
     const currentRecord = {
       ...record,
       account: sourceAccount ? sourceAccount.name : record.account,
+      accountScope: fromMeta.scope,
+      accountOwnerOpenid: fromMeta.ownerOpenid,
       toAccount: targetAccount ? targetAccount.name : record.toAccount,
+      toAccountScope: toMeta.scope,
+      toAccountOwnerOpenid: toMeta.ownerOpenid,
       incomeOwnerOpenid: normalizeIncomeOwner({
         ledger: currentLedger,
         type: data.type,
@@ -244,9 +341,20 @@ async function createRecord(openid, data = {}) {
       }),
     };
     const created = await transaction.collection("records").add({ data: currentRecord });
-    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
-    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId)) {
-      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    const touchesLedgerAsset = fromMeta.scope === "ledger" || toMeta.scope === "ledger";
+    await ledgerRef.update({
+      data: {
+        syncRevision: _.inc(1),
+        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
+        updatedAt: now(),
+      },
+    });
+    const touchedPersonalOwners = new Set([fromMeta.ownerOpenid, toMeta.ownerOpenid].filter(Boolean));
+    for (const ownerId of touchedPersonalOwners) {
+      const ownerDoc = userDocMap.get(ownerId);
+      if (ownerDoc) {
+        await transaction.collection("users").doc(ownerDoc._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      }
     }
     return { recordId: created._id, record: currentRecord };
   });
@@ -589,10 +697,16 @@ async function updateRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, record.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
-  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
-  const accountOwner = record.accountId || record.toAccountId || data.accountId || data.toAccountId
-    ? await getUser(accountOwnerOpenid)
-    : null;
+  const candidateOwners = record.accountId || record.toAccountId || data.accountId || data.toAccountId
+    ? [
+      openid,
+      ledger.type === "shared" ? ledger.ownerOpenid : "",
+      record.accountOwnerOpenid || "",
+      record.toAccountOwnerOpenid || "",
+      record.ownerOpenid || "",
+    ]
+    : [];
+  const userDocMap = await resolveUserDocMap(candidateOwners);
   if (role !== "owner" && record.ownerOpenid !== openid)
     throw new Error("ONLY_OWNER_CAN_EDIT_OTHERS");
 
@@ -666,15 +780,31 @@ async function updateRecord(openid, data = {}) {
       error.code = "RECORD_CONFLICT";
       throw error;
     }
-    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.accountId);
-    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.toAccountId);
+    const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.accountId, {
+      accountScope: data.accountScope !== undefined ? data.accountScope : (patch.accountId === currentRecord.accountId ? currentRecord.accountScope : undefined),
+      previousId: currentRecord.accountId,
+      previousScope: currentRecord.accountScope,
+      previousOwnerOpenid: currentRecord.accountOwnerOpenid,
+    });
+    const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, patch.toAccountId, {
+      accountScope: data.toAccountScope !== undefined ? data.toAccountScope : (patch.toAccountId === currentRecord.toAccountId ? currentRecord.toAccountScope : undefined),
+      previousId: currentRecord.toAccountId,
+      previousScope: currentRecord.toAccountScope,
+      previousOwnerOpenid: currentRecord.toAccountOwnerOpenid,
+    });
     if ((patch.accountId && !accountCanBeUsed(sourceAccount, currentRecord.accountId)) ||
         (patch.toAccountId && !accountCanBeUsed(targetAccount, currentRecord.toAccountId)))
       throw unavailableAccountError();
+    const fromMeta = accountMetaFields(sourceAccount, openid);
+    const toMeta = accountMetaFields(targetAccount, openid);
     const resolvedPatch = {
       ...patch,
       account: sourceAccount ? sourceAccount.name : patch.account,
+      accountScope: fromMeta.scope,
+      accountOwnerOpenid: fromMeta.ownerOpenid,
       toAccount: targetAccount ? targetAccount.name : patch.toAccount,
+      toAccountScope: toMeta.scope,
+      toAccountOwnerOpenid: toMeta.ownerOpenid,
     };
     const currentCategory = await resolveRecordCategory(
       ledger._id,
@@ -705,9 +835,34 @@ async function updateRecord(openid, data = {}) {
         }),
       },
     });
-    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
-    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId || resolvedPatch.accountId || resolvedPatch.toAccountId)) {
-      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    const touchesLedgerAsset = (
+      currentRecord.accountScope === "ledger" ||
+      currentRecord.toAccountScope === "ledger" ||
+      fromMeta.scope === "ledger" ||
+      toMeta.scope === "ledger"
+    );
+    await ledgerRef.update({
+      data: {
+        syncRevision: _.inc(1),
+        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
+        updatedAt: now(),
+      },
+    });
+    const touchedPersonalOwners = new Set([
+      fromMeta.ownerOpenid,
+      toMeta.ownerOpenid,
+      currentRecord.accountId && currentRecord.accountScope !== "ledger"
+        ? (currentRecord.accountOwnerOpenid || (currentLedger.type === "shared" ? currentLedger.ownerOpenid : openid))
+        : "",
+      currentRecord.toAccountId && currentRecord.toAccountScope !== "ledger"
+        ? (currentRecord.toAccountOwnerOpenid || (currentLedger.type === "shared" ? currentLedger.ownerOpenid : openid))
+        : "",
+    ].filter(Boolean));
+    for (const ownerId of touchedPersonalOwners) {
+      const ownerDoc = userDocMap.get(ownerId);
+      if (ownerDoc) {
+        await transaction.collection("users").doc(ownerDoc._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      }
     }
   });
   return ok();
@@ -723,8 +878,16 @@ async function deleteRecord(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, record.ledgerId);
   const role = getLedgerRole(openid, ledger);
   assertWritable(role);
-  const accountOwnerOpenid = ledger.type === "shared" ? ledger.ownerOpenid : openid;
-  const accountOwner = record.accountId || record.toAccountId ? await getUser(accountOwnerOpenid) : null;
+  const candidateOwners = record.accountId || record.toAccountId
+    ? [
+      openid,
+      ledger.type === "shared" ? ledger.ownerOpenid : "",
+      record.accountOwnerOpenid || "",
+      record.toAccountOwnerOpenid || "",
+      record.ownerOpenid || "",
+    ]
+    : [];
+  const userDocMap = await resolveUserDocMap(candidateOwners);
   if (role !== "owner" && record.ownerOpenid !== openid)
     throw new Error("ONLY_OWNER_CAN_DELETE_OTHERS");
 
@@ -756,9 +919,27 @@ async function deleteRecord(openid, data = {}) {
       throw error;
     }
     await recordRef.remove();
-    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
-    if (accountOwner && (currentRecord.accountId || currentRecord.toAccountId)) {
-      await transaction.collection("users").doc(accountOwner._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+    const touchesLedgerAsset = currentRecord.accountScope === "ledger" || currentRecord.toAccountScope === "ledger";
+    await ledgerRef.update({
+      data: {
+        syncRevision: _.inc(1),
+        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
+        updatedAt: now(),
+      },
+    });
+    const touchedPersonalOwners = new Set([
+      currentRecord.accountId && currentRecord.accountScope !== "ledger"
+        ? (currentRecord.accountOwnerOpenid || (currentLedger.type === "shared" ? currentLedger.ownerOpenid : openid))
+        : "",
+      currentRecord.toAccountId && currentRecord.toAccountScope !== "ledger"
+        ? (currentRecord.toAccountOwnerOpenid || (currentLedger.type === "shared" ? currentLedger.ownerOpenid : openid))
+        : "",
+    ].filter(Boolean));
+    for (const ownerId of touchedPersonalOwners) {
+      const ownerDoc = userDocMap.get(ownerId);
+      if (ownerDoc) {
+        await transaction.collection("users").doc(ownerDoc._id).update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      }
     }
     return { ledgerId: ledger._id, revision: Number(currentLedger.syncRevision || 0) + 1 };
   });

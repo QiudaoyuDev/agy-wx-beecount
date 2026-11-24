@@ -113,6 +113,7 @@ function createRecordEditorPage({
     return {
       [prefix]: account ? account.name : '',
       [prefix + 'Id']: account ? account.id || '' : '',
+      [prefix + 'Scope']: account ? account.scope || '' : '',
       [prefix + 'Icon']: resolveAccountIcon(account),
     };
   }
@@ -618,6 +619,8 @@ return {
     return (result.accounts || []).map((account) => ({
       id: account.id,
       name: account.name,
+      scope: account.scope || 'personal',
+      ledgerId: account.ledgerId || '',
       type: account.type || '',
       typeKey: account.typeKey || '',
       iconPath: resolveAccountIcon(account),
@@ -842,10 +845,13 @@ return {
         amountStr: String(record.amount || 0),
         selectedAccount: record.account || '',
         selectedAccountId: record.accountId || '',
+        selectedAccountScope: record.accountScope || '',
         fromAccount: record.account || '',
         fromAccountId: record.accountId || '',
+        fromAccountScope: record.accountScope || '',
         toAccount: record.toAccount || '',
         toAccountId: record.toAccountId || '',
+        toAccountScope: record.toAccountScope || '',
         selectedAccountIcon,
         fromAccountIcon: selectedAccountIcon,
         toAccountIcon,
@@ -1588,6 +1594,7 @@ return {
       this.setData({
         fromAccount: name,
         fromAccountId: account.id || '',
+        fromAccountScope: account.scope || '',
         fromAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
@@ -1595,6 +1602,7 @@ return {
       this.setData({
         toAccount: name,
         toAccountId: account.id || '',
+        toAccountScope: account.scope || '',
         toAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
@@ -1602,6 +1610,7 @@ return {
       this.setData({
         selectedAccount: name,
         selectedAccountId: account.id || '',
+        selectedAccountScope: account.scope || '',
         selectedAccountIcon: resolvedIcon,
         showAccountModal: false,
       });
@@ -1614,12 +1623,14 @@ return {
   swapTransferAccounts() {
     if (this.data.transferAccountsState === 'loading' || this.data.transferAccountsState === 'error') return;
     this._draftDirty = true;
-    const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountIcon, toAccountIcon, accountOptions } = this.data;
+    const { fromAccount, toAccount, fromAccountId, toAccountId, fromAccountScope, toAccountScope, fromAccountIcon, toAccountIcon, accountOptions } = this.data;
     this.setData({
       fromAccount: toAccount,
       toAccount: fromAccount,
       fromAccountId: toAccountId,
       toAccountId: fromAccountId,
+      fromAccountScope: toAccountScope || '',
+      toAccountScope: fromAccountScope || '',
       fromAccountIcon: toAccountIcon || resolveAccountIcon({ id: toAccountId, name: toAccount }, accountOptions),
       toAccountIcon: fromAccountIcon || resolveAccountIcon({ id: fromAccountId, name: fromAccount }, accountOptions),
     });
@@ -1717,7 +1728,11 @@ return {
       }
 
       // 5. 构造 Payload
-      const { recordType, selectedCategory, selectedAccount, selectedAccountId, fromAccount, toAccount, fromAccountId, toAccountId, date, time, note } = this.data;
+      const {
+        recordType, selectedCategory, selectedAccount, selectedAccountId, selectedAccountScope,
+        fromAccount, toAccount, fromAccountId, toAccountId, fromAccountScope, toAccountScope,
+        date, time, note,
+      } = this.data;
 
       if (recordType === 'transfer') {
         const payload = {
@@ -1725,8 +1740,10 @@ return {
           type: 'transfer',
           amount,
           accountId: fromAccountId,
+          accountScope: fromAccountScope || '',
           account: fromAccount,
           toAccountId,
+          toAccountScope: toAccountScope || '',
           toAccount,
           categoryId: '',
           categoryName: '转账',
@@ -1758,6 +1775,7 @@ return {
           categoryIcon: selectedCategory.icon || 'price-tag-3-line',
           account: selectedAccount || '',
           accountId: selectedAccountId,
+          accountScope: selectedAccountScope || '',
           note,
           date,
           time,
@@ -1777,6 +1795,9 @@ return {
       }
 
       app.invalidateDashboardCache(ledgerId);
+      if (typeof app.invalidateDomain === 'function') {
+        app.invalidateDomain('asset', ledgerId);
+      }
       hideOverlay(this, loadingToken);
 
       if (continueAdding) {

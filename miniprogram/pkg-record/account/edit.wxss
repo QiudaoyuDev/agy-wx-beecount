@@ -69,3 +69,198 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
+
+/* 账户归属与适用账本选择卡片 */
+.scope-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.scope-current {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ownership-grid {
+  display: flex;
+  gap: 16rpx;
+}
+
+.ownership-option {
+  flex: 1;
+  min-width: 0;
+  border: 2rpx solid var(--bee-divider, #ECEEEF);
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: 26rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.ownership-option.selected {
+  border-color: var(--bee-text-primary, #111827);
+  background-color: #FAFAFB;
+}
+
+.ownership-opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ownership-opt-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+}
+
+.ownership-radio {
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 50%;
+  border: 2rpx solid #D1D5DB;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.ownership-option.selected .ownership-radio {
+  border-color: var(--bee-text-primary, #111827);
+  background-color: var(--bee-primary, #F8C91C);
+}
+
+.ownership-desc {
+  font-size: 22rpx;
+  line-height: 1.45;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.scope-locked-note {
+  font-size: 24rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  background-color: var(--bee-soft, #F3F4F5);
+  padding: 16rpx 20rpx;
+  border-radius: 20rpx;
+  line-height: 1.5;
+}
+
+.scope-sub-panel {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  border-radius: 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.scope-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.scope-sub-title {
+  font-size: 25rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+}
+
+.scope-sub-hint {
+  font-size: 22rpx;
+  color: var(--bee-text-muted, #9CA3AF);
+}
+
+.scope-mini-switch {
+  display: flex;
+  background-color: #E5E7EB;
+  padding: 4rpx;
+  border-radius: 16rpx;
+  gap: 4rpx;
+}
+
+.scope-mini-opt {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  padding: 8rpx 16rpx;
+  border-radius: 12rpx;
+}
+
+.scope-mini-opt.active {
+  background-color: var(--bee-surface, #FFFFFF);
+  color: var(--bee-text-primary, #111827);
+}
+
+.scope-rule-note {
+  font-size: 23rpx;
+  line-height: 1.5;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.scope-ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.scope-ledger-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 20rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: 18rpx;
+}
+
+.scope-ledger-left {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-width: 0;
+}
+
+.scope-check {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 10rpx;
+  border: 2rpx solid #D1D5DB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.scope-check.checked {
+  background-color: var(--bee-primary, #F8C91C);
+  border-color: var(--bee-primary, #F8C91C);
+}
+
+.scope-check-icon {
+  width: 20rpx;
+  height: 20rpx;
+}
+
+.scope-ledger-name {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-ledger-tag {
+  font-size: 22rpx;
+  color: var(--bee-text-muted, #9CA3AF);
+  flex-shrink: 0;
+}
+
+.scope-ledger-tag.shared {
+  color: #0D9488;
+}

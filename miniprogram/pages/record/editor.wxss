@@ -1766,3 +1766,14 @@
   justify-content: center;
   box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
+
+.modal-acc-scope-tag {
+  font-size: 20rpx;
+  font-weight: 500;
+  color: #0D9488;
+  background-color: rgba(13, 148, 136, 0.10);
+  padding: 4rpx 12rpx;
+  border-radius: 10rpx;
+  margin-left: 10rpx;
+  flex-shrink: 0;
+}

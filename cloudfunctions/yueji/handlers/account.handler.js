@@ -1,11 +1,14 @@
-// 用户级账户实体。账本只保存交易引用，余额由初始余额和交易实时派生。
+// 资产账户处理器：支持个人账户（scope="personal"，跟人走）与账本专属账户（scope="ledger"，跟账本走）。
+// 账本只保存交易引用，余额由初始余额和交易实时派生。
 const {
   db, _, $, ok, getUser, listLedgersForUser, getLedgerForUser, getLedgerRole,
   assertReadable, assertWritable, now,
 } = require("../shared/helpers");
 const { dailyNetWorth } = require("../shared/net-worth");
 const {
-  normalizeAccountType, accountDocId, isValuationOnly, isLiability,
+  normalizeAccountType, normalizeAccountScope, normalizeAllowedLedgerIds,
+  isAccountAllowedInLedger, accountMatchesRecordSide,
+  accountDocId, ledgerAccountDocId, isValuationOnly, isLiability,
   isTradable, signedBalance, accountBalanceEffect, toClientAccount,
 } = require("../shared/asset-accounts");
 
@@ -56,6 +59,17 @@ async function readOwnerAccounts(ownerOpenid) {
     const result = await db.collection("accounts").where({ ownerOpenid })
       .orderBy("_id", "asc").skip(offset).limit(100).get();
     const page = result.data || [];
+    accounts.push(...page.filter((item) => normalizeAccountScope(item.scope) === "personal"));
+    if (page.length < 100) return accounts;
+  }
+}
+
+async function readLedgerAccounts(ledgerId) {
+  const accounts = [];
+  for (let offset = 0; ; offset += 100) {
+    const result = await db.collection("accounts").where({ scope: "ledger", ledgerId })
+      .orderBy("_id", "asc").skip(offset).limit(100).get();
+    const page = result.data || [];
     accounts.push(...page);
     if (page.length < 100) return accounts;
   }
@@ -71,25 +85,41 @@ function businessDate() {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+async function userAccessibleLedgers(openid) {
+  const ledgers = await listLedgersForUser(openid);
+  return (ledgers || []).filter((ledger) => ledger && ledger._id);
+}
+
 async function accountOwnerAndScope(openid, data = {}) {
   if (data.scope === "ledger") {
     const ledger = await getLedgerForUser(openid, data.ledgerId);
-    assertReadable(getLedgerRole(openid, ledger));
-    return { ownerOpenid: ledger.ownerOpenid || openid, ledgers: [ledger], ledger };
+    const role = getLedgerRole(openid, ledger);
+    assertReadable(role);
+    return {
+      scope: "ledger",
+      ownerOpenid: ledger.ownerOpenid || openid,
+      ledgers: [ledger],
+      ledger,
+      role,
+    };
   }
-  const ledgers = ownerLedgers(await listLedgersForUser(openid), openid);
-  return { ownerOpenid: openid, ledgers };
+  const ledgers = await userAccessibleLedgers(openid);
+  return { scope: "personal", ownerOpenid: openid, ledgers, ledger: null, role: "owner" };
 }
 
 function signedAccountBalance(account, value) {
   return signedBalance(account.type, value);
 }
 
-function currentBalanceMap(accounts, records) {
+function buildLedgerOwnerMap(ledgers = []) {
+  return new Map((ledgers || []).filter((l) => l && l._id).map((l) => [l._id, l.ownerOpenid || ""]));
+}
+
+function currentBalanceMap(accounts, records, ledgerOwnerById = null) {
   const balances = new Map(accounts.map((account) => [account.id, Number(account.initialBalance || 0)]));
   for (const record of records) {
     for (const account of accounts) {
-      if (balances.has(account.id)) balances.set(account.id, balances.get(account.id) + accountBalanceEffect(account, record));
+      if (balances.has(account.id)) balances.set(account.id, balances.get(account.id) + accountBalanceEffect(account, record, ledgerOwnerById));
     }
   }
   return balances;
@@ -101,6 +131,9 @@ function normalizeInputAccount(item) {
   const type = normalizeAccountType(item.type || item.typeKey);
   const balance = Number(item.balance);
   const currency = String(item.currency || "CNY").trim().toUpperCase();
+  const allowedLedgerIds = item.allowedLedgerIds !== undefined
+    ? normalizeAllowedLedgerIds(item.allowedLedgerIds)
+    : undefined;
   if (!id || id.length > 128 || !name || [...name].length > 40 || !type ||
       !Number.isFinite(balance) || Math.abs(balance) > 999999999 ||
       Math.abs(balance * 100 - Math.round(balance * 100)) > 1e-6) {
@@ -121,31 +154,113 @@ function normalizeInputAccount(item) {
     cardLastFour: item.cardLastFour == null ? null : String(item.cardLastFour),
     note: item.note == null ? null : String(item.note),
     icon: String(item.icon || ""), color: String(item.color || ""),
+    ...(allowedLedgerIds !== undefined ? { allowedLedgerIds } : {}),
   };
 }
 
+function sortAccounts(list) {
+  return list.sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0) || String(a.name).localeCompare(String(b.name), "zh-CN"));
+}
+
 async function getAccounts(openid, data = {}) {
-  const { ownerOpenid, ledgers } = await accountOwnerAndScope(openid, data);
-  const ownerUser = await getUser(ownerOpenid);
+  const ctx = await accountOwnerAndScope(openid, data);
+
+  // 记账/搜索选账户：返回「本账本专属可交易账户」+「本人允许在此账本使用的个人可交易账户」
+  if (ctx.scope === "ledger" && data.forTransactions === true) {
+    const ledger = ctx.ledger;
+    const callerUser = await getUser(openid);
+    if (!callerUser) throw new Error("USER_NOT_FOUND");
+
+    const ledgerAll = (await readLedgerAccounts(ledger._id))
+      .filter((acc) => !acc.archived && !acc.deleted && !acc.hidden && isTradable(acc.type));
+    const personalAll = (await readOwnerAccounts(openid))
+      .filter((acc) => !acc.archived && !acc.deleted && !acc.hidden && isTradable(acc.type) && isAccountAllowedInLedger(acc, ledger._id));
+
+    const ledgerRecords = ledgerAll.length
+      ? await readRecords([ledger._id], { accountIds: ledgerAll.map((a) => a.id) })
+      : [];
+    const ledgerBalances = currentBalanceMap(ledgerAll, ledgerRecords);
+
+    let personalBalances = new Map();
+    if (personalAll.length) {
+      const accessible = await userAccessibleLedgers(openid);
+      const personalRecords = await readRecords(accessible.map((l) => l._id), { accountIds: personalAll.map((a) => a.id) });
+      personalBalances = currentBalanceMap(personalAll, personalRecords, buildLedgerOwnerMap(accessible));
+    }
+
+    const ledgerClient = sortAccounts(ledgerAll).map((acc) =>
+      toClientAccount(acc, ledgerBalances.get(acc.id) ?? Number(acc.initialBalance || 0)));
+    const personalClient = sortAccounts(personalAll).map((acc) =>
+      toClientAccount(acc, personalBalances.get(acc.id) ?? Number(acc.initialBalance || 0)));
+
+    return ok({
+      configured: true,
+      scope: "ledger",
+      ledgerId: ledger._id,
+      ledgerRole: ctx.role,
+      revision: Number(ledger.assetRevision || 0),
+      personalRevision: Number(callerUser.assetRevision || 0),
+      accounts: [...ledgerClient, ...personalClient],
+    });
+  }
+
+  // 账本专属资产管理视图（不混合个人账户）
+  if (ctx.scope === "ledger") {
+    const ledger = ctx.ledger;
+    const all = await readLedgerAccounts(ledger._id);
+    const selected = data.accountId ? all.filter((account) => account.id === String(data.accountId)) : all;
+    if (data.accountId && !selected.length) throw new Error("ACCOUNT_NOT_FOUND");
+    const active = selected.filter((account) => !account.archived && !account.deleted);
+    const records = await readRecords([ledger._id], { accountIds: active.map((account) => account.id) });
+    const balances = currentBalanceMap(active, records);
+    const accounts = sortAccounts(active.slice())
+      .map((account) => toClientAccount(account, balances.get(account.id) ?? Number(account.initialBalance || 0)));
+    const deletedAccounts = data.includeDeleted === true
+      ? selected.filter((account) => account.deleted && !account.archived).map((account) => ({
+        id: account.id, name: account.name, type: account.type,
+        typeKey: account.typeKey, icon: account.icon || "", color: account.color || "",
+        scope: "ledger", ledgerId: ledger._id,
+      }))
+      : undefined;
+    return ok({
+      configured: true,
+      scope: "ledger",
+      ledgerId: ledger._id,
+      ledgerRole: ctx.role,
+      canWrite: ctx.role === "owner" || ctx.role === "member",
+      revision: Number(ledger.assetRevision || 0),
+      accounts,
+      ...(deletedAccounts ? { deletedAccounts } : {}),
+    });
+  }
+
+  // 个人资产视图（默认）
+  const ownerUser = await getUser(ctx.ownerOpenid);
   if (!ownerUser) throw new Error("USER_NOT_FOUND");
-  const all = await readOwnerAccounts(ownerOpenid);
+  const all = await readOwnerAccounts(ctx.ownerOpenid);
   const selected = data.accountId ? all.filter((account) => account.id === String(data.accountId)) : all;
   if (data.accountId && !selected.length) throw new Error("ACCOUNT_NOT_FOUND");
   const active = selected.filter((account) => !account.archived && !account.deleted);
-  const records = await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: active.map((account) => account.id) });
-  const balances = currentBalanceMap(active, records);
-  const forTransactions = data.forTransactions === true || data.scope === "ledger";
-  const accounts = active
-    .filter((account) => !forTransactions || (!account.hidden && isTradable(account.type)))
-    .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0) || String(a.name).localeCompare(String(b.name), "zh-CN"))
-    .map((account) => toClientAccount(account, balances.get(account.id) ?? Number(account.initialBalance || 0)));
-  const deletedAccounts = data.includeDeleted === true && data.scope !== "ledger"
-    ? selected.filter(account => account.deleted && !account.archived).map(account => ({
+  const records = await readRecords(ctx.ledgers.map((ledger) => ledger._id), { accountIds: active.map((account) => account.id) });
+  const balances = currentBalanceMap(active, records, buildLedgerOwnerMap(ctx.ledgers));
+  const forTransactions = data.forTransactions === true;
+  const accounts = sortAccounts(
+    active.filter((account) => !forTransactions || (!account.hidden && isTradable(account.type)))
+  ).map((account) => toClientAccount(account, balances.get(account.id) ?? Number(account.initialBalance || 0)));
+  const deletedAccounts = data.includeDeleted === true
+    ? selected.filter((account) => account.deleted && !account.archived).map((account) => ({
       id: account.id, name: account.name, type: account.type,
       typeKey: account.typeKey, icon: account.icon || "", color: account.color || "",
+      scope: "personal", ledgerId: "",
     }))
     : undefined;
-  return ok({ configured: true, revision: Number(ownerUser.assetRevision || 0), accounts, ...(deletedAccounts ? { deletedAccounts } : {}) });
+  return ok({
+    configured: true,
+    scope: "personal",
+    revision: Number(ownerUser.assetRevision || 0),
+    accounts,
+    ...(deletedAccounts ? { deletedAccounts } : {}),
+  });
 }
 
 async function updateAccounts(openid, data = {}) {
@@ -157,6 +272,85 @@ async function updateAccounts(openid, data = {}) {
     if (seen.has(account.id)) throw new Error("DUPLICATE_ACCOUNT_ID");
     seen.add(account.id);
   }
+
+  const isLedgerScope = data.scope === "ledger";
+
+  if (isLedgerScope) {
+    const ledger = await getLedgerForUser(openid, data.ledgerId);
+    const role = getLedgerRole(openid, ledger);
+    assertWritable(role);
+    const existing = await readLedgerAccounts(ledger._id);
+    const existingById = new Map(existing.map((account) => [account.id, account]));
+    const duplicateName = incoming.find((account) => existing.some((other) => other.id !== account.id &&
+      other.name === account.name && !other.archived && !other.deleted));
+    if (duplicateName) throw new Error("DUPLICATE_ACCOUNT_NAME");
+
+    const needsBalanceRead = incoming.some((account) => account.balanceAdjusted);
+    const adjustedIds = incoming.filter((account) => account.balanceAdjusted).map((account) => account.id);
+    const records = needsBalanceRead ? await readRecords([ledger._id], { accountIds: adjustedIds }) : [];
+    const effectById = new Map();
+    for (const account of incoming) {
+      if (!account.balanceAdjusted) continue;
+      const signedAccount = { ...account, scope: "ledger", ledgerId: ledger._id, initialBalance: 0 };
+      effectById.set(account.id, records.reduce((sum, record) => sum + accountBalanceEffect(signedAccount, record), 0));
+    }
+
+    const updated = await db.runTransaction(async (transaction) => {
+      const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+      const currentLedger = (await ledgerRef.get()).data;
+      if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
+      assertWritable(getLedgerRole(openid, currentLedger));
+      const revision = Number(currentLedger.assetRevision || 0);
+      if (Number(ledger.assetRevision || 0) !== revision ||
+          (data.expectedRevision !== undefined && Number(data.expectedRevision) !== revision)) {
+        throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已在其他设备更新，请刷新后重试");
+      }
+      const incomingIds = new Set(incoming.map((account) => account.id));
+      for (const account of incoming) {
+        const accountRef = transaction.collection("accounts").doc(ledgerAccountDocId(ledger._id, account.id));
+        const previousSnapshot = existingById.get(account.id);
+        const previous = previousSnapshot ? (await accountRef.get()).data : null;
+        if (previous && previous.deleted) {
+          throw assetError("ASSET_ACCOUNT_DELETED", "账户已删除，请刷新后重试");
+        }
+        let initialBalance;
+        if (!previous) {
+          initialBalance = signedAccountBalance(account, account.balance);
+        } else if (account.balanceAdjusted) {
+          initialBalance = signedAccountBalance(account, account.balance) - (effectById.get(account.id) || 0);
+        } else if (previous.type === account.type) {
+          initialBalance = Number(previous.initialBalance || 0);
+        } else {
+          initialBalance = signedAccountBalance(account, Math.abs(Number(previous.initialBalance || 0)));
+        }
+        await accountRef.set({ data: {
+          ...account,
+          scope: "ledger",
+          ledgerId: ledger._id,
+          allowedLedgerIds: null,
+          initialBalance,
+          ownerOpenid: currentLedger.ownerOpenid || openid,
+          updatedByOpenid: openid,
+          hidden: account.hidden,
+          archived: account.archived,
+          deleted: false,
+          statusChanges: previous && previous.statusChanges || [],
+          createdAt: previous ? previous.createdAt : now(),
+          updatedAt: now(),
+        } });
+      }
+      for (const oldAccount of existing) {
+        if (incomingIds.has(oldAccount.id) || oldAccount.archived || oldAccount.deleted) continue;
+        await transaction.collection("accounts").doc(oldAccount._id).update({
+          data: { hidden: true, updatedByOpenid: openid, updatedAt: now() },
+        });
+      }
+      await ledgerRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      return revision + 1;
+    });
+    return ok({ revision: updated, scope: "ledger", ledgerId: ledger._id });
+  }
+
   const user = await getUser(openid);
   if (!user) throw new Error("USER_NOT_FOUND");
   const existing = await readOwnerAccounts(openid);
@@ -165,13 +359,13 @@ async function updateAccounts(openid, data = {}) {
     other.name === account.name && !other.archived && !other.deleted));
   if (duplicateName) throw new Error("DUPLICATE_ACCOUNT_NAME");
   const needsBalanceRead = incoming.some((account) => account.balanceAdjusted);
-  const ledgers = ownerLedgers(await listLedgersForUser(openid), openid);
+  const ledgers = await userAccessibleLedgers(openid);
   const adjustedIds = incoming.filter((account) => account.balanceAdjusted).map((account) => account.id);
   const records = needsBalanceRead ? await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: adjustedIds }) : [];
   const effectById = new Map();
   for (const account of incoming) {
     if (!account.balanceAdjusted) continue;
-    const signedAccount = { ...account, initialBalance: 0 };
+    const signedAccount = { ...account, scope: "personal", ownerOpenid: openid, initialBalance: 0 };
     effectById.set(account.id, records.reduce((sum, record) => sum + accountBalanceEffect(signedAccount, record), 0));
   }
 
@@ -203,8 +397,14 @@ async function updateAccounts(openid, data = {}) {
       } else {
         initialBalance = signedAccountBalance(account, Math.abs(Number(previous.initialBalance || 0)));
       }
+      const nextAllowedLedgerIds = account.allowedLedgerIds !== undefined
+        ? account.allowedLedgerIds
+        : (previous && Array.isArray(previous.allowedLedgerIds) ? previous.allowedLedgerIds : null);
       await accountRef.set({ data: {
         ...account,
+        scope: "personal",
+        ledgerId: null,
+        allowedLedgerIds: nextAllowedLedgerIds,
         initialBalance,
         ownerOpenid: openid,
         hidden: account.hidden,
@@ -224,7 +424,7 @@ async function updateAccounts(openid, data = {}) {
     await userRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
     return revision + 1;
   });
-  return ok({ revision: updated });
+  return ok({ revision: updated, scope: "personal" });
 }
 
 async function changeAccountDeletion(openid, data, deleted) {
@@ -232,6 +432,38 @@ async function changeAccountDeletion(openid, data, deleted) {
   if (!accountId || data.expectedRevision === undefined) {
     throw assetError("INVALID_ASSET_ACCOUNT", "账户信息不完整，请刷新后重试");
   }
+  const isLedgerScope = data.scope === "ledger";
+  if (isLedgerScope) {
+    const ledger = await getLedgerForUser(openid, data.ledgerId);
+    assertWritable(getLedgerRole(openid, ledger));
+    const accounts = await readLedgerAccounts(ledger._id);
+    const result = await db.runTransaction(async (transaction) => {
+      const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+      const currentLedger = (await ledgerRef.get()).data;
+      if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
+      assertWritable(getLedgerRole(openid, currentLedger));
+      const revision = Number(currentLedger.assetRevision || 0);
+      const accountRef = transaction.collection("accounts").doc(ledgerAccountDocId(ledger._id, accountId));
+      const account = (await accountRef.get()).data;
+      if (!account || normalizeAccountScope(account.scope) !== "ledger" || account.ledgerId !== ledger._id || account.archived) {
+        throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在");
+      }
+      if (Boolean(account.deleted) === deleted) return { revision, deleted };
+      if (Number(data.expectedRevision) !== revision) {
+        throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已更新，请刷新后重试");
+      }
+      if (!deleted && accounts.some((item) => item.id !== accountId && !item.deleted && !item.archived && item.name === account.name)) {
+        throw assetError("DUPLICATE_ACCOUNT_NAME", "已有同名账户，请先修改账户名称");
+      }
+      const statusChanges = Array.isArray(account.statusChanges) ? account.statusChanges.slice() : [];
+      statusChanges.push({ date: businessDate(), deleted });
+      await accountRef.update({ data: { deleted, statusChanges, updatedByOpenid: openid, updatedAt: now() } });
+      await ledgerRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      return { revision: revision + 1, deleted };
+    });
+    return ok(result);
+  }
+
   const user = await getUser(openid);
   if (!user) throw assetError("USER_NOT_FOUND", "用户不存在");
   const accounts = await readOwnerAccounts(openid);
@@ -241,7 +473,7 @@ async function changeAccountDeletion(openid, data, deleted) {
     const revision = Number(userData.assetRevision || 0);
     const accountRef = transaction.collection("accounts").doc(accountDocId(openid, accountId));
     const account = (await accountRef.get()).data;
-    if (!account || account.ownerOpenid !== openid || account.archived) {
+    if (!account || account.ownerOpenid !== openid || normalizeAccountScope(account.scope) !== "personal" || account.archived) {
       throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在");
     }
     if (Boolean(account.deleted) === deleted) return { revision, deleted };
@@ -273,6 +505,41 @@ async function purgeAccount(openid, data = {}) {
   if (!accountId || !Number.isSafeInteger(data.expectedRevision) || data.expectedRevision < 0) {
     throw assetError("INVALID_ASSET_ACCOUNT", "账户信息不完整，请刷新后重试");
   }
+  const isLedgerScope = data.scope === "ledger";
+  if (isLedgerScope) {
+    const ledger = await getLedgerForUser(openid, data.ledgerId);
+    assertWritable(getLedgerRole(openid, ledger));
+    const result = await db.runTransaction(async (transaction) => {
+      const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+      const currentLedger = (await ledgerRef.get()).data;
+      if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
+      assertWritable(getLedgerRole(openid, currentLedger));
+      const revision = Number(currentLedger.assetRevision || 0);
+      if (Number(data.expectedRevision) !== revision) {
+        throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已更新，请刷新后重试");
+      }
+      const accountRef = transaction.collection("accounts").doc(ledgerAccountDocId(ledger._id, accountId));
+      const account = (await accountRef.get()).data;
+      if (!account || normalizeAccountScope(account.scope) !== "ledger" || account.ledgerId !== ledger._id || account.archived) {
+        throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在，请刷新后重试");
+      }
+      if (!account.deleted) throw assetError("ASSET_ACCOUNT_NOT_DELETED", "请先删除账户，再进行彻底删除");
+      for (const field of ["accountId", "toAccountId"]) {
+        const found = await transaction.collection("records").where({ ledgerId: ledger._id, [field]: accountId }).limit(1).get();
+        if (!found || !Array.isArray(found.data)) {
+          throw assetError("ASSET_ACCOUNT_REFERENCE_CHECK_FAILED", "无法确认账户是否关联账单，请稍后重试");
+        }
+        if (found.data.length) {
+          throw assetError("ASSET_ACCOUNT_HAS_RECORDS", "该账户存在关联账单，无法彻底删除");
+        }
+      }
+      await accountRef.remove();
+      await ledgerRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      return { revision: revision + 1 };
+    });
+    return ok(result);
+  }
+
   const user = await getUser(openid);
   if (!user) throw assetError("USER_NOT_FOUND", "用户不存在");
   const result = await db.runTransaction(async transaction => {
@@ -285,7 +552,7 @@ async function purgeAccount(openid, data = {}) {
     }
     const accountRef = transaction.collection("accounts").doc(accountDocId(openid, accountId));
     const account = (await accountRef.get()).data;
-    if (!account || account.ownerOpenid !== openid || account.archived) {
+    if (!account || account.ownerOpenid !== openid || normalizeAccountScope(account.scope) !== "personal" || account.archived) {
       throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在，请刷新后重试");
     }
     if (!account.deleted) throw assetError("ASSET_ACCOUNT_NOT_DELETED", "请先删除账户，再进行彻底删除");
@@ -307,13 +574,43 @@ async function purgeAccount(openid, data = {}) {
   return ok(result);
 }
 
+function projectRecordsForTrend(rawAccounts, rawRecords, ledgerOwnerById = null) {
+  const byId = new Map(rawAccounts.map((acc) => [acc.id, acc]));
+  const projected = [];
+  for (const record of rawRecords) {
+    const amountCents = Math.round(Number(record.amount) * 100);
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) continue;
+    const fromAcc = record.accountId ? byId.get(record.accountId) : null;
+    const toAcc = record.toAccountId ? byId.get(record.toAccountId) : null;
+    const matchFrom = Boolean(fromAcc && accountMatchesRecordSide(fromAcc, record, "from", ledgerOwnerById));
+    const matchTo = Boolean(toAcc && accountMatchesRecordSide(toAcc, record, "to", ledgerOwnerById));
+    if (record.type === "transfer") {
+      if (matchFrom && matchTo && record.accountId !== record.toAccountId) {
+        projected.push({ date: record.date, type: "transfer", accountId: record.accountId, toAccountId: record.toAccountId, amountCents });
+      } else if (matchFrom) {
+        // 跨作用域转出（如个人账户 -> 共享账本专属账户）：对本视角净资产为流出
+        projected.push({ date: record.date, type: "expense", accountId: record.accountId, toAccountId: "", amountCents });
+      } else if (matchTo) {
+        // 跨作用域转入（如个人账户 -> 共享账本专属账户）：对本视角净资产为流入
+        projected.push({ date: record.date, type: "income", accountId: record.toAccountId, toAccountId: "", amountCents });
+      }
+    } else if (matchFrom && (record.type === "income" || record.type === "expense")) {
+      projected.push({ date: record.date, type: record.type, accountId: record.accountId, toAccountId: "", amountCents });
+    }
+  }
+  return projected;
+}
+
 async function getNetWorthTrend(openid, data = {}) {
   const endDate = data.endDate || dateValue(new Date());
   const startDate = data.startDate || shiftDate(endDate, -179);
   assertDateRange(startDate, endDate);
-  const ledgers = ownerLedgers(await listLedgersForUser(openid), openid);
-  const accountResult = await readOwnerAccounts(openid);
-  const accounts = accountResult.filter((account) => !account.archived).map((account) => ({
+  const ctx = await accountOwnerAndScope(openid, data);
+  const accountResult = ctx.scope === "ledger"
+    ? await readLedgerAccounts(ctx.ledger._id)
+    : await readOwnerAccounts(openid);
+  const rawAccounts = accountResult.filter((account) => !account.archived);
+  const accounts = rawAccounts.map((account) => ({
     id: account.id,
     kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
     initialCents: Math.round(Number(account.initialBalance || 0) * 100),
@@ -322,15 +619,11 @@ async function getNetWorthTrend(openid, data = {}) {
     statusChanges: account.statusChanges || [],
   }));
   if (!accounts.length) return ok({ startDate, endDate, points: [] });
-  const records = (await readRecords(ledgers.map((ledger) => ledger._id), { endDate, accountIds: accounts.map((account) => account.id) }))
-    .filter((record) => record.accountId || record.toAccountId)
-    .map((record) => ({
-      date: record.date,
-      type: record.type,
-      accountId: record.accountId,
-      toAccountId: record.toAccountId,
-      amountCents: Math.round(Number(record.amount) * 100),
-    }));
+  const rawRecords = await readRecords(ctx.ledgers.map((ledger) => ledger._id), {
+    endDate,
+    accountIds: accounts.map((account) => account.id),
+  });
+  const records = projectRecordsForTrend(rawAccounts, rawRecords, buildLedgerOwnerMap(ctx.ledgers));
   const points = dailyNetWorth(accounts, records, startDate, endDate);
   return ok({ startDate, endDate, points });
 }
@@ -386,13 +679,29 @@ function summarizeAccountRows(rows, accountId) {
   };
 }
 
-function buildAccountRecordsQuery(ledgerIds, accountId, { date, cursor, cursorCreatedAt } = {}) {
+function buildScopeAccountMatcher(accountId, { scope = "personal", ownerOpenid = "", memberLedgerOnly = false } = {}) {
+  if (scope === "ledger") {
+    return _.or([
+      { accountId, accountScope: "ledger" },
+      { toAccountId: accountId, toAccountScope: "ledger" },
+    ]);
+  }
+  if (memberLedgerOnly) {
+    return _.or([
+      { accountId, accountScope: "personal", accountOwnerOpenid: ownerOpenid },
+      { toAccountId: accountId, toAccountScope: "personal", toAccountOwnerOpenid: ownerOpenid },
+    ]);
+  }
+  return _.or([{ accountId }, { toAccountId: accountId }]);
+}
+
+function buildAccountRecordsQuery(ledgerIds, accountId, { date, cursor, cursorCreatedAt, scope, ownerOpenid, memberLedgerOnly } = {}) {
   const ledgerClause = ledgerIds.length === 1
     ? { ledgerId: ledgerIds[0] }
     : { ledgerId: _.in(ledgerIds) };
   const clauses = [
     ledgerClause,
-    _.or([{ accountId }, { toAccountId: accountId }]),
+    buildScopeAccountMatcher(accountId, { scope, ownerOpenid, memberLedgerOnly }),
   ];
   if (date) clauses.push({ date });
   if (cursor) {
@@ -405,10 +714,45 @@ function buildAccountRecordsQuery(ledgerIds, accountId, { date, cursor, cursorCr
   return _.and(clauses);
 }
 
-async function queryAccountRecordsPage(ledgerIdChunks, accountId, { limit, date, cursor, cursorCreatedAt } = {}) {
+function buildQuerySpecs(ctx, ledgers) {
+  if (ctx.scope === "ledger") {
+    const ids = ledgers.map((l) => l._id).filter(Boolean);
+    return chunkArray(ids, ACCOUNT_RECORD_LEDGER_CHUNK_SIZE).map((chunk) => ({
+      chunk,
+      scope: "ledger",
+      ownerOpenid: "",
+      memberLedgerOnly: false,
+    }));
+  }
+  const ownedIds = ledgers.filter((l) => l.ownerOpenid === ctx.ownerOpenid).map((l) => l._id).filter(Boolean);
+  const memberIds = ledgers.filter((l) => l.ownerOpenid !== ctx.ownerOpenid).map((l) => l._id).filter(Boolean);
+  return [
+    ...chunkArray(ownedIds, ACCOUNT_RECORD_LEDGER_CHUNK_SIZE).map((chunk) => ({
+      chunk,
+      scope: "personal",
+      ownerOpenid: ctx.ownerOpenid,
+      memberLedgerOnly: false,
+    })),
+    ...chunkArray(memberIds, ACCOUNT_RECORD_LEDGER_CHUNK_SIZE).map((chunk) => ({
+      chunk,
+      scope: "personal",
+      ownerOpenid: ctx.ownerOpenid,
+      memberLedgerOnly: true,
+    })),
+  ];
+}
+
+async function queryAccountRecordsPage(querySpecs, accountId, { limit, date, cursor, cursorCreatedAt } = {}) {
   const merged = [];
-  for (const chunk of ledgerIdChunks) {
-    const query = buildAccountRecordsQuery(chunk, accountId, { date, cursor, cursorCreatedAt });
+  for (const spec of querySpecs) {
+    const query = buildAccountRecordsQuery(spec.chunk, accountId, {
+      date,
+      cursor,
+      cursorCreatedAt,
+      scope: spec.scope,
+      ownerOpenid: spec.ownerOpenid,
+      memberLedgerOnly: spec.memberLedgerOnly,
+    });
     const res = await db.collection("records")
       .where(query)
       .orderBy("date", "desc")
@@ -418,19 +762,26 @@ async function queryAccountRecordsPage(ledgerIdChunks, accountId, { limit, date,
       .get();
     merged.push(...(res.data || []));
   }
-  if (ledgerIdChunks.length > 1) {
+  if (querySpecs.length > 1) {
     merged.sort(compareAccountRecordsDesc);
   }
   return merged.slice(0, limit);
 }
 
-async function scanAccountRecordsByCursor(ledgerIdChunks, accountId, { date } = {}) {
+async function scanAccountRecordsByCursor(querySpecs, accountId, { date } = {}) {
   const rows = [];
-  for (const chunk of ledgerIdChunks) {
+  for (const spec of querySpecs) {
     let cursor = null;
     let cursorCreatedAt = null;
     while (true) {
-      const query = buildAccountRecordsQuery(chunk, accountId, { date, cursor, cursorCreatedAt });
+      const query = buildAccountRecordsQuery(spec.chunk, accountId, {
+        date,
+        cursor,
+        cursorCreatedAt,
+        scope: spec.scope,
+        ownerOpenid: spec.ownerOpenid,
+        memberLedgerOnly: spec.memberLedgerOnly,
+      });
       const res = await db.collection("records")
         .where(query)
         .orderBy("date", "desc")
@@ -451,7 +802,7 @@ async function scanAccountRecordsByCursor(ledgerIdChunks, accountId, { date } = 
   return rows;
 }
 
-async function aggregateAccountSummary(ledgerIdChunks, accountId, extraDate) {
+async function aggregateAccountSummary(querySpecs, accountId, extraDate) {
   const canAggregate = Boolean(
     $ &&
     typeof $.sum === "function" &&
@@ -466,8 +817,13 @@ async function aggregateAccountSummary(ledgerIdChunks, accountId, extraDate) {
       let recordCount = 0;
       let totalExpenseCents = 0;
       let totalIncomeCents = 0;
-      for (const chunk of ledgerIdChunks) {
-        const matchQuery = buildAccountRecordsQuery(chunk, accountId, { date: extraDate });
+      for (const spec of querySpecs) {
+        const matchQuery = buildAccountRecordsQuery(spec.chunk, accountId, {
+          date: extraDate,
+          scope: spec.scope,
+          ownerOpenid: spec.ownerOpenid,
+          memberLedgerOnly: spec.memberLedgerOnly,
+        });
         const agg = await db.collection("records")
           .aggregate()
           .match(matchQuery)
@@ -497,7 +853,7 @@ async function aggregateAccountSummary(ledgerIdChunks, accountId, extraDate) {
       console.warn("[AccountHandler] account summary aggregation fallback to cursor scan:", error);
     }
   }
-  const rows = await scanAccountRecordsByCursor(ledgerIdChunks, accountId, { date: extraDate });
+  const rows = await scanAccountRecordsByCursor(querySpecs, accountId, { date: extraDate });
   return summarizeAccountRows(rows, accountId);
 }
 
@@ -510,21 +866,40 @@ function formatClientAccountRecord(record, accountId, accountName) {
   };
 }
 
+async function readSnapshotRevision(ctx) {
+  if (ctx.scope === "ledger") {
+    const ledgerDoc = await db.collection("ledgers").doc(ctx.ledger._id).get();
+    if (!ledgerDoc || !ledgerDoc.data) return null;
+    return Number(ledgerDoc.data.assetRevision || 0);
+  }
+  const user = await getUser(ctx.ownerOpenid);
+  if (!user) return null;
+  return Number(user.assetRevision || 0);
+}
+
 async function listAccountRecords(openid, data = {}) {
-  const { ownerOpenid, ledgers } = await accountOwnerAndScope(openid, data);
+  const ctx = await accountOwnerAndScope(openid, data);
+  const { ownerOpenid, ledgers } = ctx;
   const accountId = String(data.accountId || "").trim();
   if (!accountId) throw assetError("ACCOUNT_ID_REQUIRED", "缺少账户标识");
-  const ownerUser = await getUser(ownerOpenid);
-  if (!ownerUser) throw assetError("USER_NOT_FOUND", "用户不存在");
-  const snapshotRevision = Number(ownerUser.assetRevision || 0);
+  const snapshotRevision = await readSnapshotRevision(ctx);
+  if (snapshotRevision === null) {
+    throw assetError(ctx.scope === "ledger" ? "LEDGER_NOT_FOUND" : "USER_NOT_FOUND", ctx.scope === "ledger" ? "账本不存在" : "用户不存在");
+  }
   if (data.expectedRevision !== undefined && data.expectedRevision !== null) {
     const expected = Number(data.expectedRevision);
     if (!Number.isSafeInteger(expected) || expected !== snapshotRevision) {
       throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
     }
   }
-  const account = await db.collection("accounts").doc(accountDocId(ownerOpenid, accountId)).get();
+  const docId = ctx.scope === "ledger"
+    ? ledgerAccountDocId(ctx.ledger._id, accountId)
+    : accountDocId(ownerOpenid, accountId);
+  const account = await db.collection("accounts").doc(docId).get();
   if (!account.data || account.data.archived) throw assetError("ACCOUNT_NOT_FOUND", "账户不存在");
+  if (ctx.scope === "ledger" && (normalizeAccountScope(account.data.scope) !== "ledger" || account.data.ledgerId !== ctx.ledger._id)) {
+    throw assetError("ACCOUNT_NOT_FOUND", "账户不存在");
+  }
 
   const ledgerIds = ledgers.map((ledger) => ledger._id).filter(Boolean);
   const isPaginated = (
@@ -546,14 +921,19 @@ async function listAccountRecords(openid, data = {}) {
     });
   }
 
-  const ledgerIdChunks = chunkArray(ledgerIds, ACCOUNT_RECORD_LEDGER_CHUNK_SIZE);
+  const ledgerOwnerById = buildLedgerOwnerMap(ledgers);
+  const querySpecs = buildQuerySpecs(ctx, ledgers);
   const accountName = account.data.name || "";
+  const matchesTarget = (record) => (
+    accountMatchesRecordSide(account.data, record, "from", ledgerOwnerById) ||
+    accountMatchesRecordSide(account.data, record, "to", ledgerOwnerById)
+  );
 
   // 向后兼容旧版无分页调用：数据库侧过滤并按稳定序全量返回
   if (!isPaginated) {
-    const rows = await scanAccountRecordsByCursor(ledgerIdChunks, accountId);
-    const finalUser = await getUser(ownerOpenid);
-    if (!finalUser || Number(finalUser.assetRevision || 0) !== snapshotRevision) {
+    const rows = (await scanAccountRecordsByCursor(querySpecs, accountId)).filter(matchesTarget);
+    const finalRevision = await readSnapshotRevision(ctx);
+    if (finalRevision === null || finalRevision !== snapshotRevision) {
       throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
     }
     const records = rows.map((record) => formatClientAccountRecord(record, accountId, accountName));
@@ -588,7 +968,7 @@ async function listAccountRecords(openid, data = {}) {
       !cursorRecord ||
       !ledgerIdSet.has(cursorRecord.ledgerId) ||
       cursorRecord.date !== data.cursor.date ||
-      (cursorRecord.accountId !== accountId && cursorRecord.toAccountId !== accountId) ||
+      !matchesTarget(cursorRecord) ||
       cursorRecord.createdAt === undefined ||
       cursorRecord.createdAt === null
     ) {
@@ -598,16 +978,17 @@ async function listAccountRecords(openid, data = {}) {
     cursorCreatedAt = cursorRecord.createdAt;
   }
 
-  const pagePromise = queryAccountRecordsPage(ledgerIdChunks, accountId, {
+  const pagePromise = queryAccountRecordsPage(querySpecs, accountId, {
     limit: pageSize + 1,
     cursor,
     cursorCreatedAt,
   });
   const summaryPromise = includeSummary
-    ? aggregateAccountSummary(ledgerIdChunks, accountId)
+    ? aggregateAccountSummary(querySpecs, accountId)
     : Promise.resolve(null);
 
-  const [fetchedRows, summary] = await Promise.all([pagePromise, summaryPromise]);
+  const [fetchedRowsRaw, summary] = await Promise.all([pagePromise, summaryPromise]);
+  const fetchedRows = fetchedRowsRaw.filter(matchesTarget);
   const hasMore = fetchedRows.length > pageSize;
   const pageRows = hasMore ? fetchedRows.slice(0, pageSize) : fetchedRows;
   const last = pageRows[pageRows.length - 1] || null;
@@ -615,7 +996,7 @@ async function listAccountRecords(openid, data = {}) {
 
   let boundaryDaySummary = null;
   if (hasMore && last && last.date) {
-    const dayStats = await aggregateAccountSummary(ledgerIdChunks, accountId, last.date);
+    const dayStats = await aggregateAccountSummary(querySpecs, accountId, last.date);
     boundaryDaySummary = {
       date: last.date,
       expenseCents: dayStats.totalExpenseCents,
@@ -624,8 +1005,8 @@ async function listAccountRecords(openid, data = {}) {
   }
 
   // 读取后再次核验 assetRevision，保证页数据 + 汇总 + 边界日小计属于同一快照
-  const finalUser = await getUser(ownerOpenid);
-  if (!finalUser || Number(finalUser.assetRevision || 0) !== snapshotRevision) {
+  const finalRevision = await readSnapshotRevision(ctx);
+  if (finalRevision === null || finalRevision !== snapshotRevision) {
     throw assetError("ASSET_RECORD_SNAPSHOT_CHANGED", "账户流水已更新，请刷新");
   }
 

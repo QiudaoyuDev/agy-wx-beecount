@@ -373,6 +373,7 @@
           <view class="modal-acc-left">
             <image class="modal-acc-svg" src="{{item.iconPath}}" mode="aspectFit"></image>
             <text class="modal-acc-name">{{item.name}}</text>
+            <text wx:if="{{item.scope === 'ledger'}}" class="modal-acc-scope-tag">共享专属</text>
           </view>
           <image class="modal-acc-check-svg" src="/icons/ui/Check.svg" wx:if="{{currentPickedAccountName === item.name}}" mode="aspectFit"></image>
         </view>

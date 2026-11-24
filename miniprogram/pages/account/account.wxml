@@ -33,11 +33,24 @@
                 aria-label="正在统计资产账户" />
 
   <block wx:else>
+    <!-- 0. 资产视角切换：当前为共享账本时展示「个人资产 / 共享账本资产」双轨切换 -->
+    <view wx:if="{{currentLedgerIsShared}}" class="asset-scope-switcher" role="tablist">
+      <view class="asset-scope-tab {{assetScope === 'personal' ? 'active' : ''}}" data-scope="personal" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'personal'}}">
+        <view class="asset-scope-dot personal"></view>
+        <text class="asset-scope-text">个人资产</text>
+      </view>
+      <view class="asset-scope-tab {{assetScope === 'ledger' ? 'active' : ''}}" data-scope="ledger" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'ledger'}}">
+        <view class="asset-scope-dot shared"></view>
+        <text class="asset-scope-text">{{currentLedgerName}} · 共享</text>
+      </view>
+    </view>
+
     <!-- 1. 净资产汇总与趋势/构成概览区 (视觉统一分区) -->
     <view class="asset-overview-section">
       <view class="net-worth-card bee-card">
         <view class="net-worth-header">
-          <view class="summary-heading"><text class="net-worth-label">净资产</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
+          <view class="summary-heading"><text class="net-worth-label">{{assetScope === 'ledger' ? (currentLedgerName + '净资产') : '净资产'}}</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
+          <text wx:if="{{assetScope === 'ledger'}}" class="net-worth-scope-note">仅统计本账本专属账户</text>
         </view>
 
         <view class="net-worth-main">
@@ -116,13 +129,14 @@
 
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
-      <view class="accounts-title-group"><text class="accounts-main-title">我的账户列表</text></view>
-      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
+      <view class="accounts-title-group"><text class="accounts-main-title">{{assetScope === 'ledger' ? '本账本专属账户' : '我的账户列表'}}</text></view>
+      <view wx:if="{{canManageAssets}}" class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
         <view class="add-account-pill">
           <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text class="add-label">新增账户</text>
         </view>
       </view>
+      <view wx:else class="readonly-scope-tag">只读成员</view>
     </view>
 
     <!-- 账户筛选、搜索与排序入口 -->
@@ -240,8 +254,8 @@
     </view>
 
     <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">
-      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : '还没有添加账户'}}</text>
-      <view wx:if="{{!accountSearch}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
+      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : (assetScope === 'ledger' ? '该共享账本暂无专属账户' : '还没有添加账户')}}</text>
+      <view wx:if="{{!accountSearch && canManageAssets}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
         <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         <text class="accounts-empty-cta-text">新增第一个账户</text>
       </view>

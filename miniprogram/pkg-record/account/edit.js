@@ -22,6 +22,13 @@ Page({
     accountStateBusy: false,
     mode: "edit",
     accountId: "",
+    accountScope: "personal", // 'personal' | 'ledger'
+    targetLedgerId: "",
+    targetLedgerName: "",
+    allowAllLedgers: true,
+    allowedLedgerIds: [],
+    ledgerChoices: [],
+    writableLedgerChoices: [],
     account: null,
     allAccounts: [],
     assetRevision: 0,
@@ -52,12 +59,124 @@ Page({
   onLoad(options = {}) {
     const mode = options.mode === "create" || !options.id ? "create" : "edit";
     const accountId = options.id || "";
-    this.setData({ mode, accountId, privacyHidden: readPrivacySetting() });
+    const currentLedger = (app && app.globalData && app.globalData.currentLedger) || null;
+    const initialScope = options.scope === "ledger" ? "ledger" : "personal";
+    const initialLedgerId = options.ledgerId
+      ? decodeURIComponent(options.ledgerId)
+      : (initialScope === "ledger" && currentLedger ? currentLedger._id || "" : "");
+    this.setData({
+      mode,
+      accountId,
+      accountScope: initialScope,
+      targetLedgerId: initialLedgerId,
+      targetLedgerName: currentLedger && currentLedger._id === initialLedgerId ? (currentLedger.name || "") : "",
+      privacyHidden: readPrivacySetting(),
+    });
     wx.setNavigationBarTitle({ title: mode === "create" ? "新增账户" : "编辑账户" });
     const sys = app.globalData.safeAreaInsets || {};
     this.setData({ safeBottom: sys.bottom || 0 });
     const hydrated = mode === "edit" && this.hydrateFromSnapshot(accountId);
-    app.whenLoginReady(() => this.loadAccountData(hydrated));
+    app.whenLoginReady(() => {
+      this.loadLedgerChoices();
+      this.loadAccountData(hydrated);
+    });
+  },
+
+  getScopePayload() {
+    return this.data.accountScope === "ledger" && this.data.targetLedgerId
+      ? { scope: "ledger", ledgerId: this.data.targetLedgerId }
+      : {};
+  },
+
+  getAccountStorageKey() {
+    const openid = (app && app.globalData && app.globalData.openid) || "anonymous";
+    return this.data.accountScope === "ledger" && this.data.targetLedgerId
+      ? `bee_account_list_${openid}_${this.data.targetLedgerId}`
+      : `bee_account_list_${openid}`;
+  },
+
+  async loadLedgerChoices() {
+    try {
+      const res = await callCloud("ledger/list", {}, { showError: false });
+      const raw = (res && Array.isArray(res.ledgers)) ? res.ledgers : [];
+      const currentLedger = app && app.globalData && app.globalData.currentLedger;
+      const list = raw.length ? raw : (currentLedger && currentLedger._id ? [currentLedger] : []);
+      const selectedSet = new Set(this.data.allowedLedgerIds || []);
+      const ledgerChoices = list.map((item) => {
+        const role = item.myRole || item.role || (item.type === "shared" ? "member" : "owner");
+        return {
+          id: item._id,
+          name: item.name || "未命名账本",
+          type: item.type || "personal",
+          isShared: item.type === "shared",
+          role,
+          canWrite: role === "owner" || role === "member",
+          checked: selectedSet.has(item._id),
+        };
+      });
+      const writableLedgerChoices = ledgerChoices.filter((item) => item.canWrite);
+      let targetLedgerId = this.data.targetLedgerId;
+      if (!targetLedgerId && writableLedgerChoices.length) {
+        const preferred = writableLedgerChoices.find((item) => currentLedger && item.id === currentLedger._id) || writableLedgerChoices[0];
+        targetLedgerId = preferred.id;
+      }
+      const targetLedger = ledgerChoices.find((item) => item.id === targetLedgerId);
+      this.setData({
+        ledgerChoices,
+        writableLedgerChoices,
+        targetLedgerId,
+        targetLedgerName: targetLedger ? targetLedger.name : this.data.targetLedgerName,
+      });
+    } catch (error) {
+      console.warn("[AccountEditPage] loadLedgerChoices failed:", error);
+    }
+  },
+
+  onSelectAccountScope(e) {
+    if (this.data.mode === "edit") return;
+    const nextScope = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.scope;
+    if ((nextScope !== "personal" && nextScope !== "ledger") || nextScope === this.data.accountScope) return;
+    if (nextScope === "ledger" && !this.data.writableLedgerChoices.length) {
+      wx.showToast({ title: "暂无可绑定的账本", icon: "none" });
+      return;
+    }
+    this.setData({ accountScope: nextScope });
+    this.loadAccountData(true);
+  },
+
+  onSelectAllowMode(e) {
+    const mode = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode;
+    const allowAllLedgers = mode !== "custom";
+    let allowedLedgerIds = this.data.allowedLedgerIds || [];
+    if (!allowAllLedgers && !allowedLedgerIds.length && this.data.ledgerChoices.length) {
+      allowedLedgerIds = this.data.ledgerChoices.map((item) => item.id);
+    }
+    const selectedSet = new Set(allowedLedgerIds);
+    const ledgerChoices = (this.data.ledgerChoices || []).map((item) => ({ ...item, checked: selectedSet.has(item.id) }));
+    this._dirty = true;
+    this.setData({ allowAllLedgers, allowedLedgerIds, ledgerChoices });
+  },
+
+  onToggleAllowedLedger(e) {
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
+    if (!id) return;
+    const nextSet = new Set(this.data.allowedLedgerIds || []);
+    if (nextSet.has(id)) nextSet.delete(id);
+    else nextSet.add(id);
+    const allowedLedgerIds = [...nextSet];
+    const ledgerChoices = (this.data.ledgerChoices || []).map((item) => ({ ...item, checked: nextSet.has(item.id) }));
+    this._dirty = true;
+    this.setData({ allowAllLedgers: false, allowedLedgerIds, ledgerChoices });
+  },
+
+  onSelectTargetLedger(e) {
+    if (this.data.mode === "edit") return;
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
+    if (!id || id === this.data.targetLedgerId) return;
+    const target = (this.data.writableLedgerChoices || []).find((item) => item.id === id);
+    if (!target) return;
+    this.setData({ targetLedgerId: id, targetLedgerName: target.name });
+    this.loadAccountData(true);
   },
 
   hydrateFromSnapshot(accountId) {
@@ -101,7 +220,7 @@ Page({
   async loadAccountData(silent = false) {
     if (!silent) this.setData({ loading: true, loadError: "" });
     try {
-      const result = await callCloud("asset/accounts/get", { includeDeleted: true }, { showError: false });
+      const result = await callCloud("asset/accounts/get", { ...this.getScopePayload(), includeDeleted: true }, { showError: false });
       const accounts = result.accounts || [];
       const revision = Number(result.revision || 0);
 
@@ -145,8 +264,19 @@ Page({
     const isNegative = Number.isFinite(rawBal) && rawBal < 0;
     const inputBalance = Number.isFinite(rawBal) ? String(Math.abs(rawBal)) : (account.balance == null ? "" : String(account.balance));
 
+    const accountScope = account.scope === "ledger" ? "ledger" : "personal";
+    const hasCustomAllowed = accountScope === "personal" && Array.isArray(account.allowedLedgerIds);
+    const allowedLedgerIds = hasCustomAllowed ? account.allowedLedgerIds.slice() : [];
+    const allowedSet = new Set(allowedLedgerIds);
+    const ledgerChoices = (this.data.ledgerChoices || []).map((item) => ({ ...item, checked: allowedSet.has(item.id) }));
+
     this.setData({
       account,
+      accountScope,
+      targetLedgerId: accountScope === "ledger" ? (account.ledgerId || this.data.targetLedgerId) : this.data.targetLedgerId,
+      allowAllLedgers: !hasCustomAllowed,
+      allowedLedgerIds,
+      ledgerChoices,
       allAccounts: accounts || this.data.allAccounts,
       assetRevision: revision,
       editingAssetRevision: !this._dirty ? revision : (this.data.editingAssetRevision == null ? revision : this.data.editingAssetRevision),
@@ -213,7 +343,7 @@ Page({
   /** 保存失败时刷新真实 revision，避免用户反复用旧版本提交而反复失败。 */
   async refreshAssetRevision() {
     try {
-      const fresh = await callCloud("asset/accounts/get", { includeDeleted: true }, { showError: false });
+      const fresh = await callCloud("asset/accounts/get", { ...this.getScopePayload(), includeDeleted: true }, { showError: false });
       const accounts = fresh.accounts || this.data.allAccounts;
       const revision = Number(fresh.revision || this.data.assetRevision);
       this.setData({
@@ -240,6 +370,17 @@ Page({
     const isNegative = !!this.data.isNegative;
     const amount = isNegative ? -Math.abs(rawAmount) : (rawAmount < 0 ? rawAmount : Math.abs(rawAmount));
 
+    const isPersonalScope = this.data.accountScope !== "ledger";
+    if (!isPersonalScope && !this.data.targetLedgerId) {
+      return wx.showToast({ title: "请选择所属账本", icon: "none" });
+    }
+    if (isPersonalScope && !this.data.allowAllLedgers && (!this.data.allowedLedgerIds || !this.data.allowedLedgerIds.length)) {
+      return wx.showToast({ title: "请至少选择一个适用账本", icon: "none" });
+    }
+    const nextAllowedLedgerIds = isPersonalScope
+      ? (this.data.allowAllLedgers ? null : this.data.allowedLedgerIds.slice())
+      : null;
+
     const updatedList = [...this.data.allAccounts];
     if (this.data.mode === "edit") {
       const current = this.data.account;
@@ -257,6 +398,7 @@ Page({
         balance: amount,
         balanceAdjusted: Math.abs(amount - Number(current.balance || 0)) > 0.000001 || type.key !== accountTypeKey(current),
         hidden: Boolean(current.hidden),
+        ...(isPersonalScope ? { allowedLedgerIds: nextAllowedLedgerIds } : {}),
       };
       const index = updatedList.findIndex((item) => item.id === current.id);
       if (index < 0) return wx.showToast({ title: "账户已不可用，请返回刷新", icon: "none" });
@@ -268,16 +410,21 @@ Page({
         name, typeKey: type.key, typeName: type.label, category: type.category,
         group: type.group, icon: type.icon, color: type.color,
         isLiability: type.isLiability, balance: amount, hidden: false,
+        ...(isPersonalScope ? { allowedLedgerIds: nextAllowedLedgerIds } : {}),
       });
     }
 
     this.setData({ saving: true, conflictHint: "" });
     try {
       const saved = await callCloud("asset/accounts/update", {
+        ...this.getScopePayload(),
         accounts: updatedList,
         expectedRevision: this.data.mode === "edit" ? this.data.editingAssetRevision : this.data.assetRevision,
       }, { showError: false });
-      wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, updatedList);
+      wx.setStorageSync(this.getAccountStorageKey(), updatedList);
+      if (typeof app.invalidateDomain === "function") {
+        app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
+      }
       wx.showToast({ title: this.data.mode === "edit" ? "已保存" : "已创建", icon: "success" });
       this.setData({ saving: false, assetRevision: Number(saved.revision || 0) });
       this._dirty = false;
@@ -340,7 +487,10 @@ Page({
         const updatedList = this.data.allAccounts.map((item) => item.id === this.data.account.id ? { ...item, hidden: nextHidden } : item);
         await this.updateAccounts(updatedList, nextHidden ? "已隐藏" : "已取消隐藏");
       } else {
-        await callCloud("asset/accounts/delete", { accountId: this.data.account.id, expectedRevision: this.data.editingAssetRevision }, { showError: false });
+        await callCloud("asset/accounts/delete", { ...this.getScopePayload(), accountId: this.data.account.id, expectedRevision: this.data.editingAssetRevision }, { showError: false });
+        if (typeof app.invalidateDomain === "function") {
+          app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
+        }
         wx.showToast({ title: "账户已删除", icon: "success" });
         this.setData({ showStateConfirm: false });
         wx.navigateBack();
@@ -354,8 +504,11 @@ Page({
 
   async updateAccounts(accounts, successTitle) {
     try {
-      await callCloud("asset/accounts/update", { accounts, expectedRevision: this.data.editingAssetRevision }, { showError: false });
-      wx.setStorageSync(`bee_account_list_${app.globalData.openid || "anonymous"}`, accounts);
+      await callCloud("asset/accounts/update", { ...this.getScopePayload(), accounts, expectedRevision: this.data.editingAssetRevision }, { showError: false });
+      wx.setStorageSync(this.getAccountStorageKey(), accounts);
+      if (typeof app.invalidateDomain === "function") {
+        app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
+      }
       wx.showToast({ title: successTitle, icon: "success" });
       this.setData({ showStateConfirm: false });
       wx.navigateBack();

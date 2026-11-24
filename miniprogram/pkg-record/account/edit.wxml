@@ -35,6 +35,77 @@
       </view>
     </view>
 
+    <view class="form-card scope-card">
+      <view class="scope-heading">
+        <text class="form-label">账户归属</text>
+        <text class="scope-current">{{accountScope === 'ledger' ? '账本专属' : '个人账户'}}</text>
+      </view>
+
+      <!-- 创建态允许选择「个人账户」或「账本专属」 -->
+      <view wx:if="{{mode === 'create'}}" class="ownership-grid">
+        <view class="ownership-option {{accountScope === 'personal' ? 'selected' : ''}}" data-scope="personal" bindtap="onSelectAccountScope" hover-class="touch-active" role="button">
+          <view class="ownership-opt-head">
+            <text class="ownership-opt-title">个人账户</text>
+            <view class="ownership-radio"></view>
+          </view>
+          <text class="ownership-desc">跟人走，仅本人资产页可见，可跨多个账本记账</text>
+        </view>
+        <view class="ownership-option {{accountScope === 'ledger' ? 'selected' : ''}}" data-scope="ledger" bindtap="onSelectAccountScope" hover-class="touch-active" role="button">
+          <view class="ownership-opt-head">
+            <text class="ownership-opt-title">账本专属</text>
+            <view class="ownership-radio"></view>
+          </view>
+          <text class="ownership-desc">跟账本走，仅绑定账本可见，共享成员可协同管理</text>
+        </view>
+      </view>
+      <view wx:else class="scope-locked-note">
+        <text>{{accountScope === 'ledger' ? ('归属账本「' + (targetLedgerName || '当前账本') + '」专属账户，创建后不可更改归属类型') : '个人账户（跟人走），创建后不可更改归属类型'}}</text>
+      </view>
+
+      <!-- 个人账户：配置适用账本范围 -->
+      <view wx:if="{{accountScope === 'personal' && ledgerChoices.length}}" class="scope-sub-panel">
+        <view class="scope-sub-head">
+          <text class="scope-sub-title">记账适用账本</text>
+          <view class="scope-mini-switch">
+            <view class="scope-mini-opt {{allowAllLedgers ? 'active' : ''}}" data-mode="all" bindtap="onSelectAllowMode">全部账本</view>
+            <view class="scope-mini-opt {{!allowAllLedgers ? 'active' : ''}}" data-mode="custom" bindtap="onSelectAllowMode">指定账本</view>
+          </view>
+        </view>
+        <text wx:if="{{allowAllLedgers}}" class="scope-rule-note">本人在自己参与的所有账本记账时均可选用，其他成员看不到该账户余额。</text>
+        <view wx:else class="scope-ledger-list">
+          <view wx:for="{{ledgerChoices}}" wx:key="id" class="scope-ledger-item" data-id="{{item.id}}" bindtap="onToggleAllowedLedger" hover-class="touch-active">
+            <view class="scope-ledger-left">
+              <view class="scope-check {{item.checked ? 'checked' : ''}}">
+                <image wx:if="{{item.checked}}" class="scope-check-icon" src="/icons/ui/Check.svg" mode="aspectFit" />
+              </view>
+              <text class="scope-ledger-name">{{item.name}}</text>
+            </view>
+            <text class="scope-ledger-tag {{item.isShared ? 'shared' : ''}}">{{item.isShared ? '共享' : '个人'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 账本专属（创建态）：选择绑定账本 -->
+      <view wx:if="{{accountScope === 'ledger' && mode === 'create' && writableLedgerChoices.length}}" class="scope-sub-panel">
+        <view class="scope-sub-head">
+          <text class="scope-sub-title">所属账本</text>
+          <text class="scope-sub-hint">仅显示可管理账本</text>
+        </view>
+        <view class="scope-ledger-list">
+          <view wx:for="{{writableLedgerChoices}}" wx:key="id" class="scope-ledger-item" data-id="{{item.id}}" bindtap="onSelectTargetLedger" hover-class="touch-active">
+            <view class="scope-ledger-left">
+              <view class="scope-check {{targetLedgerId === item.id ? 'checked' : ''}}">
+                <image wx:if="{{targetLedgerId === item.id}}" class="scope-check-icon" src="/icons/ui/Check.svg" mode="aspectFit" />
+              </view>
+              <text class="scope-ledger-name">{{item.name}}</text>
+            </view>
+            <text class="scope-ledger-tag {{item.isShared ? 'shared' : ''}}">{{item.isShared ? '共享账本' : '个人账本'}}</text>
+          </view>
+        </view>
+        <text class="scope-rule-note">账本创建者与共享成员均可查看、编辑或删除此专属账户；只读访客仅可查看余额与流水。</text>
+      </view>
+    </view>
+
     <view class="form-card type-card">
       <view class="type-heading"><text class="form-label">账户类型</text><text class="type-current">{{selectedType.label}}</text></view>
       <view class="category-tabs">
