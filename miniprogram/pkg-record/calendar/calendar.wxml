@@ -4,10 +4,8 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 首屏骨架：加载时覆盖数据区 -->
-  <bee-skeleton wx:if="{{loading}}" variant="calendar" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" aria-label="正在加载日历账单" />
-
-  <block wx:else>
+  <!-- 月历卡片与底部明细常驻，切月 0ms 呈现日历网格，避免全屏骨架闪屏 -->
+  <block>
     <!-- 一体化月历卡片：内置月份切换组 + 右侧「今天」按钮 + 周一至周日表头 + 含跨月灰格的完整日历网格 -->
     <view class="calendar-card bee-card">
       <view class="calendar-card-header">
@@ -115,6 +113,11 @@
             </text>
           </view>
         </view>
+      </view>
+
+      <!-- 切月未命中缓存时的轻量局部加载态（仅超过 150ms 才展示，日历框保持可交互） -->
+      <view class="day-loading-card bee-card" wx:elif="{{monthLoading}}" role="status" aria-live="polite" aria-label="正在加载当月账单">
+        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
       <!-- 当天无记录的空状态 -->

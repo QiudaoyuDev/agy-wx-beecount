@@ -739,6 +739,9 @@ Page({
         syncVersion: record.syncVersion,
       });
 
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(record.ledgerId || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id));
+      }
       wx.showToast({ title: '已删除', icon: 'success' });
 
       // 从本地列表中移除并重置展开状态

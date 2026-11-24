@@ -5,6 +5,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { formatAmount } = require("../../utils/format");
 const { readMigratedStorage } = require("../../utils/storage-migration");
+const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 
 const { ACCOUNT_TYPES, ACCOUNT_TYPE_ORDER, accountTypeKey } = require("../../utils/account-types");
 
@@ -69,6 +70,7 @@ let _trendMemoryCache = {
   month: "",
   points: [],
   selectedTrendIndex: 0,
+  savedAt: 0,
 };
 
 Page({
@@ -138,12 +140,14 @@ Page({
   },
 
   onLoad() {
+    this._skipNextOnShow = true;
     if (app && app.globalData) {
       app.globalData._accountDetailReturnHost = this;
     }
     this.initSafeArea();
     const activeHandoff = this.getActiveDetailReturnHandoff();
     if (activeHandoff) {
+      this._skipNextOnShow = false;
       this.prepareDetailReturnTransition(activeHandoff);
       return;
     }
@@ -156,6 +160,7 @@ Page({
     }
     const activeHandoff = this.getActiveDetailReturnHandoff();
     if (activeHandoff) {
+      this._skipNextOnShow = false;
       this.prepareDetailReturnTransition(activeHandoff);
       if (typeof wx !== "undefined" && typeof wx.setNavigationBarTitle === "function") {
         this._detailReturnTitleApplied = true;
@@ -182,7 +187,12 @@ Page({
       app.globalData.pendingAccountSettings = null;
       this.onEditAccountModal({ currentTarget: { dataset: { account: cachedAccount } } });
     }
-    this.loadAccounts(false).then((loaded) => {
+    if (this._skipNextOnShow && !pending) {
+      this._skipNextOnShow = false;
+      return;
+    }
+    this._skipNextOnShow = false;
+    this.loadAccounts(false, { allowCache: !pending }).then((loaded) => {
       if (!pending || app.globalData.pendingAccountSettings !== pending) return;
       app.globalData.pendingAccountSettings = null;
       if (!loaded || pending.openid !== app.globalData.openid) return;
@@ -357,7 +367,7 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.loadAccounts(false).then(() => {
+    this.loadAccounts(false, { forceTrend: true }).then(() => {
       wx.stopPullDownRefresh();
     });
   },
@@ -390,10 +400,40 @@ Page({
     });
   },
 
-  async loadAccounts(showLoading = false) {
+  async loadAccounts(showLoading = false, options = {}) {
+    const allowCache = Boolean(options && options.allowCache);
+    const forceTrend = Boolean(options && options.forceTrend);
     const ledgerId = this.data.ledgerId;
-    const requestId = this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
     const openid = app.globalData.openid;
+    const assetDomainRev = typeof app.getDomainRevision === "function" ? app.getDomainRevision("asset", openid) : 0;
+
+    if (allowCache && openid) {
+      const cached = dataCache.get("asset", "accounts", {
+        openid,
+        domainRevision: assetDomainRev,
+        staleTimeMs: STALE_TIMES.ASSET_MS,
+      });
+      if (cached.hit && cached.fresh && cached.data) {
+        if (this._loadedAccountsOwner === openid && !this.data.loading) {
+          return true;
+        }
+        const cachedPayload = cached.data;
+        let localAccounts = Array.isArray(cachedPayload.accounts) ? cachedPayload.accounts.slice() : [];
+        const deletedAccounts = Array.isArray(cachedPayload.deletedAccounts) ? cachedPayload.deletedAccounts : [];
+        this.setData({ assetRevision: Number(cachedPayload.revision || 0), deletedAccounts });
+        const savedOrder = wx.getStorageSync(`bee_account_order_${openid || "anonymous"}`);
+        if (Array.isArray(savedOrder) && savedOrder.length) {
+          const rank = new Map(savedOrder.map((id, index) => [id, index]));
+          localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+        }
+        this.calculateAndSetAccounts(localAccounts);
+        this._loadedAccountsOwner = openid;
+        this.loadNetWorthTrend({ force: false });
+        return true;
+      }
+    }
+
+    const requestId = this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
     if (this._localDeletionOwner !== openid) {
       this._localDeletionOwner = openid;
       this._locallyDeletedAccountIds = new Set();
@@ -419,8 +459,19 @@ Page({
           color: account.color || typeMeta.color || "#FACB16",
         };
       });
-      this.setData({ assetRevision: Number(response.revision || 0), deletedAccounts });
+      const nextRevision = Number(response.revision || 0);
+      this.setData({ assetRevision: nextRevision, deletedAccounts });
       wx.setStorageSync(accountStorageKey, localAccounts);
+      if (openid) {
+        dataCache.set("asset", "accounts", {
+          accounts: localAccounts,
+          deletedAccounts,
+          revision: nextRevision,
+        }, {
+          openid,
+          domainRevision: assetDomainRev,
+        });
+      }
 
       const savedOrder = wx.getStorageSync(`bee_account_order_${app.globalData.openid || "anonymous"}`);
       if (Array.isArray(savedOrder) && savedOrder.length) {
@@ -429,7 +480,7 @@ Page({
       }
       this.calculateAndSetAccounts(localAccounts);
       this._loadedAccountsOwner = openid;
-      this.loadNetWorthTrend();
+      this.loadNetWorthTrend({ force: forceTrend });
       return true;
     } catch (err) {
       if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid || ledgerId !== this.data.ledgerId) return;
@@ -443,14 +494,15 @@ Page({
     }
   },
 
-  async loadNetWorthTrend() {
+  async loadNetWorthTrend({ force = false } = {}) {
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
     const { ledgerId, assetRevision } = this.data;
     const openid = app.globalData.openid;
     const requestId = this._trendRequestId = (this._trendRequestId || 0) + 1;
 
-    // 内存缓存命中：避免切回页面时反复重绘走势图闪烁
+    // 内存缓存命中：避免切回页面时反复重绘走势图闪烁；在新鲜期内直接跳过重复云函数请求
     const cacheHit =
+      !force &&
       _trendMemoryCache.points &&
       _trendMemoryCache.points.length > 0 &&
       _trendMemoryCache.openid === openid &&
@@ -458,11 +510,16 @@ Page({
       _trendMemoryCache.assetRevision === assetRevision &&
       _trendMemoryCache.month === currentMonth;
 
-    if (cacheHit && (!this.data.trendPoints || !this.data.trendPoints.length)) {
-      this.setData({
-        trendPoints: _trendMemoryCache.points,
-        selectedTrendIndex: _trendMemoryCache.selectedTrendIndex,
-      });
+    if (cacheHit) {
+      if (!this.data.trendPoints || !this.data.trendPoints.length) {
+        this.setData({
+          trendPoints: _trendMemoryCache.points,
+          selectedTrendIndex: _trendMemoryCache.selectedTrendIndex,
+        });
+      }
+      if (_trendMemoryCache.savedAt && Date.now() - _trendMemoryCache.savedAt <= STALE_TIMES.ASSET_MS) {
+        return;
+      }
     }
 
     try {
@@ -494,6 +551,7 @@ Page({
         month: currentMonth,
         points,
         selectedTrendIndex: selectedIndex,
+        savedAt: Date.now(),
       };
       this.setData({ trendPoints: points, selectedTrendIndex: selectedIndex });
     } catch (error) {

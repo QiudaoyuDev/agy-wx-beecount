@@ -153,13 +153,14 @@ test('问题 3：首页使用整体同步 Loading 浮层覆盖汇总与明细区
   assert.doesNotMatch(wxml, /records-loading-state/);
   assert.equal('dashboard-skeleton' in (json.usingComponents || {}), false);
 
-  // 无快照首屏加载或切换账本时展示整体同步品牌加载浮层
+  // 无快照首屏加载或切换账本时展示整体同步品牌加载浮层（同账本切月降级为列表局部过渡态）
   assert.match(wxml, /class="home-loading-overlay\s+\{\{appearance\.animationEnabled && appearanceVisible \? '' : 'home-loading-overlay--still'\}\}"/);
-  assert.match(wxml, /wx:if="\{\{\(!hasDashboardSnapshot && \(loading \|\| refreshing\) && !dashboardError\) \|\| switchingLedgerId\}\}"/);
+  assert.match(wxml, /wx:if="\{\{\(!hasDashboardSnapshot && !monthSwitching && \(loading \|\| refreshing\) && !dashboardError\) \|\| switchingLedgerId\}\}"/);
+  assert.match(wxml, /class="month-switch-loading-card"/);
   assert.match(wxml, /class="home-loading-logo"[^>]*src="\/images\/logo_216\.png"/);
   assert.match(wxml, /role="status"/);
   assert.match(wxml, /<view wx:if="\{\{dashboardError && hasDashboardSnapshot\}\}" class="dashboard-sync-note dashboard-sync-error">/);
-  assert.match(wxml, /<bee-empty class="fade-in" wx:if="\{\{!hasRecords && hasDashboardSnapshot\}\}"/);
+  assert.match(wxml, /<bee-empty class="fade-in" wx:elif="\{\{!hasRecords && hasDashboardSnapshot\}\}"/);
   assert.match(wxml, /<view class="day-group-list" wx:elif="\{\{hasRecords\}\}">/);
 
   // 视觉尺寸与透明背景契约：放大品牌图标、使用 --bee-* 变量、不加纯色底板、支持皮肤与动效降级

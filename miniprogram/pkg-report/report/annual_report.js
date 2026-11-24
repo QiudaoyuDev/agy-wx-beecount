@@ -5,6 +5,7 @@ const { formatAmount } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const appearance = require('../../utils/appearance');
 const { readMigratedStorage } = require('../../utils/storage-migration');
+const { dataCache, getPeriodStaleTimeMs } = require('../../utils/data-cache');
 const { SHARE_W, SHARE_H, drawShareCard, persistShareCard, buildShareConfig } = require('../utils/share-card-image');
 
 function showOverlay(page, opts) {
@@ -152,6 +153,7 @@ Page({
   },
 
   onLoad(options) {
+    this._skipNextOnShow = true;
     const curYear = String(new Date().getFullYear());
     const year = options.year || curYear;
 
@@ -167,7 +169,7 @@ Page({
         ledgerName,
       });
 
-      this.loadAnnualData();
+      this.loadAnnualData({ allowCache: true });
     });
   },
 
@@ -184,7 +186,21 @@ Page({
       this._posterPrivacyBeforeToggle = undefined;
       this.setData({ hidePosterAmount, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
     }
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (this.data.ledgerId) {
+      const currentRev = typeof app.getDashboardCacheRevision === 'function'
+        ? app.getDashboardCacheRevision(this.data.ledgerId)
+        : 0;
+      if (this._loadedAnnualLedgerId === this.data.ledgerId &&
+          this._loadedAnnualYear === this.data.selectedYear &&
+          this._loadedAnnualRevision === currentRev &&
+          !this.data.annualLoadError &&
+          !this.data.loading) {
+        return;
+      }
       this.loadAnnualData({ silent: true });
     }
   },
@@ -203,33 +219,38 @@ Page({
 
     const cur = Number(this.data.selectedYear) || 2026;
     this.setData({ selectedYear: String(cur - 1) });
-    this.loadAnnualData();
+    this.loadAnnualData({ allowCache: true });
   },
 
   nextYear() {
 
     const cur = Number(this.data.selectedYear) || 2026;
     this.setData({ selectedYear: String(cur + 1) });
-    this.loadAnnualData();
+    this.loadAnnualData({ allowCache: true });
   },
 
   onYearChange(e) {
     const year = e.detail.value; // "YYYY"
     if (!year || year === this.data.selectedYear) return;
     this.setData({ selectedYear: year });
-    this.loadAnnualData();
+    this.loadAnnualData({ allowCache: true });
   },
 
   /**
-   * 拉取整年账单数据并分析统计
+   * 拉取整年账单数据并分析统计（支持统一年度缓存复用，切年先作废旧海报）
    */
-  async loadAnnualData({ silent = false } = {}) {
+  async loadAnnualData({ silent = false, allowCache = false } = {}) {
     const ledgerId = this.data.ledgerId;
     if (!ledgerId) return;
 
     const requestId = this._annualRequestId = (this._annualRequestId || 0) + 1;
-    this._annualRequestPending = true;
-    // 立即撤销旧预览和未完成的绘制，silent 刷新也不能例外。
+    const year = Number(this.data.selectedYear);
+    const openid = (app.globalData && app.globalData.openid) || '';
+    const loadRevision = typeof app.getDashboardCacheRevision === 'function'
+      ? app.getDashboardCacheRevision(ledgerId)
+      : 0;
+
+    // 立即撤销旧预览和未完成的绘制，silent 刷新与切年缓存命中也不能例外。
     // 同时作废旧分享卡片图，避免切换年份后分享出上一年的账单概览。
     this._shareCardImage = '';
     this.setData({ shareCardPreviewUrl: '' });
@@ -240,12 +261,40 @@ Page({
     }
     const rollbackIncome = this._posterPrivacyBeforeToggle;
     this._posterPrivacyBeforeToggle = undefined;
+
+    if (allowCache && openid) {
+      const cached = dataCache.get('report', `year:${ledgerId}:${year}`, {
+        openid,
+        domainRevision: loadRevision,
+        staleTimeMs: getPeriodStaleTimeMs({ mode: 'year', year }),
+      });
+      if (cached.hit && cached.fresh && cached.data) {
+        this._annualRequestPending = false;
+        this._annualDataVersion = (this._annualDataVersion || 0) + 1;
+        this._loadedAnnualLedgerId = ledgerId;
+        this._loadedAnnualYear = String(year);
+        this._loadedAnnualRevision = loadRevision;
+        this.setData({
+          ...(rollbackIncome !== undefined ? { hidePosterIncome: rollbackIncome } : {}),
+          posterPreviewUrl: '',
+          showPosterModal: false,
+          generatingPoster: false,
+          loading: false,
+          annualLoadError: '',
+          expandedAchievementId: '',
+          ...cached.data,
+        });
+        this.prepareShareCard();
+        return;
+      }
+    }
+
+    this._annualRequestPending = true;
     this.setData({
       ...(rollbackIncome !== undefined ? { hidePosterIncome: rollbackIncome } : {}),
       posterPreviewUrl: '', showPosterModal: false, generatingPoster: false,
       ...(!silent ? { loading: true, annualLoadError: '' } : {}),
     });
-    const year = Number(this.data.selectedYear);
     const isCurrent = () => this._annualRequestId === requestId && this.data.ledgerId === ledgerId && Number(this.data.selectedYear) === year;
     const start = `${year}-01-01`;
     const end = `${year + 1}-01-01`;
@@ -526,10 +575,12 @@ Page({
 
       this._annualRequestPending = false;
       this._annualDataVersion = (this._annualDataVersion || 0) + 1;
-      this.setData({
-        loading: false,
-        annualLoadError: '',
-        expandedAchievementId: '',
+      this._loadedAnnualLedgerId = ledgerId;
+      this._loadedAnnualYear = String(year);
+      this._loadedAnnualRevision = typeof app.getDashboardCacheRevision === 'function'
+        ? app.getDashboardCacheRevision(ledgerId)
+        : 0;
+      const annualSnapshot = {
         posterCanvasHeight: annualPosterLayout({ annualCategories, largestExpenseRecord: formattedMaxExp, largestIncomeRecord: formattedMaxInc, firstRecord: formattedFirst }).height,
         annualExpense: expSum,
         annualIncome: incSum,
@@ -562,6 +613,19 @@ Page({
         firstRecord: formattedFirst,
         annualCategories,
         achievements,
+      };
+      if (openid) {
+        dataCache.set('report', `year:${ledgerId}:${year}`, annualSnapshot, {
+          openid,
+          ledgerId,
+          domainRevision: loadRevision,
+        });
+      }
+      this.setData({
+        loading: false,
+        annualLoadError: '',
+        expandedAchievementId: '',
+        ...annualSnapshot,
       });
       // 账单数据就绪后预生成分享卡片图，避免用户立刻分享时卡片没有账单信息。
       this.prepareShareCard();

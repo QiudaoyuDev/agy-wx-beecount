@@ -8,6 +8,7 @@ const { formatAmount } = require("../../utils/format");
 const { getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const appearance = require("../../utils/appearance");
+const { dataCache, STALE_TIMES, getPeriodStaleTimeMs } = require("../../utils/data-cache");
 
 const HOME_PAGE_SIZE = 25;
 
@@ -29,6 +30,7 @@ Page({
     showReportSheet: false,
     hideAmounts: false,
     loading: true,
+    monthSwitching: false,
     refreshing: false,
     loginRequired: true,
     ledgerRequired: false,
@@ -230,7 +232,7 @@ Page({
       }
       // 账本管理页可能刚创建或加入了账本；返回明细页时同步切换菜单数据。
       this.loadLedgersList();
-      this.loadDashboardData(false);
+      this.loadDashboardData(false, { allowCache: true });
     }
   },
 
@@ -408,27 +410,90 @@ Page({
   },
 
   /**
-   * 月份切换事件响应
+   * 应用首页月度缓存快照（支持内存多月 LRU 与本地 Storage 冷启动快照）
+   */
+  applyCachedDashboardSnapshot(cached, { viewKey, ledgerId, start, end, selectedMonth, refreshing = false } = {}) {
+    if (!cached || !cached.snapshot) return false;
+    this._dashboardDisplayCacheKey = viewKey;
+    const cachedPage = cached.pagination || {};
+    const cachedHasMore = Boolean(cachedPage.hasMore && cachedPage.nextCursor);
+    const cachedRawRecords = Array.isArray(cachedPage.rawRecords) ? cachedPage.rawRecords : [];
+    this._paginationEpoch = (this._paginationEpoch || 0) + 1;
+    this._loadMoreInFlight = false;
+    this._nextCursor = cachedHasMore ? cachedPage.nextCursor : null;
+    this._snapshotRevision = cachedPage.snapshotRevision !== undefined ? cachedPage.snapshotRevision : null;
+    this._boundaryDaySummary = cachedHasMore ? (cachedPage.boundaryDaySummary || null) : null;
+    this._rawRecords = cachedRawRecords.slice();
+    this._groupedRecords = Array.isArray(cached.snapshot.groupedRecords) ? cached.snapshot.groupedRecords : [];
+    this._loadedRecordIds = new Set(cachedRawRecords.map((item) => item && (item._id || item.id)).filter(Boolean));
+    this._loadedPageCount = 1;
+    this._loadedMonthBounds = { ledgerId, start, end, selectedMonth, viewKey };
+    this.setData({
+      ...cached.snapshot,
+      hasMore: cachedHasMore,
+      loadingMore: false,
+      loadMoreError: false,
+      loading: false,
+      monthSwitching: false,
+      refreshing,
+      dashboardError: false,
+      hasDashboardSnapshot: true,
+      dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt),
+    });
+    return true;
+  },
+
+  /**
+   * 月份切换事件响应（优先命中多月内存缓存；未命中时保留顶栏与卡片框架，不弹全屏大遮罩）
    */
   onMonthChange(e) {
     const val = e.detail.value; // "YYYY-MM"
-    if (!val) return;
+    if (!val || val === this.data.selectedMonth) return;
     const [year, month] = val.split("-");
     this.resetPaginationState({ clearScroll: true });
     this.setData({
       selectedMonth: val,
       displayYear: `${year}年`,
       displayMonth: `${month}月`,
+      monthSwitching: true,
       loading: true,
       openedRecordId: "",
     });
-    this.loadDashboardData();
+    this.loadDashboardData(true, { isMonthSwitch: true, allowCache: true });
   },
 
   /**
-   * 加载用户账本列表（用于账本快速切换）
+   * 加载用户账本列表（用于账本快速切换，接入 5 分钟内存缓存与领域版本失效）
    */
-  async loadLedgersList() {
+  async loadLedgersList(options = {}) {
+    const force = Boolean(options && options.force);
+    const openid = (app.globalData && app.globalData.openid) || "";
+    const ledgersRev = typeof app.getDomainRevision === "function" ? app.getDomainRevision("ledgers") : 0;
+    if (!force && openid) {
+      const cached = dataCache.get("meta", "ledgers", {
+        openid,
+        domainRevision: ledgersRev,
+        staleTimeMs: STALE_TIMES.META_MS,
+      });
+      if (cached.hit && Array.isArray(cached.data)) {
+        const curLedgers = this.data.ledgers || [];
+        const changed = curLedgers.length !== cached.data.length ||
+          curLedgers.some((l, idx) => !cached.data[idx] || l._id !== cached.data[idx]._id || l.name !== cached.data[idx].name);
+        const patch = {};
+        if (changed) patch.ledgers = cached.data;
+        if (this.data.ledgerListLoading) patch.ledgerListLoading = false;
+        if (this.data.ledgerListError) patch.ledgerListError = false;
+        if (!this.data.currentLedger && cached.data.length > 0) {
+          patch.currentLedger = cached.data[0];
+          app.setCurrentLedger(cached.data[0]);
+        }
+        if (Object.keys(patch).length > 0) {
+          this.setData(patch);
+        }
+        if (cached.fresh) return;
+      }
+    }
+
     const requestId = (this._ledgerListRequestId || 0) + 1;
     this._ledgerListRequestId = requestId;
     // 仅在抽屉已展开或本地尚无账本列表时设置 loading，避免切 Tab 时无谓触发界面重绘
@@ -438,8 +503,17 @@ Page({
       }
     }
     try {
-      const res = await callCloud("ledger/list", {}, { showError: false });
+      const res = await dataCache.dedupe(`ledgers:${openid}:${ledgersRev}`, () =>
+        callCloud("ledger/list", {}, { showError: false })
+      );
       if (!res || !Array.isArray(res.ledgers)) throw new Error("Invalid ledger list");
+      if (openid) {
+        dataCache.set("meta", "ledgers", res.ledgers, {
+          openid,
+          domainRevision: ledgersRev,
+          tag: "ledgers",
+        });
+      }
       if (requestId !== this._ledgerListRequestId) return;
       const curLedgers = this.data.ledgers || [];
       const changed = curLedgers.length !== res.ledgers.length ||
@@ -467,13 +541,17 @@ Page({
    */
   async loadDashboardData(showLoading = true, options = {}) {
     const forceResetPagination = Boolean(options && options.forceResetPagination);
+    const forceRefresh = Boolean(options && options.force);
+    const isMonthSwitch = Boolean(options && options.isMonthSwitch);
+    const allowCache = Boolean(options && options.allowCache);
     const { selectedMonth, currentLedger } = this.data;
     const ledgerId = currentLedger && currentLedger._id;
     if (!ledgerId || !app.globalData.openid) {
-      this.setData({ loading: false, refreshing: false, loadingMore: false, dashboardError: false });
+      this.setData({ loading: false, monthSwitching: false, refreshing: false, loadingMore: false, dashboardError: false });
       return;
     }
-    const cacheKey = `yueji_dashboard_v1:${app.globalData.openid}:${ledgerId}`;
+    const openid = app.globalData.openid;
+    const cacheKey = `yueji_dashboard_v1:${openid}:${ledgerId}`;
     const viewKey = `${cacheKey}:${selectedMonth}`;
     const cacheRevision = app.getDashboardCacheRevision(ledgerId);
     if (this._dashboardInFlightKey === viewKey && this._dashboardInFlight && this._dashboardInFlightRevision === cacheRevision) return this._dashboardInFlight;
@@ -492,6 +570,26 @@ Page({
     }
     const end = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
 
+    // 优先检查多月内存 LRU 缓存（解决切上月再切回本月被单月 Storage 覆盖及无变化切 Tab 盲刷问题）
+    const memCached = (forceRefresh || !allowCache)
+      ? { hit: false, fresh: false, stale: false, data: null }
+      : dataCache.get("dashboardMonth", `${ledgerId}:${selectedMonth}`, {
+          openid,
+          domainRevision: cacheRevision,
+          staleTimeMs: getPeriodStaleTimeMs({ mode: "month", month: selectedMonth }),
+        });
+
+    if (allowCache && memCached.hit && memCached.fresh && !this._dashboardCacheInvalidated) {
+      if (this._dashboardDisplayCacheKey !== viewKey || !this.data.hasDashboardSnapshot) {
+        this.applyCachedDashboardSnapshot(memCached.data, {
+          viewKey, ledgerId, start, end, selectedMonth, refreshing: false,
+        });
+      } else if (this.data.loading || this.data.monthSwitching || this.data.refreshing || this.data.dashboardError) {
+        this.setData({ loading: false, monthSwitching: false, refreshing: false, dashboardError: false });
+      }
+      return;
+    }
+
     if (this._dashboardDisplayCacheKey && this._dashboardDisplayCacheKey !== viewKey) {
       this.resetPaginationState({ clearScroll: true });
       this.setData({
@@ -507,46 +605,38 @@ Page({
     }
 
     if (showLoading) {
-      let cached = null;
-      try {
-        const value = wx.getStorageSync(cacheKey);
-        if (value && value.version === 1 && value.month === selectedMonth && value.savedAt && Date.now() - value.savedAt <= 10 * 60 * 1000) cached = value;
-        else if (value && value.savedAt && Date.now() - value.savedAt > 10 * 60 * 1000) wx.removeStorageSync(cacheKey);
-      } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
+      let cached = memCached.hit ? memCached.data : null;
+      if (!cached && !forceRefresh) {
+        try {
+          const value = wx.getStorageSync(cacheKey);
+          if (value && value.version === 1 && value.month === selectedMonth && value.savedAt && Date.now() - value.savedAt <= 10 * 60 * 1000) cached = value;
+          else if (value && value.savedAt && Date.now() - value.savedAt > 10 * 60 * 1000) wx.removeStorageSync(cacheKey);
+        } catch (err) { console.warn('[Dashboard] cache read failed:', err); }
+      }
       if (cached && cached.snapshot) {
-        this._dashboardDisplayCacheKey = viewKey;
-        const cachedPage = cached.pagination || {};
-        const cachedHasMore = Boolean(cachedPage.hasMore && cachedPage.nextCursor);
-        const cachedRawRecords = Array.isArray(cachedPage.rawRecords) ? cachedPage.rawRecords : [];
-        this._paginationEpoch = (this._paginationEpoch || 0) + 1;
-        this._loadMoreInFlight = false;
-        this._nextCursor = cachedHasMore ? cachedPage.nextCursor : null;
-        this._snapshotRevision = cachedPage.snapshotRevision !== undefined ? cachedPage.snapshotRevision : null;
-        this._boundaryDaySummary = cachedHasMore ? (cachedPage.boundaryDaySummary || null) : null;
-        this._rawRecords = cachedRawRecords.slice();
-        this._groupedRecords = Array.isArray(cached.snapshot.groupedRecords) ? cached.snapshot.groupedRecords : [];
-        this._loadedRecordIds = new Set(cachedRawRecords.map((item) => item && (item._id || item.id)).filter(Boolean));
-        this._loadedPageCount = 1;
-        this._loadedMonthBounds = { ledgerId, start, end, selectedMonth, viewKey };
-        this.setData({
-          ...cached.snapshot,
-          hasMore: cachedHasMore,
-          loadingMore: false,
-          loadMoreError: false,
-          loading: false,
-          refreshing: true,
-          dashboardError: false,
-          hasDashboardSnapshot: true,
-          dashboardCacheUpdatedAt: this.formatCacheTime(cached.savedAt),
+        this.applyCachedDashboardSnapshot(cached, {
+          viewKey, ledgerId, start, end, selectedMonth, refreshing: true,
         });
       } else {
-        this.setData({ loading: true, refreshing: false, loadingMore: false, loadMoreError: false, dashboardError: false, dashboardCacheUpdatedAt: '' });
+        this.setData({
+          loading: true,
+          monthSwitching: isMonthSwitch,
+          refreshing: false,
+          loadingMore: false,
+          loadMoreError: false,
+          dashboardError: false,
+          dashboardCacheUpdatedAt: '',
+        });
       }
     } else {
-      if (this.data.hasDashboardSnapshot) {
+      if (memCached.hit && !this.data.hasDashboardSnapshot) {
+        this.applyCachedDashboardSnapshot(memCached.data, {
+          viewKey, ledgerId, start, end, selectedMonth, refreshing: true,
+        });
+      } else if (this.data.hasDashboardSnapshot) {
         if (this.data.dashboardError) this.setData({ dashboardError: false });
       } else {
-        this.setData({ loading: true, refreshing: false, loadingMore: false, loadMoreError: false, dashboardError: false });
+        this.setData({ loading: true, monthSwitching: isMonthSwitch, refreshing: false, loadingMore: false, loadMoreError: false, dashboardError: false });
       }
     }
 
@@ -647,6 +737,7 @@ Page({
 
       const summarySnapshot = {
         loading: false,
+        monthSwitching: false,
         refreshing: false,
         dashboardError: false,
         hasDashboardSnapshot: true,
@@ -718,27 +809,34 @@ Page({
       if (Object.keys(patch).length) {
         this.setData({ ...patch, dashboardCacheUpdatedAt: this.formatCacheTime(Date.now()) });
       }
-      // Storage 仅保存第 1 页首屏快照，不写入第 2..N 页展开数据
+      // 写入内存多月 LRU 缓存（最多 12 个月）与 Storage 首屏快照
+      const cacheRecord = {
+        version: 1,
+        month: selectedMonth,
+        savedAt: Date.now(),
+        snapshot: page1Snapshot,
+        pagination: {
+          hasMore: page1HasMore,
+          nextCursor: page1NextCursor,
+          snapshotRevision: page1SnapshotRevision,
+          boundaryDaySummary: page1BoundaryDaySummary,
+          rawRecords,
+        },
+      };
+      dataCache.set("dashboardMonth", `${ledgerId}:${selectedMonth}`, cacheRecord, {
+        openid,
+        ledgerId,
+        domainRevision: cacheRevision,
+        syncRevision: page1SnapshotRevision,
+      });
       try {
-        wx.setStorageSync(cacheKey, {
-          version: 1,
-          month: selectedMonth,
-          savedAt: Date.now(),
-          snapshot: page1Snapshot,
-          pagination: {
-            hasMore: page1HasMore,
-            nextCursor: page1NextCursor,
-            snapshotRevision: page1SnapshotRevision,
-            boundaryDaySummary: page1BoundaryDaySummary,
-            rawRecords,
-          },
-        });
+        wx.setStorageSync(cacheKey, cacheRecord);
       }
       catch (err) { console.warn('[Dashboard] cache write failed:', err); }
       } catch (err) {
         console.error("loadDashboardData error:", err);
         if (requestId === this._dashboardRequestId && cacheRevision === app.getDashboardCacheRevision(ledgerId)) {
-          this.setData({ loading: false, refreshing: false, loadingMore: false, dashboardError: true });
+          this.setData({ loading: false, monthSwitching: false, refreshing: false, loadingMore: false, dashboardError: true });
         }
       } finally {
         if (this._dashboardInFlightKey === viewKey && requestId === this._dashboardRequestId) {
@@ -909,7 +1007,7 @@ Page({
   },
 
   retryDashboardLoad() {
-    this.loadDashboardData(true, { forceResetPagination: true });
+    this.loadDashboardData(true, { forceResetPagination: true, force: true });
   },
 
   onDashboardCacheInvalidated(ledgerId) {
@@ -1150,7 +1248,7 @@ Page({
       this.loadDashboardData(true, { forceResetPagination: true });
     } catch (err) {
       wx.showToast({ title: "切换失败，请重试", icon: "none" });
-      this.loadLedgersList();
+      this.loadLedgersList({ force: true });
     } finally {
       this.setData({ switchingLedgerId: "" });
     }
@@ -1355,7 +1453,7 @@ Page({
     this._paginationEpoch = (this._paginationEpoch || 0) + 1;
     this._loadMoreInFlight = false;
     this.setData({ refreshing: true, loadingMore: false, loadMoreError: false });
-    await this.loadDashboardData(false, { forceResetPagination: true });
+    await this.loadDashboardData(false, { forceResetPagination: true, force: true });
     wx.stopPullDownRefresh();
   },
 });

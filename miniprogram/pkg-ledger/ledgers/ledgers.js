@@ -4,6 +4,7 @@
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const appearance = require("../../utils/appearance");
+const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 
 // 后端按码点校验：Array.from(trimmed).length > 8 / 备注 80。
 // 小程序 maxlength 按 UTF-16 计，故输入上限放宽到 2 倍，由 JS 按码点截断，保证 emoji 也能输入 8 个「字符」。
@@ -112,20 +113,25 @@ Page({
   },
 
   onLoad() {
+    this._skipNextOnShow = true;
     this._themeChangeListener = () => this.applyTheme();
     this.applyTheme();
     if (wx.onThemeChange) wx.onThemeChange(this._themeChangeListener);
     this._unsubscribeAppearance = appearance.subscribe((resolved) => this.applyTheme(resolved));
     app.whenLoginReady(() => {
-      this.loadLedgers();
+      this.loadLedgers(true, { allowCache: true });
     });
   },
 
   onShow() {
     this.setData({ appearanceVisible: true });
     this.applyTheme();
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (app.globalData.isLoggedIn) {
-      this.loadLedgers(false);
+      this.loadLedgers(false, { allowCache: true });
     }
   },
 
@@ -152,10 +158,69 @@ Page({
   },
 
 
+  applyLedgersList(rawList) {
+    const currentLedger = app.globalData.currentLedger;
+    const currentLedgerId = currentLedger ? currentLedger._id : "";
+    const openid = app.globalData.openid;
+
+    const ledgers = (Array.isArray(rawList) ? rawList : []).map((item) => {
+      const isActive = item._id === currentLedgerId;
+      const isShared = item.type === "shared";
+      const role = openid && item.ownerOpenid === openid ? "owner"
+        : openid && (item.memberOpenids || []).includes(openid) ? "member"
+        : openid && (item.viewerOpenids || []).includes(openid) ? "readonly" : "unknown";
+      const memberCount = new Set([
+        item.ownerOpenid,
+        ...(item.memberOpenids || []),
+        ...(item.members || []).map((member) => member.openid),
+      ].filter(Boolean)).size;
+
+      return {
+        ...item,
+        isActive,
+        isShared,
+        role,
+        memberCount,
+        typeLabel: isShared ? "多人协同账本" : "个人专属账本",
+        roleTag: role === "owner" ? "所有者" : role === "member" ? "成员" : role === "readonly" ? "访客" : "角色未知",
+      };
+    });
+
+    const activeItem = ledgers.find((item) => item._id === currentLedgerId);
+    const inviteEntryMuted = !!(activeItem && activeItem.role && activeItem.role !== "owner");
+    this.setData({
+      ledgers,
+      currentLedgerId,
+      inviteEntryMuted,
+      loading: false,
+      refreshing: false,
+      loadError: false,
+    });
+  },
+
   /**
-   * 加载账本列表
+   * 加载账本列表（与首页共享 meta/ledgers 缓存，命中新鲜缓存 0ms 秒开）
    */
-  async loadLedgers(showLoading = true) {
+  async loadLedgers(showLoading = true, options = {}) {
+    const allowCache = Boolean(options && options.allowCache);
+    const openid = (app.globalData && app.globalData.openid) || "";
+    const ledgersRev = typeof app.getDomainRevision === "function" ? app.getDomainRevision("ledgers") : 0;
+
+    if (allowCache && openid) {
+      const cached = dataCache.get("meta", "ledgers", {
+        openid,
+        domainRevision: ledgersRev,
+        staleTimeMs: STALE_TIMES.META_MS,
+      });
+      if (cached.hit && Array.isArray(cached.data)) {
+        this.applyLedgersList(cached.data);
+        if (cached.fresh) {
+          return;
+        }
+        showLoading = false;
+      }
+    }
+
     // 竞态守卫：onLoad / onShow / 下拉刷新 / 切账本 / 弹窗提交都会触发本方法，
     // 慢请求后到不能用旧列表覆盖新结果。
     const seq = this._loadSeq = (this._loadSeq || 0) + 1;
@@ -165,47 +230,20 @@ Page({
     }
 
     try {
-      const currentLedger = app.globalData.currentLedger;
-      const currentLedgerId = currentLedger ? currentLedger._id : "";
-
-      const res = await callCloud("ledger/list", {}, { showError: false });
+      const res = await dataCache.dedupe(`ledgers:${openid}:${ledgersRev}`, () =>
+        callCloud("ledger/list", {}, { showError: false })
+      );
       const rawList = (res && res.ledgers) || [];
-
-      const ledgers = rawList.map((item) => {
-        const isActive = item._id === currentLedgerId;
-        const isShared = item.type === "shared";
-        const openid = app.globalData.openid;
-        const role = openid && item.ownerOpenid === openid ? "owner"
-          : openid && (item.memberOpenids || []).includes(openid) ? "member"
-          : openid && (item.viewerOpenids || []).includes(openid) ? "readonly" : "unknown";
-        const memberCount = new Set([
-          item.ownerOpenid,
-          ...(item.memberOpenids || []),
-          ...(item.members || []).map((member) => member.openid),
-        ].filter(Boolean)).size;
-
-        return {
-          ...item,
-          isActive,
-          isShared,
-          role,
-          memberCount,
-          typeLabel: isShared ? "多人协同账本" : "个人专属账本",
-          roleTag: role === "owner" ? "所有者" : role === "member" ? "成员" : role === "readonly" ? "访客" : "角色未知",
-        };
-      });
+      if (openid && Array.isArray(rawList)) {
+        dataCache.set("meta", "ledgers", rawList, {
+          openid,
+          domainRevision: ledgersRev,
+          tag: "ledgers",
+        });
+      }
 
       if (seq !== this._loadSeq) return;
-      const activeItem = ledgers.find((item) => item._id === currentLedgerId);
-      const inviteEntryMuted = !!(activeItem && activeItem.role && activeItem.role !== "owner");
-      this.setData({
-        ledgers,
-        currentLedgerId,
-        inviteEntryMuted,
-        loading: false,
-        refreshing: false,
-        loadError: false,
-      });
+      this.applyLedgersList(rawList);
     } catch (err) {
       console.error("loadLedgers error:", err);
       if (seq !== this._loadSeq) return;
@@ -540,6 +578,8 @@ Page({
         remark: (editLedgerRemark || "").trim(),
       }, { showError: false });
 
+      if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
+      if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(editLedgerId);
       wx.showToast({ title: "已保存修改", icon: "success" });
       this.setData({ showEditDialog: false, updating: false, editDialogDirty: false });
       this.loadLedgers(false);
@@ -612,6 +652,8 @@ Page({
     try {
       if (confirmModalAction === "leave") {
         await callCloud("ledger/members/leave", { ledgerId: confirmModalItem._id }, { showError: false });
+        if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
+        if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(confirmModalItem._id);
         wx.showToast({ title: "已退出账本", icon: "success" });
 
         // 若退出的是当前账本，重新切换到第一本
@@ -624,6 +666,7 @@ Page({
         }
       } else if (confirmModalAction === "delete") {
         await callCloud("ledger/delete", { ledgerId: confirmModalItem._id }, { showError: false });
+        if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
         wx.showToast({ title: "已删除", icon: "success" });
 
         // 若删除的是当前账本，重新拉取并自动激活第一本
@@ -804,6 +847,9 @@ Page({
       // 切换至新建账本并同步失效旧账本首页缓存
       if (created && created.ledger && created.ledger._id) {
         app.setCurrentLedger(created.ledger);
+        if (typeof app.invalidateDomain === "function") {
+          app.invalidateDomain("ledgers");
+        }
         if (previousLedgerId && app.invalidateDashboardCache) {
           app.invalidateDashboardCache(previousLedgerId);
         }
