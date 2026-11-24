@@ -49,8 +49,11 @@
     <view class="asset-overview-section">
       <view class="net-worth-card bee-card">
         <view class="net-worth-header">
-          <view class="summary-heading"><text class="net-worth-label">{{assetScope === 'ledger' ? (currentLedgerName + '净资产') : '净资产'}}</text><view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view></view>
-          <text wx:if="{{assetScope === 'ledger'}}" class="net-worth-scope-note">仅统计本账本专属账户</text>
+          <view class="summary-heading">
+            <text class="net-worth-label">{{assetScope === 'ledger' ? (currentLedgerName + '净资产') : '净资产'}}</text>
+            <view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view>
+            <view wx:if="{{currentLedgerIsShared}}" class="scope-help-btn" bindtap="onOpenAssetScopeHelp" hover-class="touch-active" role="button" aria-label="查看资产统计说明"><image class="scope-help-icon" src="/icons/ui/CircleHelp.svg" mode="aspectFit" /></view>
+          </view>
         </view>
 
         <view class="net-worth-main">
@@ -423,6 +426,19 @@
     appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
     bind:confirm="onConfirmPurgeAccount"
     bind:cancel="onCancelPurgeAccount"
+  ></bee-confirm>
+
+  <bee-confirm
+    class="account-hide-confirm"
+    visible="{{showAssetScopeHelp}}"
+    title="{{assetScope === 'ledger' ? '共享账本资产说明' : '个人资产说明'}}"
+    content="{{assetScope === 'ledger' ? '仅统计当前共享账本的专属账户，不与个人资产混算。账本创建者与共享成员均可管理专属账户，只读访客仅可查看余额与流水。' : '仅统计本人名下的个人账户（包含在本人参与的各账本中使用个人账户的交易），不混算共享账本专属账户。'}}"
+    confirmText="知道了"
+    showCancel="{{false}}"
+    icon="/icons/ui/CircleHelp.svg"
+    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    bind:confirm="onCloseAssetScopeHelp"
+    bind:cancel="onCloseAssetScopeHelp"
   ></bee-confirm>
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />

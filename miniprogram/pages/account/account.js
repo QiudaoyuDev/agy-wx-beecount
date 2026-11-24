@@ -104,6 +104,7 @@ Page({
     currentLedgerRole: "owner",
     assetScope: "personal", // 'personal' | 'ledger'
     canManageAssets: true,
+    showAssetScopeHelp: false,
     assetRevision: 0,
     isOwner: true,
 
@@ -358,6 +359,16 @@ Page({
       trendPoints: [],
     });
     this.loadAccounts(false, { allowCache: true, forceTrend: false });
+  },
+
+  onOpenAssetScopeHelp() {
+    this.setModalTabBarHidden(true);
+    this.setData({ showAssetScopeHelp: true });
+  },
+
+  onCloseAssetScopeHelp() {
+    this.setData({ showAssetScopeHelp: false });
+    this.setModalTabBarHidden(false);
   },
 
   getScopePayload() {

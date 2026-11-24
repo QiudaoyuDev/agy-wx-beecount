@@ -54,6 +54,10 @@ Page({
     stateConfirmConfirmText: "确认",
     stateConfirmVariant: "normal",
     stateConfirmAction: "",
+    // 问号规则说明弹窗
+    showScopeHelp: false,
+    scopeHelpTitle: "",
+    scopeHelpContent: "",
   },
 
   onLoad(options = {}) {
@@ -177,6 +181,34 @@ Page({
     if (!target) return;
     this.setData({ targetLedgerId: id, targetLedgerName: target.name });
     this.loadAccountData(true);
+  },
+
+  onShowScopeHelp(e) {
+    const topic = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.topic) || "ownership";
+    const map = {
+      ownership: {
+        title: "账户归属说明",
+        content: "个人账户跟人走，仅本人资产页可见，可跨多个账本记账；账本专属账户跟账本走，仅绑定账本可见，共享成员可共同查看与管理。账户创建后不可更改归属类型。",
+      },
+      allowed: {
+        title: "适用账本说明",
+        content: "选择「全部」时，本人在自己参与的所有账本记账均可选用此账户；选择「指定」时，仅在勾选的账本中出现。其他成员看不到你的个人账户余额。",
+      },
+      ledger: {
+        title: "所属账本说明",
+        content: "仅显示你有权管理的账本。绑定后，该账本的创建者与共享成员均可查看、编辑或删除此专属账户；只读访客仅可查看余额与流水，其他账本不可见。",
+      },
+    };
+    const info = map[topic] || map.ownership;
+    this.setData({
+      showScopeHelp: true,
+      scopeHelpTitle: info.title,
+      scopeHelpContent: info.content,
+    });
+  },
+
+  onCloseScopeHelp() {
+    this.setData({ showScopeHelp: false });
   },
 
   hydrateFromSnapshot(accountId) {

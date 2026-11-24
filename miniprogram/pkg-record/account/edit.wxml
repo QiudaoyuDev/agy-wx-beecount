@@ -37,7 +37,12 @@
 
     <view class="form-card scope-card">
       <view class="scope-heading">
-        <text class="form-label">账户归属</text>
+        <view class="scope-label-group">
+          <text class="form-label">账户归属</text>
+          <view class="help-icon-btn" data-topic="ownership" bindtap="onShowScopeHelp" hover-class="touch-active" role="button" aria-label="查看账户归属说明">
+            <image class="help-icon-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" />
+          </view>
+        </view>
         <text class="scope-current">{{accountScope === 'ledger' ? '账本专属' : '个人账户'}}</text>
       </view>
 
@@ -48,31 +53,33 @@
             <text class="ownership-opt-title">个人账户</text>
             <view class="ownership-radio"></view>
           </view>
-          <text class="ownership-desc">跟人走，仅本人资产页可见，可跨多个账本记账</text>
         </view>
         <view class="ownership-option {{accountScope === 'ledger' ? 'selected' : ''}}" data-scope="ledger" bindtap="onSelectAccountScope" hover-class="touch-active" role="button">
           <view class="ownership-opt-head">
             <text class="ownership-opt-title">账本专属</text>
             <view class="ownership-radio"></view>
           </view>
-          <text class="ownership-desc">跟账本走，仅绑定账本可见，共享成员可协同管理</text>
         </view>
       </view>
       <view wx:else class="scope-locked-note">
-        <text>{{accountScope === 'ledger' ? ('归属账本「' + (targetLedgerName || '当前账本') + '」专属账户，创建后不可更改归属类型') : '个人账户（跟人走），创建后不可更改归属类型'}}</text>
+        <text>{{accountScope === 'ledger' ? ('账本专属 · ' + (targetLedgerName || '当前账本')) : '个人账户'}}</text>
       </view>
 
       <!-- 个人账户：配置适用账本范围 -->
       <view wx:if="{{accountScope === 'personal' && ledgerChoices.length}}" class="scope-sub-panel">
         <view class="scope-sub-head">
-          <text class="scope-sub-title">记账适用账本</text>
+          <view class="scope-label-group">
+            <text class="scope-sub-title">适用账本</text>
+            <view class="help-icon-btn" data-topic="allowed" bindtap="onShowScopeHelp" hover-class="touch-active" role="button" aria-label="查看适用账本说明">
+              <image class="help-icon-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" />
+            </view>
+          </view>
           <view class="scope-mini-switch">
-            <view class="scope-mini-opt {{allowAllLedgers ? 'active' : ''}}" data-mode="all" bindtap="onSelectAllowMode">全部账本</view>
-            <view class="scope-mini-opt {{!allowAllLedgers ? 'active' : ''}}" data-mode="custom" bindtap="onSelectAllowMode">指定账本</view>
+            <view class="scope-mini-opt {{allowAllLedgers ? 'active' : ''}}" data-mode="all" bindtap="onSelectAllowMode">全部</view>
+            <view class="scope-mini-opt {{!allowAllLedgers ? 'active' : ''}}" data-mode="custom" bindtap="onSelectAllowMode">指定</view>
           </view>
         </view>
-        <text wx:if="{{allowAllLedgers}}" class="scope-rule-note">本人在自己参与的所有账本记账时均可选用，其他成员看不到该账户余额。</text>
-        <view wx:else class="scope-ledger-list">
+        <view wx:if="{{!allowAllLedgers}}" class="scope-ledger-list">
           <view wx:for="{{ledgerChoices}}" wx:key="id" class="scope-ledger-item" data-id="{{item.id}}" bindtap="onToggleAllowedLedger" hover-class="touch-active">
             <view class="scope-ledger-left">
               <view class="scope-check {{item.checked ? 'checked' : ''}}">
@@ -88,8 +95,12 @@
       <!-- 账本专属（创建态）：选择绑定账本 -->
       <view wx:if="{{accountScope === 'ledger' && mode === 'create' && writableLedgerChoices.length}}" class="scope-sub-panel">
         <view class="scope-sub-head">
-          <text class="scope-sub-title">所属账本</text>
-          <text class="scope-sub-hint">仅显示可管理账本</text>
+          <view class="scope-label-group">
+            <text class="scope-sub-title">所属账本</text>
+            <view class="help-icon-btn" data-topic="ledger" bindtap="onShowScopeHelp" hover-class="touch-active" role="button" aria-label="查看所属账本说明">
+              <image class="help-icon-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" />
+            </view>
+          </view>
         </view>
         <view class="scope-ledger-list">
           <view wx:for="{{writableLedgerChoices}}" wx:key="id" class="scope-ledger-item" data-id="{{item.id}}" bindtap="onSelectTargetLedger" hover-class="touch-active">
@@ -99,10 +110,9 @@
               </view>
               <text class="scope-ledger-name">{{item.name}}</text>
             </view>
-            <text class="scope-ledger-tag {{item.isShared ? 'shared' : ''}}">{{item.isShared ? '共享账本' : '个人账本'}}</text>
+            <text class="scope-ledger-tag {{item.isShared ? 'shared' : ''}}">{{item.isShared ? '共享' : '个人'}}</text>
           </view>
         </view>
-        <text class="scope-rule-note">账本创建者与共享成员均可查看、编辑或删除此专属账户；只读访客仅可查看余额与流水。</text>
       </view>
     </view>
 
@@ -143,5 +153,18 @@
     appearanceStyle="{{appearance.style}}"
     bind:confirm="onConfirmStateConfirm"
     bind:cancel="onCancelStateConfirm"
+  ></bee-confirm>
+
+  <!-- 问号规则说明弹窗 -->
+  <bee-confirm
+    visible="{{showScopeHelp}}"
+    title="{{scopeHelpTitle}}"
+    content="{{scopeHelpContent}}"
+    confirmText="知道了"
+    showCancel="{{false}}"
+    icon="/icons/ui/CircleHelp.svg"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onCloseScopeHelp"
+    bind:cancel="onCloseScopeHelp"
   ></bee-confirm>
 </view>

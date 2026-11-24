@@ -264,3 +264,24 @@
 .scope-ledger-tag.shared {
   color: #0D9488;
 }
+
+.scope-label-group {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.help-icon-btn {
+  width: 44rpx;
+  height: 44rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.help-icon-svg {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.55;
+}
