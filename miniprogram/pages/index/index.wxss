@@ -1500,3 +1500,16 @@ page {
 .overlay-exit .report-sheet-panel,
 .overlay-exit .ledger-sheet-panel { animation: beeSheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
 .overlay-exit .bee-modal-card { animation: beeCardShrink 0.22s ease both; }
+
+/* 切月未命中缓存时的轻量局部过渡卡片 */
+.month-switch-loading-card {
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-card-radius-compact, 32rpx);
+  padding: 64rpx 32rpx;
+  margin-top: 12rpx;
+  box-shadow: var(--bee-shadow-card, 0 4rpx 20rpx rgba(17, 24, 39, 0.04));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}

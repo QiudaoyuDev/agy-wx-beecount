@@ -10,6 +10,7 @@ const {
   getCategoryMeta,
 } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
+const { getPeriodStaleTimeMs } = require("../../utils/data-cache");
 
 const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
 const MAX_PIE_SLICES = 6;
@@ -136,7 +137,7 @@ Page({
     return `${openid}:${ledgerId}:${mode}:${anchor}`;
   },
 
-  getCachedAnalysis() {
+  getCachedAnalysisEntry() {
     const cache = this.getAnalysisCache();
     const key = this.getCacheKey();
     const entry = cache.get(key);
@@ -151,7 +152,16 @@ Page({
       cache.delete(key);
       return null;
     }
-    return entry.res;
+    const { mode, currentYear, currentMonth } = this.data;
+    const monthStr = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+    const staleTimeMs = getPeriodStaleTimeMs({ mode, month: monthStr, year: currentYear });
+    const fresh = Boolean(entry.timestamp && Date.now() - entry.timestamp <= staleTimeMs);
+    return { res: entry.res, fresh, entry };
+  },
+
+  getCachedAnalysis() {
+    const item = this.getCachedAnalysisEntry();
+    return item ? item.res : null;
   },
 
   setCachedAnalysis(res) {
@@ -221,6 +231,7 @@ Page({
   },
 
   onLoad() {
+    this._skipNextOnShow = true;
     const today = this.getTodayParts();
     this._savedYear = today.year;
     this._savedMonth = today.month;
@@ -251,13 +262,16 @@ Page({
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
     }
+    const skipFirst = Boolean(this._skipNextOnShow);
+    this._skipNextOnShow = false;
     if (app.globalData.isLoggedIn) {
       const currentLedger = app.globalData.currentLedger || null;
       const ledgerId = currentLedger ? currentLedger._id : undefined;
       const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
       const isDashRevChanged = this._lastDashboardRevision !== undefined && this._lastDashboardRevision !== currentDashRev;
       const isSyncRevChanged = this._lastSyncRevision !== undefined && currentLedger && currentLedger.syncRevision && this._lastSyncRevision !== currentLedger.syncRevision;
-      const isLedgerChanged = this._lastLedgerId !== undefined && this._lastLedgerId !== ledgerId;
+      const isLedgerChanged = (this._lastLedgerId !== undefined && this._lastLedgerId !== ledgerId) ||
+        (this.data.currentLedger && this.data.currentLedger._id !== ledgerId);
 
       if (isDashRevChanged || isSyncRevChanged || isLedgerChanged) {
         this.invalidateCache(ledgerId);
@@ -271,11 +285,16 @@ Page({
       this._lastLedgerId = ledgerId;
 
       this.setData({ currentLedger });
-      const cached = this.getCachedAnalysis();
-      if (cached) {
-        this._currentAnalysisRes = cached;
-        this.renderAnalysisData(cached, this.data.type);
-        this.loadAnalysisData({ silent: true });
+      if (skipFirst && !isDashRevChanged && !isSyncRevChanged && !isLedgerChanged) {
+        return;
+      }
+      const cachedEntry = this.getCachedAnalysisEntry();
+      if (cachedEntry && cachedEntry.res) {
+        this._currentAnalysisRes = cachedEntry.res;
+        this.renderAnalysisData(cachedEntry.res, this.data.type);
+        if (!cachedEntry.fresh) {
+          this.loadAnalysisData({ silent: true });
+        }
       } else {
         this.loadAnalysisData();
       }
@@ -284,13 +303,78 @@ Page({
 
   onHide() {
     this._hidden = true;
+    this.cancelPrevMonthPrefetch();
     this._analysisSequence = (this._analysisSequence || 0) + 1;
   },
 
   onUnload() {
     this._unloaded = true;
+    this.cancelPrevMonthPrefetch();
     this._analysisSequence = (this._analysisSequence || 0) + 1;
     if (this._cancelLoginWait) this._cancelLoginWait();
+  },
+
+  cancelPrevMonthPrefetch() {
+    if (this._prefetchTimer) {
+      clearTimeout(this._prefetchTimer);
+      this._prefetchTimer = null;
+    }
+  },
+
+  schedulePrevMonthPrefetch() {
+    this.cancelPrevMonthPrefetch();
+    if (this._unloaded || this._hidden || this.data.mode !== "month") return;
+    const currentLedger = this.data.currentLedger;
+    const ledgerId = currentLedger ? currentLedger._id : "";
+    const openid = (app.globalData && app.globalData.openid) || "";
+    if (!ledgerId || !openid) return;
+
+    const { currentYear, currentMonth } = this.data;
+    let prevM = currentMonth - 1;
+    let prevY = currentYear;
+    if (prevM < 1) {
+      prevM = 12;
+      prevY -= 1;
+    }
+    const prevAnchor = `${prevY}-${String(prevM).padStart(2, "0")}`;
+    const prevKey = `${openid}:${ledgerId}:month:${prevAnchor}`;
+    const cache = this.getAnalysisCache();
+    const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+    const existing = cache.get(prevKey);
+    if (existing && existing.dashboardRevision === currentDashRev && existing.timestamp &&
+        Date.now() - existing.timestamp <= getPeriodStaleTimeMs({ mode: "month", month: prevAnchor })) {
+      return;
+    }
+
+    this._prefetchTimer = setTimeout(() => {
+      this._prefetchTimer = null;
+      if (this._unloaded || this._hidden || this.data.mode !== "month") return;
+      if (!this.data.currentLedger || this.data.currentLedger._id !== ledgerId) return;
+      if (this.data.currentYear !== currentYear || this.data.currentMonth !== currentMonth) return;
+
+      callCloud(
+        "ledger/analysis/get",
+        {
+          ledgerId,
+          mode: "month",
+          anchor: prevAnchor,
+          analysisView: true,
+          analysisType: "expense",
+        },
+        { showError: false }
+      ).then((res) => {
+        if (this._unloaded || !res || res.noLedger) return;
+        const latestRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+        if (latestRev !== currentDashRev) return;
+        cache.set(prevKey, {
+          res,
+          ledgerId,
+          syncRevision: res.snapshotRevision || (currentLedger && currentLedger.syncRevision),
+          dashboardRevision: currentDashRev,
+          timestamp: Date.now(),
+        });
+      }).catch(() => {});
+    }, 400);
   },
 
   /**
@@ -345,11 +429,13 @@ Page({
   switchPeriod(updateState) {
     this.setData(updateState, () => {
       this.updateDisplayPeriod();
-      const cached = this.getCachedAnalysis();
-      if (cached) {
-        this._currentAnalysisRes = cached;
-        this.renderAnalysisData(cached, this.data.type);
-        this.loadAnalysisData({ silent: true });
+      const cachedEntry = this.getCachedAnalysisEntry();
+      if (cachedEntry && cachedEntry.res) {
+        this._currentAnalysisRes = cachedEntry.res;
+        this.renderAnalysisData(cachedEntry.res, this.data.type);
+        if (!cachedEntry.fresh) {
+          this.loadAnalysisData({ silent: true });
+        }
       } else {
         this.loadAnalysisData({ silent: false });
       }
@@ -622,6 +708,7 @@ Page({
       this.setCachedAnalysis(res);
       this._currentAnalysisRes = res;
       this.renderAnalysisData(res, this.data.type);
+      this.schedulePrevMonthPrefetch();
     } catch (err) {
       if (!isCurrent()) return;
       console.error("loadAnalysisData error:", err);

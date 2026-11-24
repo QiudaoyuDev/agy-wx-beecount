@@ -912,10 +912,8 @@ return {
     this.syncTabBarForStep();
 
     if (type === 'expense' || type === 'income') {
+      // initCategories 内部已在 ledgerId 就绪时触发 fetchCustomCategories，无需重复发第二次请求
       this.initCategories(type);
-      if (this.data.ledgerId) {
-        this.fetchCustomCategories(this.data.ledgerId, type);
-      }
     }
   },
 

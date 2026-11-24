@@ -3,6 +3,7 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
+const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, CATEGORY_FAMILY_LIST, getCategoryMeta } = require("../../utils/icons");
 
 const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
@@ -61,14 +62,19 @@ Page({
   },
 
   onLoad(options = {}) {
+    this._skipNextOnShow = true;
     if (options.type === "income") this.setData({ activeTab: "income" });
     this.initSafeArea();
     this.initLedgerAndLoad();
   },
 
   onShow() {
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (this.data.ledgerId) {
-      this.loadCategories(false);
+      this.loadCategories(false, { allowCache: true });
     }
   },
 
@@ -115,13 +121,104 @@ Page({
         isOwner,
       });
 
-      this.loadCategories(true);
+      this.loadCategories(true, { allowCache: true });
     });
   },
 
-  async loadCategories(showLoading = false) {
+  applyCloudCategories(cloudCategories) {
+    let expenseList = cloudCategories.filter(c => c.type === "expense");
+    let incomeList = cloudCategories.filter(c => c.type === "income");
+
+    // 如果后端为空，使用预设保底
+    if (expenseList.length === 0) {
+      expenseList = DEFAULT_EXPENSE_CATEGORIES.map((c, idx) => ({
+        _id: "def_exp_" + idx,
+        name: c.name,
+        icon: c.icon,
+        emoji: c.emoji,
+        color: c.color,
+        type: "expense",
+        transactionCount: 0,
+        isSystem: true,
+      }));
+    } else {
+      expenseList = expenseList.map(item => {
+        const matched = DEFAULT_EXPENSE_CATEGORIES.find(d => d.icon === item.icon || d.name === item.name);
+        return {
+          ...item,
+          emoji: item.emoji || (matched ? matched.emoji : "🏷️"),
+          color: item.color || (matched ? matched.color : "#FF7D00"),
+          transactionCount: item.transactionCount || 0,
+        };
+      });
+    }
+
+    if (incomeList.length === 0) {
+      incomeList = DEFAULT_INCOME_CATEGORIES.map((c, idx) => ({
+        _id: "def_inc_" + idx,
+        name: c.name,
+        icon: c.icon,
+        emoji: c.emoji,
+        color: c.color,
+        type: "income",
+        transactionCount: 0,
+        isSystem: true,
+      }));
+    } else {
+      incomeList = incomeList.map(item => {
+        const matched = DEFAULT_INCOME_CATEGORIES.find(d => d.icon === item.icon || d.name === item.name);
+        return {
+          ...item,
+          emoji: item.emoji || (matched ? matched.emoji : "💰"),
+          color: item.color || (matched ? matched.color : "#52C41A"),
+          transactionCount: item.transactionCount || 0,
+        };
+      });
+    }
+
+    expenseList = expenseList.map(item => {
+      const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
+      return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
+    });
+    incomeList = incomeList.map(item => {
+      const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
+      return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
+    });
+    expenseList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+    incomeList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+    const activeTab = this.data.activeTab;
+    this.setData({
+      loading: false,
+      expenseCategories: expenseList,
+      incomeCategories: incomeList,
+      displayList: activeTab === "expense" ? expenseList : incomeList,
+    });
+  },
+
+  async loadCategories(showLoading = false, options = {}) {
+    const allowCache = Boolean(options && options.allowCache);
     const { ledgerId } = this.data;
     if (!ledgerId) return;
+
+    const openid = (app.globalData && app.globalData.openid) || "";
+    const domainRevision = typeof app.getDomainRevision === "function"
+      ? app.getDomainRevision("ledger", ledgerId)
+      : (typeof app.getDashboardCacheRevision === "function" ? app.getDashboardCacheRevision(ledgerId) : 0);
+
+    if (allowCache && openid) {
+      const cached = dataCache.get("meta", `categories:${ledgerId}`, {
+        openid,
+        domainRevision,
+        staleTimeMs: STALE_TIMES.META_MS,
+      });
+      if (cached.hit && Array.isArray(cached.data)) {
+        this.applyCloudCategories(cached.data);
+        if (cached.fresh) {
+          return;
+        }
+        showLoading = false;
+      }
+    }
 
     if (showLoading) {
       this.setData({ loading: true });
@@ -131,82 +228,25 @@ Page({
       // 1. 获取后端分类列表
       let cloudCategories = [];
       try {
-        const res = await callCloud("category/list", { ledgerId }, { showError: false });
+        const res = await dataCache.dedupe(`categories:${openid}:${ledgerId}:${domainRevision}`, () =>
+          callCloud("category/list", { ledgerId }, { showError: false })
+        );
         if (res && Array.isArray(res.categories)) {
           cloudCategories = res.categories;
+          if (openid) {
+            dataCache.set("meta", `categories:${ledgerId}`, cloudCategories, {
+              openid,
+              ledgerId,
+              domainRevision,
+              tag: "categories",
+            });
+          }
         }
       } catch (err) {
         console.warn("[CategoryPage] category/list warning:", err);
       }
 
-      // 2. 映射分类数据
-      let expenseList = cloudCategories.filter(c => c.type === "expense");
-      let incomeList = cloudCategories.filter(c => c.type === "income");
-
-      // 如果后端为空，使用预设保底
-      if (expenseList.length === 0) {
-        expenseList = DEFAULT_EXPENSE_CATEGORIES.map((c, idx) => ({
-          _id: "def_exp_" + idx,
-          name: c.name,
-          icon: c.icon,
-          emoji: c.emoji,
-          color: c.color,
-          type: "expense",
-          transactionCount: 0,
-          isSystem: true,
-        }));
-      } else {
-        expenseList = expenseList.map(item => {
-          const matched = DEFAULT_EXPENSE_CATEGORIES.find(d => d.icon === item.icon || d.name === item.name);
-          return {
-            ...item,
-            emoji: item.emoji || (matched ? matched.emoji : "🏷️"),
-            color: item.color || (matched ? matched.color : "#FF7D00"),
-            transactionCount: item.transactionCount || 0,
-          };
-        });
-      }
-
-      if (incomeList.length === 0) {
-        incomeList = DEFAULT_INCOME_CATEGORIES.map((c, idx) => ({
-          _id: "def_inc_" + idx,
-          name: c.name,
-          icon: c.icon,
-          emoji: c.emoji,
-          color: c.color,
-          type: "income",
-          transactionCount: 0,
-          isSystem: true,
-        }));
-      } else {
-        incomeList = incomeList.map(item => {
-          const matched = DEFAULT_INCOME_CATEGORIES.find(d => d.icon === item.icon || d.name === item.name);
-          return {
-            ...item,
-            emoji: item.emoji || (matched ? matched.emoji : "💰"),
-            color: item.color || (matched ? matched.color : "#52C41A"),
-            transactionCount: item.transactionCount || 0,
-          };
-        });
-      }
-
-      expenseList = expenseList.map(item => {
-        const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
-        return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
-      });
-      incomeList = incomeList.map(item => {
-        const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
-        return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
-      });
-      expenseList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
-      incomeList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
-      const activeTab = this.data.activeTab;
-      this.setData({
-        loading: false,
-        expenseCategories: expenseList,
-        incomeCategories: incomeList,
-        displayList: activeTab === "expense" ? expenseList : incomeList,
-      });
+      this.applyCloudCategories(cloudCategories);
     } catch (err) {
       console.error("[CategoryPage] loadCategories error:", err);
       this.setData({ loading: false });
@@ -455,6 +495,8 @@ Page({
 
       await callCloud("category/save", payload);
 
+      try { wx.removeStorageSync(`beecount_categories_${ledgerId}_${payload.type}`); } catch (_) {}
+      if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(ledgerId);
       hideOverlay(this, loadingToken);
       wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
       this.onCloseModal();
@@ -499,6 +541,11 @@ Page({
         categoryId: editingCategory._id,
       });
 
+      try {
+        wx.removeStorageSync(`beecount_categories_${ledgerId}_expense`);
+        wx.removeStorageSync(`beecount_categories_${ledgerId}_income`);
+      } catch (_) {}
+      if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(ledgerId);
       wx.showToast({ title: "已删除", icon: "success" });
       this.setData({ showDeleteConfirm: false, deleteBusy: false });
       this.onCloseModal();

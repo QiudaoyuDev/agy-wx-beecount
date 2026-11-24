@@ -5,6 +5,7 @@ const { formatAmount, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const appearance = require('../../utils/appearance');
 const { readMigratedStorage } = require('../../utils/storage-migration');
+const { dataCache, getPeriodStaleTimeMs } = require('../../utils/data-cache');
 const { SHARE_W, SHARE_H, drawShareCard, persistShareCard, buildShareConfig } = require('../utils/share-card-image');
 
 function showOverlay(page, opts) {
@@ -127,6 +128,7 @@ Page({
   },
 
   onLoad(options = {}) {
+    this._skipNextOnShow = true;
     const now = new Date();
     const curYear = now.getFullYear();
     const curMonth = String(now.getMonth() + 1).padStart(2, '0');
@@ -152,7 +154,7 @@ Page({
         userNickname: user.nickName || '勤劳蜜友',
       });
 
-      this.loadMonthReportData();
+      this.loadMonthReportData({ allowCache: true });
     });
   },
 
@@ -167,7 +169,21 @@ Page({
       }
       this.setData({ hideAmount: true, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
     }
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (this.data.ledgerId) {
+      const currentRev = typeof app.getDashboardCacheRevision === 'function'
+        ? app.getDashboardCacheRevision(this.data.ledgerId)
+        : 0;
+      if (this._loadedLedgerId === this.data.ledgerId &&
+          this._loadedMonth === this.data.selectedMonth &&
+          this._loadedRevision === currentRev &&
+          !this.data.reportError &&
+          !this.data.loading) {
+        return;
+      }
       this.loadMonthReportData({ silent: true });
     }
   },
@@ -214,13 +230,13 @@ Page({
       shareCardPreviewUrl: '',
       showPosterModal: false,
     });
-    this.loadMonthReportData();
+    this.loadMonthReportData({ allowCache: true });
   },
 
   /**
-   * 拉取月度报表数据（支持多页加载完整月度记录）
+   * 拉取月度报表数据（支持多页加载完整月度记录与统一缓存复用）
    */
-  async loadMonthReportData({ silent = false } = {}) {
+  async loadMonthReportData({ silent = false, allowCache = false } = {}) {
     const ledgerId = this.data.ledgerId;
     if (!ledgerId) {
       this.setData({ loading: false, reportError: true });
@@ -228,12 +244,40 @@ Page({
     }
     const requestId = this._reportRequest = (this._reportRequest || 0) + 1;
     const selectedMonth = this.data.selectedMonth;
+    const openid = (app.globalData && app.globalData.openid) || '';
+    const loadRevision = typeof app.getDashboardCacheRevision === 'function'
+      ? app.getDashboardCacheRevision(ledgerId)
+      : 0;
     const isCurrent = () => this._reportRequest === requestId &&
       this.data.selectedMonth === selectedMonth && this.data.ledgerId === ledgerId;
 
-    // 静默刷新同样使旧报表失效，直到本代请求完成才能导出或复制。
-    // 同时作废旧分享卡片图，避免切换月份/账本后分享出上一期的账单概览。
+    // 静默刷新或切换月份均先作废旧分享卡片图与海报预览，严守隐私与导出一致性。
     this._shareCardImage = '';
+    if (allowCache && openid) {
+      const cached = dataCache.get('report', `month:${ledgerId}:${selectedMonth}`, {
+        openid,
+        domainRevision: loadRevision,
+        staleTimeMs: getPeriodStaleTimeMs({ mode: 'month', month: selectedMonth }),
+      });
+      if (cached.hit && cached.fresh && cached.data) {
+        this._reportVersion = (this._reportVersion || 0) + 1;
+        this._loadedLedgerId = ledgerId;
+        this._loadedMonth = selectedMonth;
+        this._loadedRevision = loadRevision;
+        this._posterCache = {};
+        this.setData({
+          loading: false,
+          reportError: false,
+          posterPreviewUrl: '',
+          shareCardPreviewUrl: '',
+          showPosterModal: false,
+          ...cached.data,
+        });
+        this.prepareShareCard();
+        return;
+      }
+    }
+
     this.setData({ loading: true, reportError: false, posterPreviewUrl: '', shareCardPreviewUrl: '', showPosterModal: false });
 
     const [yStr, mStr] = selectedMonth.split('-');
@@ -361,12 +405,11 @@ Page({
 
       if (!isCurrent()) return;
       this._reportVersion = (this._reportVersion || 0) + 1;
+      this._loadedLedgerId = ledgerId;
+      this._loadedMonth = selectedMonth;
+      this._loadedRevision = loadRevision;
       this._posterCache = {};
-      this.setData({
-        loading: false,
-        reportError: false,
-        posterPreviewUrl: '',
-        showPosterModal: false,
+      const reportSnapshot = {
         monthExpense: expSum,
         monthIncome: incSum,
         balanceNum: balance,
@@ -380,6 +423,20 @@ Page({
         topCategories: top5,
         incomeCategories: Array.from(incomeMap.values()).sort((a, b) => b.amount - a.amount).slice(0, 3).map(c => ({ ...c, amountFormatted: formatAmount(c.amount, { showSymbol: false }), percent: incSum > 0 ? Number((c.amount / incSum * 100).toFixed(1)) : 0 })),
         largestExpense: largestExpenseData,
+      };
+      if (openid) {
+        dataCache.set('report', `month:${ledgerId}:${selectedMonth}`, reportSnapshot, {
+          openid,
+          ledgerId,
+          domainRevision: loadRevision,
+        });
+      }
+      this.setData({
+        loading: false,
+        reportError: false,
+        posterPreviewUrl: '',
+        showPosterModal: false,
+        ...reportSnapshot,
       });
       // 账单数据就绪后预生成分享卡片图，避免用户立刻分享时卡片没有账单信息。
       this.prepareShareCard();

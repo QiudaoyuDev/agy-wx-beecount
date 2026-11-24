@@ -621,6 +621,7 @@ Page({
           await callCloud("ledger/current/set", { ledgerId: targetId }, { showError: false });
           const nextLedger = targetLedger || { _id: targetId, name: previewData.ledgerName || "共享账本" };
           if (typeof app.setCurrentLedger === "function") app.setCurrentLedger(nextLedger);
+          if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
           if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(targetId);
         } catch (switchErr) {
           console.warn("[Invite] switch joined ledger failed:", switchErr && switchErr.message);
@@ -650,6 +651,7 @@ Page({
           await callCloud("ledger/current/set", { ledgerId: joinedId }, { showError: false });
           const nextLedger = (result && result.ledger) || { _id: joinedId, name: ledgerLabel };
           if (typeof app.setCurrentLedger === "function") app.setCurrentLedger(nextLedger);
+          if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
           if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(joinedId);
           switched = true;
         } catch (switchError) {

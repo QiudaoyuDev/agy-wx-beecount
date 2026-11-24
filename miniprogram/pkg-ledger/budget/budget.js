@@ -7,6 +7,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
+const { dataCache, getPeriodStaleTimeMs } = require("../../utils/data-cache");
 
 function getCurrentBeijingYM() {
   const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -149,6 +150,7 @@ Page({
 
   onLoad() {
     this._loadSeq = 0;
+    this._skipNextOnShow = true;
     const ym = getCurrentBeijingYM();
     this.setData({
       hideAmounts: readHideAmountsFlag(),
@@ -167,11 +169,16 @@ Page({
     }
     const latestLedger = app && app.globalData && app.globalData.currentLedger;
     if (latestLedger && latestLedger._id && latestLedger._id !== this.data.ledgerId) {
+      this._skipNextOnShow = false;
       this.applyCurrentLedger(latestLedger, true);
       return;
     }
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (this.data.ledgerId) {
-      this.loadBudgetData(false);
+      this.loadBudgetData(false, { allowCache: true });
     }
   },
 
@@ -214,7 +221,7 @@ Page({
       showOnHome,
     });
 
-    this.loadBudgetData(showLoading);
+    this.loadBudgetData(showLoading, { allowCache: true });
   },
 
   initLedgerAndLoad() {
@@ -244,7 +251,7 @@ Page({
   onPrevPeriod() {
     const { period, selectedYear, selectedMonth } = this.data;
     if (period === "year") {
-      this.setData({ selectedYear: selectedYear - 1 }, () => this.loadBudgetData(true));
+      this.setData({ selectedYear: selectedYear - 1 }, () => this.loadBudgetData(true, { allowCache: true }));
       return;
     }
     let y = selectedYear;
@@ -253,13 +260,13 @@ Page({
       y -= 1;
       m = 12;
     }
-    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true));
+    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true, { allowCache: true }));
   },
 
   onNextPeriod() {
     const { period, selectedYear, selectedMonth } = this.data;
     if (period === "year") {
-      this.setData({ selectedYear: selectedYear + 1 }, () => this.loadBudgetData(true));
+      this.setData({ selectedYear: selectedYear + 1 }, () => this.loadBudgetData(true, { allowCache: true }));
       return;
     }
     let y = selectedYear;
@@ -268,12 +275,85 @@ Page({
       y += 1;
       m = 1;
     }
-    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true));
+    this.setData({ selectedYear: y, selectedMonth: m }, () => this.loadBudgetData(true, { allowCache: true }));
   },
 
-  async loadBudgetData(showLoading = false) {
+  applyBudgetOverview(overview, ledgerId) {
+    let categories = Array.isArray(overview.categories) ? overview.categories : [];
+    if (categories.length === 0) {
+      categories = DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({
+        _id: "def_" + i,
+        name: c.name,
+        icon: c.icon,
+        iconPath: c.iconPath,
+        emoji: c.emoji,
+        color: c.color,
+        recentAvgExpense: 0,
+      }));
+    } else {
+      categories = categories.map((c) => {
+        const meta = getCategoryMeta(c.icon || c.name);
+        return {
+          ...c,
+          iconPath: c.iconPath || (c.icon && `/icons/category/${c.icon}.svg`) || meta.iconPath || "",
+          emoji: c.emoji || meta.emoji || "",
+          color: c.color || meta.color || "#F8C91C",
+        };
+      });
+    }
+
+    const showOnHome = overview.showBudgetOnHome !== false;
+    wx.setStorageSync(`bee_show_budget_home_${ledgerId}`, showOnHome);
+
+    this.setData(
+      {
+        loading: false,
+        isOwner: overview.isOwner !== undefined ? Boolean(overview.isOwner) : this.data.isOwner,
+        isShared: overview.isShared !== undefined ? Boolean(overview.isShared) : this.data.isShared,
+        ledgerName: overview.ledgerName || this.data.ledgerName,
+        budgetEnabled: Boolean(overview.budgetEnabled),
+        monthlyBudget: Number(overview.monthlyBudget || 0),
+        monthExpense: Number(overview.monthExpense || 0),
+        annualBudgetEnabled: Boolean(overview.annualBudgetEnabled),
+        annualBudget: Number(overview.annualBudget || 0),
+        yearExpense: Number(overview.yearExpense || 0),
+        monthlyTrendBars: Array.isArray(overview.monthlyTrend) ? overview.monthlyTrend : [],
+        rawCategoryBudgets: Array.isArray(overview.categoryBudgets) ? overview.categoryBudgets : [],
+        availableCategories: categories,
+        showOnHome,
+      },
+      () => {
+        this.recomputePresentation();
+      }
+    );
+  },
+
+  async loadBudgetData(showLoading = false, options = {}) {
+    const allowCache = Boolean(options && options.allowCache);
     const { ledgerId, selectedYear, selectedMonth } = this.data;
     if (!ledgerId) return;
+
+    const openid = (app && app.globalData && app.globalData.openid) || "";
+    const monthStr = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
+    const cacheKey = `${ledgerId}:${monthStr}`;
+    const domainRevision = typeof app.getDomainRevision === "function"
+      ? app.getDomainRevision("ledger", ledgerId)
+      : (typeof app.getDashboardCacheRevision === "function" ? app.getDashboardCacheRevision(ledgerId) : 0);
+
+    if (allowCache && openid) {
+      const cached = dataCache.get("budgetPeriod", cacheKey, {
+        openid,
+        domainRevision,
+        staleTimeMs: getPeriodStaleTimeMs({ mode: "month", month: monthStr }),
+      });
+      if (cached.hit && cached.data) {
+        this.applyBudgetOverview(cached.data, ledgerId);
+        if (cached.fresh) {
+          return;
+        }
+        showLoading = false;
+      }
+    }
 
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
@@ -283,67 +363,32 @@ Page({
     }
 
     try {
-      const overview = await callCloud(
-        "ledger/budget/overview/get",
-        { ledgerId, year: selectedYear, month: selectedMonth },
-        { showError: false }
+      const overview = await dataCache.dedupe(`budget:${openid}:${cacheKey}:${domainRevision}`, () =>
+        callCloud(
+          "ledger/budget/overview/get",
+          { ledgerId, year: selectedYear, month: selectedMonth },
+          { showError: false }
+        )
       );
 
       // 丢弃过期账本/过期周期的在途响应
       if (seq !== this._loadSeq || this.data.ledgerId !== ledgerId) return;
 
-      let categories = Array.isArray(overview.categories) ? overview.categories : [];
-      if (categories.length === 0) {
-        categories = DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({
-          _id: "def_" + i,
-          name: c.name,
-          icon: c.icon,
-          iconPath: c.iconPath,
-          emoji: c.emoji,
-          color: c.color,
-          recentAvgExpense: 0,
-        }));
-      } else {
-        categories = categories.map((c) => {
-          const meta = getCategoryMeta(c.icon || c.name);
-          return {
-            ...c,
-            iconPath: c.iconPath || (c.icon && `/icons/category/${c.icon}.svg`) || meta.iconPath || "",
-            emoji: c.emoji || meta.emoji || "",
-            color: c.color || meta.color || "#F8C91C",
-          };
+      if (openid && overview) {
+        dataCache.set("budgetPeriod", cacheKey, overview, {
+          openid,
+          ledgerId,
+          domainRevision,
         });
       }
-
-      const showOnHome = overview.showBudgetOnHome !== false;
-      wx.setStorageSync(`bee_show_budget_home_${ledgerId}`, showOnHome);
-
-      this.setData(
-        {
-          loading: false,
-          isOwner: overview.isOwner !== undefined ? Boolean(overview.isOwner) : this.data.isOwner,
-          isShared: overview.isShared !== undefined ? Boolean(overview.isShared) : this.data.isShared,
-          ledgerName: overview.ledgerName || this.data.ledgerName,
-          budgetEnabled: Boolean(overview.budgetEnabled),
-          monthlyBudget: Number(overview.monthlyBudget || 0),
-          monthExpense: Number(overview.monthExpense || 0),
-          annualBudgetEnabled: Boolean(overview.annualBudgetEnabled),
-          annualBudget: Number(overview.annualBudget || 0),
-          yearExpense: Number(overview.yearExpense || 0),
-          monthlyTrendBars: Array.isArray(overview.monthlyTrend) ? overview.monthlyTrend : [],
-          rawCategoryBudgets: Array.isArray(overview.categoryBudgets) ? overview.categoryBudgets : [],
-          availableCategories: categories,
-          showOnHome,
-        },
-        () => {
-          this.recomputePresentation();
-        }
-      );
+      this.applyBudgetOverview(overview, ledgerId);
     } catch (err) {
       if (seq !== this._loadSeq) return;
       console.error("[BudgetPage] loadBudgetData error:", err);
       this.setData({ loading: false });
-      wx.showToast({ title: (err && err.message) || "加载预算失败", icon: "none" });
+      if (typeof wx !== "undefined" && wx && typeof wx.showToast === "function") {
+        wx.showToast({ title: (err && err.message) || "加载预算失败", icon: "none" });
+      }
     }
   },
 

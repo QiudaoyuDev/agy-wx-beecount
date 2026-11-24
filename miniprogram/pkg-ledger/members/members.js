@@ -167,6 +167,8 @@ Page({
         await callCloud(route, { ...payload, ledgerId }, { showError: false });
         if (this._unloaded) return;
         if (afterLeave) {
+          if (typeof app.invalidateDomain === 'function') app.invalidateDomain('ledgers');
+          if (typeof app.invalidateDashboardCache === 'function') app.invalidateDashboardCache(ledgerId);
           if (app.globalData.currentLedger && app.globalData.currentLedger._id === ledgerId) {
             app.setCurrentLedger(null);
             if (app.globalData.user) app.globalData.user.currentLedgerId = '';

@@ -27,9 +27,9 @@
 
   <block wx:else>
 
-  <!-- 1.5 首页整体同步 Loading 浮层：无快照首屏加载、切月或切换账本时覆盖整个主内容区，待汇总与明细全部就绪后同步呈现 -->
+  <!-- 1.5 首页整体同步 Loading 浮层：仅首次冷启动无快照或切换账本时覆盖主内容区；同账本切月降级为列表局部过渡 -->
   <view class="home-loading-overlay {{appearance.animationEnabled && appearanceVisible ? '' : 'home-loading-overlay--still'}}"
-        wx:if="{{(!hasDashboardSnapshot && (loading || refreshing) && !dashboardError) || switchingLedgerId}}"
+        wx:if="{{(!hasDashboardSnapshot && !monthSwitching && (loading || refreshing) && !dashboardError) || switchingLedgerId}}"
         style="top: 0;"
         catchtouchmove="preventTouchMove"
         role="status"
@@ -147,8 +147,13 @@
         <text class="dashboard-sync-retry" bindtap="retryDashboardLoad">重试</text>
       </view>
 
+      <!-- 切月未命中缓存时的轻量局部过渡态（保留顶栏、月份选择器与汇总卡片框架） -->
+      <view wx:if="{{monthSwitching && !hasDashboardSnapshot && !dashboardError}}" class="month-switch-loading-card" role="status" aria-live="polite" aria-label="正在加载所选月份账单">
+        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      </view>
+
       <!-- 空数据状态：统一 bee-empty，CTA 走 slot 以保留页面级记账入口契约 -->
-      <bee-empty class="fade-in" wx:if="{{!hasRecords && hasDashboardSnapshot}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
+      <bee-empty class="fade-in" wx:elif="{{!hasRecords && hasDashboardSnapshot}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord" role="button" aria-label="随手记一笔，进入记账页">
           <text class="btn-text">随手记一笔</text>
         </view>

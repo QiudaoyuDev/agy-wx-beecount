@@ -3,6 +3,7 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
+const { dataCache, getPeriodStaleTimeMs, createDeferredLoading } = require('../../utils/data-cache');
 
 function validMonth(value) {
   return typeof value === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -33,6 +34,56 @@ function formatCompactAmount(val) {
   if (v >= 10000) return `${(v / 10000).toFixed(1)}w`;
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
   return String(Math.round(v));
+}
+
+function getPrevMonthStr(monthStr) {
+  const [y, m] = String(monthStr || '').split('-').map(Number);
+  if (!y || !m) return '';
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatCalendarRecords(rawList) {
+  return (Array.isArray(rawList) ? rawList : []).map((item) => {
+    const meta = getCategoryMeta(item.categoryIcon || item.categoryName);
+    const num = Number(item.amount) || 0;
+    const isTransfer = item.type === 'transfer';
+    const isIncome = item.type === 'income';
+    const isExpense = !isTransfer && !isIncome;
+    const amountFormatted = formatAmount(num, { showSymbol: false });
+    const displayTitle = isTransfer
+      ? '转账'
+      : (item.note ? item.note : (item.categoryName || '其他'));
+    let displaySubtitle = '';
+    if (isTransfer) {
+      const fromName = item.account || '';
+      const toName = item.toAccount || '';
+      displaySubtitle = fromName && toName ? `${fromName} → ${toName}` : (fromName || toName || '账户划拨');
+    } else {
+      const parts = [];
+      if (item.note && item.categoryName) parts.push(item.categoryName);
+      if (item.account) parts.push(item.account);
+      displaySubtitle = parts.join(' · ');
+    }
+    const displayAmount = isTransfer
+      ? amountFormatted
+      : `${isIncome ? '+' : '−'}${amountFormatted}`;
+
+    return {
+      ...item,
+      id: item._id || item.id,
+      isTransfer,
+      isIncome,
+      isExpense,
+      iconPath: meta.iconPath || '/icons/category/category-other.svg',
+      categoryEmoji: meta.emoji,
+      categoryColor: meta.color,
+      amountFormatted,
+      displayTitle,
+      displaySubtitle,
+      displayAmount,
+    };
+  });
 }
 
 Page({
@@ -66,12 +117,14 @@ Page({
     selectedDayIncomeFormatted: '0.00',
 
     monthRecords: [],
-    loading: true,
+    loading: false,
+    monthLoading: false,
   },
 
   noop() {},
 
   onLoad(options = {}) {
+    this._skipNextOnShow = true;
     const now = new Date();
     const todayStr = formatDate(now, 'YYYY-MM-DD');
     const date = validDate(options.date) ? options.date : '';
@@ -92,8 +145,10 @@ Page({
         Math.max(0, Number(initialMonthNumber) - 1),
       ],
     });
+    // 日历日期网格纯前端可算，首帧即刻就位，不等待网络请求
+    this.renderCalendarGrid(Number(initialYear), Number(initialMonthNumber), []);
 
-    app.whenLoginReady(() => {
+    this._unsubLoginReady = app.whenLoginReady(() => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
       this.setData({ ledgerId });
@@ -102,34 +157,156 @@ Page({
   },
 
   onShow() {
+    if (this._skipNextOnShow) {
+      this._skipNextOnShow = false;
+      return;
+    }
     if (this.data.ledgerId) {
-      this.loadMonthData({ silent: true });
+      const cached = this.getCachedMonthRecords(this.data.ledgerId, this.data.selectedMonth);
+      if (cached.hit && cached.fresh) {
+        return;
+      }
+      this.loadMonthData({ silent: true, force: true });
     }
   },
 
+  onUnload() {
+    this._unloaded = true;
+    this.cancelPrevMonthPrefetch();
+    if (this._deferredLoading) {
+      this._deferredLoading.cancel();
+      this._deferredLoading = null;
+    }
+    if (typeof this._unsubLoginReady === 'function') {
+      this._unsubLoginReady();
+      this._unsubLoginReady = null;
+    }
+  },
+
+  cancelPrevMonthPrefetch() {
+    if (this._prefetchTimer) {
+      clearTimeout(this._prefetchTimer);
+      this._prefetchTimer = null;
+    }
+  },
+
+  schedulePrevMonthPrefetch(ledgerId, selectedMonth) {
+    this.cancelPrevMonthPrefetch();
+    const prevMonth = getPrevMonthStr(selectedMonth);
+    if (!ledgerId || !prevMonth || this._unloaded) return;
+    const existing = this.getCachedMonthRecords(ledgerId, prevMonth);
+    if (existing.hit && existing.fresh) return;
+
+    this._prefetchTimer = setTimeout(() => {
+      this._prefetchTimer = null;
+      if (this._unloaded || this.data.ledgerId !== ledgerId || this.data.selectedMonth !== selectedMonth) return;
+      const openid = (app.globalData && app.globalData.openid) || '';
+      const domainRevision = typeof app.getDomainRevision === 'function'
+        ? app.getDomainRevision('ledger', ledgerId)
+        : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
+      const recheck = this.getCachedMonthRecords(ledgerId, prevMonth);
+      if (recheck.hit && recheck.fresh) return;
+
+      const [yStr, mStr] = prevMonth.split('-');
+      const y = Number(yStr);
+      const m = Number(mStr);
+      const start = `${y}-${String(m).padStart(2, '0')}-01`;
+      const nextY = m === 12 ? y + 1 : y;
+      const nextM = m === 12 ? 1 : m + 1;
+      const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
+
+      dataCache.dedupe(`calendar:${openid}:${ledgerId}:${prevMonth}:${domainRevision}`, () =>
+        callCloud('record/list', { ledgerId, start, end, pageSize: 200 }, { showError: false })
+      ).then((res) => {
+        if (this._unloaded) return;
+        const latestRev = typeof app.getDomainRevision === 'function'
+          ? app.getDomainRevision('ledger', ledgerId)
+          : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
+        if (latestRev !== domainRevision) return;
+        const records = formatCalendarRecords((res && res.records) || []);
+        this.setCachedMonthRecords(ledgerId, prevMonth, records, domainRevision);
+      }).catch(() => {});
+    }, 400);
+  },
+
   onPullDownRefresh() {
-    this.loadMonthData({ silent: true }).finally(() => {
+    this.loadMonthData({ silent: true, force: true }).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
 
+  getCachedMonthRecords(ledgerId, monthStr) {
+    const openid = (app.globalData && app.globalData.openid) || '';
+    const domainRevision = typeof app.getDomainRevision === 'function'
+      ? app.getDomainRevision('ledger', ledgerId)
+      : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
+    return dataCache.get('calendarMonth', `${ledgerId}:${monthStr}`, {
+      openid,
+      domainRevision,
+      staleTimeMs: getPeriodStaleTimeMs({ mode: 'month', month: monthStr }),
+    });
+  },
+
+  setCachedMonthRecords(ledgerId, monthStr, records, domainRevision) {
+    const openid = (app.globalData && app.globalData.openid) || '';
+    dataCache.set('calendarMonth', `${ledgerId}:${monthStr}`, records, {
+      openid,
+      ledgerId,
+      domainRevision,
+    });
+  },
+
+  cancelMonthDeferredLoading() {
+    if (this._deferredLoading) {
+      this._deferredLoading.cancel();
+    }
+  },
+
   /**
-   * 加载所选月份数据
+   * 加载所选月份数据（支持 LRU 缓存 + Fresh 零请求 + Stale 后台静默更新 + 150ms 防闪烁局部 loading）
    */
-  async loadMonthData({ silent = false } = {}) {
+  async loadMonthData({ silent = false, force = false } = {}) {
     const ledgerId = this.data.ledgerId;
     if (!ledgerId) return;
 
-    if (!silent) {
-      this.setData({ loading: true });
-    }
-
     const selectedMonth = this.data.selectedMonth;
-    const requestId = this._monthRequest = (this._monthRequest || 0) + 1;
-    const isCurrent = () => this._monthRequest === requestId && this.data.selectedMonth === selectedMonth && this.data.ledgerId === ledgerId;
     const [yStr, mStr] = selectedMonth.split('-');
     const year = Number(yStr);
     const month = Number(mStr);
+    const openid = (app.globalData && app.globalData.openid) || '';
+    const domainRevision = typeof app.getDomainRevision === 'function'
+      ? app.getDomainRevision('ledger', ledgerId)
+      : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
+
+    const cached = force ? { hit: false, fresh: false, stale: false, data: null } : this.getCachedMonthRecords(ledgerId, selectedMonth);
+    if (cached.hit) {
+      this.cancelMonthDeferredLoading();
+      this.setData({
+        monthRecords: cached.data,
+        loading: false,
+        monthLoading: false,
+      });
+      this.renderCalendarGrid(year, month, cached.data);
+      if (cached.fresh) {
+        this.schedulePrevMonthPrefetch(ledgerId, selectedMonth);
+        return;
+      }
+      // Stale 命中：先渲染旧数据，后台静默 revalidate
+      silent = true;
+    } else if (!silent) {
+      // 未命中缓存：先 0ms 渲染目标月日历格子，仅明细区延迟 150ms 显示轻量 loading
+      this.renderCalendarGrid(year, month, []);
+      this.setData({ monthRecords: [] });
+      if (!this._deferredLoading) {
+        this._deferredLoading = createDeferredLoading(() => {
+          this.setData({ monthLoading: true });
+        }, 150);
+      }
+      this._deferredLoading.start();
+    }
+
+    const requestId = this._monthRequest = (this._monthRequest || 0) + 1;
+    const isCurrent = () => this._monthRequest === requestId && this.data.selectedMonth === selectedMonth && this.data.ledgerId === ledgerId;
 
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
     const nextY = month === 12 ? year + 1 : year;
@@ -137,70 +314,39 @@ Page({
     const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
 
     try {
-      const res = await callCloud(
-        'record/list',
-        {
-          ledgerId,
-          start,
-          end,
-          pageSize: 200,
-        },
-        { showError: false }
+      const res = await dataCache.dedupe(`calendar:${openid}:${ledgerId}:${selectedMonth}:${domainRevision}`, () =>
+        callCloud(
+          'record/list',
+          {
+            ledgerId,
+            start,
+            end,
+            pageSize: 200,
+          },
+          { showError: false }
+        )
       );
 
       if (!isCurrent()) return;
+      this.cancelMonthDeferredLoading();
       const rawList = (res && res.records) || [];
-      const records = rawList.map((item) => {
-        const meta = getCategoryMeta(item.categoryIcon || item.categoryName);
-        const num = Number(item.amount) || 0;
-        const isTransfer = item.type === 'transfer';
-        const isIncome = item.type === 'income';
-        const isExpense = !isTransfer && !isIncome;
-        const amountFormatted = formatAmount(num, { showSymbol: false });
-        const displayTitle = isTransfer
-          ? '转账'
-          : (item.note ? item.note : (item.categoryName || '其他'));
-        let displaySubtitle = '';
-        if (isTransfer) {
-          const fromName = item.account || '';
-          const toName = item.toAccount || '';
-          displaySubtitle = fromName && toName ? `${fromName} → ${toName}` : (fromName || toName || '账户划拨');
-        } else {
-          const parts = [];
-          if (item.note && item.categoryName) parts.push(item.categoryName);
-          if (item.account) parts.push(item.account);
-          displaySubtitle = parts.join(' · ');
-        }
-        const displayAmount = isTransfer
-          ? amountFormatted
-          : `${isIncome ? '+' : '−'}${amountFormatted}`;
+      const records = formatCalendarRecords(rawList);
 
-        return {
-          ...item,
-          id: item._id || item.id,
-          isTransfer,
-          isIncome,
-          isExpense,
-          iconPath: meta.iconPath || '/icons/category/category-other.svg',
-          categoryEmoji: meta.emoji,
-          categoryColor: meta.color,
-          amountFormatted,
-          displayTitle,
-          displaySubtitle,
-          displayAmount,
-        };
-      });
+      this.setCachedMonthRecords(ledgerId, selectedMonth, records, domainRevision);
 
       this.setData({
         monthRecords: records,
         loading: false,
+        monthLoading: false,
       });
 
       this.renderCalendarGrid(year, month, records);
+      this.schedulePrevMonthPrefetch(ledgerId, selectedMonth);
     } catch (err) {
       if (!isCurrent()) return;
+      this.cancelMonthDeferredLoading();
       console.warn('[Calendar] loadMonthData failed:', err);
-      this.setData({ loading: false });
+      this.setData({ loading: false, monthLoading: false });
     }
   },
 

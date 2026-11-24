@@ -45,6 +45,7 @@ Page({
       const result = await callCloud('auth/profile/update', { nickName, avatarUrl }, { showError: false });
       if (!result || !result.user) throw new Error('保存失败，请重试');
       app.globalData.user = { ...app.globalData.user, ...result.user };
+      if (typeof app.invalidateDomain === 'function') app.invalidateDomain('user');
       try { wx.setStorageSync('user_avatar', app.globalData.user.avatarUrl || avatarUrl); }
       catch (error) { console.warn('头像缓存失败', error); }
       wx.showToast({ title: '已保存', icon: 'success' });

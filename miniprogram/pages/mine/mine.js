@@ -3,6 +3,7 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
+const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 
 Page({
   data: {
@@ -20,6 +21,7 @@ Page({
 
   onLoad() {
     this._loadSeq = 0;
+    this._skipNextOnShow = true;
 
     // 优先读取本地持久化头像，减少初次进入时的头像闪烁
     const cachedAvatar = wx.getStorageSync("user_avatar");
@@ -43,12 +45,33 @@ Page({
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });
     }
+    const skipFirst = Boolean(this._skipNextOnShow);
+    this._skipNextOnShow = false;
     if (app.globalData && app.globalData.isLoggedIn) {
+      const prevLedgerId = this.data.currentLedger && this.data.currentLedger._id;
+      const nextLedgerId = app.globalData.currentLedger && app.globalData.currentLedger._id;
+      const ledgerChanged = Boolean(prevLedgerId && nextLedgerId && prevLedgerId !== nextLedgerId);
       const patch = {};
       if (app.globalData.user) patch.user = app.globalData.user;
       if (app.globalData.currentLedger) patch.currentLedger = app.globalData.currentLedger;
       if (Object.keys(patch).length > 0) {
         this.setData(patch);
+      }
+      if (skipFirst && !ledgerChanged) {
+        return;
+      }
+      const openid = app.globalData.openid || "";
+      const userRev = typeof app.getDomainRevision === "function" ? app.getDomainRevision("user", openid) : 0;
+      const cached = (!ledgerChanged && openid)
+        ? dataCache.get("meta", "userProfile", {
+            openid,
+            domainRevision: userRev,
+            staleTimeMs: STALE_TIMES.USER_MS,
+          })
+        : { hit: false, fresh: false };
+      if (cached.hit && cached.fresh) {
+        if (this.data.loading) this.setData({ loading: false });
+        return;
       }
       this.loadUserData(false);
     }
@@ -107,6 +130,8 @@ Page({
   async loadUserData(showLoading = true) {
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
+    const openid = (app.globalData && app.globalData.openid) || "";
+    const userRev = typeof app.getDomainRevision === "function" ? app.getDomainRevision("user", openid) : 0;
 
     if (showLoading) {
       this.setData({ loading: true });
@@ -123,6 +148,13 @@ Page({
         this.initUserData(data);
         if (data.currentLedger && typeof app.setCurrentLedger === "function") {
           app.setCurrentLedger(data.currentLedger);
+        }
+        if (openid) {
+          dataCache.set("meta", "userProfile", data, {
+            openid,
+            domainRevision: userRev,
+            tag: "user",
+          });
         }
       }
       this.setData({ loading: false, refreshing: false });

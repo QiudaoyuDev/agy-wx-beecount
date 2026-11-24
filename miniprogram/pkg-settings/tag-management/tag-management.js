@@ -72,9 +72,12 @@ Page({
     }
   },
 
-  async load(ledgerId = this.data.ledgerId) {
+  async load(ledgerId = this.data.ledgerId, options = {}) {
     if (!ledgerId) return;
-    this.setData({ loading: true });
+    const silent = Boolean(options && options.silent);
+    if (!silent) {
+      this.setData({ loading: true });
+    }
     try {
       const r = await callCloud('tag/list', { ledgerId }, { showError: false });
       const isOwner = r.role === 'owner';
@@ -116,7 +119,7 @@ Page({
       const res = await callCloud('tag/generate-default', { ledgerId: this.data.ledgerId });
       hideOverlay(this, loadingToken);
       this.setData({ actionBusy: false });
-      this.load();
+      this.load(this.data.ledgerId, { silent: true });
       const count = res.created || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({
@@ -194,7 +197,7 @@ Page({
       });
       hideOverlay(this, loadingToken);
       this.closeModal();
-      this.load();
+      this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({ title: '保存成功', icon: 'none', duration: 1500 });
     } catch (e) {
@@ -242,7 +245,7 @@ Page({
         pendingDeleteTag: null,
         actionBusy: false,
       });
-      this.load();
+      this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({ title: '已删除', icon: 'none', duration: 1500 });
     } catch (err) {
@@ -272,7 +275,7 @@ Page({
         confirmClearVisible: false,
         actionBusy: false,
       });
-      this.load();
+      this.load(this.data.ledgerId, { silent: true });
       const count = res.cleared || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({

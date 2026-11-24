@@ -4,6 +4,7 @@
 const { callCloud } = require("./utils/cloud");
 const appearance = require("./utils/appearance");
 const { createPageLoadingController } = require("./utils/loading");
+const { dataCache } = require("./utils/data-cache");
 
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
@@ -129,6 +130,12 @@ App({
   // 登录就绪回调列表（供首次进入各页面按需等待）
   loginReadyCallbacks: [],
   dashboardCacheRevisions: {},
+  domainRevisions: {
+    ledger: {},
+    ledgers: 0,
+    asset: {},
+    user: {},
+  },
 
   onLaunch(options) {
     console.log("[蜜记] App onLaunch:", options);
@@ -320,16 +327,75 @@ App({
     }
   },
 
+  invalidateDomain(domain, id) {
+    const openid = (this.globalData && this.globalData.openid) || "";
+    if (!this.domainRevisions) {
+      this.domainRevisions = { ledger: {}, ledgers: 0, asset: {}, user: {} };
+    }
+    if (domain === "ledger") {
+      if (!id || !openid) return;
+      const nextRev = (this.dashboardCacheRevisions[id] || 0) + 1;
+      this.dashboardCacheRevisions[id] = nextRev;
+      this.domainRevisions.ledger[id] = nextRev;
+      // 记账/删账/预算变更同样会影响「我的」统计与本人资产余额
+      this.domainRevisions.user[openid] = (this.domainRevisions.user[openid] || 0) + 1;
+      this.domainRevisions.asset[openid] = (this.domainRevisions.asset[openid] || 0) + 1;
+      dataCache.invalidateByLedger(id);
+      dataCache.invalidateNamespace("asset", (entry) => entry.openid === openid);
+      dataCache.invalidateNamespace("meta", (entry) => entry.openid === openid && entry.tag === "user");
+      const key = `yueji_dashboard_v1:${openid}:${id}`;
+      try { wx.removeStorageSync(key); } catch (err) { console.warn('[Dashboard] cache invalidation failed:', err); }
+      try {
+        const pages = getCurrentPages();
+        const page = pages.find(item => item && item.route === 'pages/index/index');
+        if (page && typeof page.onDashboardCacheInvalidated === 'function') page.onDashboardCacheInvalidated(id);
+      } catch (_) {}
+      return;
+    }
+    if (domain === "ledgers") {
+      this.domainRevisions.ledgers = (this.domainRevisions.ledgers || 0) + 1;
+      if (openid) {
+        this.domainRevisions.user[openid] = (this.domainRevisions.user[openid] || 0) + 1;
+      }
+      dataCache.invalidateNamespace("meta", (entry) => entry.tag === "ledgers" || entry.tag === "user");
+      return;
+    }
+    if (domain === "asset") {
+      const owner = id || openid;
+      if (!owner) return;
+      this.domainRevisions.asset[owner] = (this.domainRevisions.asset[owner] || 0) + 1;
+      dataCache.invalidateNamespace("asset", (entry) => entry.openid === owner);
+      return;
+    }
+    if (domain === "user") {
+      const owner = id || openid;
+      if (!owner) return;
+      this.domainRevisions.user[owner] = (this.domainRevisions.user[owner] || 0) + 1;
+      dataCache.invalidateNamespace("meta", (entry) => entry.openid === owner && entry.tag === "user");
+    }
+  },
+
+  getDomainRevision(domain, id) {
+    const rev = this.domainRevisions || {};
+    if (domain === "ledger") {
+      return (this.dashboardCacheRevisions && this.dashboardCacheRevisions[id]) || 0;
+    }
+    if (domain === "ledgers") {
+      return rev.ledgers || 0;
+    }
+    if (domain === "asset") {
+      const owner = id || (this.globalData && this.globalData.openid) || "";
+      return (rev.asset && rev.asset[owner]) || 0;
+    }
+    if (domain === "user") {
+      const owner = id || (this.globalData && this.globalData.openid) || "";
+      return (rev.user && rev.user[owner]) || 0;
+    }
+    return 0;
+  },
+
   invalidateDashboardCache(ledgerId) {
-    if (!ledgerId || !this.globalData.openid) return;
-    this.dashboardCacheRevisions[ledgerId] = (this.dashboardCacheRevisions[ledgerId] || 0) + 1;
-    const key = `yueji_dashboard_v1:${this.globalData.openid}:${ledgerId}`;
-    try { wx.removeStorageSync(key); } catch (err) { console.warn('[Dashboard] cache invalidation failed:', err); }
-    try {
-      const pages = getCurrentPages();
-      const page = pages.find(item => item && item.route === 'pages/index/index');
-      if (page && typeof page.onDashboardCacheInvalidated === 'function') page.onDashboardCacheInvalidated(ledgerId);
-    } catch (_) {}
+    this.invalidateDomain("ledger", ledgerId);
   },
 
   getDashboardCacheRevision(ledgerId) {

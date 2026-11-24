@@ -73,9 +73,9 @@
 
 - `app.setCurrentLedger(ledger)` 只改本地全局状态。切换当前账本应先完成 `ledger/current/set`，成功后更新本地并刷新；失败不能显示成已经切换。
 - 成员页等局部查看账本不等于改变全局当前账本。请求和确认弹窗要绑定发起时的账本、记录及操作目标，切换后丢弃旧响应/旧确认结果。
-- 首页缓存按 `openid + ledgerId` 隔离，每个键只存最近一次月份的数据，TTL 为 10 分钟；读缓存仍会后台刷新，不能把它当完整历史库。
-- 洞察页年月请求分别使用 `YYYY-MM` 和 `YYYY`；总额包含所选完整月份或年份的账单，与明细月度口径一致。当前周期的日均分母和部分趋势仍按已过时间计算；转账不计入收支金额、收支笔数与趋势。
-- 影响首页的写操作要核对 `app.invalidateDashboardCache(ledgerId)`。它不仅删除 storage，还增加 revision 并通知存活首页；只删 storage 无法拦截旧在途响应。
+- 首页 Storage 缓存按 `openid + ledgerId` 隔离，每个键存最近一次月份的首屏快照（TTL 10 分钟，用于冷启动）；客户端统一内存缓存由 [data-cache.js](<miniprogram/utils/data-cache.js>) 管理（按 `openid` 隔离、分命名空间 LRU、当月 2 分钟 / 历史周期 10 分钟 / 元数据 5 分钟 / 资产与个人统计 2 分钟，个人与共享账本一致，下拉刷新强制穿透）。
+- 洞察页年月请求分别使用 `YYYY-MM` 和 `YYYY`；总额包含所选完整月份或年份的账单，与明细月度口径一致。当前周期的日均分母和部分趋势仍按已过时间计算；转账不计入收支金额、收支笔数与趋势。日历页与洞察页支持停留 400ms 后对上一个月静默预取（页面隐藏/卸载时取消）。
+- 影响数据的写操作要通过 `app.invalidateDomain(domain, id)`（支持 `ledger / ledgers / asset / user`）或兼容入口 `app.invalidateDashboardCache(ledgerId)` 广播失效；它会递增领域 revision、清理对应内存 LRU 与 Storage 并通知存活首页，仅删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
 - 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
 - 记账页采用单屏统一交互：新增收支先展示分类网格，选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。
