@@ -7,7 +7,7 @@ const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 
 Page({
   data: {
-    appVersion: "0.0.1",
+    appVersion: "0.0.2",
     user: null,
     currentLedger: null,
     stats: {
