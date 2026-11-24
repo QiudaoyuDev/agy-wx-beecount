@@ -394,9 +394,14 @@
 
       <view class="modal-record-card">
         <view class="modal-record-left">
-          <view class="modal-cat-icon">
-            <image class="modal-cat-svg" src="{{selectedCategory.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            class="modal-cat-icon"
+            icon="{{selectedCategory.icon || selectedCategory.name}}"
+            src="{{selectedCategory.iconPath}}"
+            family="{{selectedCategory.colorFamily}}"
+            size="sm"
+            appearance-style="{{appearance.style}}"
+          />
           <view class="modal-record-info">
             <view class="modal-record-title">
               <text class="modal-cat-name">{{selectedCategory.name || (recordType === 'transfer' ? '账户间转账' : '日常记账')}}</text>

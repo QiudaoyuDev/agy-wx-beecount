@@ -5,13 +5,18 @@
   flex-shrink: 0;
 }
 
+/*
+ * 方案 A · 蜜糖双色 (Warm Duotone)
+ * 清透果园浅底 + 同色系双层 Duotone 图形；选中态转为实心主色 + 纯白精绘。
+ */
 .bee-cat-badge {
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.28), 0 4rpx 12rpx rgba(17, 24, 39, 0.08);
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+              background-color 0.15s ease;
 }
 
 .bee-cat-badge--xs {
@@ -35,25 +40,26 @@
 .bee-cat-badge--lg {
   width: 96rpx;
   height: 96rpx;
-  border-radius: 34rpx;
+  border-radius: 32rpx;
 }
 
 .bee-cat-badge.is-active {
-  box-shadow: 0 0 0 4rpx #FFFFFF, 0 0 0 8rpx var(--bee-primary, #F8C91C);
-  transform: scale(1.04);
+  box-shadow: 0 8rpx 22rpx rgba(17, 24, 39, 0.14);
+  transform: translateY(-2rpx);
 }
 
 .bee-cat-img {
   display: block;
 }
 
+/* 自定义 Lucide 线稿选中态反白 */
 .bee-cat-img.is-inverted {
   filter: brightness(0) invert(1);
 }
 
 .bee-cat-img--xs {
-  width: 26rpx;
-  height: 26rpx;
+  width: 24rpx;
+  height: 24rpx;
 }
 
 .bee-cat-img--sm {

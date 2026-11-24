@@ -1044,9 +1044,8 @@
 }
 
 .cat-pick-svg {
-  width: 40rpx;
-  height: 40rpx;
-  display: block;
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .cat-pick-name {

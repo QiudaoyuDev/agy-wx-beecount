@@ -126,8 +126,8 @@
               role="button"
               aria-label="{{item.name}}"
             >
-              <view class="family-swatch-dot" style="background:{{item.pebbleBg}};border-color:transparent;">
-                <view class="family-swatch-core" style="background-color:#FFFFFF;opacity:0.85;"></view>
+              <view class="family-swatch-dot" style="background:{{item.color}};border-color:transparent;">
+                <view class="family-swatch-core" style="background-color:#FFFFFF;opacity:0.9;"></view>
               </view>
               <text class="family-swatch-name">{{item.name}}</text>
             </view>

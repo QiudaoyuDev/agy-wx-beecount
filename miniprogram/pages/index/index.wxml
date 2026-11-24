@@ -295,9 +295,13 @@
       <!-- 待删除账单预览信息卡片 -->
       <view class="modal-record-card" wx:if="{{deletingRecord}}">
         <view class="modal-record-left">
-          <view class="modal-cat-icon" style="background-color: {{deletingRecord.color ? deletingRecord.color + '18' : 'var(--bee-soft)'}};">
-            <image class="modal-cat-svg" src="{{deletingRecord.iconPath || '/icons/category/category-other.svg'}}" mode="aspectFit"></image>
-          </view>
+          <bee-category-icon
+            class="modal-cat-icon"
+            icon="{{deletingRecord.categoryIcon || deletingRecord.categoryName}}"
+            src="{{deletingRecord.iconPath}}"
+            size="sm"
+            appearance-style="{{appearance.style}}"
+          />
           <view class="modal-record-info">
             <view class="modal-record-title">
               <text class="modal-cat-name">{{deletingRecord.categoryName || '日常记账'}}</text>
