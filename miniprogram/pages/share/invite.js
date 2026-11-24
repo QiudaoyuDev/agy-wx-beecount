@@ -56,17 +56,17 @@ function formatSpacedAria(value) {
   return normalizeCode(value).slice(0, 8).split("").join(" ");
 }
 
-/** 把后端返回的错误映射成「出了什么问题 + 下一步怎么做」。 */
+/** 把后端返回的错误映射成「出了什么问题 + 下一步怎么做 + 是否允许重试」。 */
 function describeInviteError(err) {
   const message = String((err && err.message) || "网络异常，请稍后重试");
-  if (/过期|EXPIRED/i.test(message)) return { title: "邀请码已过期", hint: "请让账本所有者重新生成一枚邀请码" };
-  if (/已使用|已被使用|已领取|INVITE_ALREADY_CLAIMED/i.test(message)) return { title: "邀请码已被使用", hint: "一枚邀请码仅供一位新成员使用，请重新获取" };
-  if (/撤销|失效|INVITE_REVOKED/i.test(message)) return { title: "邀请码已撤销或失效", hint: "所有者已作废该邀请，请重新获取" };
-  if (/删除|LEDGER_DELETION_IN_PROGRESS/i.test(message)) return { title: "账本正在删除中", hint: "该账本暂不可加入，请联系账本创建者确认" };
-  if (/次数过多|稍后|RATE_LIMIT/i.test(message)) return { title: "尝试次数过多", hint: "请稍等一分钟后再试，不要连续重复提交" };
-  if (/格式|无效|不正确|不存在|INVITE_NOT_FOUND|LEDGER_NOT_FOUND/i.test(message)) return { title: "邀请码无效", hint: "请核对 8 位邀请码，或让所有者重新发送" };
-  if (/连接|超时|timeout|网络/i.test(message)) return { title: "网络连接失败", hint: "请检查网络后点击「重试验证」" };
-  return { title: "验证失败", hint: "请稍后重试，或联系账本所有者重新发送邀请" };
+  if (/过期|EXPIRED/i.test(message)) return { title: "邀请码已过期", hint: "请让账本所有者重新生成一枚邀请码", canRetry: false };
+  if (/已使用|已被使用|已领取|INVITE_ALREADY_CLAIMED/i.test(message)) return { title: "邀请码已被使用", hint: "一枚邀请码仅供一位新成员使用，请重新获取", canRetry: false };
+  if (/撤销|失效|INVITE_REVOKED/i.test(message)) return { title: "邀请码已撤销或失效", hint: "所有者已作废该邀请，请重新获取", canRetry: false };
+  if (/删除|LEDGER_DELETION_IN_PROGRESS/i.test(message)) return { title: "账本正在删除中", hint: "该账本暂不可加入，请联系账本创建者确认", canRetry: false };
+  if (/次数过多|稍后|RATE_LIMIT/i.test(message)) return { title: "尝试次数过多", hint: "请稍等一分钟后再试，不要连续重复提交", canRetry: false };
+  if (/格式|无效|不正确|不存在|INVITE_NOT_FOUND|LEDGER_NOT_FOUND/i.test(message)) return { title: "邀请码无效", hint: "请核对 8 位邀请码，或让所有者重新发送", canRetry: false };
+  if (/连接|超时|timeout|网络/i.test(message)) return { title: "网络连接失败", hint: "请检查网络后点击「重试验证」", canRetry: true };
+  return { title: "验证失败", hint: "请稍后重试，或联系账本所有者重新发送邀请", canRetry: false };
 }
 
 function formatActionError(err, fallback) {
@@ -121,9 +121,13 @@ Page({
     codeFilterHint: "",
     isPreviewing: false,
     previewData: null,
+    alreadyJoinedNotice: null,
     codeInputError: "",
     previewErrorTitle: "",
     previewErrorHint: "",
+    previewErrorCanRetry: false,
+    retryCooldown: 0,
+    isInvalidCodeLocked: false,
     isJoining: false,
     safeBottom: 0,
     appearance: {},
@@ -207,6 +211,10 @@ Page({
 
   onUnload() {
     this._unloaded = true;
+    if (this._retryCooldownTimer) {
+      clearInterval(this._retryCooldownTimer);
+      this._retryCooldownTimer = null;
+    }
     if (this._copyResetTimer) {
       clearTimeout(this._copyResetTimer);
       this._copyResetTimer = null;
@@ -308,7 +316,6 @@ Page({
         if (this._unloaded) return;
         if (this._copyResetTimer) clearTimeout(this._copyResetTimer);
         this.setData({ codeCopied: true });
-        safeToast("邀请码已复制");
         this._copyResetTimer = setTimeout(() => {
           this._copyResetTimer = null;
           if (!this._unloaded) this.setData({ codeCopied: false });
@@ -492,9 +499,12 @@ Page({
       codeSlots: buildCodeSlots(code),
       codeFilterHint: hadExcluded ? "已自动过滤 0、1、I、O 等易混淆字符" : "",
       previewData: null,
+      alreadyJoinedNotice: null,
       codeInputError: "",
       previewErrorTitle: "",
       previewErrorHint: "",
+      previewErrorCanRetry: false,
+      isInvalidCodeLocked: false,
     });
   },
 
@@ -507,9 +517,12 @@ Page({
       codeSlots: buildCodeSlots(""),
       codeFilterHint: "",
       previewData: null,
+      alreadyJoinedNotice: null,
       codeInputError: "",
       previewErrorTitle: "",
       previewErrorHint: "",
+      previewErrorCanRetry: false,
+      isInvalidCodeLocked: false,
     });
   },
 
@@ -517,10 +530,13 @@ Page({
     if (!this.data.isPreviewing && !this.data.isJoining) {
       this.setData({
         previewData: null,
+        alreadyJoinedNotice: null,
         isDeepLinkMode: false,
         previewErrorTitle: "",
         previewErrorHint: "",
         codeInputError: "",
+        previewErrorCanRetry: false,
+        isInvalidCodeLocked: false,
       });
     }
   },
@@ -548,9 +564,12 @@ Page({
           codeSlots: buildCodeSlots(code),
           codeFilterHint: hadExcluded ? "已自动过滤 0、1、I、O 等易混淆字符" : "",
           previewData: null,
+          alreadyJoinedNotice: null,
           codeInputError: "",
           previewErrorTitle: "",
           previewErrorHint: "",
+          previewErrorCanRetry: false,
+          isInvalidCodeLocked: false,
         });
       },
       fail: () => {
@@ -560,9 +579,13 @@ Page({
   },
 
   async onPreviewInvite() {
-    const { inputCode, isPreviewing, isJoining } = this.data;
+    const { inputCode, isPreviewing, isJoining, isInvalidCodeLocked } = this.data;
     if (isPreviewing || isJoining) return;
     if (!String(inputCode || "").trim()) return;
+    if (isInvalidCodeLocked) {
+      safeToast("邀请码无效，请修改后重试");
+      return;
+    }
     if (!validCode(inputCode)) {
       this.setData({ codeInputError: "请输入 8 位有效邀请码（不含易混淆字符）" });
       return;
@@ -571,14 +594,41 @@ Page({
     this.setData({
       isPreviewing: true,
       previewData: null,
+      alreadyJoinedNotice: null,
       codeInputError: "",
       previewErrorTitle: "",
       previewErrorHint: "",
+      previewErrorCanRetry: false,
     });
     try {
       const preview = await callCloud("invite/preview", { inviteCode: inputCode }, { showError: false });
       if (this.data.inputCode === inputCode && !this._unloaded) {
-        this.setData({ previewData: preview });
+        if (
+          preview &&
+          (preview.already ||
+            preview.currentRole === "owner" ||
+            preview.currentRole === "member" ||
+            preview.currentRole === "readonly")
+        ) {
+          // 如果是所有者或者已经是成员，在邀请码下方提示“你已加入该账本，无需重复加入”，而不是新出一个完整的界面
+          this.setData({
+            alreadyJoinedNotice: {
+              title: "你已加入该账本，无需重复加入",
+              ledgerName: preview.ledgerName || "共享账本",
+              currentRole: preview.currentRole || "member",
+              ledgerId: preview.ledgerId || (preview.ledger && preview.ledger._id) || "",
+            },
+            previewData: null,
+            isDeepLinkMode: false,
+            isInvalidCodeLocked: false,
+          });
+        } else {
+          this.setData({
+            previewData: preview,
+            alreadyJoinedNotice: null,
+            isInvalidCodeLocked: false,
+          });
+        }
       }
     } catch (err) {
       if (this.data.inputCode === inputCode && !this._unloaded) {
@@ -587,6 +637,8 @@ Page({
           previewErrorTitle: described.title,
           previewErrorHint: described.hint,
           codeInputError: described.title,
+          previewErrorCanRetry: Boolean(described.canRetry),
+          isInvalidCodeLocked: !described.canRetry, // 业务错误（如邀请码无效）直接锁定，禁止重复请求
         });
       }
     } finally {
@@ -595,7 +647,60 @@ Page({
   },
 
   onRetryPreview() {
+    if (!this.data.previewErrorCanRetry || this.data.retryCooldown > 0) return;
+    this.setData({ retryCooldown: 3 });
+    if (this._retryCooldownTimer) clearInterval(this._retryCooldownTimer);
+    this._retryCooldownTimer = setInterval(() => {
+      if (this._unloaded) {
+        clearInterval(this._retryCooldownTimer);
+        this._retryCooldownTimer = null;
+        return;
+      }
+      const next = (this.data.retryCooldown || 0) - 1;
+      this.setData({ retryCooldown: Math.max(0, next) });
+      if (next <= 0) {
+        clearInterval(this._retryCooldownTimer);
+        this._retryCooldownTimer = null;
+      }
+    }, 1000);
     this.onPreviewInvite();
+  },
+
+  /**
+   * 已是成员态快捷「进入该账本」出口（来自输入卡片下方提示条或底部主按钮）：
+   * 切换当前账本为该受邀账本并返回首页。
+   */
+  async onEnterJoinedLedgerFromNotice() {
+    const { alreadyJoinedNotice, isJoining, isPreviewing } = this.data;
+    if (isJoining || isPreviewing || !alreadyJoinedNotice) return;
+    this.setData({ isJoining: true });
+    try {
+      let targetId = alreadyJoinedNotice.ledgerId || "";
+      const ledgerName = alreadyJoinedNotice.ledgerName || "共享账本";
+      if (!targetId) {
+        try {
+          const list = await callCloud("ledger/list", {}, { showError: false });
+          const found = (list && list.ledgers || []).find((item) => item.name === ledgerName);
+          if (found) targetId = found._id;
+        } catch (_) {}
+      }
+      if (targetId) {
+        try {
+          await callCloud("ledger/current/set", { ledgerId: targetId }, { showError: false });
+          const nextLedger = { _id: targetId, name: ledgerName };
+          if (typeof app.setCurrentLedger === "function") app.setCurrentLedger(nextLedger);
+          if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
+          if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(targetId);
+        } catch (switchErr) {
+          console.warn("[Invite] switch joined ledger failed:", switchErr && switchErr.message);
+        }
+      }
+      if (!this._unloaded && wx.switchTab) {
+        wx.switchTab({ url: "/pages/index/index" });
+      }
+    } finally {
+      if (!this._unloaded) this.setData({ isJoining: false });
+    }
   },
 
   /**

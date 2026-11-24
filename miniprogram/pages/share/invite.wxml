@@ -176,14 +176,15 @@
         </block>
 
         <view wx:else class="invite-generated-actions">
-          <!-- 次按钮：重新生成 -->
+          <!-- 次按钮：重新生成（UI深度优化：纯白柔光卡片底、细腻边框与呼吸阴影） -->
           <button
-            class="secondary-button"
+            class="secondary-button reset-invite-btn"
             hover-class="touch-active"
             bindtap="onResetInvite"
             disabled="{{resetBusy || revokeBusy}}"
+            aria-label="重新生成邀请码"
           >
-            <image class="btn-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
+            <image class="btn-icon-svg reset-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true" />
             <text>重新生成</text>
           </button>
 
@@ -195,7 +196,7 @@
             aria-description="{{sharePreviewTitle}}"
             disabled="{{resetBusy || revokeBusy || isExpired}}"
           >
-            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
+            <image class="btn-icon-svg share-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
             <text>发给好友</text>
           </button>
         </view>
@@ -274,7 +275,7 @@
         <text wx:if="{{codeFilterHint}}" class="code-filter-hint">{{codeFilterHint}}</text>
       </view>
 
-      <!-- 内联错误条 (role="alert") -->
+      <!-- 内联错误条 (role="alert")：仅网络异常等可重试错误展示重试按钮，不可重试错误（如邀请码无效）不展示重试按钮 -->
       <view wx:if="{{previewErrorTitle}}" class="inline-error-box inline-error-banner" role="alert" aria-live="polite">
         <view class="inline-error-main">
           <image class="error-icon-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
@@ -283,14 +284,42 @@
             <text class="inline-error-hint">{{previewErrorHint}}</text>
           </view>
         </view>
-        <view class="inline-error-retry" hover-class="touch-active" bindtap="onRetryPreview" role="button" aria-label="重试验证">重试验证</view>
+        <view wx:if="{{previewErrorCanRetry}}" class="inline-error-retry {{retryCooldown > 0 ? 'is-cooldown' : ''}}" hover-class="{{retryCooldown > 0 ? '' : 'touch-active'}}" bindtap="onRetryPreview" role="button" aria-label="重试验证">{{retryCooldown > 0 ? ('重试(' + retryCooldown + 's)') : '重试验证'}}</view>
       </view>
       <view wx:elif="{{codeInputError}}" class="inline-error-row input-error" role="alert" aria-live="polite">
         <image class="error-icon-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
         <text>{{codeInputError}}</text>
       </view>
 
-      <button class="primary-button lookup-button {{!hasInputCode ? 'is-disabled' : ''}}" hover-class="{{!hasInputCode || isPreviewing ? '' : 'touch-active'}}" bindtap="onPreviewInvite" loading="{{isPreviewing}}" disabled="{{isPreviewing || !hasInputCode}}" aria-disabled="{{isPreviewing || !hasInputCode}}">{{isPreviewing ? '正在核验…' : '查看邀请'}}</button>
+      <!-- 已加入账本内联提示条（如果是所有者或者已经是成员，在邀请码下方提示“你已加入该账本，无需重复加入”，而不是新出一个完整的界面） -->
+      <view wx:if="{{alreadyJoinedNotice}}" class="inline-error-box inline-joined-banner" role="status" aria-live="polite">
+        <view class="inline-error-main">
+          <image class="error-icon-svg joined-icon-svg" src="/icons/ui/CircleCheck.svg" mode="aspectFit" aria-hidden="true" />
+          <view class="inline-error-texts">
+            <text class="inline-joined-title">{{alreadyJoinedNotice.title || '你已加入该账本，无需重复加入'}}</text>
+            <text class="inline-joined-hint">{{alreadyJoinedNotice.currentRole === 'owner' ? '你是该账本的所有者' : '你已是该账本的成员'}} · 账本「{{alreadyJoinedNotice.ledgerName}}」</text>
+          </view>
+        </view>
+        <view class="inline-joined-action" hover-class="touch-active" bindtap="onEnterJoinedLedgerFromNotice" role="button" aria-label="进入账本">进入账本</view>
+      </view>
+
+      <button
+        wx:if="{{alreadyJoinedNotice}}"
+        class="primary-button lookup-button"
+        hover-class="touch-active"
+        bindtap="onEnterJoinedLedgerFromNotice"
+        loading="{{isJoining}}"
+        disabled="{{isJoining}}"
+      >{{isJoining ? '正在进入…' : '进入该账本'}}</button>
+      <button
+        wx:else
+        class="primary-button lookup-button {{!hasInputCode ? 'is-disabled' : ''}}"
+        hover-class="{{!hasInputCode || isPreviewing ? '' : 'touch-active'}}"
+        bindtap="onPreviewInvite"
+        loading="{{isPreviewing}}"
+        disabled="{{isPreviewing || !hasInputCode}}"
+        aria-disabled="{{isPreviewing || !hasInputCode}}"
+      >{{isPreviewing ? '正在核验…' : '查看邀请'}}</button>
     </view>
 
     <!-- 路径 B：「蜜记账本 · 收到邀请函」拆封确认卡 -->

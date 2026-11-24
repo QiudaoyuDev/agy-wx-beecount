@@ -281,7 +281,6 @@ Page({
       // 旧账本的首页缓存必须先失效，否则返回首页会短暂显示上一个账本的汇总。
       if (previousLedgerId && app.invalidateDashboardCache) app.invalidateDashboardCache(previousLedgerId);
       hideOverlay(this, loadingToken);
-      wx.showToast({ title: `已切换至：${item.name}`, icon: "success" });
 
       this.loadLedgers(false);
     } catch (err) {
