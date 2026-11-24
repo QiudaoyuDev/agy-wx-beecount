@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('module');
 
-// 1. 数字键盘四则计算器布局检查 (123÷ / 456× / 789− / .0⌫+)
-test('数字键盘采用 123÷/456×/789−/.0⌫+ 布局与等高底部操作行', () => {
+// 1. 数字键盘四则计算器布局检查 (方案 A：123⌫ / 456+ / 789− / .0×÷)
+test('数字键盘采用 123⌫/456+/789−/.0×÷ 布局与等高底部操作行', () => {
   const wxmlPath = path.join(__dirname, '../miniprogram/pages/record/editor.wxml');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
 
@@ -20,11 +20,11 @@ test('数字键盘采用 123÷/456×/789−/.0⌫+ 布局与等高底部操作�
 
   assert.deepEqual(
     keyMatches.map((k) => k.key),
-    ['1', '2', '3', '÷', '4', '5', '6', '×', '7', '8', '9', '-', '.', '0', '+']
+    ['1', '2', '3', '4', '5', '6', '+', '7', '8', '9', '-', '.', '0', '×', '÷']
   );
 
   assert.match(gridContent, /bindtap="onBackspace"/);
-  assert.match(wxml, /bindtap="onEqualsTap"/);
+  assert.match(wxml, /bindtap="onClearAmount"/);
   assert.match(wxml, /bindtap="onDoneOrEquals"/);
 });
 

@@ -403,45 +403,6 @@ button.ledger-entry-btn,
   margin-left: 16rpx;
 }
 
-.btn-switch-active {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6rpx;
-  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.14));
-  border: 1rpx solid rgba(248, 201, 28, 0.55);
-  height: 60rpx;
-  padding: 0 22rpx;
-  border-radius: 999rpx;
-  line-height: 1;
-  box-sizing: border-box;
-  transition: transform 0.12s ease, opacity 0.12s ease;
-}
-
-.btn-switch-active::after {
-  content: "";
-  position: absolute;
-  top: -14rpx;
-  right: -12rpx;
-  bottom: -14rpx;
-  left: -12rpx;
-}
-
-.switch-text {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #7C5800;
-  line-height: 1;
-}
-
-.switch-arrow-svg {
-  width: 24rpx;
-  height: 24rpx;
-  display: block;
-  opacity: 0.78;
-}
-
 .current-indicator {
   display: inline-flex;
   align-items: center;
@@ -462,10 +423,6 @@ button.ledger-entry-btn,
   font-weight: 700;
   color: #926500;
   line-height: 1;
-}
-
-.theme-dark .switch-text {
-  color: #FDE68A;
 }
 
 .theme-dark .current-text {

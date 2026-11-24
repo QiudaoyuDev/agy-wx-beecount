@@ -563,7 +563,7 @@
   flex-shrink: 0;
 }
 
-/* 4x4 四则数字键盘（白底数字键 + 主题色柔tint运算键，清晰区分且随主题自适应） */
+/* 4x4 四则数字键盘（Unslop 精修：纯净白底数字键 + 中性浅灰功能/运算键 + 唯一蜜金主按钮） */
 .keypad-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -572,50 +572,51 @@
 
 .key-btn {
   height: 88rpx;
-  border-radius: 22rpx;
+  border-radius: 20rpx;
   background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
   color: var(--bee-text-primary, #111827);
   font-size: 38rpx;
-  font-weight: 600;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 6rpx rgba(17, 24, 39, 0.04);
   box-sizing: border-box;
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
 }
 
 .key-btn-op {
-  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.20));
-  border: 1rpx solid var(--bee-primary-soft-28, rgba(248, 201, 28, 0.28));
+  background: var(--bee-soft, #ECEEF0);
+  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
   color: var(--bee-text-primary, #111827);
-  font-size: 40rpx;
-  font-weight: 600;
-  box-shadow: none;
+  font-size: 38rpx;
+  font-weight: 500;
 }
 
 .key-btn-op.op-active {
-  background: var(--bee-primary, #F8C91C);
+  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.20));
   border-color: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #111827);
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
 }
 
 .key-btn-backspace {
-  background: var(--bee-surface, #FFFFFF);
+  background: var(--bee-soft, #ECEEF0);
+  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
 }
 
 .key-hover {
-  opacity: 0.72;
-  transform: scale(0.97);
+  opacity: 0.78;
+  transform: scale(0.96);
 }
 
 .key-del-svg {
-  width: 38rpx;
-  height: 38rpx;
-  opacity: 0.82;
+  width: 36rpx;
+  height: 36rpx;
+  opacity: 0.85;
 }
 
-/* 底部操作条：再记一笔 / = / 完成入账 严格统一 88rpx 等高、4 列像素对齐 */
+/* 底部操作条：再记一笔/清零 与 完成入账/= 严格统一 88rpx 等高、4 列 50/50 像素对齐 */
 .keypad-action-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -625,38 +626,25 @@
 }
 
 .action-btn-secondary,
-.action-btn-equals,
 .action-btn-primary {
   height: 88rpx;
   min-height: 88rpx;
-  border-radius: 22rpx;
+  border-radius: 20rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 27rpx;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   box-sizing: border-box;
+  transition: opacity 0.12s ease, transform 0.12s ease;
 }
 
 .action-btn-secondary {
-  background: var(--bee-surface, #FFFFFF);
+  grid-column: span 2;
+  background: var(--bee-soft, #ECEEF0);
+  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
   color: var(--bee-text-primary, #111827);
-  box-shadow: 0 2rpx 6rpx rgba(17, 24, 39, 0.04);
-}
-
-.action-btn-equals {
-  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.20));
-  border: 1rpx solid var(--bee-primary-soft-28, rgba(248, 201, 28, 0.28));
-  color: var(--bee-text-primary, #111827);
-  font-size: 40rpx;
-  font-weight: 600;
-}
-
-.action-btn-equals.equals-active {
-  background: var(--bee-primary, #F8C91C);
-  border-color: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #111827);
 }
 
 .action-btn-primary {
@@ -664,16 +652,17 @@
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   font-size: 29rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.keypad-action-row--compact .action-btn-primary {
-  grid-column: span 3;
+.action-btn-primary.is-equals {
+  font-size: 40rpx;
+  font-weight: 600;
 }
 
 .key-submit-hover {
   opacity: 0.88;
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 /* 凭证预览与管理底部弹窗（对标 BeeCount） */
@@ -1228,7 +1217,7 @@
 @media (max-height: 740px) {
   .key-btn { height: 82rpx; }
   .keypad-container { padding-top: 10rpx; }
-  .action-btn-secondary, .action-btn-equals, .action-btn-primary { height: 76rpx; min-height: 76rpx; }
+  .action-btn-secondary, .action-btn-primary { height: 76rpx; min-height: 76rpx; }
   .category-grid-section { padding-top: 18rpx; }
   .category-grid { row-gap: 18rpx; }
   .category-icon-wrapper { width: 88rpx; height: 88rpx; }

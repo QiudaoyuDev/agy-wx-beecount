@@ -49,7 +49,7 @@
           <!-- 分割线 -->
           <view class="card-divider"></view>
 
-          <!-- 卡片底部元信息：成员统计、角色、快捷切换 -->
+          <!-- 卡片底部元信息：成员统计、角色、当前状态 -->
           <view class="card-footer-row">
             <view class="meta-left">
               <view class="meta-chip" wx:if="{{item.isShared}}">
@@ -58,12 +58,8 @@
               <view class="meta-chip"><text class="chip-label">{{item.roleTag}}</text></view>
             </view>
 
-            <view class="meta-right">
-              <view class="btn-switch-active" wx:if="{{!item.isActive}}" hover-class="touch-active" catchtap="onSelectLedger" data-ledger="{{item}}" role="button" aria-label="切换至{{item.name}}">
-                <text class="switch-text">切换账本</text>
-                <image class="switch-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
-              </view>
-              <view class="current-indicator" wx:else>
+            <view class="meta-right" wx:if="{{item.isActive}}">
+              <view class="current-indicator">
                 <image class="current-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" />
                 <text class="current-text">当前选定</text>
               </view>
