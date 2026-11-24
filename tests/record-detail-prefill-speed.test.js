@@ -131,14 +131,14 @@ test('后端 resolveUsersAvatarUrls：15 分钟内命中缓存、过期重取、
   assert.match(rRecovered.u3.avatarUrl, /^https:\/\/cdn\.example\.com\//);
 });
 
-test('后端 record/get：查用户与查账户并发执行，且仅对记账人解析头像', async () => {
+test('后端 record/get：查用户与查账户并发执行，且不再调用 resolveUsersAvatarUrls 换链', async () => {
   const handlerPath = require.resolve('../cloudfunctions/yueji/handlers/record.handler.js');
   const originalLoad = Module._load;
 
   let usersStarted = false;
   let accountsStarted = false;
   let usersSawAccountsStarted = false;
-  let resolvedAvatarOpenids = [];
+  let resolveAvatarCallCount = 0;
 
   const mockHelpers = {
     db: {
@@ -186,10 +186,8 @@ test('后端 record/get：查用户与查账户并发执行，且仅对记账人
       };
     },
     resolveUsersAvatarUrls: async (usersMap) => {
-      resolvedAvatarOpenids = Object.keys(usersMap);
-      return {
-        'u-owner': { ...usersMap['u-owner'], avatarUrl: 'https://cdn.example.com/owner.png' },
-      };
+      resolveAvatarCallCount += 1;
+      return usersMap;
     },
     getLedgerRole: () => 'owner',
     getRoleText: () => '管理员',
@@ -235,8 +233,7 @@ test('后端 record/get：查用户与查账户并发执行，且仅对记账人
   assert.equal(usersStarted, true);
   assert.equal(accountsStarted, true);
   assert.equal(usersSawAccountsStarted, true, 'getUsersByOpenids 与 attachRecordAccounts 应并行启动');
-  assert.deepEqual(resolvedAvatarOpenids, ['u-owner'], '仅应对记账人解析头像');
-  assert.equal(res.data.record.memberAvatar, 'https://cdn.example.com/owner.png');
+  assert.equal(resolveAvatarCallCount, 0, '详情页不再展示头像，getRecord 不应调用 resolveUsersAvatarUrls');
   assert.equal(res.data.record.memberName, '记账人');
   assert.equal(res.data.record.familyDisplay.payerName, '付款人');
   assert.equal(res.data.record.familyDisplay.consumerName, '消费人');
@@ -370,9 +367,9 @@ test('详情页预填充失败语义：RECORD_NOT_FOUND 强制清空，网络失
   assert.equal(page.data.isPrefilled, false);
 });
 
-test('详情页并发防线与头像容错：旧响应不覆盖新响应、非 HTTP 头像不调 previewImage、加载失败回退默认图', async (t) => {
+test('详情页并发防线：旧响应不覆盖新响应', async (t) => {
   const resolvers = [];
-  const { page, previewCalls, restore } = setupDetailPage(() => new Promise((r) => resolvers.push(r)));
+  const { page, restore } = setupDetailPage(() => new Promise((r) => resolvers.push(r)));
   t.after(restore);
 
   const p1 = page.fetchRecordDetail('r-1');
@@ -380,7 +377,7 @@ test('详情页并发防线与头像容错：旧响应不覆盖新响应、非 H
 
   // 第 2 次请求先返回，第 1 次请求晚返回，旧响应必须被丢弃
   resolvers[1]({
-    record: { _id: 'r-1', amount: 99, date: '2026-11-24', memberAvatar: 'cloud://env/raw.png' },
+    record: { _id: 'r-1', amount: 99, date: '2026-11-24', memberName: '新成员' },
     ledger: { _id: 'L1', name: '最新账本', type: 'personal' },
     canEdit: true,
     canDelete: true,
@@ -389,7 +386,7 @@ test('详情页并发防线与头像容错：旧响应不覆盖新响应、非 H
   assert.equal(page.data.record.amountFormatted, '99.00');
 
   resolvers[0]({
-    record: { _id: 'r-1', amount: 11, date: '2026-11-24', memberAvatar: 'https://cdn.example.com/old.png' },
+    record: { _id: 'r-1', amount: 11, date: '2026-11-24', memberName: '旧成员' },
     ledger: { _id: 'L1', name: '旧账本', type: 'personal' },
     canEdit: false,
     canDelete: false,
@@ -397,23 +394,9 @@ test('详情页并发防线与头像容错：旧响应不覆盖新响应、非 H
   await p1;
   assert.equal(page.data.record.amountFormatted, '99.00');
   assert.equal(page.data.ledgerName, '最新账本');
-
-  // cloud:// 头像不触发 previewImage
-  page.previewMemberAvatar();
-  assert.equal(previewCalls.length, 0);
-
-  // 图片加载失败回退默认头像
-  page.onMemberAvatarError();
-  assert.equal(page.data.record.memberAvatar, '/images/avatars/anon.svg');
-
-  // https:// 头像正常预览
-  page.setData({ record: { ...page.data.record, memberAvatar: 'https://cdn.example.com/ok.png' } });
-  page.previewMemberAvatar();
-  assert.equal(previewCalls.length, 1);
-  assert.equal(previewCalls[0].current, 'https://cdn.example.com/ok.png');
 });
 
-test('静态契约：4 个列表入口统一使用 navigateToRecordDetail，详情页具备权限占位与头像容错', () => {
+test('静态契约：4 个列表入口统一使用 navigateToRecordDetail，详情页具备权限占位且已移除成员头像节点', () => {
   const callers = [
     'miniprogram/pages/index/index.js',
     'miniprogram/pkg-record/calendar/calendar.js',
@@ -428,5 +411,5 @@ test('静态契约：4 个列表入口统一使用 navigateToRecordDetail，详�
 
   const wxml = read('miniprogram/pkg-record/record/detail.wxml');
   assert.match(wxml, /wx:if="\{\{!permissionsReady\}\}" class="action-bar-pending"/);
-  assert.match(wxml, /binderror="onMemberAvatarError"/);
+  assert.doesNotMatch(wxml, /member-avatar|previewMemberAvatar|onMemberAvatarError/);
 });

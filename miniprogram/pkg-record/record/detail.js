@@ -7,7 +7,6 @@ const { ACCOUNT_TYPES, accountTypeKey } = require('../../utils/account-types');
 const { readMigratedStorage } = require('../../utils/storage-migration');
 const { consumeRecordDetailPrefill } = require('../../utils/record-detail-nav');
 
-const DEFAULT_MEMBER_AVATAR = '/images/avatars/anon.svg';
 const FATAL_DETAIL_ERROR_CODES = new Set([
   'RECORD_NOT_FOUND',
   'NO_LEDGER_ACCESS',
@@ -19,10 +18,6 @@ const FATAL_DETAIL_ERROR_CODES = new Set([
 function isFatalDetailError(err) {
   const code = String((err && err.code) || '').toUpperCase();
   return FATAL_DETAIL_ERROR_CODES.has(code);
-}
-
-function isPreviewableImageUrl(url) {
-  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 }
 
 const ACCOUNT_ICONS = {
@@ -405,25 +400,6 @@ Page({
     const url = this.data.record && this.data.record.attachmentUrl;
     if (!url) return;
     wx.previewImage({ current: url, urls: [url] });
-  },
-
-  previewMemberAvatar() {
-    const url = this.data.record && this.data.record.memberAvatar;
-    if (!isPreviewableImageUrl(url)) return;
-    if (typeof wx !== 'undefined' && typeof wx.previewImage === 'function') {
-      wx.previewImage({ current: url, urls: [url] });
-    }
-  },
-
-  onMemberAvatarError() {
-    const record = this.data.record;
-    if (!record || !record.memberAvatar || record.memberAvatar === DEFAULT_MEMBER_AVATAR) return;
-    this.setData({
-      record: {
-        ...record,
-        memberAvatar: DEFAULT_MEMBER_AVATAR,
-      },
-    });
   },
 
   /** 跳转前往编辑页 */

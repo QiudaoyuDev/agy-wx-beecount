@@ -52,16 +52,16 @@
 ## 3. 改动实施与验证证据（Execution & Verification）
 
 - **实际代码修改点**：
-  - `cloudfunctions/yueji/shared/helpers.js`：`resolveUsersAvatarUrls` 增加有界（上限 200 条）、15 分钟 TTL 实例级 LRU 缓存，换链失败不写脏缓存且保留非 `cloud://` 头像，导出 `clearAvatarUrlCache` 供单测隔离。
-  - `cloudfunctions/yueji/handlers/record.handler.js`：`getRecord` 改为 `Promise.all` 并行查用户与账户，且仅对 `record.ownerOpenid` 解析头像。
-  - `miniprogram/utils/record-detail-nav.js`（新增）：提供 `buildRecordDetailPrefill`、`stageRecordDetailPrefill`、`consumeRecordDetailPrefill`、`navigateToRecordDetail`，实现消费即焚、跨账本安全账本名与本人头像兜底。
+  - `cloudfunctions/yueji/shared/helpers.js`：`resolveUsersAvatarUrls` 增加有界（上限 200 条）、15 分钟 TTL 实例级 LRU 缓存，换链失败不写脏缓存且保留非 `cloud://` 头像，导出 `clearAvatarUrlCache` 供单测隔离（供首页、列表页、成员页受益）。
+  - `cloudfunctions/yueji/handlers/record.handler.js`：`getRecord` 改为 `Promise.all` 并行查用户与账户，且因详情页移除成员头像展示，不再调用 `resolveUsersAvatarUrls`。
+  - `miniprogram/utils/record-detail-nav.js`（新增）：提供 `buildRecordDetailPrefill`、`stageRecordDetailPrefill`、`consumeRecordDetailPrefill`、`navigateToRecordDetail`，实现消费即焚、跨账本安全账本名与本人信息兜底。
   - `miniprogram/pages/index/index.js`、`miniprogram/pkg-record/calendar/calendar.js`、`miniprogram/pkg-record/record/search.js`、`miniprogram/pkg-record/account/detail.js`：统一改为调用 `navigateToRecordDetail`。
-  - `miniprogram/pkg-record/record/detail.js`、`detail.wxml`、`detail.wxss`：抽离 `buildDetailRecordView`，接入预填充直出、`_skipNextOnShowRefresh` 防首次双请求、`_requestSeq` / `_unloaded` 并发保护、`permissionsReady` 底部等高占位、致命业务错 fail-closed 清空、网络错保留重试以及头像加载回退与 HTTP(S) 预览校验。
-  - `tests/record-detail-prefill-speed.test.js`（新增）：覆盖后端缓存、并行与精准换链、前端导航快照、详情页生命周期与失败状态机、静态契约。
+  - `miniprogram/pkg-record/record/detail.js`、`detail.wxml`、`detail.wxss`：抽离 `buildDetailRecordView`，接入预填充直出、`_skipNextOnShowRefresh` 防首次双请求、`_requestSeq` / `_unloaded` 并发保护、`permissionsReady` 底部等高占位、致命业务错 fail-closed 清空、网络错保留重试；**并移除记账成员头像节点及 `previewMemberAvatar` / `onMemberAvatarError` / `.member-avatar` 相关死代码**，仅保留成员名称。
+  - `tests/record-detail-prefill-speed.test.js`（新增）：覆盖后端缓存、`record/get` 并行与零换链、前端导航快照、详情页生命周期与失败状态机、静态契约（含无成员头像节点验证）。
 - **分层验证证据**：
-  - **专项单测**：`node --test tests/record-detail-prefill-speed.test.js tests/record-detail-a1.test.js tests/record-detail-account-icon.test.js` → 12/12 通过（339ms）。
-  - **全量回归**：`npm test` → 380/380 通过，0 失败（1709ms）。
-  - **语法检查**：`node --check` 检查全部 8 个修改/新增 JS 文件 → 全部通过，0 报错。
+  - **专项单测**：`node --test tests/record-detail-prefill-speed.test.js tests/record-detail-a1.test.js tests/record-detail-account-icon.test.js` → 12/12 通过（445ms）。
+  - **全量回归**：`npm test` → 380/380 通过，0 失败（1945ms）。
+  - **语法检查**：`node --check` 检查修改后的 `record.handler.js` 与 `detail.js` 等全部改动 JS 文件 → 全部通过，0 报错。
   - **环境与边界说明**：以上为本地 Node Mock 单元测试与静态检查结果；微信开发者工具编译、云函数部署联调与真机实测耗时对比需在授权环境下另行验证（本次未执行云函数部署或 `git commit`）。
 - **回滚与兼容方案**：
   - 前后端无破坏性协议变更，客户端旧版本调用新云函数、新客户端调用旧云函数均完全兼容；回滚任意一端均不影响原有流程。

@@ -436,18 +436,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.member-val {
-  gap: 12rpx;
-}
-
-.member-avatar {
-  width: 50rpx;
-  height: 50rpx;
-  border-radius: 50%;
-  background: var(--bee-soft, #F3F4F5);
-  flex-shrink: 0;
-}
-
 /* 轻量附属备注层：去除重灰底盒，与票据明细行对齐，视觉权重退后一级 */
 .note-block {
   padding: 24rpx 0;

@@ -115,8 +115,7 @@
                 <image class="row-svg-icon" src="/icons/ui/Users.svg" mode="aspectFit"></image>
                 <text class="label-text">记账成员</text>
               </view>
-              <view class="row-val member-val">
-                <image class="member-avatar" src="{{record.memberAvatar || '/images/avatars/anon.svg'}}" mode="aspectFill" bindtap="previewMemberAvatar" binderror="onMemberAvatarError" aria-label="查看记账成员头像"></image>
+              <view class="row-val">
                 <text class="val-text">{{record.memberName || '我'}}</text>
               </view>
             </view>

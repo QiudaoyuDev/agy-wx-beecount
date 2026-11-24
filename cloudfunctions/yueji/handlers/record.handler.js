@@ -530,16 +530,7 @@ async function getRecord(openid, data = {}) {
       record.type === "income" ? record.incomeOwnerOpenid : "",
       familyAttribution.payerOpenid,
       familyAttribution.consumerOpenid,
-    ]).then(async (rawUsers) => {
-      if (!record.ownerOpenid || !rawUsers[record.ownerOpenid]) return rawUsers;
-      const resolvedOwner = await resolveUsersAvatarUrls({
-        [record.ownerOpenid]: rawUsers[record.ownerOpenid],
-      });
-      return {
-        ...rawUsers,
-        [record.ownerOpenid]: resolvedOwner[record.ownerOpenid] || rawUsers[record.ownerOpenid],
-      };
-    }),
+    ]),
     attachRecordAccounts([record], ledger, true),
   ]);
   const memberName = (id) =>
