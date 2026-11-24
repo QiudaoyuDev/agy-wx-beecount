@@ -26,6 +26,6 @@ temp/
 .temp/
 __pycache__/
 *.py[cod]
-
+.docs/design/*
 # WeChat DevTools private config
 project.private.config.json
