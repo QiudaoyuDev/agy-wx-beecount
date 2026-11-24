@@ -285,3 +285,36 @@
   height: 28rpx;
   opacity: 0.55;
 }
+
+.scope-locked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.scope-locked-row .scope-locked-note {
+  flex: 1;
+  min-width: 0;
+}
+
+.scope-migrate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 20rpx;
+  background-color: rgba(13, 148, 136, 0.10);
+  flex-shrink: 0;
+}
+
+.scope-migrate-text {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #0D9488;
+}
+
+.scope-migrate-arrow {
+  width: 24rpx;
+  height: 24rpx;
+}

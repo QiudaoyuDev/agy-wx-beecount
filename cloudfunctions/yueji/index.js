@@ -69,6 +69,7 @@ const routes = {
   "asset/accounts/delete": wrap(accountHandler.deleteAccount),
   "asset/accounts/restore": wrap(accountHandler.restoreAccount),
   "asset/accounts/purge": wrap(accountHandler.purgeAccount),
+  "asset/accounts/migrate-to-ledger": wrap(accountHandler.migrateAccountToLedger),
   "asset/net-worth/trend": wrap(accountHandler.getNetWorthTrend),
   "asset/records/list": wrap(accountHandler.listAccountRecords),
   "record/create": wrap(recordHandler.createRecord),

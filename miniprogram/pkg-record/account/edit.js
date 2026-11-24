@@ -29,6 +29,12 @@ Page({
     allowedLedgerIds: [],
     ledgerChoices: [],
     writableLedgerChoices: [],
+    ownerLedgerSheetItems: [],
+    showMigrateSheet: false,
+    showMigrateConfirm: false,
+    migrateTargetLedgerId: "",
+    migrateTargetLedgerName: "",
+    migratingScope: false,
     account: null,
     allAccounts: [],
     assetRevision: 0,
@@ -119,6 +125,13 @@ Page({
         };
       });
       const writableLedgerChoices = ledgerChoices.filter((item) => item.canWrite);
+      const ownerLedgerSheetItems = ledgerChoices
+        .filter((item) => item.role === "owner")
+        .map((item) => ({
+          id: item.id,
+          label: item.name,
+          desc: item.isShared ? "共享账本" : "个人账本",
+        }));
       let targetLedgerId = this.data.targetLedgerId;
       if (!targetLedgerId && writableLedgerChoices.length) {
         const preferred = writableLedgerChoices.find((item) => currentLedger && item.id === currentLedger._id) || writableLedgerChoices[0];
@@ -128,6 +141,7 @@ Page({
       this.setData({
         ledgerChoices,
         writableLedgerChoices,
+        ownerLedgerSheetItems,
         targetLedgerId,
         targetLedgerName: targetLedger ? targetLedger.name : this.data.targetLedgerName,
       });
@@ -188,7 +202,7 @@ Page({
     const map = {
       ownership: {
         title: "账户归属说明",
-        content: "个人账户跟人走，仅本人资产页可见，可跨多个账本记账；账本专属账户跟账本走，仅绑定账本可见，共享成员可共同查看与管理。账户创建后不可更改归属类型。",
+        content: "个人账户跟人走，仅本人资产页可见，可跨多个账本记账；账本专属账户跟账本走，仅绑定账本可见，共享成员可共同查看与管理。个人账户在无跨账本流水时，可由账本创建者转为该账本专属。",
       },
       allowed: {
         title: "适用账本说明",
@@ -209,6 +223,87 @@ Page({
 
   onCloseScopeHelp() {
     this.setData({ showScopeHelp: false });
+  },
+
+  onOpenMigrateToLedger() {
+    if (this.data.mode !== "edit" || this.data.accountScope !== "personal" || this.data.migratingScope || this.data.saving) return;
+    if (this._dirty) {
+      wx.showToast({ title: "请先保存当前修改后再转换归属", icon: "none" });
+      return;
+    }
+    if (!this.data.ownerLedgerSheetItems || !this.data.ownerLedgerSheetItems.length) {
+      wx.showToast({ title: "暂无由你创建的账本", icon: "none" });
+      return;
+    }
+    this.setData({ showMigrateSheet: true });
+  },
+
+  onCloseMigrateSheet() {
+    if (this.data.migratingScope) return;
+    this.setData({ showMigrateSheet: false });
+  },
+
+  onSelectMigrateLedger(e) {
+    const item = (e && e.detail && e.detail.item) || (e && e.detail) || {};
+    const ledgerId = item.id || "";
+    if (!ledgerId) return;
+    this.setData({
+      showMigrateSheet: false,
+      showMigrateConfirm: true,
+      migrateTargetLedgerId: ledgerId,
+      migrateTargetLedgerName: item.label || "目标账本",
+    });
+  },
+
+  onCancelMigrateConfirm() {
+    if (this.data.migratingScope) return;
+    this.setData({
+      showMigrateConfirm: false,
+      migrateTargetLedgerId: "",
+      migrateTargetLedgerName: "",
+    });
+  },
+
+  async onConfirmMigrateToLedger() {
+    const { account, migrateTargetLedgerId, editingAssetRevision, migratingScope } = this.data;
+    if (!account || !migrateTargetLedgerId || migratingScope) return;
+    this.setData({ migratingScope: true });
+    try {
+      await callCloud("asset/accounts/migrate-to-ledger", {
+        accountId: account.id,
+        targetLedgerId: migrateTargetLedgerId,
+        expectedUserRevision: editingAssetRevision != null ? editingAssetRevision : this.data.assetRevision,
+      }, { showError: false, loadingText: "转换账户归属中…" });
+
+      const openid = (app && app.globalData && app.globalData.openid) || "anonymous";
+      try {
+        const personalKey = `bee_account_list_${openid}`;
+        const cached = wx.getStorageSync(personalKey);
+        if (Array.isArray(cached)) {
+          wx.setStorageSync(personalKey, cached.filter((item) => item && item.id !== account.id));
+        }
+      } catch (_) {}
+
+      if (typeof app.invalidateDomain === "function") {
+        app.invalidateDomain("asset", openid);
+        app.invalidateDomain("asset", migrateTargetLedgerId);
+        app.invalidateDomain("ledger", migrateTargetLedgerId);
+      }
+
+      this.setData({
+        migratingScope: false,
+        showMigrateConfirm: false,
+      });
+      this._dirty = false;
+      wx.showToast({ title: "已转为账本专属", icon: "success" });
+      wx.navigateBack();
+    } catch (error) {
+      this.setData({ migratingScope: false, showMigrateConfirm: false });
+      if (error && error.code === "ASSET_ACCOUNT_CONFLICT") {
+        await this.refreshAssetRevision();
+      }
+      wx.showToast({ title: (error && error.message) || "转换失败，请稍后重试", icon: "none" });
+    }
   },
 
   hydrateFromSnapshot(accountId) {

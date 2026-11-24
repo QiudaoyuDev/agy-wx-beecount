@@ -2,8 +2,9 @@
 // 账本只保存交易引用，余额由初始余额和交易实时派生。
 const {
   db, _, $, ok, getUser, listLedgersForUser, getLedgerForUser, getLedgerRole,
-  assertReadable, assertWritable, now,
+  getOperation, assertReadable, assertWritable, now,
 } = require("../shared/helpers");
+const { assertNoAccountMigration } = require("../shared/ledger-state");
 const { dailyNetWorth } = require("../shared/net-worth");
 const {
   normalizeAccountType, normalizeAccountScope, normalizeAllowedLedgerIds,
@@ -300,6 +301,7 @@ async function updateAccounts(openid, data = {}) {
       const currentLedger = (await ledgerRef.get()).data;
       if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
       assertWritable(getLedgerRole(openid, currentLedger));
+      assertNoAccountMigration(currentLedger);
       const revision = Number(currentLedger.assetRevision || 0);
       if (Number(ledger.assetRevision || 0) !== revision ||
           (data.expectedRevision !== undefined && Number(data.expectedRevision) !== revision)) {
@@ -387,6 +389,9 @@ async function updateAccounts(openid, data = {}) {
       if (previous && previous.deleted) {
         throw assetError("ASSET_ACCOUNT_DELETED", "账户已删除，请刷新后重试");
       }
+      if (previous && previous.migrationState === "migrating") {
+        throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "账户正在迁移中，请稍后重试");
+      }
       let initialBalance;
       if (!previous) {
         initialBalance = signedAccountBalance(account, account.balance);
@@ -442,6 +447,7 @@ async function changeAccountDeletion(openid, data, deleted) {
       const currentLedger = (await ledgerRef.get()).data;
       if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
       assertWritable(getLedgerRole(openid, currentLedger));
+      assertNoAccountMigration(currentLedger);
       const revision = Number(currentLedger.assetRevision || 0);
       const accountRef = transaction.collection("accounts").doc(ledgerAccountDocId(ledger._id, accountId));
       const account = (await accountRef.get()).data;
@@ -475,6 +481,9 @@ async function changeAccountDeletion(openid, data, deleted) {
     const account = (await accountRef.get()).data;
     if (!account || account.ownerOpenid !== openid || normalizeAccountScope(account.scope) !== "personal" || account.archived) {
       throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在");
+    }
+    if (account.migrationState === "migrating") {
+      throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "账户正在迁移中，请稍后重试");
     }
     if (Boolean(account.deleted) === deleted) return { revision, deleted };
     if (Number(data.expectedRevision) !== revision) {
@@ -514,6 +523,7 @@ async function purgeAccount(openid, data = {}) {
       const currentLedger = (await ledgerRef.get()).data;
       if (!currentLedger) throw assetError("LEDGER_NOT_FOUND", "账本不存在");
       assertWritable(getLedgerRole(openid, currentLedger));
+      assertNoAccountMigration(currentLedger);
       const revision = Number(currentLedger.assetRevision || 0);
       if (Number(data.expectedRevision) !== revision) {
         throw assetError("ASSET_ACCOUNT_CONFLICT", "账户列表已更新，请刷新后重试");
@@ -554,6 +564,9 @@ async function purgeAccount(openid, data = {}) {
     const account = (await accountRef.get()).data;
     if (!account || account.ownerOpenid !== openid || normalizeAccountScope(account.scope) !== "personal" || account.archived) {
       throw assetError("ASSET_ACCOUNT_NOT_FOUND", "账户不存在，请刷新后重试");
+    }
+    if (account.migrationState === "migrating") {
+      throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "账户正在迁移中，请稍后重试");
     }
     if (!account.deleted) throw assetError("ASSET_ACCOUNT_NOT_DELETED", "请先删除账户，再进行彻底删除");
     // Check IDs globally: a formerly owned or transferred ledger may still
@@ -1021,4 +1034,325 @@ async function listAccountRecords(openid, data = {}) {
   });
 }
 
-module.exports = { getAccounts, updateAccounts, deleteAccount, restoreAccount, purgeAccount, getNetWorthTrend, listAccountRecords };
+const ACCOUNT_MIGRATE_BATCH_SIZE = 25;
+
+async function findCrossLedgerAccountRecords(account, targetLedgerId, ownerOpenid) {
+  const rows = [];
+  for (let offset = 0; ; offset += 100) {
+    const res = await db.collection("records")
+      .where(_.or([{ accountId: account.id }, { toAccountId: account.id }]))
+      .orderBy("_id", "asc")
+      .skip(offset)
+      .limit(100)
+      .get();
+    const page = (res && res.data) || [];
+    for (const record of page) {
+      const matchFrom = accountMatchesRecordSide(account, record, "from");
+      const matchTo = accountMatchesRecordSide(account, record, "to");
+      if (!matchFrom && !matchTo) continue;
+      if (record.ledgerId !== targetLedgerId) {
+        return { hasOtherLedger: true, otherLedgerId: record.ledgerId || "" };
+      }
+      rows.push(record);
+    }
+    if (page.length < 100) break;
+  }
+  return { hasOtherLedger: false, targetRecords: rows, ownerOpenid };
+}
+
+async function advanceAccountMigration(operation, expectedStage, nextStage, patch = {}) {
+  return db.runTransaction(async (transaction) => {
+    const ref = transaction.collection("ledgerOperations").doc(operation._id);
+    const current = (await ref.get()).data;
+    if (
+      !current ||
+      current.type !== "account-scope-migrate" ||
+      current.accountId !== operation.accountId ||
+      current.targetLedgerId !== operation.targetLedgerId ||
+      current.ownerOpenid !== operation.ownerOpenid
+    ) {
+      throw assetError("ACCOUNT_MIGRATION_STATE_INVALID", "账户迁移状态异常，请刷新后重试");
+    }
+    if (current.stage !== expectedStage) return { ...current, _id: operation._id };
+    const changes = { ...patch, stage: nextStage, updatedAt: now() };
+    await ref.update({ data: changes });
+    return { ...current, ...changes, _id: operation._id };
+  });
+}
+
+async function migrateAccountToLedger(openid, data = {}) {
+  const accountId = String(data.accountId || "").trim();
+  const targetLedgerId = String(data.targetLedgerId || "").trim();
+  const expectedUserRevision = data.expectedUserRevision;
+  if (!accountId || !targetLedgerId || !Number.isSafeInteger(expectedUserRevision) || expectedUserRevision < 0) {
+    throw assetError("INVALID_ASSET_ACCOUNT", "账户迁移参数不完整，请刷新后重试");
+  }
+
+  const user = await getUser(openid);
+  if (!user) throw assetError("USER_NOT_FOUND", "用户不存在");
+
+  const ledger = await getLedgerForUser(openid, targetLedgerId);
+  if (getLedgerRole(openid, ledger) !== "owner") {
+    throw assetError("ONLY_OWNER_CAN_MIGRATE_ACCOUNT", "仅账本创建者可将账户转为该账本专属");
+  }
+  if (ledger.categoryDeletionId || ledger.categoryRepairState) {
+    throw assetError("CATEGORY_DELETION_IN_PROGRESS", "账本正在整理分类，请稍后重试");
+  }
+
+  const key = `migrate:personal:${openid}:${accountId}:${targetLedgerId}`;
+  let operation = await getOperation("account-scope-migrate", key);
+  if (operation && operation.ownerOpenid !== openid) {
+    throw assetError("ONLY_OWNER_CAN_MIGRATE_ACCOUNT", "仅账本创建者可将账户转为该账本专属");
+  }
+  if (ledger.accountMigrationId && (!operation || ledger.accountMigrationId !== operation._id)) {
+    assertNoAccountMigration(ledger);
+  }
+  if (operation && operation.stage === "complete") {
+    const freshUser = await getUser(openid);
+    const freshLedger = await getLedgerForUser(openid, targetLedgerId);
+    return ok({
+      accountId,
+      targetLedgerId,
+      scope: "ledger",
+      migratedRecords: Number(operation.migratedRecords || 0),
+      userRevision: Number((freshUser && freshUser.assetRevision) || 0),
+      ledgerRevision: Number((freshLedger && freshLedger.assetRevision) || 0),
+      operationId: operation._id,
+    });
+  }
+
+  const sourceDocId = accountDocId(openid, accountId);
+  const targetDocId = ledgerAccountDocId(targetLedgerId, accountId);
+
+  if (!operation) {
+    const sourceSnap = await db.collection("accounts").doc(sourceDocId).get();
+    const sourceAccount = sourceSnap && sourceSnap.data;
+    if (!sourceAccount || sourceAccount.ownerOpenid !== openid ||
+        normalizeAccountScope(sourceAccount.scope) !== "personal" ||
+        sourceAccount.archived || sourceAccount.deleted) {
+      throw assetError("ASSET_ACCOUNT_NOT_FOUND", "个人账户不存在或不可迁移");
+    }
+    if (sourceAccount.migrationState === "migrating") {
+      throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "该账户正在迁移中，请稍后重试");
+    }
+
+    const existingLedgerAccounts = await readLedgerAccounts(targetLedgerId);
+    if (existingLedgerAccounts.some((item) => item.id === accountId && !item.archived)) {
+      throw assetError("DUPLICATE_ACCOUNT_ID", "目标账本已存在同标识账户");
+    }
+    if (existingLedgerAccounts.some((item) => !item.archived && !item.deleted && item.name === sourceAccount.name)) {
+      throw assetError("DUPLICATE_ACCOUNT_NAME", "目标账本已存在同名账户，请先修改账户名称");
+    }
+
+    const check = await findCrossLedgerAccountRecords(sourceAccount, targetLedgerId, openid);
+    if (check.hasOtherLedger) {
+      throw assetError(
+        "ACCOUNT_HAS_OTHER_LEDGER_RECORDS",
+        "该账户在其他账本存在关联账单，无法转为当前账本专属"
+      );
+    }
+
+    // 阶段 1：fence（事务内核验版本、加栅栏并创建可恢复操作记录）
+    operation = await db.runTransaction(async (transaction) => {
+      const userRef = transaction.collection("users").doc(user._id);
+      const currentUser = (await userRef.get()).data;
+      if (!currentUser) throw assetError("USER_NOT_FOUND", "用户不存在");
+      if (Number(currentUser.assetRevision || 0) !== expectedUserRevision) {
+        throw assetError("ASSET_ACCOUNT_CONFLICT", "个人账户列表已更新，请刷新后重试");
+      }
+
+      const ledgerRef = transaction.collection("ledgers").doc(targetLedgerId);
+      const currentLedger = (await ledgerRef.get()).data;
+      if (!currentLedger || getLedgerRole(openid, currentLedger) !== "owner") {
+        throw assetError("ONLY_OWNER_CAN_MIGRATE_ACCOUNT", "仅账本创建者可将账户转为该账本专属");
+      }
+      assertNoAccountMigration(currentLedger);
+      if (currentLedger.categoryDeletionId || currentLedger.categoryRepairState) {
+        throw assetError("CATEGORY_DELETION_IN_PROGRESS", "账本正在整理分类，请稍后重试");
+      }
+
+      const accRef = transaction.collection("accounts").doc(sourceDocId);
+      const currentAccount = (await accRef.get()).data;
+      if (!currentAccount || currentAccount.ownerOpenid !== openid ||
+          normalizeAccountScope(currentAccount.scope) !== "personal" ||
+          currentAccount.archived || currentAccount.deleted) {
+        throw assetError("ASSET_ACCOUNT_NOT_FOUND", "个人账户不存在或不可迁移");
+      }
+      if (currentAccount.migrationState === "migrating") {
+        throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "该账户正在迁移中，请稍后重试");
+      }
+
+      const opState = {
+        type: "account-scope-migrate",
+        key,
+        accountId,
+        targetLedgerId,
+        ownerOpenid: openid,
+        stage: "migrate_records",
+        status: "running",
+        migratedRecords: 0,
+        accountSnapshot: currentAccount,
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      const createdOp = await transaction.collection("ledgerOperations").add({ data: opState });
+      await accRef.update({
+        data: { migrationState: "migrating", migrationOperationId: createdOp._id, updatedAt: now() },
+      });
+      await ledgerRef.update({
+        data: { accountMigrationId: createdOp._id, syncRevision: _.inc(1), updatedAt: now() },
+      });
+      return { ...opState, _id: createdOp._id };
+    });
+  }
+
+  const snapshot = operation.accountSnapshot || {};
+  let migratedCount = Number(operation.migratedRecords || 0);
+
+  // 阶段 2：migrate_records（分批幂等改写目标账本内关联账单的 scope）
+  if (operation.stage === "migrate_records") {
+    const query = _.and([
+      { ledgerId: targetLedgerId },
+      _.or([{ accountId }, { toAccountId: accountId }]),
+    ]);
+    const candidates = [];
+    for (let offset = 0; ; offset += 100) {
+      const pageRes = await db.collection("records").where(query)
+        .orderBy("_id", "asc").skip(offset).limit(100).get();
+      const page = (pageRes && pageRes.data) || [];
+      candidates.push(...page);
+      if (page.length < 100) break;
+    }
+
+    const pending = candidates.filter((record) => {
+      const fromMatches = accountMatchesRecordSide(snapshot, record, "from") && record.accountScope !== "ledger";
+      const toMatches = accountMatchesRecordSide(snapshot, record, "to") && record.toAccountScope !== "ledger";
+      return fromMatches || toMatches;
+    });
+
+    for (let i = 0; i < pending.length; i += ACCOUNT_MIGRATE_BATCH_SIZE) {
+      const batch = pending.slice(i, i + ACCOUNT_MIGRATE_BATCH_SIZE);
+      await db.runTransaction(async (transaction) => {
+        for (const row of batch) {
+          const recRef = transaction.collection("records").doc(row._id);
+          const current = (await recRef.get()).data;
+          if (!current || current.ledgerId !== targetLedgerId) continue;
+          const patch = {};
+          if (accountMatchesRecordSide(snapshot, current, "from") && current.accountScope !== "ledger") {
+            patch.accountScope = "ledger";
+            patch.accountOwnerOpenid = "";
+          }
+          if (accountMatchesRecordSide(snapshot, current, "to") && current.toAccountScope !== "ledger") {
+            patch.toAccountScope = "ledger";
+            patch.toAccountOwnerOpenid = "";
+          }
+          if (Object.keys(patch).length) {
+            patch.syncVersion = _.inc(1);
+            patch.updatedAt = now();
+            await recRef.update({ data: patch });
+            migratedCount += 1;
+          }
+        }
+      });
+    }
+
+    operation = await advanceAccountMigration(operation, "migrate_records", "switch_account", {
+      migratedRecords: migratedCount,
+    });
+  }
+
+  // 阶段 3：switch_account（单事务原子新建账本专属账户、删除原个人账户、解栅栏并递增双端 assetRevision）
+  if (operation.stage === "switch_account") {
+    const result = await db.runTransaction(async (transaction) => {
+      const opRef = transaction.collection("ledgerOperations").doc(operation._id);
+      const currentOp = (await opRef.get()).data;
+      if (!currentOp || currentOp.ownerOpenid !== openid || currentOp.accountId !== accountId) {
+        throw assetError("ACCOUNT_MIGRATION_STATE_INVALID", "账户迁移状态异常");
+      }
+      if (currentOp.stage === "complete") {
+        const u = (await transaction.collection("users").doc(user._id).get()).data;
+        const l = (await transaction.collection("ledgers").doc(targetLedgerId).get()).data;
+        return {
+          userRevision: Number((u && u.assetRevision) || 0),
+          ledgerRevision: Number((l && l.assetRevision) || 0),
+          migratedRecords: Number(currentOp.migratedRecords || 0),
+        };
+      }
+
+      const userRef = transaction.collection("users").doc(user._id);
+      const currentUser = (await userRef.get()).data;
+      const ledgerRef = transaction.collection("ledgers").doc(targetLedgerId);
+      const currentLedger = (await ledgerRef.get()).data;
+      if (!currentUser || !currentLedger) {
+        throw assetError("ACCOUNT_MIGRATION_STATE_INVALID", "用户或账本不存在");
+      }
+
+      const srcRef = transaction.collection("accounts").doc(sourceDocId);
+      const srcData = (await srcRef.get()).data || snapshot;
+      const targetRef = transaction.collection("accounts").doc(targetDocId);
+      const { _id: _omitId, migrationState: _omitMs, migrationOperationId: _omitMo, ...cleanAccount } = srcData;
+
+      await targetRef.set({
+        data: {
+          ...cleanAccount,
+          scope: "ledger",
+          ledgerId: targetLedgerId,
+          allowedLedgerIds: null,
+          ownerOpenid: currentLedger.ownerOpenid || openid,
+          updatedByOpenid: openid,
+          updatedAt: now(),
+        },
+      });
+      await srcRef.remove();
+
+      const nextUserRevision = Number(currentUser.assetRevision || 0) + 1;
+      const nextLedgerRevision = Number(currentLedger.assetRevision || 0) + 1;
+
+      await userRef.update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      await ledgerRef.update({
+        data: {
+          accountMigrationId: "",
+          assetRevision: _.inc(1),
+          syncRevision: _.inc(1),
+          updatedAt: now(),
+        },
+      });
+      await opRef.update({
+        data: {
+          stage: "complete",
+          status: "complete",
+          migratedRecords: migratedCount,
+          completedAt: now(),
+          updatedAt: now(),
+        },
+      });
+
+      return {
+        userRevision: nextUserRevision,
+        ledgerRevision: nextLedgerRevision,
+        migratedRecords: migratedCount,
+      };
+    });
+
+    return ok({
+      accountId,
+      targetLedgerId,
+      scope: "ledger",
+      ...result,
+      operationId: operation._id,
+    });
+  }
+
+  throw assetError("ACCOUNT_MIGRATION_IN_PROGRESS", "账户迁移进行中，请稍后重试");
+}
+
+module.exports = {
+  getAccounts,
+  updateAccounts,
+  deleteAccount,
+  restoreAccount,
+  purgeAccount,
+  migrateAccountToLedger,
+  getNetWorthTrend,
+  listAccountRecords,
+};

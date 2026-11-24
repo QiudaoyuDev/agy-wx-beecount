@@ -61,8 +61,19 @@
           </view>
         </view>
       </view>
-      <view wx:else class="scope-locked-note">
-        <text>{{accountScope === 'ledger' ? ('账本专属 · ' + (targetLedgerName || '当前账本')) : '个人账户'}}</text>
+      <view wx:else class="scope-locked-row">
+        <view class="scope-locked-note">
+          <text>{{accountScope === 'ledger' ? ('账本专属 · ' + (targetLedgerName || '当前账本')) : '个人账户'}}</text>
+        </view>
+        <view wx:if="{{accountScope === 'personal' && ownerLedgerSheetItems.length}}"
+              class="scope-migrate-btn"
+              bindtap="onOpenMigrateToLedger"
+              hover-class="touch-active"
+              role="button"
+              aria-label="转为账本专属">
+          <text class="scope-migrate-text">转为账本专属</text>
+          <image class="scope-migrate-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+        </view>
       </view>
 
       <!-- 个人账户：配置适用账本范围 -->
@@ -166,5 +177,31 @@
     appearanceStyle="{{appearance.style}}"
     bind:confirm="onCloseScopeHelp"
     bind:cancel="onCloseScopeHelp"
+  ></bee-confirm>
+
+  <!-- 转为账本专属：选择目标账本（仅 owner 账本） -->
+  <bee-sheet
+    visible="{{showMigrateSheet}}"
+    title="选择目标账本"
+    subtitle="仅支持本人创建的账本"
+    items="{{ownerLedgerSheetItems}}"
+    busy="{{migratingScope}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:select="onSelectMigrateLedger"
+    bind:cancel="onCloseMigrateSheet"
+    bind:close="onCloseMigrateSheet"
+  ></bee-sheet>
+
+  <!-- 转为账本专属：二次确认 -->
+  <bee-confirm
+    visible="{{showMigrateConfirm}}"
+    title="转为账本专属账户"
+    content="将「{{account && account.name}}」转为「{{migrateTargetLedgerName}}」专属后，仅该账本可见，共享成员可共同查看与管理，历史净资产走势也将归入该账本。若在其他账本存在关联账单将无法转换。"
+    confirmText="确认转换"
+    cancelText="取消"
+    busy="{{migratingScope}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmMigrateToLedger"
+    bind:cancel="onCancelMigrateConfirm"
   ></bee-confirm>
 </view>

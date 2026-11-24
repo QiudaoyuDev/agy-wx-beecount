@@ -26,7 +26,7 @@ const {
   getCategoryById,
 } = require("../shared/helpers");
 const { assertRecordPayload, isValidRecordDate } = require("../validators/schemas");
-const { assertLedgerActive } = require("../shared/ledger-state");
+const { assertLedgerActive, assertNoAccountMigration } = require("../shared/ledger-state");
 const { getAccountForLedger, accountCanBeUsed, normalizeAccountScope } = require("../shared/asset-accounts");
 
 function unavailableAccountError() {
@@ -301,12 +301,19 @@ async function createRecord(openid, data = {}) {
     const currentLedger = (await ledgerRef.get()).data;
     assertWritable(getLedgerRole(openid, currentLedger));
     assertNoCategoryMigration(currentLedger);
+    assertNoAccountMigration(currentLedger);
     const sourceAccount = await getAccountForLedger(transaction, currentLedger, openid, data.accountId, {
       accountScope: data.accountScope,
     });
     const targetAccount = await getAccountForLedger(transaction, currentLedger, openid, data.toAccountId, {
       accountScope: data.toAccountScope,
     });
+    if ((sourceAccount && sourceAccount.migrationState === "migrating") ||
+        (targetAccount && targetAccount.migrationState === "migrating")) {
+      const err = new Error("账户正在迁移中，请稍后重试");
+      err.code = "ACCOUNT_MIGRATION_IN_PROGRESS";
+      throw err;
+    }
     if ((data.accountId && !accountCanBeUsed(sourceAccount)) ||
         (data.toAccountId && !accountCanBeUsed(targetAccount))) throw unavailableAccountError();
     const fromMeta = accountMetaFields(sourceAccount, openid);
@@ -767,6 +774,7 @@ async function updateRecord(openid, data = {}) {
     const currentRole = getLedgerRole(openid, currentLedger);
     assertWritable(currentRole);
     assertNoCategoryMigration(currentLedger);
+    assertNoAccountMigration(currentLedger);
     const recordRef = transaction.collection("records").doc(data.recordId);
     const currentRecord = (await recordRef.get()).data;
     if (
@@ -792,6 +800,12 @@ async function updateRecord(openid, data = {}) {
       previousScope: currentRecord.toAccountScope,
       previousOwnerOpenid: currentRecord.toAccountOwnerOpenid,
     });
+    if ((sourceAccount && sourceAccount.migrationState === "migrating") ||
+        (targetAccount && targetAccount.migrationState === "migrating")) {
+      const err = new Error("账户正在迁移中，请稍后重试");
+      err.code = "ACCOUNT_MIGRATION_IN_PROGRESS";
+      throw err;
+    }
     if ((patch.accountId && !accountCanBeUsed(sourceAccount, currentRecord.accountId)) ||
         (patch.toAccountId && !accountCanBeUsed(targetAccount, currentRecord.toAccountId)))
       throw unavailableAccountError();
@@ -904,6 +918,7 @@ async function deleteRecord(openid, data = {}) {
     const currentRole = getLedgerRole(openid, currentLedger);
     assertWritable(currentRole);
     assertNoCategoryMigration(currentLedger);
+    assertNoAccountMigration(currentLedger);
     const recordRef = transaction.collection("records").doc(data.recordId);
     const currentRecord = (await recordRef.get()).data;
     if (!currentRecord || currentRecord.ledgerId !== ledger._id) {
