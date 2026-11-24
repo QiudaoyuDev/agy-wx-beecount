@@ -67,6 +67,42 @@
 
 首次进入时由用户点击微信资料授权并登录，资料授权成功且默认账本确认后才开放业务页面。授权昵称仅在首次创建账号时作为初始昵称；后续启动恢复已授权的登录状态，已有自定义昵称不会被覆盖。首页按账号和账本缓存最近查看月份的数据 10 分钟，并在前台静默刷新；客户端对登录初始化和首页明细读取设有 10 秒等待上限，超时后可重试或重新检查。排查云端调用时，可结合开发者工具控制台、云函数日志和 `errorLogs` 集合。
 
+## 发版与体验版上传
+
+仓库根目录提供了跨平台发版脚本 `uploadMiniProgram.ps1`（PowerShell）、`uploadMiniProgram.cmd`（CMD）与 `uploadMiniProgram.sh`（Bash），用于同步项目版本号、通过微信开发者工具 CLI 上传小程序**体验版**，并将版本文件变更自动提交并推送到 Git。
+
+### 手动执行示例
+
+```powershell
+# Windows PowerShell
+.\uploadMiniProgram.ps1 -v "0.0.4" -d "优化账单详情页打开速度"
+
+# 仅预览将修改的文件与执行的命令（不实际修改与上传）
+.\uploadMiniProgram.ps1 -v "0.0.4" -d "优化账单详情页打开速度" -DryRun
+```
+
+```cmd
+:: Windows CMD
+uploadMiniProgram.cmd 0.0.4 "优化账单详情页打开速度"
+```
+
+```sh
+# macOS / Linux / Git Bash / WSL
+./uploadMiniProgram.sh -v "0.0.4" -d "优化账单详情页打开速度"
+```
+
+- **同步范围**：自动更新 `miniprogram/pkg-settings/settings/about.js` 的 `version` 与 `miniprogram/pages/mine/mine.js` 的 `appVersion`，随后执行微信开发者工具 CLI `upload` 并提交推送上述版本文件。
+- **环境变量**：未设置 `installPath` 时脚本会自动探测常见微信开发者工具 CLI 路径；未设置 `projectPath` 时默认使用仓库根目录。
+
+### 协作开发 / AI Agent 发版约定
+
+在某个阶段代码完成开发后，向协作 Agent 明确提出“发版”或“将功能上线”时，Agent 将按 [spec/release-workflow.md](./spec/release-workflow.md) 自动调用根目录 `uploadMiniProgram` 脚本：
+
+- **版本号规则**：用户指定版本号时直接使用指定值（例如“发版 0.0.1 版本”）；未指定时自动读取当前版本并将修订号递增 `+1`（例如 `0.0.3` → `0.0.4`）。
+- **版本说明规则**：用户指定发版说明时原样采用（例如 `说明是“ui进行了升级”`）；未指定时自动汇总本次开发的功能说明或本批次未提交代码改动作为版本说明。
+- **云函数自动部署**：若本次改动涉及 `cloudfunctions/yueji/`，Agent 会在本地校验后自动调用根目录 `uploadCloudFunction.sh` 部署 `yueji` 云函数（依赖 `installPath`、`envId`、`projectPath` 环境变量；发版时先部署云函数再上传体验版）。
+- **范围边界**：`uploadMiniProgram` 仅完成**小程序前端体验版上传**与版本文件 Git 提交推送，体验版上传与云函数部署均不等同于微信审核提交、正式版发布或真机验收通过。
+
 ## 测试
 
 在仓库根目录执行：

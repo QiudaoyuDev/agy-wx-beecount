@@ -88,4 +88,4 @@
   3. 微信开发者工具编译、模拟器交互与包体检查；
   4. 授权云环境联调、数据库索引/权限规则与真机验证。
 - **事实回写**：任务完成时，若改变了持久项目事实、边界或已知风险，同步更新 [AGENTS.md](../AGENTS.md) 或 `spec/` 对应文件。
-- **操作授权边界**：未经用户明确指令，不执行 `git commit`、`git push`、云函数部署或线上数据变更。
+- **操作授权边界**：未经用户明确指令，不执行 `git commit`、`git push` 或线上数据变更。当 `cloudfunctions/yueji/` 发生代码变动时，按 [AGENTS.md](../AGENTS.md) 与 [release-workflow.md](./release-workflow.md) 自动调用根目录 `uploadCloudFunction.sh` 部署云函数；当用户明确指示“发版 / 上线 / 上传体验版”时，按 [release-workflow.md](./release-workflow.md) 与 `beecount-release` Skill 执行根目录 `uploadMiniProgram` 脚本。

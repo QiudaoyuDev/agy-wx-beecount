@@ -7,6 +7,7 @@
 | 文档 | 职责 | 适用时机 |
 | --- | --- | --- |
 | [engineering-workflow.md](./engineering-workflow.md) | 任务分级分流、工程评审五维门禁、变更归档（`changes/`）、事实校准、UI 先行门禁、验证与回写规范 | 所有需求分析、方案设计、代码改造与验收收尾 |
+| [release-workflow.md](./release-workflow.md) | 小程序发版与体验版上传规范：触发授权、版本号自动递增、版本说明汇总、`uploadMiniProgram` 执行与边界 | 用户要求发版、上线、上传体验版或更新发布流程时 |
 | [ui-design-spec.md](./ui-design-spec.md) | 微信小程序视觉令牌、主题皮肤、组件复用、安全区、隐私与分包设计规范 | 新页面开发、UI 重构、HTML 设计稿制作与静态/交互验收 |
 | [../brand-spec.md](../brand-spec.md) | 品牌定位、核心色板、圆角几何、Logo 与 Lucide 线性图标协议 | 品牌视觉、海报导出、图标与空状态设计 |
 | [../changes/README.md](../changes/README.md) | 需求开发与多模块 Bug 定位修复的按日归档记录（问题、方案、改动与 Harness 追踪） | 需求开发、跨模块复杂缺陷定位排查、回归评测与 Harness 基准追踪 |

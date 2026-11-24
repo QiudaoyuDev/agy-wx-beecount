@@ -12,7 +12,8 @@
   - **任务分级分流与变更归档**：边界内常规单文件极简微调直接做最小范围实现与测试；当涉及**需求开发（Feature）**或**多模块代码 Bug 定位与修复（Multi-module Bugfix）**时，必须在 [changes/](<changes/README.md>) 目录下按时间创建独立记录（`changes/YYYY/MM/DD/<change-id>/change.md`），结构化记录问题现象/根因、设计决策与跨模块影响面、改动实施与分层验证、持久事实回写与自动化 Harness 评测支撑，方便全流程追溯与沉淀 Ground Truth。
   - **工程评审五维门禁**：编码与验收前核对 **Canonical Owner（唯一事实源）**、**Minimum-Sufficient（最小充分设计）**、**Same-Class Coverage（同类面覆盖）**、**Failure Semantics（fail-closed 失败语义）** 与 **Clean Retirement（干净退场）**。
   - **UI 先出稿门禁**：涉及新页面、布局重组、入口移动及重要交互变化时，先使用 [beecount-ui-design](<.agents/skills/beecount-ui-design/SKILL.md>) Skill 在 `.docs/design/<feature>.html`（已忽略目录）制作可交互 HTML 设计稿并附小程序实现验收点，确认后再落原生代码。
-  - **分层验证与事实回写**：明确区分本地 `node:test`、语法/模板检查、微信开发者工具编译、云端联调与真机验证；任务结束时将变更的持久事实回写到本文或 `spec/` 对应文档。未经明确授权不执行 `git commit`、`git push`、云函数部署或线上数据操作。
+  - **分层验证与事实回写**：明确区分本地 `node:test`、语法/模板检查、微信开发者工具编译、云端联调与真机验证；任务结束时将变更的持久事实回写到本文或 `spec/` 对应文档。未经明确授权不执行 `git commit`、`git push` 或线上数据操作；涉及 `cloudfunctions/yueji/` 代码变动时，按本文第 2 节与 [spec/release-workflow.md](<spec/release-workflow.md>) 自动调用根目录 [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 部署云函数。
+- **发版与部署规范**：[spec/release-workflow.md](<spec/release-workflow.md>) 与 [beecount-release](<.agents/skills/beecount-release/SKILL.md>) Skill。仅在用户明确指示“发版 / 上线 / 上传体验版”时执行根目录 `uploadMiniProgram` 脚本（未指定版本号时基于 `about.js` 自动递增修订号如 `0.0.3` → `0.0.4`，未指定说明时汇总本次功能改动或未提交代码改动；用户指定版本号或说明时如 `0.0.1`、`“ui进行了升级”` 优先采用指定值）；当任务或发版涉及 `cloudfunctions/yueji/` 代码变动时，自动调用根目录 [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 部署 `yueji` 云函数。
 - **UI 与交互设计规范**：[spec/ui-design-spec.md](<spec/ui-design-spec.md>) 与 [brand-spec.md](<brand-spec.md>)（规定 `--bee-*` 语义令牌、皮肤与 `appearanceStyle` 透传、`bee-*` 状态/弹窗组件边界、安全区避让、金额隐私掩码与分包约束）。
 
 ## 1. 先遵守这些边界
@@ -21,7 +22,7 @@
 - 开始前查看 `git status --short` 与相关 diff。工作区可能已有用户或其他代理的修改、删除和未跟踪文件；不得覆盖、回滚、清理、格式化无关变更，不擅自暂存或提交。
 - 先读实现和测试，再改代码；不要把 README、设计稿、实施方案或代码注释当成已实现的证据。发现差异时区分“当前事实 / 目标规则 / 待验证风险”。
 - 默认做最小范围变更。涉及账本权限、金额算法、账户归属、导入状态机或云端数据结构时，先说明联动范围与兼容方案；不要顺手重写大型 handler。
-- 云函数部署、线上数据修复、集合/索引/安全规则调整、批量迁移、云文件删除属于高影响操作，必须取得明确授权。能本地运行不等于允许部署。
+- 线上数据修复、集合/索引/安全规则调整、批量迁移、云文件删除属于高影响操作，必须取得明确授权。云函数 `cloudfunctions/yueji/` 代码发生变动时，已预授权调用根目录 [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 自动部署（须先确认 `installPath`/`envId`/`projectPath` 环境变量就绪，缺失时提示用户补充，不得硬编码真实 `envId`）。
 - 不复制实际 AppID、云环境 ID、OpenID、邀请码、用户资料、账单或凭证到文档、测试样本及日志。使用合成数据与占位符。
 
 ## 2. 技术栈与启动方式
@@ -38,8 +39,17 @@
 1. 用微信开发者工具导入仓库根目录，使用具备权限的小程序身份和云环境，核对项目配置及云开发绑定。
 2. 客户端 `wx.cloud.init` 没有硬编码环境；后端使用 `cloud.DYNAMIC_CURRENT_ENV`。排查环境问题时核对实际绑定，不要随意把生产环境写入源码。
 3. 需要验证云端时，在授权环境安装云函数依赖并部署，再进行联调；纯 Node 测试无需先安装云函数依赖。
-4. [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 依赖 `installPath/envId/projectPath` 等外部变量，不是开箱即用的本地启动脚本，不要直接执行。
+4. [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 通过微信开发者工具 CLI 部署 `yueji` 云函数并云端安装依赖（`--r`），依赖 `installPath`、`envId`、`projectPath` 三个外部环境变量；涉及云函数代码变动时自动调用，调用前需核对环境变量就绪，不得把真实 `envId` 写入源码或文档。
 5. [云函数 config.json](<cloudfunctions/yueji/config.json>) 当前 `timeout: 20`；[README.md](<README.md>) 中的 10 秒描述已落后于配置。前端登录的 `timeoutMs: 10000` 是另一层超时，不能混为一谈。
+
+### 发版、体验版上传与云函数自动部署
+
+- **小程序发版 / 体验版上传**：仓库根目录提供 [uploadMiniProgram.ps1](<uploadMiniProgram.ps1>)（PowerShell）、[uploadMiniProgram.cmd](<uploadMiniProgram.cmd>)（CMD）与 [uploadMiniProgram.sh](<uploadMiniProgram.sh>)（Bash），用于同步 `miniprogram/pkg-settings/settings/about.js`（`version`）与 `miniprogram/pages/mine/mine.js`（`appVersion`）、调用微信开发者工具 CLI 上传体验版，并对版本文件执行 `git add` / `git commit` / `git push`。
+- 当用户在某阶段代码开发完成后明确提出“发版”或“将功能上线”时，按 [spec/release-workflow.md](<spec/release-workflow.md>) 与 [beecount-release](<.agents/skills/beecount-release/SKILL.md>) Skill 执行对应平台的 `uploadMiniProgram` 脚本：
+  - **版本号**：用户指定则使用指定值（须符合 `^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$`）；未指定则读取 `about.js` 当前版本并自动将修订号加 1（如 `0.0.3` → `0.0.4`）。
+  - **版本说明**：用户指定则原样采用（例如 `0.0.1` + `“ui进行了升级”`）；未指定则依据本次开发的功能说明或本批次未提交代码改动自动汇总简洁中文说明。
+- **云函数变动自动部署**：当本次开发或发版批次涉及 `cloudfunctions/yueji/` 目录下的代码变动时，完成本地语法/单元测试校验后，**自动调用根目录 [uploadCloudFunction.sh](<uploadCloudFunction.sh>) 部署 `yueji` 云函数**（需提供 `installPath`、`envId`、`projectPath` 环境变量；若环境中尚未配置 `envId` 等必填变量，须向用户索取或提示配置后再执行，禁止猜测或将真实 `envId` 写入源码/文档）。发版时如同时改动了云函数与小程序前端，先完成云函数自动部署，再执行 `uploadMiniProgram` 上传体验版，并在回报中分别列出云函数部署与体验版上传的实际命令及退出状态。
+- **操作边界**：执行 `uploadMiniProgram` 前先查 `git status --short` 避免误提交其他已暂存文件；体验版上传与云函数部署均**不等同于**微信提审通过、正式版上线或真机验收通过，若任一命令失败须立即停止并如实报告错误。
 
 ## 3. 代码地图与任务入口
 
