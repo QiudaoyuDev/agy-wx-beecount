@@ -10,6 +10,7 @@ const { readMigratedStorage } = require("../../utils/storage-migration");
 const appearance = require("../../utils/appearance");
 const { dataCache, STALE_TIMES, getPeriodStaleTimeMs } = require("../../utils/data-cache");
 const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
+const { computeSwipeMetrics, removeRecordFromGroupedRecords } = require("../../utils/swipe-delete-helper");
 
 const HOME_PAGE_SIZE = 25;
 
@@ -73,6 +74,12 @@ Page({
 
     // 滑动快捷删除状态（仅支持从右往左滑动展示右侧删除）
     openedRecordId: "",
+    swipeActionWidth: 80,
+    swipeRowWidth: 341,
+    swipeCloseSeq: 0,
+    removingRecordId: "",
+    removingPhase: "",
+    removingRecordHeight: 0,
 
     // 自定义删除二次确认弹窗（UI 适配小程序主体）
     showDeleteModal: false,
@@ -237,6 +244,8 @@ Page({
   onUnload() {
     this._pageUnloaded = true;
     if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
+    if (this._removeLockTimer) { clearTimeout(this._removeLockTimer); this._removeLockTimer = null; }
+    if (this._removeAnimTimer) { clearTimeout(this._removeAnimTimer); this._removeAnimTimer = null; }
     if (typeof wx !== 'undefined' && wx.offThemeChange && this._themeChangeListener) {
       wx.offThemeChange(this._themeChangeListener);
       this._themeChangeListener = null;
@@ -352,11 +361,14 @@ Page({
 
     const finalNavBarHeight = Math.max(navBarContentHeight, 44);
     const finalCapsuleOffset = Math.max(capsuleRightOffset, 96);
+    const swipeMetrics = computeSwipeMetrics(screenWidth, 68);
 
     const patch = {};
     if (this.data.statusBarHeight !== statusBarHeight) patch.statusBarHeight = statusBarHeight;
     if (this.data.navBarContentHeight !== finalNavBarHeight) patch.navBarContentHeight = finalNavBarHeight;
     if (this.data.capsuleRightOffset !== finalCapsuleOffset) patch.capsuleRightOffset = finalCapsuleOffset;
+    if (this.data.swipeActionWidth !== swipeMetrics.actionWidthPx) patch.swipeActionWidth = swipeMetrics.actionWidthPx;
+    if (this.data.swipeRowWidth !== swipeMetrics.rowWidthPx) patch.swipeRowWidth = swipeMetrics.rowWidthPx;
 
     if (Object.keys(patch).length > 0) {
       this.setData(patch);
@@ -456,6 +468,7 @@ Page({
       monthSwitching: true,
       loading: true,
       openedRecordId: "",
+      swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
     });
     this.loadDashboardData(true, { isMonthSwitch: true, allowCache: true });
   },
@@ -1253,73 +1266,95 @@ Page({
   },
 
   /**
-   * 手势触摸开始
+   * 统一收起当前已展开的左滑删除项
    */
-  onTouchStart(e) {
-    const touch = e.touches[0];
-    const id = e.currentTarget.dataset.id;
+  closeActiveSwipe() {
+    if (!this.data.openedRecordId) return;
+    this.setData({
+      openedRecordId: "",
+      swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
+    });
+  },
 
-    // 若此前已有展开项且不是当前项，自动收起
-    if (this.data.openedRecordId && this.data.openedRecordId !== id) {
-      this.setData({ openedRecordId: "" });
+  /**
+   * 从 groupedRecords 中查找指定 ID 的账单记录
+   */
+  findRecordById(recordId) {
+    if (!recordId || !Array.isArray(this.data.groupedRecords)) return null;
+    for (let i = 0; i < this.data.groupedRecords.length; i++) {
+      const group = this.data.groupedRecords[i];
+      const items = group && group.items;
+      if (!Array.isArray(items)) continue;
+      const found = items.find((item) => item && (item.id === recordId || item._id === recordId));
+      if (found) return found;
     }
-
-    this.touchStartX = touch.clientX;
-    this.touchStartY = touch.clientY;
-    this.touchCurrentId = id;
-    this.touchStartTime = Date.now();
+    return null;
   },
 
   /**
-   * 手势触摸移动
+   * WXS 回调：拖动越过半宽阈值时触发轻微震动
    */
-  onTouchMove(e) {
-    // 静默监听，计算在 touchend 中统一判定
+  onSwipeHalfThreshold() {
+    if (typeof wx !== "undefined" && wx.vibrateShort) {
+      wx.vibrateShort({ type: "light", fail() {} });
+    }
   },
 
   /**
-   * 手势触摸结束
-   * 严格规范：仅支持从右往左滑动（deltaX < -35）展示删除；从左往右滑动（deltaX > 35）仅收起当前已展开项，彻底避免误触！
+   * WXS 回调：左滑吸附展开删除按钮
    */
-  onTouchEnd(e) {
-    if (!this.touchStartX || !this.touchStartY) return;
-    const touch = e.changedTouches[0];
-    const deltaX = touch.clientX - this.touchStartX;
-    const deltaY = touch.clientY - this.touchStartY;
-    const id = e.currentTarget.dataset.id;
-    const deltaTime = Date.now() - (this.touchStartTime || 0);
+  onSwipeOpen(payload = {}) {
+    const id = payload.id || "";
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    if (id && this.data.openedRecordId !== id) {
+      this.setData({ openedRecordId: id });
+    }
+  },
 
-    this.touchStartX = 0;
-    this.touchStartY = 0;
+  /**
+   * WXS 回调：弹回或手动右滑收起
+   */
+  onSwipeClose(payload = {}) {
+    const id = payload.id || "";
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    if (!id || this.data.openedRecordId === id) {
+      if (this.data.openedRecordId) {
+        this.setData({ openedRecordId: "" });
+      }
+    }
+  },
 
-    // 垂直位移显著大于水平位移时，视为垂直滚动页面，忽略手势
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
+  /**
+   * WXS 回调：左滑超过一半宽度松手，直接唤起删除二次确认弹窗
+   */
+  onSwipeDirectDelete(payload = {}) {
+    const id = payload.id || "";
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    const record = this.findRecordById(id);
+    if (!record) {
+      this.closeActiveSwipe();
       return;
     }
-
-    // 从右往左滑动（手指向左移动，位移为负）展示删除操作
-    if (deltaX < -35) {
-      this.setData({ openedRecordId: id });
-    } else if (deltaX > 35) {
-      // 从左往右滑动（手指向右移动）：若该项处于展开状态则将其平滑收起；若未展开则绝不响应任何动作（杜绝误触）
-      if (this.data.openedRecordId === id) {
-        this.setData({ openedRecordId: "" });
-      }
-    } else if (deltaTime < 250 && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
-      // 轻点已展开项：收起
-      if (this.data.openedRecordId === id) {
-        this.setData({ openedRecordId: "" });
-      }
-    }
+    this.setData({
+      openedRecordId: id,
+      showDeleteModal: true,
+      overlayClosing: "",
+      deletingRecord: record,
+      deletingLoading: false,
+    });
   },
 
   /**
    * 点击页面空白区域时自动收起已展开的删除项
    */
   onPageTap() {
-    if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: "" });
-    }
+    this.closeActiveSwipe();
   },
 
   /**
@@ -1327,17 +1362,15 @@ Page({
    * 若当前已有展开的删除项，则优先收起展开项
    */
   onRecordTap(e) {
+    if (Date.now() < (this._suppressNextTapUntil || 0)) {
+      return;
+    }
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
-    // 若当前项处于滑开状态，点击收起而不跳转
-    if (this.data.openedRecordId === item.id) {
-      this.setData({ openedRecordId: "" });
-      return;
-    }
-    // 若其他项处于滑开状态，点击任意项先收起
+    // 若当前或其它项处于滑开状态，点击收起而不跳转
     if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: "" });
+      this.closeActiveSwipe();
       return;
     }
 
@@ -1371,7 +1404,7 @@ Page({
   },
 
   /**
-   * 关闭自定义删除确认弹窗
+   * 关闭自定义删除确认弹窗（同步弹回未删除的滑开行）
    */
   closeDeleteModal() {
     if (this.data.deletingLoading) return;
@@ -1380,7 +1413,87 @@ Page({
       deletingRecord: null,
       deletingLoading: false,
     });
+    this.closeActiveSwipe();
     this.scheduleOverlayExit("delete");
+  },
+
+  /**
+   * 量取行高并播放左滑淡出 + 高度收缩补位动画（300ms ease-out）
+   */
+  animateAndRemoveRecord(recordId) {
+    if (!recordId) return Promise.resolve();
+    const animEnabled = !(this.data.appearance && this.data.appearance.animationEnabled === false);
+    const applyLocalRemove = () => {
+      const { groupedRecords: nextGroups } = removeRecordFromGroupedRecords(this.data.groupedRecords, recordId);
+      const nextRaw = Array.isArray(this._rawRecords)
+        ? this._rawRecords.filter((item) => item && (item._id || item.id) !== recordId)
+        : [];
+      this._rawRecords = nextRaw;
+      this._groupedRecords = nextGroups;
+      this.setData({
+        groupedRecords: nextGroups,
+        hasRecords: nextGroups.length > 0,
+        removingRecordId: "",
+        removingPhase: "",
+        removingRecordHeight: 0,
+        openedRecordId: "",
+        swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
+      });
+    };
+
+    if (!animEnabled) {
+      applyLocalRemove();
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+      const measureHeight = () => new Promise((resHeight) => {
+        if (typeof wx === "undefined" || !wx.createSelectorQuery) {
+          resHeight(64);
+          return;
+        }
+        try {
+          const query = wx.createSelectorQuery().in(this);
+          query.select(`#swipe-cell-${recordId}`).boundingClientRect((rect) => {
+            resHeight(rect && rect.height > 0 ? rect.height : 64);
+          }).exec();
+        } catch (_) {
+          resHeight(64);
+        }
+      });
+
+      measureHeight().then((height) => {
+        if (this._pageUnloaded) {
+          resolve();
+          return;
+        }
+        this.setData({
+          removingRecordId: recordId,
+          removingRecordHeight: height,
+          removingPhase: "lock",
+        });
+
+        if (this._removeLockTimer) clearTimeout(this._removeLockTimer);
+        if (this._removeAnimTimer) clearTimeout(this._removeAnimTimer);
+
+        this._removeLockTimer = setTimeout(() => {
+          this._removeLockTimer = null;
+          if (this._pageUnloaded) {
+            resolve();
+            return;
+          }
+          this.setData({ removingPhase: "collapse" });
+
+          this._removeAnimTimer = setTimeout(() => {
+            this._removeAnimTimer = null;
+            if (!this._pageUnloaded) {
+              applyLocalRemove();
+            }
+            resolve();
+          }, 310);
+        }, 20);
+      });
+    });
   },
 
   /**
@@ -1396,7 +1509,7 @@ Page({
       await callCloud("record/delete", { recordId: record.id }, { showError: false });
       app.invalidateDashboardCache(this.data.currentLedger && this.data.currentLedger._id);
 
-      // 重置状态与关闭弹窗
+      // 重置弹窗状态
       this.setData({
         showDeleteModal: false,
         deletingRecord: null,
@@ -1410,7 +1523,8 @@ Page({
         duration: 1500,
       });
 
-      // 重新静默刷新月度收支与流水
+      // 播放左滑淡出 + 高度收缩补位动画后，再静默刷新月度汇总与流水
+      await this.animateAndRemoveRecord(record.id);
       await this.loadDashboardData(false, { forceResetPagination: true });
     } catch (err) {
       console.error("confirmDeleteRecord error:", err);
@@ -1457,7 +1571,13 @@ Page({
   async onPullDownRefresh() {
     this._paginationEpoch = (this._paginationEpoch || 0) + 1;
     this._loadMoreInFlight = false;
-    this.setData({ refreshing: true, loadingMore: false, loadMoreError: false });
+    this.setData({
+      refreshing: true,
+      loadingMore: false,
+      loadMoreError: false,
+      openedRecordId: "",
+      swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
+    });
     await this.loadDashboardData(false, { forceResetPagination: true, force: true });
     wx.stopPullDownRefresh();
   },

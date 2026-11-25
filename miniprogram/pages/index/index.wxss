@@ -869,15 +869,20 @@ page {
   right: 0;
   top: 0;
   bottom: 0;
-  width: 160rpx;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  background-color: var(--bee-danger, #EF4444);
   z-index: 1;
 }
 
 .swipe-delete-btn {
-  width: 100%;
+  width: 160rpx;
+  min-width: 160rpx;
+  flex-shrink: 0;
   height: 100%;
   background-color: var(--bee-danger, #EF4444);
   display: flex;
@@ -889,9 +894,19 @@ page {
   line-height: 1;
 }
 
+.swipe-actions-right.swipe-delete-armed,
+.swipe-actions-right.swipe-delete-armed .swipe-delete-btn {
+  background-color: #B91C1C;
+}
+
 .swipe-del-svg {
   width: 34rpx;
   height: 34rpx;
+  transition: transform 150ms ease-out;
+}
+
+.swipe-actions-right.swipe-delete-armed .swipe-del-svg {
+  transform: scale(1.1);
 }
 
 .delete-text {
@@ -909,12 +924,40 @@ page {
   display: flex;
   align-items: center;
   padding: 24rpx 28rpx;
-  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: transform 300ms ease-out;
   will-change: transform;
 }
 
 .record-row.swiped-left {
-  transform: translateX(-160rpx);
+  transform: translate3d(-160rpx, 0, 0);
+}
+
+.swipe-cell-wrapper.is-removing-lock {
+  overflow: hidden;
+}
+
+.swipe-cell-wrapper.is-removing-collapse {
+  height: 0 !important;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: height 300ms ease-out, opacity 300ms ease-out;
+}
+
+.swipe-cell-wrapper.is-removing-collapse::after {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.swipe-cell-wrapper.is-removing-collapse .record-row {
+  transform: translate3d(-100%, 0, 0) !important;
+  opacity: 0;
+  transition: transform 300ms ease-out, opacity 300ms ease-out;
+}
+
+.swipe-cell-wrapper.is-removing-collapse .swipe-actions-right {
+  opacity: 0 !important;
+  transition: opacity 200ms ease-out;
 }
 
 .category-icon-badge {

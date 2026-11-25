@@ -18,14 +18,16 @@ test('搜索界面模板 WXML 规范验证：移除凭证、移除操作文案�
   assert.equal(wxml.includes('action-sheet-mask'), false, 'WXML 中不应再包含 action-sheet-mask 弹窗遮罩');
   assert.equal(wxml.includes('action-sheet-box'), false, 'WXML 中不应再包含 action-sheet-box 弹窗容器');
 
-  // 4. 左滑快捷删除结构
-  assert.match(wxml, /class="swipe-cell-wrapper"/, '应当包含滑动单元格外层包裹容器');
+  // 4. 左滑快捷删除结构（WXS 跟手拖动）
+  assert.match(wxml, /<wxs\s+src="\.\.\/\.\.\/utils\/swipe-delete\.wxs"\s+module="swipe"/, '应当引入 swipe-delete.wxs 模块');
+  assert.match(wxml, /class="swipe-cell-wrapper/, '应当包含滑动单元格外层包裹容器');
   assert.match(wxml, /class="swipe-actions-right"/, '应当包含右侧滑动操作区');
   assert.match(wxml, /class="swipe-delete-btn"/, '应当包含右侧快捷删除按钮');
   assert.match(wxml, /catchtap="onDeleteRecord"/, '右侧删除按钮应当绑定 catchtap="onDeleteRecord" 阻止冒泡');
   assert.match(wxml, /swiped-left/, '卡片展开时应当支持 swiped-left 样式');
-  assert.match(wxml, /bindtouchstart="onTouchStart"/, '卡片应当绑定 onTouchStart');
-  assert.match(wxml, /bindtouchend="onTouchEnd"/, '卡片应当绑定 onTouchEnd');
+  assert.match(wxml, /bind:touchstart="\{\{swipe\.onTouchStart\}\}"/, '卡片外层应当绑定 WXS onTouchStart');
+  assert.match(wxml, /bind:touchmove="\{\{swipe\.onTouchMove\}\}"/, '卡片外层应当绑定 WXS onTouchMove');
+  assert.match(wxml, /bind:touchend="\{\{swipe\.onTouchEnd\}\}"/, '卡片外层应当绑定 WXS onTouchEnd');
   assert.match(wxml, /catchtap="onRecordTap"/, '卡片应当绑定 catchtap="onRecordTap"');
 
   // 5. 保留 bee-confirm 二次确认弹窗
@@ -99,16 +101,8 @@ test('搜索界面逻辑 JS 验证：手势防误触、左滑展开与收起、�
   assert.equal(navigations.length, 1);
   assert.equal(navigations[0], '/pkg-record/record/detail?id=rec-1&ledgerId=ledger-mock-123');
 
-  // 2. 手势触摸左滑展开删除
-  p.onTouchStart({
-    touches: [{ clientX: 200, clientY: 100 }],
-    currentTarget: { dataset: { id: 'rec-1' } },
-  });
-  // 模拟从右往左滑动 deltaX = -50 (200 -> 150)
-  p.onTouchEnd({
-    changedTouches: [{ clientX: 150, clientY: 102 }],
-    currentTarget: { dataset: { id: 'rec-1' } },
-  });
+  // 2. WXS 左滑吸附展开删除
+  p.onSwipeOpen({ id: 'rec-1', suppressTap: false });
   assert.equal(p.data.openedRecordId, 'rec-1', '左滑后 rec-1 应当处于展开状态');
 
   // 3. 当已有项展开时，再次点击该项仅收起，不触发跳转
@@ -124,43 +118,36 @@ test('搜索界面逻辑 JS 验证：手势防误触、左滑展开与收起、�
   assert.equal(p.data.openedRecordId, '', '点击其他项应当收起展开项');
   assert.equal(navigations.length, 0, '不应跳转');
 
-  // 5. 纵向滑动页面时防误触：deltaY 显著大于 deltaX 时忽略左滑
-  p.onTouchStart({
-    touches: [{ clientX: 200, clientY: 100 }],
-    currentTarget: { dataset: { id: 'rec-2' } },
-  });
-  p.onTouchEnd({
-    changedTouches: [{ clientX: 160, clientY: 180 }], // deltaX = -40, deltaY = +80
-    currentTarget: { dataset: { id: 'rec-2' } },
-  });
-  assert.equal(p.data.openedRecordId, '', '纵向滚动不应触发左滑展开');
+  // 5. 拖动松手后的防误触窗口内，点击记录不触发跳转
+  p.onSwipeClose({ id: 'rec-1', suppressTap: true });
+  navigations.length = 0;
+  p.onRecordTap({ currentTarget: { dataset: { item: p.data.records[0] } } });
+  assert.equal(navigations.length, 0, '拖动松手防误触窗口内不应跳转详情');
+  p._suppressNextTapUntil = 0;
 
   // 6. 右滑收起测试
   p.setData({ openedRecordId: 'rec-2' });
-  p.onTouchStart({
-    touches: [{ clientX: 100, clientY: 100 }],
-    currentTarget: { dataset: { id: 'rec-2' } },
-  });
-  p.onTouchEnd({
-    changedTouches: [{ clientX: 150, clientY: 100 }], // deltaX = +50
-    currentTarget: { dataset: { id: 'rec-2' } },
-  });
+  p.onSwipeClose({ id: 'rec-2', suppressTap: false });
   assert.equal(p.data.openedRecordId, '', '右滑当前项应当收起');
 
-  // 7. 点击空白区域收起
+  // 7. 点击空白区域收起并递增 swipeCloseSeq
+  const prevSeq = p.data.swipeCloseSeq;
   p.setData({ openedRecordId: 'rec-2' });
   p.onPageTap();
   assert.equal(p.data.openedRecordId, '', '点击空白区域应当收起已展开项');
+  assert.equal(p.data.swipeCloseSeq, prevSeq + 1, '点击空白区域应当通知 WXS 收起');
 
   // 8. 点击滑出的删除按钮触发确认弹窗
   p.onDeleteRecord({ currentTarget: { dataset: { item: p.data.records[0] } } });
   assert.equal(p.data.showDeleteConfirm, true);
   assert.deepEqual(p.data.pendingDeleteRecord, p.data.records[0]);
 
-  // 9. 取消删除
+  // 9. 取消删除并收起滑开行
+  p.setData({ openedRecordId: 'rec-1' });
   p.cancelDeleteRecord();
   assert.equal(p.data.showDeleteConfirm, false);
   assert.equal(p.data.pendingDeleteRecord, null);
+  assert.equal(p.data.openedRecordId, '');
 });
 
 test('搜索界面重置按钮出现条件与方向 A 底部弹层选择交互验证', () => {

@@ -1,0 +1,216 @@
+var LOCK_SLOP = 8;
+var CLOSE_DELTA = 24;
+var TRANSITION_EASE_OUT = '300ms ease-out';
+
+function toPositiveNumber(val, fallback) {
+  var num = parseFloat(val);
+  if (isNaN(num) || num <= 0) {
+    return fallback;
+  }
+  return num;
+}
+
+function setRowTransform(ownerInstance, id, offsetX, withTransition) {
+  if (!ownerInstance || !id) return;
+  var row = ownerInstance.selectComponent('#swipe-row-' + id);
+  if (!row) return;
+  row.setStyle({
+    transform: 'translate3d(' + offsetX + 'px, 0, 0)',
+    transition: withTransition ? ('transform ' + TRANSITION_EASE_OUT) : 'none'
+  });
+}
+
+function setActionStyle(ownerInstance, id, widthPx, opacity, withTransition, armed) {
+  if (!ownerInstance || !id) return;
+  var action = ownerInstance.selectComponent('#swipe-action-' + id);
+  if (!action) return;
+  var safeWidth = widthPx > 0 ? widthPx : 0;
+  action.setStyle({
+    width: safeWidth + 'px',
+    opacity: opacity,
+    transition: withTransition ? ('width ' + TRANSITION_EASE_OUT + ', opacity ' + TRANSITION_EASE_OUT) : 'none'
+  });
+  if (armed === true) {
+    action.addClass('swipe-delete-armed');
+  } else if (armed === false) {
+    action.removeClass('swipe-delete-armed');
+  }
+}
+
+function closeActiveRow(ownerInstance, state, suppressTap) {
+  if (!state.activeId) return;
+  var prevId = state.activeId;
+  state.activeId = '';
+  setRowTransform(ownerInstance, prevId, 0, true);
+  setActionStyle(ownerInstance, prevId, 0, 0, true, false);
+  ownerInstance.callMethod('onSwipeClose', {
+    id: prevId,
+    suppressTap: !!suppressTap
+  });
+}
+
+function onTouchStart(e, ownerInstance) {
+  var touches = e.touches;
+  if (!touches || !touches.length) return;
+  var dataset = (e.currentTarget && e.currentTarget.dataset) || {};
+  var id = dataset.id || '';
+  if (!id || dataset.removing === '1') return;
+
+  var state = ownerInstance.getState();
+  var actionWidth = toPositiveNumber(dataset.actionWidth, 80);
+  var rowWidth = toPositiveNumber(dataset.rowWidth, 341);
+
+  if (state.activeId && state.activeId !== id) {
+    closeActiveRow(ownerInstance, state, false);
+  }
+
+  var touch = touches[0];
+  state.draggingId = id;
+  state.startX = touch.clientX;
+  state.startY = touch.clientY;
+  state.startOffset = state.activeId === id ? -actionWidth : 0;
+  state.currentOffset = state.startOffset;
+  state.lockedAxis = '';
+  state.movedHorizontally = false;
+  state.passedHalf = false;
+  state.actionWidth = actionWidth;
+  state.snapThreshold = Math.round(actionWidth * 0.5);
+  state.rowWidth = rowWidth;
+  state.directDeleteThreshold = rowWidth * 0.5;
+}
+
+function onTouchMove(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  if (!state.draggingId) return;
+  var touches = e.touches;
+  if (!touches || !touches.length) return;
+
+  var touch = touches[0];
+  var dx = touch.clientX - state.startX;
+  var dy = touch.clientY - state.startY;
+
+  if (!state.lockedAxis) {
+    var absDx = Math.abs(dx);
+    var absDy = Math.abs(dy);
+    if (absDx < LOCK_SLOP && absDy < LOCK_SLOP) {
+      return;
+    }
+    if (absDy > absDx * 1.15) {
+      state.lockedAxis = 'vertical';
+      return;
+    }
+    state.lockedAxis = 'horizontal';
+  }
+
+  if (state.lockedAxis === 'vertical') {
+    return;
+  }
+
+  var nextOffset = state.startOffset + dx;
+  if (nextOffset > 0) nextOffset = 0;
+  if (nextOffset < -state.rowWidth) nextOffset = -state.rowWidth;
+
+  state.currentOffset = nextOffset;
+  if (Math.abs(dx) > 4) {
+    state.movedHorizontally = true;
+  }
+
+  var dragDist = Math.abs(nextOffset);
+  var isHalf = dragDist >= state.directDeleteThreshold;
+  if (isHalf && !state.passedHalf) {
+    state.passedHalf = true;
+    ownerInstance.callMethod('onSwipeHalfThreshold', { id: state.draggingId });
+  } else if (!isHalf && state.passedHalf) {
+    state.passedHalf = false;
+  }
+
+  setRowTransform(ownerInstance, state.draggingId, nextOffset, false);
+  setActionStyle(
+    ownerInstance,
+    state.draggingId,
+    dragDist,
+    nextOffset < 0 ? 1 : 0,
+    false,
+    isHalf
+  );
+
+  return false;
+}
+
+function onTouchEnd(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  var id = state.draggingId;
+  var lockedAxis = state.lockedAxis;
+  var movedHorizontally = state.movedHorizontally;
+  var startOffset = state.startOffset;
+  var offsetX = state.currentOffset;
+  var actionWidth = state.actionWidth || 80;
+  var snapThreshold = state.snapThreshold || 40;
+  var directDeleteThreshold = state.directDeleteThreshold || 170.5;
+
+  state.draggingId = '';
+  state.lockedAxis = '';
+  state.movedHorizontally = false;
+  state.passedHalf = false;
+
+  if (!id || lockedAxis !== 'horizontal') {
+    return;
+  }
+
+  var dragDist = offsetX < 0 ? -offsetX : 0;
+
+  if (dragDist >= directDeleteThreshold) {
+    state.activeId = id;
+    setRowTransform(ownerInstance, id, -actionWidth, true);
+    setActionStyle(ownerInstance, id, actionWidth, 1, true, false);
+    ownerInstance.callMethod('onSwipeDirectDelete', {
+      id: id,
+      suppressTap: true
+    });
+    return;
+  }
+
+  var shouldOpen = false;
+  if (startOffset < 0) {
+    shouldOpen = dragDist > Math.max(0, actionWidth - CLOSE_DELTA);
+  } else {
+    shouldOpen = dragDist >= snapThreshold;
+  }
+
+  if (shouldOpen) {
+    state.activeId = id;
+    setRowTransform(ownerInstance, id, -actionWidth, true);
+    setActionStyle(ownerInstance, id, actionWidth, 1, true, false);
+    ownerInstance.callMethod('onSwipeOpen', {
+      id: id,
+      suppressTap: !!movedHorizontally
+    });
+  } else {
+    if (state.activeId === id) {
+      state.activeId = '';
+    }
+    setRowTransform(ownerInstance, id, 0, true);
+    setActionStyle(ownerInstance, id, 0, 0, true, false);
+    ownerInstance.callMethod('onSwipeClose', {
+      id: id,
+      suppressTap: !!movedHorizontally
+    });
+  }
+}
+
+function onCloseSignalChange(newVal, oldVal, ownerInstance) {
+  if (newVal === oldVal) return;
+  var state = ownerInstance.getState();
+  if (!state.activeId) return;
+  var prevId = state.activeId;
+  state.activeId = '';
+  setRowTransform(ownerInstance, prevId, 0, true);
+  setActionStyle(ownerInstance, prevId, 0, 0, true, false);
+}
+
+module.exports = {
+  onTouchStart: onTouchStart,
+  onTouchMove: onTouchMove,
+  onTouchEnd: onTouchEnd,
+  onCloseSignalChange: onCloseSignalChange
+};

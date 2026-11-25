@@ -1,4 +1,5 @@
 <!-- 蜜记 - 明细首页 (pages/index/index.wxml) -->
+<wxs src="../../utils/swipe-delete.wxs" module="swipe" />
 <page-meta page-style="background-color: {{appearance.primaryColor}};" />
 <view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
@@ -128,7 +129,7 @@
     </view>
 
     <!-- 3. 日期分组流水记录列表 -->
-    <view class="records-container">
+    <view class="records-container" close-seq="{{swipeCloseSeq}}" change:close-seq="{{swipe.onCloseSignalChange}}">
       <view class="records-heading">
         <text class="records-heading-title">本月明细</text>
         <view class="records-heading-actions">
@@ -189,21 +190,28 @@
             <!-- 每一笔流水项 (TransactionRow with SVG category icon, name, account pill, note, time, tabular amount, and indented dividers) -->
             <view class="records-card">
               <block wx:for="{{item.items}}" wx:for-item="record" wx:key="id">
-                <view class="swipe-cell-wrapper">
-                  <!-- 从右往左滑动露出的右侧删除操作按钮 -->
-                  <view class="swipe-actions-right" wx:if="{{record.id === openedRecordId}}">
+                <view class="swipe-cell-wrapper {{record.id === removingRecordId ? ('is-removing-' + removingPhase) : ''}}"
+                      id="swipe-cell-{{record.id}}"
+                      style="{{record.id === removingRecordId && removingPhase === 'lock' ? ('height:' + removingRecordHeight + 'px;') : ''}}"
+                      data-id="{{record.id}}"
+                      data-action-width="{{swipeActionWidth}}"
+                      data-row-width="{{swipeRowWidth}}"
+                      data-removing="{{record.id === removingRecordId ? '1' : '0'}}"
+                      bind:touchstart="{{swipe.onTouchStart}}"
+                      bind:touchmove="{{swipe.onTouchMove}}"
+                      bind:touchend="{{swipe.onTouchEnd}}"
+                      bind:touchcancel="{{swipe.onTouchEnd}}">
+                  <!-- 从右往左滑动露出的右侧删除操作按钮（默认 width:0 防止透明皮肤透红） -->
+                  <view class="swipe-actions-right" id="swipe-action-{{record.id}}">
                     <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{record}}" hover-class="touch-active" role="button" aria-label="删除该笔账单">
                       <image class="swipe-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
                       <text class="delete-text">删除</text>
                     </view>
                   </view>
 
-                  <!-- 主体记录卡片内容（左滑时添加 swiped-left 类露出删除按钮） -->
+                  <!-- 主体记录卡片内容（左滑跟手偏移） -->
                   <view class="record-row {{record.id === openedRecordId ? 'swiped-left' : ''}}"
-                        bindtouchstart="onTouchStart"
-                        bindtouchmove="onTouchMove"
-                        bindtouchend="onTouchEnd"
-                        bindtouchcancel="onTouchEnd"
+                        id="swipe-row-{{record.id}}"
                         data-id="{{record.id}}"
                         data-item="{{record}}"
                         catchtap="onRecordTap"

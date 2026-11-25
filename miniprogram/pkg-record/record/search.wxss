@@ -267,7 +267,6 @@
   padding: 20rpx 24rpx calc(env(safe-area-inset-bottom) + 32rpx);
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
 }
 
 /* =======================================================
@@ -279,6 +278,7 @@
   overflow: hidden;
   border-radius: 24rpx;
   background-color: transparent;
+  margin-bottom: 16rpx;
 }
 
 .swipe-actions-right {
@@ -286,15 +286,22 @@
   right: 0;
   top: 0;
   bottom: 0;
-  width: 160rpx;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  background-color: var(--bee-danger, #EF4444);
+  border-top-right-radius: 24rpx;
+  border-bottom-right-radius: 24rpx;
   z-index: 1;
 }
 
 .swipe-delete-btn {
-  width: 100%;
+  width: 160rpx;
+  min-width: 160rpx;
+  flex-shrink: 0;
   height: 100%;
   background-color: var(--bee-danger, #EF4444);
   display: flex;
@@ -308,9 +315,19 @@
   border-bottom-right-radius: 24rpx;
 }
 
+.swipe-actions-right.swipe-delete-armed,
+.swipe-actions-right.swipe-delete-armed .swipe-delete-btn {
+  background-color: #B91C1C;
+}
+
 .swipe-del-svg {
   width: 34rpx;
   height: 34rpx;
+  transition: transform 150ms ease-out;
+}
+
+.swipe-actions-right.swipe-delete-armed .swipe-del-svg {
+  transform: scale(1.1);
 }
 
 .delete-text {
@@ -330,12 +347,36 @@
   padding: 24rpx 28rpx;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
   margin-bottom: 0;
-  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease;
+  transition: transform 300ms ease-out, background-color 0.15s ease;
   will-change: transform;
 }
 
 .record-card.swiped-left {
-  transform: translateX(-160rpx);
+  transform: translate3d(-160rpx, 0, 0);
+}
+
+.swipe-cell-wrapper.is-removing-lock {
+  overflow: hidden;
+}
+
+.swipe-cell-wrapper.is-removing-collapse {
+  height: 0 !important;
+  margin-bottom: 0 !important;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: height 300ms ease-out, margin-bottom 300ms ease-out, opacity 300ms ease-out;
+}
+
+.swipe-cell-wrapper.is-removing-collapse .record-card {
+  transform: translate3d(-100%, 0, 0) !important;
+  opacity: 0;
+  transition: transform 300ms ease-out, opacity 300ms ease-out;
+}
+
+.swipe-cell-wrapper.is-removing-collapse .swipe-actions-right {
+  opacity: 0 !important;
+  transition: opacity 200ms ease-out;
 }
 
 .card-hover {

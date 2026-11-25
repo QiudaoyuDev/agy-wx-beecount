@@ -1,4 +1,5 @@
 <!-- miniprogram/pkg-record/record/search.wxml -->
+<wxs src="../../utils/swipe-delete.wxs" module="swipe" />
 <view class="search-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -123,27 +124,34 @@
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 搜索结果列表 -->
-    <view class="results-list" wx:elif="{{records.length > 0}}">
+    <view class="results-list" wx:elif="{{records.length > 0}}" close-seq="{{swipeCloseSeq}}" change:close-seq="{{swipe.onCloseSignalChange}}">
       <view
         wx:for="{{records}}"
         wx:key="id"
-        class="swipe-cell-wrapper"
+        id="swipe-cell-{{item.id}}"
+        class="swipe-cell-wrapper {{item.id === removingRecordId ? ('is-removing-' + removingPhase) : ''}}"
+        style="{{item.id === removingRecordId && removingPhase === 'lock' ? ('height:' + removingRecordHeight + 'px;') : ''}}"
+        data-id="{{item.id}}"
+        data-action-width="{{swipeActionWidth}}"
+        data-row-width="{{swipeRowWidth}}"
+        data-removing="{{item.id === removingRecordId ? '1' : '0'}}"
+        bind:touchstart="{{swipe.onTouchStart}}"
+        bind:touchmove="{{swipe.onTouchMove}}"
+        bind:touchend="{{swipe.onTouchEnd}}"
+        bind:touchcancel="{{swipe.onTouchEnd}}"
       >
-        <!-- 从右往左滑动露出的右侧删除操作按钮 -->
-        <view class="swipe-actions-right" wx:if="{{item.id === openedRecordId}}">
+        <!-- 从右往左滑动露出的右侧删除操作按钮（默认 width:0 防止透底） -->
+        <view class="swipe-actions-right" id="swipe-action-{{item.id}}">
           <view class="swipe-delete-btn" catchtap="onDeleteRecord" data-item="{{item}}" hover-class="touch-active">
             <image class="swipe-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
             <text class="delete-text">删除</text>
           </view>
         </view>
 
-        <!-- 主体记录卡片内容（左滑时添加 swiped-left 类露出删除按钮） -->
+        <!-- 主体记录卡片内容（左滑跟手偏移） -->
         <view
+          id="swipe-row-{{item.id}}"
           class="record-card bee-card {{item.id === openedRecordId ? 'swiped-left' : ''}}"
-          bindtouchstart="onTouchStart"
-          bindtouchmove="onTouchMove"
-          bindtouchend="onTouchEnd"
-          bindtouchcancel="onTouchEnd"
           data-id="{{item.id}}"
           data-item="{{item}}"
           catchtap="onRecordTap"

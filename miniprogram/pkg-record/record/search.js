@@ -4,6 +4,7 @@ const { callCloud } = require('../../utils/cloud');
 const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
+const { computeSwipeMetrics } = require('../../utils/swipe-delete-helper');
 
 const ACCOUNT_OPTIONS = ['全部账户'];
 const DATE_RANGE_OPTIONS = ['全部时间', '今天', '本周', '本月', '上月', '今年'];
@@ -74,6 +75,12 @@ Page({
     isRefreshing: false,
     hasSearched: false,
     openedRecordId: '',
+    swipeActionWidth: 80,
+    swipeRowWidth: 351,
+    swipeCloseSeq: 0,
+    removingRecordId: '',
+    removingPhase: '',
+    removingRecordHeight: 0,
 
     // 兼容历史字段
     showActionSheet: false,
@@ -102,6 +109,7 @@ Page({
 
   onLoad(options = {}) {
     console.log('[Search] onLoad options:', options);
+    this.initSwipeMetrics();
     app.whenLoginReady(async (loginData) => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
@@ -621,74 +629,105 @@ Page({
     this.fetchRecords({ silent: true });
   },
 
-  /**
-   * 手势触摸开始
-   */
-  onTouchStart(e) {
-    const touch = e.touches[0];
-    const id = e.currentTarget.dataset.id;
+  onUnload() {
+    this._pageUnloaded = true;
+    if (this.searchTimer) { clearTimeout(this.searchTimer); this.searchTimer = null; }
+    if (this._removeLockTimer) { clearTimeout(this._removeLockTimer); this._removeLockTimer = null; }
+    if (this._removeAnimTimer) { clearTimeout(this._removeAnimTimer); this._removeAnimTimer = null; }
+  },
 
-    // 若此前已有展开项且不是当前项，自动收起
-    if (this.data.openedRecordId && this.data.openedRecordId !== id) {
-      this.setData({ openedRecordId: '' });
+  initSwipeMetrics() {
+    let windowWidth = 375;
+    try {
+      const sys = (app && app.globalData && app.globalData.systemInfo) ||
+        (typeof wx !== 'undefined' && (wx.getWindowInfo ? wx.getWindowInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null)));
+      if (sys && (sys.windowWidth || sys.screenWidth)) {
+        windowWidth = sys.windowWidth || sys.screenWidth;
+      }
+    } catch (_) {}
+    const metrics = computeSwipeMetrics(windowWidth, 48);
+    const patch = {};
+    if (this.data.swipeActionWidth !== metrics.actionWidthPx) patch.swipeActionWidth = metrics.actionWidthPx;
+    if (this.data.swipeRowWidth !== metrics.rowWidthPx) patch.swipeRowWidth = metrics.rowWidthPx;
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
     }
-
-    this.touchStartX = touch.clientX;
-    this.touchStartY = touch.clientY;
-    this.touchCurrentId = id;
-    this.touchStartTime = Date.now();
   },
 
   /**
-   * 手势触摸移动
+   * 统一收起当前已展开的左滑删除项
    */
-  onTouchMove(e) {
-    // 静默监听，计算在 touchend 中统一判定
+  closeActiveSwipe() {
+    if (!this.data.openedRecordId) return;
+    this.setData({
+      openedRecordId: '',
+      swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
+    });
   },
 
   /**
-   * 手势触摸结束
-   * 严格规范：仅支持从右往左滑动（deltaX < -35）展示删除；从左往右滑动（deltaX > 35）仅收起当前已展开项，彻底避免误触
+   * WXS 回调：拖动越过半宽阈值时触发轻微震动
    */
-  onTouchEnd(e) {
-    if (!this.touchStartX || !this.touchStartY) return;
-    const touch = e.changedTouches[0];
-    const deltaX = touch.clientX - this.touchStartX;
-    const deltaY = touch.clientY - this.touchStartY;
-    const id = e.currentTarget.dataset.id;
-    const deltaTime = Date.now() - (this.touchStartTime || 0);
+  onSwipeHalfThreshold() {
+    if (typeof wx !== 'undefined' && wx.vibrateShort) {
+      wx.vibrateShort({ type: 'light', fail() {} });
+    }
+  },
 
-    this.touchStartX = 0;
-    this.touchStartY = 0;
+  /**
+   * WXS 回调：左滑吸附展开删除按钮
+   */
+  onSwipeOpen(payload = {}) {
+    const id = payload.id || '';
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    if (id && this.data.openedRecordId !== id) {
+      this.setData({ openedRecordId: id });
+    }
+  },
 
-    // 垂直位移显著大于水平位移时，视为垂直滚动页面，忽略手势
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
+  /**
+   * WXS 回调：弹回或手动右滑收起
+   */
+  onSwipeClose(payload = {}) {
+    const id = payload.id || '';
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    if (!id || this.data.openedRecordId === id) {
+      if (this.data.openedRecordId) {
+        this.setData({ openedRecordId: '' });
+      }
+    }
+  },
+
+  /**
+   * WXS 回调：左滑超过一半宽度松手，直接唤起删除二次确认弹窗
+   */
+  onSwipeDirectDelete(payload = {}) {
+    const id = payload.id || '';
+    if (payload.suppressTap) {
+      this._suppressNextTapUntil = Date.now() + 350;
+    }
+    const record = (this.data.records || []).find((item) => item && (item.id === id || item._id === id));
+    if (!record) {
+      this.closeActiveSwipe();
       return;
     }
-
-    // 从右往左滑动（手指向左移动，位移为负）展示删除操作
-    if (deltaX < -35) {
-      this.setData({ openedRecordId: id });
-    } else if (deltaX > 35) {
-      // 从左往右滑动（手指向右移动）：若该项处于展开状态则将其平滑收起；若未展开则绝不响应任何动作（杜绝误触）
-      if (this.data.openedRecordId === id) {
-        this.setData({ openedRecordId: '' });
-      }
-    } else if (deltaTime < 250 && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
-      // 轻点已展开项：收起
-      if (this.data.openedRecordId === id) {
-        this.setData({ openedRecordId: '' });
-      }
-    }
+    this.setData({
+      openedRecordId: id,
+      showDeleteConfirm: true,
+      pendingDeleteRecord: record,
+      deleteBusy: false,
+    });
   },
 
   /**
    * 点击页面空白区域时自动收起已展开的删除项
    */
   onPageTap() {
-    if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: '' });
-    }
+    this.closeActiveSwipe();
   },
 
   /**
@@ -696,17 +735,15 @@ Page({
    * 若当前已有展开的删除项，则优先收起展开项
    */
   onRecordTap(e) {
+    if (Date.now() < (this._suppressNextTapUntil || 0)) {
+      return;
+    }
     const item = e.currentTarget.dataset.item || e.currentTarget.dataset.record;
     if (!item) return;
 
-    // 若当前项处于滑开状态，点击收起而不跳转
-    if (this.data.openedRecordId === item.id) {
-      this.setData({ openedRecordId: '' });
-      return;
-    }
-    // 若其他项处于滑开状态，点击任意项先收起
+    // 若当前或其它项处于滑开状态，点击收起而不跳转
     if (this.data.openedRecordId) {
-      this.setData({ openedRecordId: '' });
+      this.closeActiveSwipe();
       return;
     }
 
@@ -751,6 +788,78 @@ Page({
       showDeleteConfirm: false,
       pendingDeleteRecord: null,
     });
+    this.closeActiveSwipe();
+  },
+
+  animateAndRemoveRecord(recordId) {
+    if (!recordId) return Promise.resolve();
+    const animEnabled = !(this.data.appearance && this.data.appearance.animationEnabled === false);
+    const applyLocalRemove = () => {
+      const updatedRaw = (this.data.rawRecords || []).filter((r) => (r._id || r.id) !== recordId);
+      this.setData({
+        rawRecords: updatedRaw,
+        removingRecordId: '',
+        removingPhase: '',
+        removingRecordHeight: 0,
+        openedRecordId: '',
+        swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
+      });
+      this.applyFilterAndSearch();
+    };
+
+    if (!animEnabled) {
+      applyLocalRemove();
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+      const measureHeight = () => new Promise((resHeight) => {
+        if (typeof wx === 'undefined' || !wx.createSelectorQuery) {
+          resHeight(72);
+          return;
+        }
+        try {
+          const query = wx.createSelectorQuery().in(this);
+          query.select(`#swipe-cell-${recordId}`).boundingClientRect((rect) => {
+            resHeight(rect && rect.height > 0 ? rect.height : 72);
+          }).exec();
+        } catch (_) {
+          resHeight(72);
+        }
+      });
+
+      measureHeight().then((height) => {
+        if (this._pageUnloaded) {
+          resolve();
+          return;
+        }
+        this.setData({
+          removingRecordId: recordId,
+          removingRecordHeight: height,
+          removingPhase: 'lock',
+        });
+
+        if (this._removeLockTimer) clearTimeout(this._removeLockTimer);
+        if (this._removeAnimTimer) clearTimeout(this._removeAnimTimer);
+
+        this._removeLockTimer = setTimeout(() => {
+          this._removeLockTimer = null;
+          if (this._pageUnloaded) {
+            resolve();
+            return;
+          }
+          this.setData({ removingPhase: 'collapse' });
+
+          this._removeAnimTimer = setTimeout(() => {
+            this._removeAnimTimer = null;
+            if (!this._pageUnloaded) {
+              applyLocalRemove();
+            }
+            resolve();
+          }, 310);
+        }, 20);
+      });
+    });
   },
 
   async confirmDeleteRecord() {
@@ -769,16 +878,13 @@ Page({
       }
       wx.showToast({ title: '已删除', icon: 'success' });
 
-      // 从本地列表中移除并重置展开状态
-      const updatedRaw = this.data.rawRecords.filter((r) => (r._id || r.id) !== record.id);
       this.setData({
-        rawRecords: updatedRaw,
         showDeleteConfirm: false,
         pendingDeleteRecord: null,
         deleteBusy: false,
         openedRecordId: '',
       });
-      this.applyFilterAndSearch();
+      await this.animateAndRemoveRecord(record.id);
     } catch (err) {
       console.error('[Search] delete record error:', err);
       wx.showToast({
