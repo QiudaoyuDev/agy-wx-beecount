@@ -85,8 +85,23 @@ function isLiability(type) {
   return LIABILITY_TYPES.has(type);
 }
 
+function toCents(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num * 100) : 0;
+}
+
+function fromCents(cents) {
+  const rounded = Math.round(Number(cents) || 0);
+  return rounded === 0 ? 0 : rounded / 100;
+}
+
+function roundToCents(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? fromCents(Math.round(num * 100)) : 0;
+}
+
 function signedBalance(type, amount) {
-  const value = Number(amount);
+  const value = roundToCents(amount);
   return isLiability(type) ? -Math.abs(value) : value;
 }
 
@@ -106,9 +121,11 @@ function accountBalanceEffect(account, record, ledgerOwnerById = null) {
 }
 
 function toClientAccount(account, balance) {
+  const cleanBalance = roundToCents(balance);
+  const cleanInitial = roundToCents(account.initialBalance || 0);
   const liability = isLiability(account.type);
-  const creditOverpayment = account.type === "credit_card" && balance > 0;
-  const shown = liability ? Math.abs(balance) : balance;
+  const creditOverpayment = account.type === "credit_card" && cleanBalance > 0;
+  const shown = liability ? Math.abs(cleanBalance) : cleanBalance;
   const scope = normalizeAccountScope(account.scope);
   return {
     id: account.id,
@@ -123,8 +140,8 @@ function toClientAccount(account, balance) {
     allowedLedgerIds: scope === "ledger" ? null : (Array.isArray(account.allowedLedgerIds) ? account.allowedLedgerIds.slice() : null),
     currency: account.currency || "CNY",
     balance: shown,
-    balanceSigned: balance,
-    initialBalance: liability ? Math.abs(Number(account.initialBalance || 0)) : Number(account.initialBalance || 0),
+    balanceSigned: cleanBalance,
+    initialBalance: liability ? Math.abs(cleanInitial) : cleanInitial,
     isLiability: liability && !creditOverpayment,
     isCreditOverpayment: creditOverpayment,
     hidden: account.hidden === true,
@@ -218,6 +235,9 @@ module.exports = {
   isValuationOnly,
   isTradable,
   isLiability,
+  toCents,
+  fromCents,
+  roundToCents,
   signedBalance,
   accountBalanceEffect,
   toClientAccount,

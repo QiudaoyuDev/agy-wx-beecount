@@ -78,103 +78,133 @@
   display: block;
 }
 
-/* 筛选工具栏 */
+/* 筛选工具栏（纯白通栏单行筛选） */
 .filter-toolbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12rpx;
-  overflow-x: auto;
-  white-space: nowrap;
-  padding-bottom: 4rpx;
+  min-height: 80rpx;
 }
 
-/* 类型胶囊 */
+/* 类型轻胶囊（无灰槽，选中态墨黑高对比） */
 .filter-type-pill {
   display: inline-flex;
-  flex: 1 1 240rpx;
-  min-width: 240rpx;
-  background: #F2F4F7;
-  border-radius: 999rpx;
-  padding: 4rpx;
+  align-items: center;
+  gap: 6rpx;
+  flex-shrink: 0;
 }
 
 .type-chip {
-  flex: 1;
-  min-width: 0;
-  min-height: 80rpx;
+  position: relative;
+  height: 56rpx;
   padding: 0 20rpx;
   font-size: 24rpx;
   font-weight: 500;
-  color: #595959;
+  color: var(--bee-text-secondary, #6B7280);
   border-radius: 999rpx;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.type-chip::after {
+  content: "";
+  position: absolute;
+  inset: -16rpx 0;
 }
 
 .type-chip-active {
-  background: var(--bee-primary);
-  color: var(--bee-on-primary, #111827);
-  font-weight: 700;
-  box-shadow: 0 2rpx 8rpx var(--bee-primary-soft-40);
+  background: var(--bee-text-primary, #111827);
+  color: #FFFFFF;
+  font-weight: 600;
 }
 
-/* 下拉筛选芯片 */
+.filter-right-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14rpx;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+/* 下拉筛选文字项 */
 .filter-dropdown-chip {
+  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  min-height: 88rpx;
+  height: 56rpx;
   box-sizing: border-box;
-  background: #F2F4F7;
+  background: transparent;
   border-radius: 999rpx;
-  padding: 10rpx 20rpx;
+  padding: 0 8rpx;
   gap: 6rpx;
-  border: 1rpx solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+.filter-dropdown-chip::after {
+  content: "";
+  position: absolute;
+  inset: -16rpx -4rpx;
 }
 
 .chip-active {
-  background: var(--bee-primary-light, #FFF8E1);
-  border-color: var(--bee-primary);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.16));
+  padding: 0 16rpx;
 }
 
 .chip-text {
   font-size: 24rpx;
-  color: #1F1F1F;
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
-  max-width: 160rpx;
+  max-width: 148rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chip-arrow {
-  font-size: 16rpx;
-  color: #8C8C8C;
+.chip-active .chip-text {
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
+}
+
+.chip-clear-x {
+  font-size: 22rpx;
+  line-height: 1;
+  color: var(--bee-text-secondary, #6B7280);
+  padding: 4rpx 2rpx 4rpx 6rpx;
 }
 
 .chip-arrow-svg {
-  width: 20rpx;
-  height: 20rpx;
-  opacity: 0.5;
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.6;
   display: block;
 }
 
 .reset-filter-btn {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-height: 60rpx;
+  height: 56rpx;
   font-size: 24rpx;
-  color: var(--bee-danger, #EF4444);
-  background: #FEE2E2;
-  border-radius: 999rpx;
-  padding: 0 24rpx;
-  font-weight: 700;
-  animation: fadeIn 0.2s ease;
+  color: var(--bee-text-muted, #9CA3AF);
+  padding: 0 6rpx;
+  font-weight: 500;
+}
+
+.reset-filter-btn::after {
+  content: "";
+  position: absolute;
+  inset: -16rpx -6rpx;
 }
 
 /* 汇总统计卡片 */

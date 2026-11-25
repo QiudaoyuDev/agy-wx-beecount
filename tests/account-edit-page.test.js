@@ -135,7 +135,7 @@ test('账户编辑页按钮层次规范：保存主按钮为页面最后一步�
   assert.match(editWxml, /<bee-confirm[\s\S]*bind:confirm="onConfirmStateConfirm"/);
   assert.doesNotMatch(editJs, /wx\.showModal/);
 
-  assert.match(editWxml, /class="sign-toggle-pill"/);
+  assert.match(editWxml, /class="sign-toggle-pill[^"]*"/);
   assert.match(editWxml, /bindtap="onToggleSign"/);
 
   assert.match(editWxss, /\.save-button\s*\{[^}]*background:\s*var\(--bee-primary/);
@@ -181,4 +181,20 @@ test('已隐藏账户进入编辑页时显示取消隐藏，确认后取消隐�
   await p.onConfirmStateConfirm();
   assert.equal(requests[0].route, 'asset/accounts/update');
   assert.equal(requests[0].payload.accounts[0].hidden, false);
+});
+
+test('账户编辑页回填余额时自动消除浮点精度尾数，避免出现无限循环小数', () => {
+  const p = page();
+
+  p.applyAccount({ id: 'cash-1', name: '现金', typeKey: 'cash', balance: 0.30000000000000004 }, 10, true, []);
+  assert.equal(p.data.isNegative, false);
+  assert.equal(p.data.inputBalance, '0.3');
+
+  p.applyAccount({ id: 'cash-1', name: '现金', typeKey: 'cash', balance: 123.45000000000002 }, 11, true, []);
+  assert.equal(p.data.isNegative, false);
+  assert.equal(p.data.inputBalance, '123.45');
+
+  p.applyAccount({ id: 'cash-1', name: '现金', typeKey: 'cash', balance: -1.4210854715202004e-14 }, 12, true, []);
+  assert.equal(p.data.isNegative, false);
+  assert.equal(p.data.inputBalance, '0');
 });

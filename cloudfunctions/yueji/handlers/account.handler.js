@@ -10,7 +10,7 @@ const {
   normalizeAccountType, normalizeAccountScope, normalizeAllowedLedgerIds,
   isAccountAllowedInLedger, accountMatchesRecordSide,
   accountDocId, ledgerAccountDocId, isValuationOnly, isLiability,
-  isTradable, signedBalance, accountBalanceEffect, toClientAccount,
+  isTradable, toCents, fromCents, roundToCents, signedBalance, accountBalanceEffect, toClientAccount,
 } = require("../shared/asset-accounts");
 
 function dateValue(value) {
@@ -117,11 +117,20 @@ function buildLedgerOwnerMap(ledgers = []) {
 }
 
 function currentBalanceMap(accounts, records, ledgerOwnerById = null) {
-  const balances = new Map(accounts.map((account) => [account.id, Number(account.initialBalance || 0)]));
+  const balancesCents = new Map(accounts.map((account) => [account.id, toCents(account.initialBalance || 0)]));
   for (const record of records) {
     for (const account of accounts) {
-      if (balances.has(account.id)) balances.set(account.id, balances.get(account.id) + accountBalanceEffect(account, record, ledgerOwnerById));
+      if (balancesCents.has(account.id)) {
+        balancesCents.set(
+          account.id,
+          balancesCents.get(account.id) + toCents(accountBalanceEffect(account, record, ledgerOwnerById)),
+        );
+      }
     }
+  }
+  const balances = new Map();
+  for (const [id, cents] of balancesCents.entries()) {
+    balances.set(id, fromCents(cents));
   }
   return balances;
 }
@@ -145,7 +154,7 @@ function normalizeInputAccount(item) {
     id, syncId: String(item.syncId || id), name, type, typeKey: String(item.typeKey || type),
     typeName: String(item.typeName || name), group: String(item.group || ""),
     currency,
-    balance, balanceAdjusted: item.balanceAdjusted === true,
+    balance: roundToCents(balance), balanceAdjusted: item.balanceAdjusted === true,
     hidden: item.hidden === true, archived: item.archived === true,
     sortOrder: Number.isInteger(item.sortOrder) ? item.sortOrder : 0,
     creditLimit: item.creditLimit == null ? null : Number(item.creditLimit),
@@ -289,11 +298,14 @@ async function updateAccounts(openid, data = {}) {
     const needsBalanceRead = incoming.some((account) => account.balanceAdjusted);
     const adjustedIds = incoming.filter((account) => account.balanceAdjusted).map((account) => account.id);
     const records = needsBalanceRead ? await readRecords([ledger._id], { accountIds: adjustedIds }) : [];
-    const effectById = new Map();
+    const effectCentsById = new Map();
     for (const account of incoming) {
       if (!account.balanceAdjusted) continue;
       const signedAccount = { ...account, scope: "ledger", ledgerId: ledger._id, initialBalance: 0 };
-      effectById.set(account.id, records.reduce((sum, record) => sum + accountBalanceEffect(signedAccount, record), 0));
+      effectCentsById.set(
+        account.id,
+        records.reduce((sum, record) => sum + toCents(accountBalanceEffect(signedAccount, record)), 0),
+      );
     }
 
     const updated = await db.runTransaction(async (transaction) => {
@@ -319,11 +331,11 @@ async function updateAccounts(openid, data = {}) {
         if (!previous) {
           initialBalance = signedAccountBalance(account, account.balance);
         } else if (account.balanceAdjusted) {
-          initialBalance = signedAccountBalance(account, account.balance) - (effectById.get(account.id) || 0);
+          initialBalance = fromCents(toCents(signedAccountBalance(account, account.balance)) - (effectCentsById.get(account.id) || 0));
         } else if (previous.type === account.type) {
-          initialBalance = Number(previous.initialBalance || 0);
+          initialBalance = roundToCents(previous.initialBalance || 0);
         } else {
-          initialBalance = signedAccountBalance(account, Math.abs(Number(previous.initialBalance || 0)));
+          initialBalance = signedAccountBalance(account, Math.abs(roundToCents(previous.initialBalance || 0)));
         }
         await accountRef.set({ data: {
           ...account,
@@ -364,11 +376,14 @@ async function updateAccounts(openid, data = {}) {
   const ledgers = await userAccessibleLedgers(openid);
   const adjustedIds = incoming.filter((account) => account.balanceAdjusted).map((account) => account.id);
   const records = needsBalanceRead ? await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: adjustedIds }) : [];
-  const effectById = new Map();
+  const effectCentsById = new Map();
   for (const account of incoming) {
     if (!account.balanceAdjusted) continue;
     const signedAccount = { ...account, scope: "personal", ownerOpenid: openid, initialBalance: 0 };
-    effectById.set(account.id, records.reduce((sum, record) => sum + accountBalanceEffect(signedAccount, record), 0));
+    effectCentsById.set(
+      account.id,
+      records.reduce((sum, record) => sum + toCents(accountBalanceEffect(signedAccount, record)), 0),
+    );
   }
 
   const updated = await db.runTransaction(async (transaction) => {
@@ -396,11 +411,11 @@ async function updateAccounts(openid, data = {}) {
       if (!previous) {
         initialBalance = signedAccountBalance(account, account.balance);
       } else if (account.balanceAdjusted) {
-        initialBalance = signedAccountBalance(account, account.balance) - (effectById.get(account.id) || 0);
+        initialBalance = fromCents(toCents(signedAccountBalance(account, account.balance)) - (effectCentsById.get(account.id) || 0));
       } else if (previous.type === account.type) {
-        initialBalance = Number(previous.initialBalance || 0);
+        initialBalance = roundToCents(previous.initialBalance || 0);
       } else {
-        initialBalance = signedAccountBalance(account, Math.abs(Number(previous.initialBalance || 0)));
+        initialBalance = signedAccountBalance(account, Math.abs(roundToCents(previous.initialBalance || 0)));
       }
       const nextAllowedLedgerIds = account.allowedLedgerIds !== undefined
         ? account.allowedLedgerIds

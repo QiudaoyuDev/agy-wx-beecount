@@ -229,6 +229,6 @@ test('精修回归门禁：日历内联今天与透明滚轮指示层、记账�
 
   const anaWxml = fs.readFileSync(path.join(root, 'miniprogram/pages/analytics/analytics.wxml'), 'utf8');
   const anaWxss = fs.readFileSync(path.join(root, 'miniprogram/pages/analytics/analytics.wxss'), 'utf8');
-  assert.match(anaWxml, /class="mode-tab-slider-accent"/);
-  assert.match(anaWxss, /\.mode-tab-bar\s*\{[^}]*background-color:\s*rgba\(/);
+  assert.match(anaWxml, /class="mode-tab-underline-bar"/);
+  assert.match(anaWxss, /\.mode-tab-underline-bar\s*\{[^}]*background-color:\s*var\(--bee-primary/);
 });

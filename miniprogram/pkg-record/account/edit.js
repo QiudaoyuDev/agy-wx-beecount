@@ -426,8 +426,9 @@ Page({
     const type = ACCOUNT_TYPES[selectedTypeIndex] || ACCOUNT_TYPES[0];
 
     const rawBal = Number(account.balance);
-    const isNegative = Number.isFinite(rawBal) && rawBal < 0;
-    const inputBalance = Number.isFinite(rawBal) ? String(Math.abs(rawBal)) : (account.balance == null ? "" : String(account.balance));
+    const cleanBal = Number.isFinite(rawBal) ? (Math.round(rawBal * 100) / 100 || 0) : NaN;
+    const isNegative = Number.isFinite(cleanBal) && cleanBal < 0;
+    const inputBalance = Number.isFinite(cleanBal) ? String(Math.abs(cleanBal)) : (account.balance == null ? "" : String(account.balance));
 
     const accountScope = account.scope === "ledger" ? "ledger" : "personal";
     const hasCustomAllowed = accountScope === "personal" && Array.isArray(account.allowedLedgerIds);

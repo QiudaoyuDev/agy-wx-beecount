@@ -72,7 +72,7 @@ test('首次进入不创建模拟资产账户', async () => {
   assert.equal(storage.has('bee_account_list_new-ledger-no-demo'), false);
 });
 
-test('默认按创建时间排序，重复点击当前分类切换为按金额倒序/正序/恢复创建时间，切换分类保留排序', () => {
+test('默认按创建时间排序，独立排序按钮切换按金额倒序/正序/恢复创建时间，切换分类保留排序', () => {
   const p = page();
   p.calculateAndSetAccounts([
     { id: '2', name: '备用金', typeKey: 'cash', balance: '20', createdAt: '2026-01-01T00:00:00.000Z' },
@@ -83,14 +83,18 @@ test('默认按创建时间排序，重复点击当前分类切换为按金额�
   assert.equal(p.data.sortBy, 'createdAt');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
 
-  // 首次点击当前选中分类：切换为按金额倒序
+  // 重复点击当前分类不再意外改排序
   p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  assert.equal(p.data.sortBy, 'createdAt');
+
+  // 首次点击独立排序按钮：切换为按金额倒序
+  p.onToggleAssetSort();
   assert.equal(p.data.sortBy, 'balance');
   assert.equal(p.data.sortDirection, 'desc');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['1', '2']);
 
-  // 再次点击：切换为按金额正序
-  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'all' } } });
+  // 再次点击独立排序按钮：切换为按金额正序
+  p.onToggleAssetSort();
   assert.equal(p.data.sortBy, 'balance');
   assert.equal(p.data.sortDirection, 'asc');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
@@ -102,14 +106,14 @@ test('默认按创建时间排序，重复点击当前分类切换为按金额�
   assert.equal(p.data.sortDirection, 'asc');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
 
-  // 再次点击当前分类：恢复默认按创建时间排序
-  p.onAssetFilterChange({ currentTarget: { dataset: { filter: 'assets' } } });
+  // 再次点击独立排序按钮：恢复默认按创建时间排序
+  p.onToggleAssetSort();
   assert.equal(p.data.sortBy, 'createdAt');
   assert.deepEqual(p.data.filteredClassifications[0].accounts.map((a) => a.id), ['2', '1']);
 
   const fs = require('node:fs');
   const template = fs.readFileSync(require.resolve('../miniprogram/pages/account/account.wxml'), 'utf8');
-  assert.match(template, /assetFilter === 'all' && sortBy === 'balance'/);
+  assert.match(template, /bindtap="onToggleAssetSort"/);
 });
 
 test('新增与编辑弹窗显示时隐藏导航，关闭后恢复', () => {

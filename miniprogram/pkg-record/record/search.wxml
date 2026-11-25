@@ -23,14 +23,16 @@
       </view>
     </view>
 
-    <!-- 筛选工具栏 -->
+    <!-- 筛选工具栏（支付宝/微信账单风单行通栏） -->
     <view class="filter-toolbar">
-      <!-- 类型筛选分段 -->
-      <view class="filter-type-pill">
+      <!-- 类型轻胶囊（无灰槽） -->
+      <view class="filter-type-pill" role="tablist" aria-label="收支类型筛选">
         <view
           class="type-chip {{selectedType === 'all' ? 'type-chip-active' : ''}}"
           bindtap="onTypeChange"
           data-type="all"
+          role="tab"
+          aria-selected="{{selectedType === 'all'}}"
         >
           全部
         </view>
@@ -38,6 +40,8 @@
           class="type-chip {{selectedType === 'expense' ? 'type-chip-active' : ''}}"
           bindtap="onTypeChange"
           data-type="expense"
+          role="tab"
+          aria-selected="{{selectedType === 'expense'}}"
         >
           支出
         </view>
@@ -45,32 +49,40 @@
           class="type-chip {{selectedType === 'income' ? 'type-chip-active' : ''}}"
           bindtap="onTypeChange"
           data-type="income"
+          role="tab"
+          aria-selected="{{selectedType === 'income'}}"
         >
           收入
         </view>
       </view>
 
-      <!-- 账户筛选下拉 -->
-      <view
-        class="filter-dropdown-chip {{selectedAccount !== '全部账户' ? 'chip-active' : ''}}"
-        bindtap="openAccountSheet"
-      >
-        <text class="chip-text">{{selectedAccount}}</text>
-        <image class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
-      </view>
+      <!-- 右侧账户 / 时间文字下拉 + 单维清除 + 重置 -->
+      <view class="filter-right-group">
+        <view
+          class="filter-dropdown-chip {{selectedAccount !== '全部账户' ? 'chip-active' : ''}}"
+          bindtap="openAccountSheet"
+          role="button"
+          aria-label="筛选账户，当前{{selectedAccount}}"
+        >
+          <text class="chip-text">{{selectedAccount === '全部账户' ? '账户' : selectedAccount}}</text>
+          <view wx:if="{{selectedAccount !== '全部账户'}}" class="chip-clear-x" catchtap="clearAccountFilter" role="button" aria-label="清除账户筛选">×</view>
+          <image wx:else class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
+        </view>
 
-      <!-- 日期范围筛选下拉 -->
-      <view
-        class="filter-dropdown-chip {{selectedDateRange !== '全部时间' ? 'chip-active' : ''}}"
-        bindtap="openDateRangeSheet"
-      >
-        <text class="chip-text">{{selectedDateRange}}</text>
-        <image class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
-      </view>
+        <view
+          class="filter-dropdown-chip {{selectedDateRange !== '全部时间' ? 'chip-active' : ''}}"
+          bindtap="openDateRangeSheet"
+          role="button"
+          aria-label="筛选时间，当前{{selectedDateRange}}"
+        >
+          <text class="chip-text">{{selectedDateRange === '全部时间' ? '时间' : selectedDateRange}}</text>
+          <view wx:if="{{selectedDateRange !== '全部时间'}}" class="chip-clear-x" catchtap="clearDateFilter" role="button" aria-label="清除时间筛选">×</view>
+          <image wx:else class="chip-arrow-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
+        </view>
 
-      <!-- 重置筛选按钮 (三者同时切换时才显示) -->
-      <view class="reset-filter-btn" wx:if="{{showResetBtn}}" bindtap="resetFilters">
-        重置
+        <view class="reset-filter-btn" wx:if="{{showResetBtn}}" bindtap="resetFilters" role="button" aria-label="重置全部筛选">
+          重置
+        </view>
       </view>
     </view>
 

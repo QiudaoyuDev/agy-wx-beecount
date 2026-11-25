@@ -851,20 +851,23 @@ Page({
 
   onAssetFilterChange(e) {
     const assetFilter = e.currentTarget.dataset.filter;
+    if (assetFilter === this.data.assetFilter) return;
+    this.setData({ assetFilter }, () => this.refreshVisibleClassifications());
+  },
+
+  onToggleAssetSort() {
     let sortBy = this.data.sortBy || "createdAt";
     let sortDirection = this.data.sortDirection || "desc";
-    if (assetFilter === this.data.assetFilter) {
-      if (sortBy !== "balance") {
-        sortBy = "balance";
-        sortDirection = "desc";
-      } else if (sortDirection === "desc") {
-        sortDirection = "asc";
-      } else {
-        sortBy = "createdAt";
-        sortDirection = "desc";
-      }
+    if (sortBy !== "balance") {
+      sortBy = "balance";
+      sortDirection = "desc";
+    } else if (sortDirection === "desc") {
+      sortDirection = "asc";
+    } else {
+      sortBy = "createdAt";
+      sortDirection = "desc";
     }
-    this.setData({ assetFilter, sortBy, sortDirection }, () => this.refreshVisibleClassifications());
+    this.setData({ sortBy, sortDirection }, () => this.refreshVisibleClassifications());
   },
 
   onAccountSearch(e) {
@@ -1003,8 +1006,9 @@ Page({
     const category = typeObj.category || acc.category || "daily";
 
     const rawBal = Number(acc.balance);
-    const isNegative = Number.isFinite(rawBal) && rawBal < 0;
-    const inputBalance = Number.isFinite(rawBal) ? String(Math.abs(rawBal)) : (acc.balance == null ? "" : String(acc.balance));
+    const cleanBal = Number.isFinite(rawBal) ? (Math.round(rawBal * 100) / 100 || 0) : NaN;
+    const isNegative = Number.isFinite(cleanBal) && cleanBal < 0;
+    const inputBalance = Number.isFinite(cleanBal) ? String(Math.abs(cleanBal)) : (acc.balance == null ? "" : String(acc.balance));
 
     this.setData({
       showModal: true,

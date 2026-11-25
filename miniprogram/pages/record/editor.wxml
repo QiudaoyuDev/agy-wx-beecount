@@ -24,28 +24,43 @@
   </view>
 
   <block wx:else>
-    <!-- 1. 顶部操作栏：左返回、中类型切换、右管理/取消 -->
+    <!-- 1. 顶部操作栏：纯白沉浸顶栏 + Underline Tab（支出 / 收入 / 转账） -->
     <view class="editor-top-bar">
       <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
         <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
       </view>
 
-      <view class="segment-pill" wx:if="{{!isEdit}}">
+      <view class="segment-pill" wx:if="{{!isEdit}}" role="tablist" aria-label="记账类型">
         <view
           class="segment-item {{recordType === 'expense' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="expense"
-        >支出</view>
+          role="tab"
+          aria-selected="{{recordType === 'expense'}}"
+        >
+          <text>支出</text>
+          <view class="segment-line segment-line-expense" aria-hidden="true"></view>
+        </view>
         <view
           class="segment-item {{recordType === 'income' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="income"
-        >收入</view>
+          role="tab"
+          aria-selected="{{recordType === 'income'}}"
+        >
+          <text>收入</text>
+          <view class="segment-line segment-line-income" aria-hidden="true"></view>
+        </view>
         <view
           class="segment-item {{recordType === 'transfer' ? 'active' : ''}}"
           bindtap="switchType"
           data-type="transfer"
-        >转账</view>
+          role="tab"
+          aria-selected="{{recordType === 'transfer'}}"
+        >
+          <text>转账</text>
+          <view class="segment-line segment-line-transfer" aria-hidden="true"></view>
+        </view>
       </view>
       <view wx:else class="edit-mode-badge">
         <text>编辑{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}}</text>
@@ -59,18 +74,9 @@
         aria-role="button"
         aria-label="管理分类"
       >
-        <image class="nav-more-icon" src="/icons/ui/Ellipsis.svg" mode="aspectFit"></image>
+        <image class="nav-more-icon" src="/icons/ui/Grid2x2.svg" mode="aspectFit"></image>
       </view>
-      <view
-        wx:else
-        class="form-cancel-btn"
-        bindtap="handleBack"
-        hover-class="nav-back-btn-hover"
-        aria-role="button"
-        aria-label="取消记账"
-      >
-        <image class="form-cancel-icon" src="/icons/ui/X.svg" mode="aspectFit"></image>
-      </view>
+      <view wx:else class="nav-more-spacer" aria-hidden="true"></view>
     </view>
 
     <!-- 2. 金额展示卡（选定分类后 / 编辑模式 / 转账模式下展示） -->

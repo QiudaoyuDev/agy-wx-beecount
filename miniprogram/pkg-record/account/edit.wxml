@@ -19,9 +19,8 @@
         <text class="form-label">{{selectedType.isLiability ? '当前待还金额' : (selectedType.category === 'valuation' ? '当前估值市值' : '当前可用余额')}}</text>
         <view class="amount-field">
           <view class="sign-toggle-wrap">
-            <view class="sign-toggle-pill" role="button" aria-label="{{isNegative ? '当前为负数金额，点击切换为正数' : '当前为正数金额，点击切换为负数'}}" bindtap="onToggleSign" hover-class="touch-active">
-              <text class="sign-toggle-opt {{!isNegative ? 'active-plus' : ''}}">+</text>
-              <text class="sign-toggle-opt {{isNegative ? 'active-minus' : ''}}">-</text>
+            <view class="sign-toggle-pill {{isNegative ? 'neg' : ''}}" role="button" aria-label="{{isNegative ? '当前为负数金额，点击切换为正数' : '当前为正数金额，点击切换为负数'}}" bindtap="onToggleSign" hover-class="touch-active">
+              <text class="sign-toggle-text">{{isNegative ? '负值 −' : '正值 +'}}</text>
             </view>
           </view>
           <text class="currency {{isNegative ? 'currency-negative' : ''}}">¥</text>
@@ -85,9 +84,9 @@
               <image class="help-icon-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" />
             </view>
           </view>
-          <view class="scope-mini-switch">
-            <view class="scope-mini-opt {{allowAllLedgers ? 'active' : ''}}" data-mode="all" bindtap="onSelectAllowMode">全部</view>
-            <view class="scope-mini-opt {{!allowAllLedgers ? 'active' : ''}}" data-mode="custom" bindtap="onSelectAllowMode">指定</view>
+          <view class="scope-mini-switch" role="tablist" aria-label="适用账本范围">
+            <view class="scope-mini-opt {{allowAllLedgers ? 'active' : ''}}" data-mode="all" bindtap="onSelectAllowMode" role="tab" aria-selected="{{allowAllLedgers}}">全部</view>
+            <view class="scope-mini-opt {{!allowAllLedgers ? 'active' : ''}}" data-mode="custom" bindtap="onSelectAllowMode" role="tab" aria-selected="{{!allowAllLedgers}}">指定</view>
           </view>
         </view>
         <view wx:if="{{!allowAllLedgers}}" class="scope-ledger-list">
@@ -129,9 +128,17 @@
 
     <view class="form-card type-card">
       <view class="type-heading"><text class="form-label">账户类型</text><text class="type-current">{{selectedType.label}}</text></view>
-      <view class="category-tabs">
-        <view class="category-tab {{modalCategory === 'daily' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="daily" hover-class="tab-hover" role="button" aria-label="日常账户，{{modalCategory === 'daily' ? '已选中' : '未选中，点击切换'}}"><image class="category-tab-icon" src="/icons/ui/Wallet.svg" mode="aspectFit" aria-hidden="true" /><text>日常账户</text></view>
-        <view class="category-tab {{modalCategory === 'valuation' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="valuation" hover-class="tab-hover" role="button" aria-label="估值账户，{{modalCategory === 'valuation' ? '已选中' : '未选中，点击切换'}}"><image class="category-tab-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" /><text>估值账户</text></view>
+      <view class="category-tabs" role="tablist" aria-label="账户分类">
+        <view class="category-tab {{modalCategory === 'daily' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="daily" hover-class="tab-hover" role="tab" aria-selected="{{modalCategory === 'daily'}}" aria-label="日常账户">
+          <image class="category-tab-icon" src="/icons/ui/Wallet.svg" mode="aspectFit" aria-hidden="true" />
+          <text>日常账户</text>
+          <view class="category-tab-line" aria-hidden="true"></view>
+        </view>
+        <view class="category-tab {{modalCategory === 'valuation' ? 'active' : ''}}" bindtap="onModalCategoryChange" data-category="valuation" hover-class="tab-hover" role="tab" aria-selected="{{modalCategory === 'valuation'}}" aria-label="估值账户">
+          <image class="category-tab-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" />
+          <text>估值账户</text>
+          <view class="category-tab-line" aria-hidden="true"></view>
+        </view>
       </view>
       <view class="type-grid"><view wx:for="{{accountTypeChoices}}" wx:key="key" class="type-choice {{selectedTypeIndex === item.index ? 'selected' : ''}}" bindtap="onSelectAccountType" data-index="{{item.index}}"><image src="{{item.icon}}" mode="aspectFit" /><text>{{item.label}}</text></view></view>
     </view>
