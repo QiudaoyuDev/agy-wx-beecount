@@ -333,7 +333,9 @@ Page({
         showMigrateConfirm: false,
       });
       this._dirty = false;
-      wx.showToast({ title: "已转为账本专属", icon: "success" });
+      if (app && app.globalData) {
+        app.globalData.pendingAssetToast = "已转为账本专属";
+      }
       this.navigateBackToAssets();
     } catch (error) {
       this.setData({ migratingScope: false, showMigrateConfirm: false });

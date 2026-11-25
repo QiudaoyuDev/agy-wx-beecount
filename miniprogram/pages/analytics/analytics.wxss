@@ -611,11 +611,6 @@
   margin-bottom: 14rpx;
 }
 
-.trend-unit-text {
-  font-size: 22rpx;
-  color: var(--bee-text-secondary, #6B7280);
-}
-
 .trend-readout-row {
   display: flex;
   align-items: center;

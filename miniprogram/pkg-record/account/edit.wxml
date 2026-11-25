@@ -211,4 +211,6 @@
     bind:confirm="onConfirmMigrateToLedger"
     bind:cancel="onCancelMigrateConfirm"
   ></bee-confirm>
+
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

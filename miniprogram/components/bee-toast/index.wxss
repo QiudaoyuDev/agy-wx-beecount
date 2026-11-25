@@ -1,0 +1,77 @@
+.bee-toast-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 44%;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: center;
+  padding: 0 48rpx;
+  pointer-events: none;
+  z-index: 12000;
+}
+
+.bee-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+  max-width: 100%;
+  padding: 20rpx 32rpx;
+  border-radius: 999rpx;
+  background: var(--bee-surface, #FFFFFF);
+  color: var(--bee-text-primary, #111827);
+  border: 1.5rpx solid rgba(17, 24, 39, 0.08);
+  box-shadow: 0 12rpx 36rpx rgba(17, 24, 39, 0.14), 0 2rpx 8rpx rgba(17, 24, 39, 0.06);
+  animation: beeToastIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bee-toast__icon-badge {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: var(--bee-primary, #F8C91C);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bee-toast__icon {
+  width: 22rpx;
+  height: 22rpx;
+  display: block;
+}
+
+.bee-toast__text {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bee-text-primary, #111827);
+  word-break: break-word;
+}
+
+.bee-toast--error {
+  border-color: rgba(220, 38, 38, 0.24);
+}
+
+.theme-dark .bee-toast {
+  background: #232730;
+  color: #F9FAFB;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.45);
+}
+
+.theme-dark .bee-toast__text {
+  color: #F9FAFB;
+}
+
+@keyframes beeToastIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8rpx);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

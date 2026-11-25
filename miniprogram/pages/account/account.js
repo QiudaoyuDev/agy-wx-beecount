@@ -122,6 +122,8 @@ Page({
     cardTab: "trend",
     trendPoints: [],
     compositionList: [],
+    compositionNote: "",
+    compositionEmptyHint: "",
 
     // 分类区块与分组 (日常账户 vs 估值账户 彻底分离，对标 BeeCount)
     classificationSections: [],
@@ -137,6 +139,7 @@ Page({
     showAccountRestoreConfirm: false,
     accountStateBusy: false,
     accountStateTarget: null,
+    toastState: { show: false, text: "", variant: "success" },
     assetFilter: "all",
     sortBy: "createdAt",
     sortDirection: "desc",
@@ -213,6 +216,11 @@ Page({
     if (app && app.globalData && app.globalData.pendingAssetScopeSwitch) {
       app.globalData.pendingAssetScopeSwitch = null;
     }
+    if (app && app.globalData && app.globalData.pendingAssetToast) {
+      const pendingToast = String(app.globalData.pendingAssetToast);
+      app.globalData.pendingAssetToast = null;
+      this.showBrandToast(pendingToast, "success");
+    }
     const pending = app.globalData.pendingAccountSettings;
     const sameOwner = pending && pending.openid && pending.openid === app.globalData.openid;
     const cachedAccount = sameOwner && this._loadedAccountsOwner === pending.openid &&
@@ -241,9 +249,28 @@ Page({
 
   onUnload() {
     this.clearDetailReturnTimers();
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
     if (app && app.globalData && app.globalData._accountDetailReturnHost === this) {
       app.globalData._accountDetailReturnHost = null;
     }
+  },
+
+  showBrandToast(text, variant = "success", duration = 2000) {
+    if (!text) return;
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+    this.setData({
+      toastState: { show: true, text: String(text), variant: variant || "success" },
+    });
+    this._toastTimer = setTimeout(() => {
+      this._toastTimer = null;
+      this.setData({ "toastState.show": false });
+    }, duration);
   },
 
   getActiveDetailReturnHandoff() {
@@ -763,6 +790,7 @@ Page({
         isLiability,
         isCreditOverpayment,
         isNegativeBalance,
+        signedBalance,
         category,
         group,
         icon,
@@ -817,14 +845,21 @@ Page({
       };
     }).filter((g) => g.count > 0);
 
-    // 计算资产构成比例
+    // 计算资产构成比例（仅统计正余额资产仓位，参考 BeeCount 正资产构成口径，不因存在负余额资产而整卡空白）
+    const hasNegativeAssets = formattedAccounts.some((a) => !a.isLiability && a.signedBalance < 0);
+    const positiveAssetsTotal = formattedAccounts.reduce(
+      (sum, a) => (!a.isLiability && a.signedBalance > 0 ? sum + a.signedBalance : sum),
+      0
+    );
     const compositionList = [];
-    if (sumAssets > 0) {
+    if (positiveAssetsTotal > 0) {
       groupDefinitions.filter((g) => !g.isLiability).forEach((g) => {
         const groupObj = accountGroups.find((ag) => ag.key === g.key);
-        const groupAmt = groupObj ? groupObj.subtotalNum : 0;
+        const groupAmt = groupObj
+          ? groupObj.accounts.reduce((sum, a) => (a.signedBalance > 0 ? sum + a.signedBalance : sum), 0)
+          : 0;
         if (groupAmt > 0) {
-          const percent = Math.round((groupAmt / sumAssets) * 1000) / 10;
+          const percent = Math.round((groupAmt / positiveAssetsTotal) * 1000) / 10;
           compositionList.push({
             name: g.name,
             icon: g.icon,
@@ -836,6 +871,12 @@ Page({
         }
       });
     }
+    const compositionNote = hasNegativeAssets
+      ? "账户负余额已从总资产扣减"
+      : (compositionList.length === 0 && sumLiabilities > 0 ? "当前仅包含负债账户，未计入资产构成" : "");
+    const compositionEmptyHint = compositionList.length === 0
+      ? (hasNegativeAssets || sumLiabilities > 0 ? "暂无正余额资产" : "暂无资产构成数据")
+      : "";
 
     // 优先复用有效缓存的走势点，无快照数据时不伪造
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
@@ -864,6 +905,8 @@ Page({
       accountGroups,
       hiddenAccounts: formattedAccounts.filter((account) => account.hidden).sort(compareAccountsByCreatedAt),
       compositionList,
+      compositionNote,
+      compositionEmptyHint,
       trendPoints,
       totalAssets: formatAmount(Math.abs(sumAssets), { showSymbol: false }),
       totalLiabilities: formatAmount(Math.abs(sumLiabilities), { showSymbol: false }),
@@ -1296,7 +1339,7 @@ Page({
         console.warn("[AccountPage] account cache update failed:", storageErr);
       }
       await this.loadAccounts(false);
-      wx.showToast({ title: "已取消隐藏", icon: "success" });
+      this.showBrandToast("已取消隐藏", "success");
     } catch (err) {
       if (openid !== app.globalData.openid) return;
       wx.showToast({ title: (err && err.message) || "取消隐藏失败", icon: "none" });
@@ -1356,7 +1399,7 @@ Page({
       });
       this.setModalTabBarHidden(false);
       const refreshed = await this.loadAccounts(false);
-      if (refreshed) wx.showToast({ title: "账户已彻底删除", icon: "success" });
+      if (refreshed) this.showBrandToast("账户已彻底删除", "success");
     } catch (error) {
       if (openid !== app.globalData.openid) return;
       this.setData({ accountStateBusy: false, showAccountPurgeConfirm: false, accountStateTarget: null });
@@ -1441,7 +1484,7 @@ Page({
         this.setModalTabBarHidden(false);
       }
       const refreshed = await this.loadAccounts(false);
-      if (refreshed) wx.showToast({ title: deleted ? "账户已删除" : "账户已恢复", icon: "success" });
+      if (refreshed) this.showBrandToast(deleted ? "账户已删除" : "账户已恢复", "success");
     } catch (error) {
       if (openid !== app.globalData.openid) return;
       this.setData({ accountStateBusy: false });
@@ -1517,7 +1560,7 @@ Page({
       wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), merged);
       await this.loadAccounts(false);
 
-      wx.showToast({ title: "已隐藏", icon: "success" });
+      this.showBrandToast("已隐藏", "success");
       this.setData({
         showHideConfirm: false,
         hideBusy: false,

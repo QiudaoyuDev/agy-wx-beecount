@@ -212,7 +212,7 @@ test('邀请生成后按钮并排布局且名称简化为「发给好友」，�
 
   assert.doesNotMatch(wxml, /微信发给好友/);
   assert.match(wxml, /<view wx:else class="invite-generated-actions">[\s\S]*?>重新生成<\/text>[\s\S]*?open-type="share"[\s\S]*?>发给好友<\/text>/);
-  assert.match(wxss, /\.invite-generated-actions\s*\{[^}]*grid-template-columns:\s*1fr 1fr/);
+  assert.match(wxss, /\.invite-generated-actions\s*\{[^}]*grid-template-columns:\s*0\.94fr 1\.26fr/);
 
   assert.match(wxml, /class="clear-code-action"[\s\S]*?bindtap="onClearCode"/);
   assert.match(wxss, /\.join-card-top-row\s*\{[^}]*min-height:\s*56rpx/);

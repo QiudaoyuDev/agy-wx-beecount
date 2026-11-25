@@ -89,7 +89,6 @@
       <view class="trend-chart-box bee-card">
         <view class="trend-card-header">
           <text class="section-title">{{type === 'expense' ? '近期支出趋势' : (type === 'income' ? '近期收入趋势' : '近期收支结余走势')}}</text>
-          <text class="trend-unit-text">单位: {{currentLedger && currentLedger.currency ? currentLedger.currency : 'CNY'}}</text>
         </view>
 
         <!-- 选中节点数值提示条 -->

@@ -98,23 +98,30 @@
 
         <!-- 构成视图 (Composition Breakdown) -->
         <view class="card-view-composition" wx:else>
-          <block wx:for="{{compositionList}}" wx:key="name">
-            <view class="composition-row">
-              <view class="comp-info-top">
-                <view class="comp-name-group">
-                  <image class="comp-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                  <text class="comp-group-name">{{item.name}}</text>
+          <block wx:if="{{compositionList.length}}">
+            <block wx:for="{{compositionList}}" wx:key="name">
+              <view class="composition-row">
+                <view class="comp-info-top">
+                  <view class="comp-name-group">
+                    <image class="comp-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <text class="comp-group-name">{{item.name}}</text>
+                  </view>
+                  <view class="comp-values">
+                    <text class="comp-amt amount-font tabular-nums">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+                    <text class="comp-percent amount-font tabular-nums">{{privacyHidden ? '••••' : item.percent}}</text>
+                  </view>
                 </view>
-                <view class="comp-values">
-                  <text class="comp-amt amount-font tabular-nums">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
-                  <text class="comp-percent amount-font tabular-nums">{{privacyHidden ? '••••' : item.percent}}</text>
+                <view class="comp-progress-track">
+                  <view class="comp-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
                 </view>
               </view>
-              <view class="comp-progress-track">
-                <view class="comp-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
-              </view>
-            </view>
+            </block>
+            <text wx:if="{{compositionNote}}" class="composition-note">{{compositionNote}}</text>
           </block>
+          <view wx:else class="composition-empty">
+            <text class="composition-empty-title">{{compositionEmptyHint || '暂无资产构成数据'}}</text>
+            <text wx:if="{{compositionNote}}" class="composition-note">{{compositionNote}}</text>
+          </view>
         </view>
 
       </view>
@@ -444,3 +451,4 @@
   ></bee-confirm>
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-toast show="{{toastState.show}}" text="{{toastState.text}}" variant="{{toastState.variant}}" appearance-style="{{appearance.style}}" />

@@ -176,9 +176,9 @@
         </block>
 
         <view wx:else class="invite-generated-actions">
-          <!-- 次按钮：重新生成（UI深度优化：纯白柔光卡片底、细腻边框与呼吸阴影） -->
+          <!-- 次按钮：重新生成（高对比品牌描边胶囊，主次区分清晰；过期态自动升级为主按钮） -->
           <button
-            class="secondary-button reset-invite-btn"
+            class="secondary-button reset-invite-btn {{isExpired ? 'reset-btn-primary' : ''}}"
             hover-class="touch-active"
             bindtap="onResetInvite"
             disabled="{{resetBusy || revokeBusy}}"

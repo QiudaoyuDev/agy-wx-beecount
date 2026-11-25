@@ -62,7 +62,7 @@ test('需求3：invite.wxml 与 invite.wxss 对重新生成按钮提供专属 re
   assert.match(wxml, /class="[^"]*reset-invite-btn[^"]*"[\s\S]*?>重新生成<\/text>/);
 
   // WXSS 中包含白底微阴影、毛玻璃与暗黑模式适配
-  assert.match(wxss, /\.reset-invite-btn\s*\{[^}]*background:\s*#FFFFFF/);
+  assert.match(wxss, /\.reset-invite-btn\s*\{[^}]*background:\s*var\(--bee-surface,\s*#FFFFFF\)/);
   assert.match(wxss, /\.reset-invite-btn\s*\{[^}]*box-shadow:/);
   assert.match(wxss, /\.appearance-skinned\s+\.reset-invite-btn/);
   assert.match(wxss, /\.theme-dark\s+\.reset-invite-btn/);

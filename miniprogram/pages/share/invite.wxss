@@ -665,7 +665,7 @@ button.pass-copy-icon-btn::after {
 
 .invite-generated-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.94fr 1.26fr;
   gap: 16rpx;
   align-items: stretch;
 }
@@ -678,13 +678,13 @@ button.pass-copy-icon-btn::after {
   white-space: nowrap;
 }
 
-/* 重新生成按钮深度优化：清爽轻盈、层次分明、触控温和 */
+/* 重新生成按钮：品牌描边高对比次操作，清晰区别于主分享按钮与背景画布 */
 .reset-invite-btn {
-  background: #FFFFFF;
-  color: var(--bee-text-secondary, #4B5563);
-  border: 1.5rpx solid rgba(17, 24, 39, 0.1);
-  box-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.03);
-  font-weight: 550;
+  background: var(--bee-surface, #FFFFFF);
+  color: var(--bee-text-primary, #111827);
+  border: 2rpx solid var(--bee-primary, #F8C91C);
+  box-shadow: 0 4rpx 14rpx rgba(17, 24, 39, 0.06);
+  font-weight: 600;
   border-radius: var(--bee-button-radius, 24rpx);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -692,21 +692,21 @@ button.pass-copy-icon-btn::after {
 .reset-invite-btn .reset-icon-svg {
   width: 30rpx;
   height: 30rpx;
-  opacity: 0.85;
+  opacity: 1;
 }
 
 .appearance-skinned .reset-invite-btn {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.92);
   -webkit-backdrop-filter: var(--bee-card-blur);
   backdrop-filter: var(--bee-card-blur);
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: var(--bee-primary, #F8C91C);
 }
 
 .theme-dark .reset-invite-btn,
 .theme-dark.appearance-skinned .reset-invite-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #E5E7EB;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  color: #F9FAFB;
+  border-color: var(--bee-primary, #F8C91C);
   box-shadow: none;
 }
 
