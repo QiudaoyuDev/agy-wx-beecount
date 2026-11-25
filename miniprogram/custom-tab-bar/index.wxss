@@ -93,14 +93,13 @@
   background: var(--bee-primary-light, rgba(250, 203, 22, 0.12));
 }
 
-/* Center Tab: 记账（突出主操作，略微上浮） */
+/* Center Tab: 记账（纯图标主操作，微上浮） */
 .bee-center-wrapper {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-top: -14px;
-  padding: 0 10rpx 2rpx;
+  margin-top: -10px;
+  padding: 0 10rpx;
   background: transparent;
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
@@ -111,12 +110,12 @@
 }
 
 .bee-center-circle {
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
   background: var(--bee-primary, #F8C91C);
   border: 3px solid var(--bee-surface, #FFFFFF);
-  box-shadow: 0 4px 12px var(--bee-primary-soft-40, rgba(248, 201, 28, 0.42)), 0 2px 6px rgba(17, 24, 39, 0.08);
+  box-shadow: 0 6px 16px var(--bee-primary-soft-40, rgba(248, 201, 28, 0.42)), 0 2px 6px rgba(17, 24, 39, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,13 +125,13 @@
 
 .bee-center-circle-active {
   background: var(--bee-primary, #F8C91C);
-  transform: scale(1.05);
-  box-shadow: 0 6px 16px var(--bee-primary-soft-60, rgba(248, 201, 28, 0.55)), 0 2px 8px rgba(17, 24, 39, 0.12);
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px var(--bee-primary-soft-60, rgba(248, 201, 28, 0.55)), 0 2px 8px rgba(17, 24, 39, 0.12);
 }
 
 .bee-center-plus {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   position: relative;
 }
 
@@ -140,7 +139,7 @@
   position: absolute;
   left: 0;
   top: 50%;
-  width: 18px;
+  width: 20px;
   height: 2.5px;
   border-radius: 2px;
   background: var(--bee-on-primary, #111827);
@@ -152,7 +151,7 @@
   top: 0;
   left: 50%;
   width: 2.5px;
-  height: 18px;
+  height: 20px;
   border-radius: 2px;
   background: var(--bee-on-primary, #111827);
   transform: translateX(-50%);
@@ -195,10 +194,4 @@
 .bee-tab-label-active {
   color: var(--bee-text-primary, #111827);
   font-weight: 600;
-}
-
-.bee-center-label {
-  color: var(--bee-text-primary, #111827);
-  font-weight: 600;
-  margin-top: 3rpx;
 }

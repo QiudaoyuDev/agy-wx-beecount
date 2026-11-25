@@ -12,12 +12,13 @@
        <view wx:for="{{[0,1,2,3,4]}}" wx:key="*this" class="tab-sprinkle sprinkle-{{item}}"></view>
      </view>
     <block wx:for="{{list}}" wx:key="pagePath">
-      <!-- Center Tab Item: 记账 -->
+      <!-- Center Tab Item: 记账（纯图标主操作按钮） -->
       <view
         wx:if="{{item.isCenter}}"
         class="bee-tab-item bee-tab-item-center"
         data-path="{{item.pagePath}}"
         data-index="{{index}}"
+        aria-label="{{item.text}}"
         bindtap="switchTab"
         hover-class="bee-tab-hover"
         hover-stay-time="120"
@@ -29,7 +30,6 @@
               <view class="bee-center-plus-v"></view>
             </view>
           </view>
-          <text class="bee-tab-label bee-center-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
         </view>
       </view>
 
