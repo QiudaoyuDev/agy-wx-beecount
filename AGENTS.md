@@ -88,7 +88,7 @@
 - 影响数据的写操作要通过 `app.invalidateDomain(domain, id)`（支持 `ledger / ledgers / asset / user`）或兼容入口 `app.invalidateDashboardCache(ledgerId)` 广播失效；它会递增领域 revision、清理对应内存 LRU 与 Storage 并通知存活首页，仅删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
 - 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
-- 记账页采用单屏统一交互：新增收支先展示分类网格，选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。
+- 记账页采用单屏统一交互：顶栏为居中紧凑分段胶囊（「支出 / 收入 / 转账」配语义圆点），新增收支先展示分类网格（分类管理入口位于分类网格底部），选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。
 
 ### 统一云调用
 
@@ -131,7 +131,7 @@
 - 聚合优先沿用整数分运算；[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) 的 `initialCents/amountCents/netCents` 全为分，不能直接传元或格式化字符串。
 - 转账应改变两个账户而不增加收入/支出；分类排行、预算、趋势、海报分别核查，不能假定所有统计 helper 已统一过滤。
 - `accounts` 支持双轨归属：**个人账户（`scope: "personal"`，跟人走）**文档 ID 为 `sha256(ownerOpenid + ":" + accountId)`，支持可选 `allowedLedgerIds`（`null` 表示本人参与的所有账本可用，数组表示仅指定账本可用），锁 `users.assetRevision`；**账本专属账户（`scope: "ledger"`, `ledgerId`）**文档 ID 为 `sha256("ledger:" + ledgerId + ":" + accountId)`，仅绑定账本可见，该账本 `owner`/`member` 均可读写管理、`readonly` 只读，锁 `ledgers.assetRevision`；账本删除按 `records → accounts → categories → invites → ledger → complete` 清理专属账户。个人账户支持通过 `asset/accounts/migrate-to-ledger` 转为指定账本专属（仅允许目标账本 `owner` 发起，前置拦截跨账本历史账单 `ACCOUNT_HAS_OTHER_LEDGER_RECORDS`，走 `ledgerOperations` 可恢复状态机并递增双端 `assetRevision`）。
-- 个人资产管理与记账选账户接口语义不同：前者按视角查询个人账户或 `{ scope: "ledger", ledgerId }` 账本专属账户；后者传 `{ ledgerId, scope: "ledger", forTransactions: true }`，返回「本账本专属可交易账户 + 当前用户允许在该账本使用的个人可交易账户」，支持跨作用域转账（同时递增 `users.assetRevision` 与 `ledgers.assetRevision`），账单持久化 `accountScope`/`accountOwnerOpenid`/`toAccountScope`/`toAccountOwnerOpenid` 并在账单行展示账户名称。资产列表按具体账户类型分组，不显示类型小计；新增/编辑保留日常与估值分类切换，分类选项使用图标网格。资产快捷转账可先展示入口账户名称，账户 ID 以当前账本的交易账户查询为准；普通账户预填转出，信用卡预填转入，另一侧由用户选择。 资产列表账户行点击进入详情；详情页提供账户设置。已有同用户有效账户快照时先打开编辑、后台刷新；编辑保存、隐藏或删除使用打开时的资产版本，发生冲突保留草稿并提示刷新。
+- 个人资产管理与记账选账户接口语义不同：前者在个人账本下查询个人账户，在共享账本下传 `{ scope: "combined", ledgerId }` 汇总个人账户与当前共享账本专属账户（趋势接口同步支持 `scope: "combined"`，避免跨作用域内部转账产生虚假净资产波动）；后者传 `{ ledgerId, scope: "ledger", forTransactions: true }`，返回「本账本专属可交易账户 + 当前用户允许在该账本使用的个人可交易账户」，支持跨作用域转账（同时递增 `users.assetRevision` 与 `ledgers.assetRevision`），账单持久化 `accountScope`/`accountOwnerOpenid`/`toAccountScope`/`toAccountOwnerOpenid` 并在账单行展示账户名称。资产列表标题固定为「账户列表」，按具体账户类型分组，不显示类型小计，账户行展示「个人 / 共享」归属标识且单账户读写严格按自身 `scope` 与对应 `assetRevision` 路由；新增/编辑保留日常与估值分类切换，分类选项使用图标网格。资产快捷转账可先展示入口账户名称，账户 ID 以当前账本的交易账户查询为准；普通账户预填转出，信用卡预填转入，另一侧由用户选择。 资产列表账户行点击进入详情；详情页提供账户设置。已有同用户有效账户快照时先打开编辑、后台刷新；编辑保存、隐藏或删除使用打开时的资产版本，发生冲突保留草稿并提示刷新。
 - 余额由“期初余额 + 归属账本交易效果”派生，不是在每笔账单写入时直接修改一个最终余额。调整当前余额时需扣除历史交易效果再写期初，避免双算。
 - 负债内部按有符号余额处理；信用卡正溢缴可计入资产。显示绝对值与参与净资产运算的有符号值不能混用。
 - 估值型账户不累计交易；新选账户必须未隐藏、未归档且可交易，历史记录允许保留原账户 ID。隐藏账户保留当前资产统计；删除账户使用独立删除状态，不计入当前资产，保留历史引用，并支持恢复。不初始化虚构资产账户。

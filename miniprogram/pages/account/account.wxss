@@ -657,10 +657,41 @@
   text-overflow: ellipsis;
 }
 
+.account-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 6rpx;
+}
+
+.account-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32rpx;
+  padding: 0 12rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  font-weight: 500;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.account-scope-badge.is-personal {
+  background-color: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.account-scope-badge.is-shared {
+  background-color: rgba(13, 148, 136, 0.10);
+  color: #0F766E;
+}
+
 .account-type-tag {
   font-size: 22rpx;
   color: var(--bee-text-secondary, #6B7280);
-  margin-top: 4rpx;
+  margin-top: 0;
+  line-height: 1.2;
 }
 
 .account-balance-wrap {
@@ -1143,10 +1174,17 @@
   margin-right: 0;
   flex-shrink: 0;
 }
-.deleted-account-name {
-  display: block;
+.deleted-account-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6rpx;
+}
+.deleted-account-name {
+  display: block;
+  max-width: 100%;
   color: var(--bee-text-primary, #111827);
   font-size: 28rpx;
   font-weight: 600;
@@ -1262,72 +1300,9 @@
   opacity: 0.72;
 }
 
-/* 双轨资产视角切换器：左对齐大标题 Underline Tab */
-.asset-scope-switcher {
-  display: flex;
-  align-items: center;
-  gap: 40rpx;
-  padding: 0 6rpx;
-  margin-bottom: 20rpx;
-}
-
-.asset-scope-tab {
-  position: relative;
-  height: 76rpx;
-  display: inline-flex;
-  align-items: center;
-  color: var(--bee-text-secondary, #6B7280);
-  font-size: 30rpx;
-  font-weight: 500;
-  transition: color 150ms ease, font-size 150ms ease;
-}
-
-.asset-scope-tab.active {
-  color: var(--bee-text-primary, #111827);
-  font-size: 34rpx;
-  font-weight: 700;
-}
-
-.asset-scope-line {
-  position: absolute;
-  left: 50%;
-  bottom: 2rpx;
-  width: 44rpx;
-  height: 6rpx;
-  border-radius: 4rpx;
-  transform: translateX(-50%) scaleX(0);
-  transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.asset-scope-tab.active .asset-scope-line {
-  transform: translateX(-50%) scaleX(1);
-}
-
-.asset-scope-line.personal {
-  background-color: var(--bee-primary, #F8C91C);
-}
-
-.asset-scope-line.shared {
-  background-color: #0D9488;
-}
-
-.asset-scope-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .net-worth-scope-note {
   font-size: 22rpx;
   color: var(--bee-text-muted, #9CA3AF);
-}
-
-.readonly-scope-tag {
-  font-size: 24rpx;
-  color: var(--bee-text-muted, #9CA3AF);
-  background-color: var(--bee-soft, #F3F4F5);
-  padding: 10rpx 20rpx;
-  border-radius: 18rpx;
 }
 
 .scope-help-btn {

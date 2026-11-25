@@ -24,7 +24,7 @@
   </view>
 
   <block wx:else>
-    <!-- 1. 顶部操作栏：纯白沉浸顶栏 + Underline Tab（支出 / 收入 / 转账） -->
+    <!-- 1. 顶部操作栏：纯白沉浸顶栏 + 紧凑分段胶囊（支出 / 收入 / 转账） -->
     <view class="editor-top-bar">
       <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
         <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
@@ -38,8 +38,8 @@
           role="tab"
           aria-selected="{{recordType === 'expense'}}"
         >
+          <view class="segment-dot segment-dot-expense" wx:if="{{recordType === 'expense'}}" aria-hidden="true"></view>
           <text>支出</text>
-          <view class="segment-line segment-line-expense" aria-hidden="true"></view>
         </view>
         <view
           class="segment-item {{recordType === 'income' ? 'active' : ''}}"
@@ -48,8 +48,8 @@
           role="tab"
           aria-selected="{{recordType === 'income'}}"
         >
+          <view class="segment-dot segment-dot-income" wx:if="{{recordType === 'income'}}" aria-hidden="true"></view>
           <text>收入</text>
-          <view class="segment-line segment-line-income" aria-hidden="true"></view>
         </view>
         <view
           class="segment-item {{recordType === 'transfer' ? 'active' : ''}}"
@@ -58,25 +58,15 @@
           role="tab"
           aria-selected="{{recordType === 'transfer'}}"
         >
+          <view class="segment-dot segment-dot-transfer" wx:if="{{recordType === 'transfer'}}" aria-hidden="true"></view>
           <text>转账</text>
-          <view class="segment-line segment-line-transfer" aria-hidden="true"></view>
         </view>
       </view>
       <view wx:else class="edit-mode-badge">
         <text>编辑{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}}</text>
       </view>
 
-      <view
-        wx:if="{{recordType !== 'transfer'}}"
-        class="nav-more-btn"
-        bindtap="openCategoryManagement"
-        hover-class="nav-back-btn-hover"
-        aria-role="button"
-        aria-label="管理分类"
-      >
-        <image class="nav-more-icon" src="/icons/ui/Grid2x2.svg" mode="aspectFit"></image>
-      </view>
-      <view wx:else class="nav-more-spacer" aria-hidden="true"></view>
+      <view class="nav-more-spacer" aria-hidden="true"></view>
     </view>
 
     <!-- 2. 金额展示卡（选定分类后 / 编辑模式 / 转账模式下展示） -->
@@ -113,9 +103,6 @@
     <scroll-view scroll-y class="editor-content-scroll" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
       <!-- 分类网格（新建先选分类；选定后/编辑时保留在上方，点击任意分类即刻切换） -->
       <view class="category-grid-section" wx:if="{{recordType !== 'transfer'}}">
-        <view class="category-prompt-bar" wx:if="{{entryStep === 'category'}}">
-          <text class="category-subtitle">{{recordType === 'income' ? '选择收入分类，开始记录' : '选择支出分类，开始记录'}}</text>
-        </view>
         <view class="category-grid-card bee-card">
           <view class="category-grid">
             <view
@@ -136,6 +123,19 @@
                 appearance-style="{{appearance.style}}"
               />
               <text class="category-label">{{item.name}}</text>
+            </view>
+          </view>
+          <view class="category-manage-footer">
+            <view
+              class="category-manage-btn"
+              bindtap="openCategoryManagement"
+              hover-class="category-manage-hover"
+              role="button"
+              aria-label="分类管理"
+            >
+              <image class="category-manage-icon" src="/icons/ui/Grid2x2.svg" mode="aspectFit" aria-hidden="true"></image>
+              <text class="category-manage-text">分类管理</text>
+              <image class="category-manage-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
             </view>
           </view>
         </view>

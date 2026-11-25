@@ -7,7 +7,12 @@
 .budget-container {
   min-height: 100vh;
   background-color: var(--bee-canvas, #F5F6F7);
-  padding: 24rpx var(--bee-page-inset, 32rpx) 40rpx;
+  padding: 0 0 40rpx;
+  box-sizing: border-box;
+}
+
+.budget-body {
+  padding: 20rpx var(--bee-page-inset, 32rpx) 0;
   box-sizing: border-box;
 }
 
@@ -16,35 +21,57 @@
 }
 
 /* =======================================================
-   1. 顶部周期分段与日期上下文栏
+   1. 顶部周期 Underline Tab 与日期上下文栏
    ======================================================= */
 .budget-top-bar {
-  margin-bottom: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 88rpx;
+  height: 88rpx;
+  background-color: var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
 }
 
-.period-segmented {
-  margin-bottom: 20rpx;
-  padding: 8rpx;
-  border-radius: var(--bee-radius-control, 24rpx);
-  background-color: var(--bee-soft, #ECEEEF);
+.appearance-skinned .budget-top-bar {
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
+  backdrop-filter: var(--bee-card-blur, blur(12px));
 }
 
-.period-segmented .bee-segmented-item {
-  height: 64rpx;
-  min-height: 64rpx;
-  border-radius: 16rpx;
-  font-size: 26rpx;
+.budget-tab-item {
+  position: relative;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12rpx;
+  font-size: 28rpx;
   font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
-  transition: background-color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              color 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.16s ease;
 }
 
-.period-segmented .bee-segmented-item.active {
-  background-color: var(--bee-surface, #FFFFFF);
+.budget-tab-item.active {
   color: var(--bee-text-primary, #111827);
   font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(17, 24, 39, 0.06);
+}
+
+.budget-tab-line {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48rpx;
+  height: 5rpx;
+  border-radius: 4rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.budget-tab-item.active .budget-tab-line {
+  transform: translateX(-50%) scaleX(1);
 }
 
 .period-nav-row {
@@ -52,15 +79,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
+  margin-bottom: 20rpx;
 }
 
 .period-nav-pill {
   display: inline-flex;
   align-items: center;
-  background-color: var(--bee-surface, #FFFFFF);
-  border-radius: 20rpx;
-  padding: 4rpx 8rpx;
-  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
+  margin-left: -12rpx;
 }
 
 .period-nav-btn {
@@ -87,14 +112,14 @@
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
-  padding: 0 12rpx;
+  padding: 0 6rpx;
   line-height: 1.2;
 }
 
 .ledger-context-group {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 10rpx;
   min-width: 0;
   flex-shrink: 1;
 }
@@ -104,16 +129,14 @@
   align-items: center;
   gap: 8rpx;
   max-width: 260rpx;
-  padding: 10rpx 16rpx;
-  border-radius: 16rpx;
-  background-color: var(--bee-soft, #ECEEEF);
+  padding: 6rpx 0;
   min-width: 0;
 }
 
 .ledger-pill-icon {
-  width: 24rpx;
-  height: 24rpx;
-  opacity: 0.6;
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.55;
   flex-shrink: 0;
   display: block;
 }
@@ -128,14 +151,14 @@
 }
 
 .readonly-pill {
-  font-size: 22rpx;
+  font-size: 21rpx;
   font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
-  background-color: var(--bee-soft, #ECEEEF);
-  padding: 10rpx 14rpx;
-  border-radius: 16rpx;
+  border: 1rpx solid var(--bee-divider, #D1D5DB);
+  padding: 4rpx 12rpx;
+  border-radius: 10rpx;
   flex-shrink: 0;
-  line-height: 1;
+  line-height: 1.2;
 }
 
 /* =======================================================
@@ -237,52 +260,22 @@
   color: var(--bee-text-secondary, #6B7280);
 }
 
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8rpx;
-  padding: 6rpx 14rpx;
-  border-radius: 12rpx;
+.status-text {
+  font-size: 23rpx;
+  font-weight: 500;
   line-height: 1.2;
 }
 
-.status-badge--normal {
-  background-color: rgba(22, 163, 74, 0.10);
+.status-text--normal {
   color: #15803D;
 }
 
-.status-badge--warning {
-  background-color: var(--bee-liability-soft, rgba(217, 119, 6, 0.10));
+.status-text--warning {
   color: var(--bee-liability, #D97706);
 }
 
-.status-badge--danger {
-  background-color: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+.status-text--danger {
   color: var(--bee-danger, #DC2626);
-}
-
-.status-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.status-dot--normal {
-  background-color: #16A34A;
-}
-
-.status-dot--warning {
-  background-color: var(--bee-liability, #D97706);
-}
-
-.status-dot--danger {
-  background-color: var(--bee-danger, #DC2626);
-}
-
-.status-badge-text {
-  font-size: 22rpx;
-  font-weight: 500;
 }
 
 .edit-btn {
@@ -343,16 +336,16 @@
 .progress-bar-bg {
   position: relative;
   width: 100%;
-  height: 16rpx;
+  height: 12rpx;
   background-color: var(--bee-soft, #F0F2F5);
-  border-radius: 8rpx;
+  border-radius: 6rpx;
   overflow: visible;
   margin-bottom: 16rpx;
 }
 
 .progress-bar-fill {
   height: 100%;
-  border-radius: 8rpx;
+  border-radius: 6rpx;
   transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -396,13 +389,12 @@
   color: var(--bee-text-secondary, #6B7280);
 }
 
-/* 支撑指标三列条（嵌套圆角 = 32rpx - 8rpx = 24rpx） */
+/* 支撑指标三列条（去卡中卡，纯白细分割线排版） */
 .metrics-strip {
   display: flex;
   align-items: stretch;
-  background-color: var(--bee-soft, #F5F6F8);
-  border-radius: 24rpx;
-  padding: 20rpx 16rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  padding: 24rpx 0 0;
 }
 
 .metric-cell {
@@ -595,9 +587,8 @@
   justify-content: center;
   gap: 6rpx;
   height: 56rpx;
-  padding: 0 20rpx;
-  border-radius: 16rpx;
-  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.14));
+  padding: 0 8rpx;
+  background-color: transparent;
 }
 
 .add-plus-svg {
@@ -690,16 +681,16 @@
 
 .cat-bar-bg {
   width: 100%;
-  height: 10rpx;
+  height: 8rpx;
   background-color: var(--bee-soft, #F0F2F5);
-  border-radius: 6rpx;
+  border-radius: 4rpx;
   overflow: hidden;
   margin-bottom: 10rpx;
 }
 
 .cat-bar-fill {
   height: 100%;
-  border-radius: 6rpx;
+  border-radius: 4rpx;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

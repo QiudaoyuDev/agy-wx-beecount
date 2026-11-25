@@ -269,9 +269,9 @@
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
+        <!-- 暂隐关于蜜记入口（保留结构，仅注释隐藏）
         <view class="menu-divider"></view>
 
-        <!-- 关于蜜记 -->
         <view
           class="menu-item"
           hover-class="menu-item-hover"
@@ -288,6 +288,7 @@
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
+        -->
 
       </view>
     </view>

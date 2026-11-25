@@ -110,9 +110,6 @@ Page({
       const inviteCode = app.globalData.pendingInviteCode;
       if (inviteCode && !this.data.ledgerRequired && wx.navigateTo) {
         app.globalData.pendingInviteCode = '';
-        // 深链冷启动登录成功后会自动跳到邀请页，先给一条过渡说明，
-        // 避免用户「突然被跳走」而不知原因。
-        if (wx.showToast) wx.showToast({ title: '正在打开邀请…', icon: 'none', duration: 1200 });
         wx.navigateTo({ url: '/pages/share/invite?inviteCode=' + encodeURIComponent(inviteCode) });
       }
     });

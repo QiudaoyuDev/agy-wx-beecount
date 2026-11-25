@@ -9,6 +9,7 @@
         <view class="row-copy"><text class="row-title">主题色设置</text><text class="row-subtitle">选择喜欢的主题颜色</text></view>
         <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
       </view>
+      <!-- 暂隐皮肤设置相关入口（保留结构，仅注释隐藏）
       <view class="menu-row" data-section="skin" bindtap="openSection">
         <image class="menu-icon-svg" src="/icons/ui/Layers.svg" mode="aspectFit"></image>
         <view class="row-copy"><text class="row-title">皮肤</text><text class="row-subtitle">{{skinName}}</text></view>
@@ -24,6 +25,7 @@
         <view class="row-copy"><text class="row-title">皮肤动效</text><text class="row-subtitle">关闭后以静态画面显示皮肤</text></view>
         <switch checked="{{settings.animationEnabled}}" color="{{resolved.primaryColor}}" bindchange="onMotion" />
       </view>
+      -->
     </view>
     <view class="menu-group">
       <view class="menu-row" bindtap="openScheme">

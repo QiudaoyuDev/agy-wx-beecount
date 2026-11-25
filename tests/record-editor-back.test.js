@@ -17,16 +17,18 @@ test('记账页面 WXML 与 WXSS 包含规范的顶部返回按钮与样式', ()
   assert.match(wxml, /aria-label="返回"/);
   assert.match(wxml, /ChevronLeft\.svg/);
 
-  // WXML: 收支模式提供分类管理入口（Grid2x2.svg），转账模式留空对称避免重复返回按钮
-  assert.match(wxml, /class="[^"]*nav-more-btn[^"]*"/);
-  assert.match(wxml, /aria-label="管理分类"/);
-  assert.match(wxml, /Grid2x2\.svg/);
+  // WXML: 顶部右侧使用对称占位（分类管理已下移至分类网格底部），避免重复与歧义
+  assert.doesNotMatch(wxml, /class="[^"]*nav-more-btn[^"]*"/);
   assert.match(wxml, /class="[^"]*nav-more-spacer[^"]*"/);
+  assert.match(wxml, /class="[^"]*category-manage-footer[^"]*"/);
+  assert.match(wxml, /bindtap="openCategoryManagement"/);
+  assert.match(wxml, /Grid2x2\.svg/);
 
-  // WXSS: 包含 nav-back-btn、nav-more-btn 与 nav-more-spacer 样式
-  assert.match(wxss, /\.nav-back-btn,\s*\.nav-more-btn\s*\{/);
+  // WXSS: 包含 nav-back-btn、nav-more-spacer 与 category-manage-btn 样式
+  assert.match(wxss, /\.nav-back-btn\s*\{/);
   assert.match(wxss, /\.nav-back-btn-hover\s*\{/);
   assert.match(wxss, /\.nav-more-spacer\s*\{/);
+  assert.match(wxss, /\.category-manage-btn\s*\{/);
 });
 
 // 2. 自定义 TabBar switchTab 记录切入前页面路径

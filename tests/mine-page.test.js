@@ -7,8 +7,9 @@ const Module = require("node:module");
 const root = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
-test("我的页面采用 3 组（4+2+3）结构、精简菜单名称（无副标题）、差异化图标与路由契约", () => {
-  const wxml = read("miniprogram/pages/mine/mine.wxml");
+test("我的页面采用 3 组（4+2+2）结构、精简菜单名称（无副标题）、差异化图标与路由契约（关于蜜记已注释隐藏）", () => {
+  const rawWxml = read("miniprogram/pages/mine/mine.wxml");
+  const wxml = rawWxml.replace(/<!--[\s\S]*?-->/g, "");
   const wxss = read("miniprogram/pages/mine/mine.wxss");
 
   // 1. 三个分组标题顺序正确
@@ -17,19 +18,20 @@ test("我的页面采用 3 组（4+2+3）结构、精简菜单名称（无副标
   );
   assert.deepEqual(groupMatches, ["账本与记账", "账单回顾", "偏好与帮助"]);
 
-  // 2. 每组条目数分别为 4 / 2 / 3
+  // 2. 每组可见条目数分别为 4 / 2 / 2（关于蜜记以注释形式保留）
   const sections = wxml.split(/<view class="menu-section[^>]*>/).slice(1);
   assert.equal(sections.length, 3);
   assert.deepEqual(
     sections.map((s) => (s.match(/class="menu-item"/g) || []).length),
-    [4, 2, 3]
+    [4, 2, 2]
   );
+  assert.match(rawWxml, /<!--[\s\S]*?关于蜜记[\s\S]*?-->/);
 
   // 3. 移除所有菜单说明性副标题，账本管理菜单不显示当前账本名称
   assert.doesNotMatch(wxml, /class="menu-subtitle"/);
   assert.doesNotMatch(wxml, /class="menu-meta"/);
 
-  // 4. 九项菜单顺序、标题、专属图标资源、色系类与路由一一对应
+  // 4. 八项可见菜单顺序、标题、专属图标资源、色系类与路由一一对应
   const expectedItems = [
     { title: "账本管理", url: "/pkg-ledger/ledgers/ledgers", icon: "/icons/ui/mine/ledger.svg", box: "menu-icon-box--ledger" },
     { title: "预算管理", url: "/pkg-ledger/budget/budget", icon: "/icons/ui/mine/budget.svg", box: "menu-icon-box--budget" },
@@ -39,13 +41,12 @@ test("我的页面采用 3 组（4+2+3）结构、精简菜单名称（无副标
     { title: "年度账单回顾", url: "/pkg-report/report/annual_report", icon: "/icons/ui/mine/annual.svg", box: "menu-icon-box--annual" },
     { title: "个性化设置", url: "/pkg-settings/settings/personalize", icon: "/icons/ui/mine/personalize.svg", box: "menu-icon-box--personalize" },
     { title: "帮助中心", url: "/pkg-settings/settings/help_center", icon: "/icons/ui/mine/help.svg", box: "menu-icon-box--help" },
-    { title: "关于蜜记", url: "/pkg-settings/settings/about", icon: "/icons/ui/mine/about.svg", box: "menu-icon-box--about" },
   ];
 
   const menuItemBlocks = [...wxml.matchAll(/<view\s+class="menu-item"[\s\S]*?<image class="bee-cell-arrow-svg"[^>]*><\/image>\s*<\/view>/g)].map(
     (m) => m[0]
   );
-  assert.equal(menuItemBlocks.length, 9);
+  assert.equal(menuItemBlocks.length, 8);
 
   expectedItems.forEach((expected, idx) => {
     const block = menuItemBlocks[idx];

@@ -102,9 +102,12 @@ Page({
     currentLedgerName: "",
     currentLedgerIsShared: false,
     currentLedgerRole: "owner",
-    assetScope: "personal", // 'personal' | 'ledger'
+    assetScope: "personal", // 兼容保留；共享账本下主列表采用 combined 合并视图
     canManageAssets: true,
+    canWriteLedger: true,
     showAssetScopeHelp: false,
+    personalRevision: 0,
+    ledgerRevision: 0,
     assetRevision: 0,
     isOwner: true,
 
@@ -207,19 +210,8 @@ Page({
     }
 
     this.syncCurrentLedgerFromApp();
-    const pendingScopeSwitch = app && app.globalData && app.globalData.pendingAssetScopeSwitch;
-    if (pendingScopeSwitch && app && app.globalData) {
+    if (app && app.globalData && app.globalData.pendingAssetScopeSwitch) {
       app.globalData.pendingAssetScopeSwitch = null;
-      if (pendingScopeSwitch.scope === "ledger" &&
-          pendingScopeSwitch.ledgerId &&
-          pendingScopeSwitch.ledgerId === this.data.ledgerId &&
-          this.data.currentLedgerIsShared) {
-        this.setData({
-          assetScope: "ledger",
-          canManageAssets: this.data.currentLedgerRole === "owner" || this.data.currentLedgerRole === "member",
-          trendPoints: [],
-        });
-      }
     }
     const pending = app.globalData.pendingAccountSettings;
     const sameOwner = pending && pending.openid && pending.openid === app.globalData.openid;
@@ -352,27 +344,14 @@ Page({
         meta.currentLedgerName !== this.data.currentLedgerName ||
         meta.currentLedgerIsShared !== this.data.currentLedgerIsShared ||
         meta.currentLedgerRole !== this.data.currentLedgerRole) {
-      const nextScope = meta.currentLedgerIsShared ? this.data.assetScope : "personal";
-      const canManageAssets = nextScope === "personal" || meta.currentLedgerRole === "owner" || meta.currentLedgerRole === "member";
+      const canWriteLedger = !meta.currentLedgerIsShared || meta.currentLedgerRole === "owner" || meta.currentLedgerRole === "member";
       this.setData({
         ...meta,
-        assetScope: nextScope,
-        canManageAssets,
+        assetScope: "personal",
+        canManageAssets: true,
+        canWriteLedger,
       });
     }
-  },
-
-  onAssetScopeChange(e) {
-    const scope = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.scope;
-    if ((scope !== "personal" && scope !== "ledger") || scope === this.data.assetScope) return;
-    if (scope === "ledger" && (!this.data.ledgerId || !this.data.currentLedgerIsShared)) return;
-    const canManageAssets = scope === "personal" || this.data.currentLedgerRole === "owner" || this.data.currentLedgerRole === "member";
-    this.setData({
-      assetScope: scope,
-      canManageAssets,
-      trendPoints: [],
-    });
-    this.loadAccounts(false, { allowCache: true, forceTrend: false });
   },
 
   onOpenAssetScopeHelp() {
@@ -385,7 +364,44 @@ Page({
     this.setModalTabBarHidden(false);
   },
 
-  getScopePayload() {
+  getAccountScopeContext(account) {
+    const openid = (app && app.globalData && app.globalData.openid) || "anonymous";
+    const isLedger = Boolean(account && account.scope === "ledger");
+    const targetLedgerId = (account && account.ledgerId) || this.data.ledgerId || "";
+    if (isLedger && targetLedgerId) {
+      return {
+        scope: "ledger",
+        ledgerId: targetLedgerId,
+        payload: { scope: "ledger", ledgerId: targetLedgerId },
+        revision: Number(this.data.ledgerRevision || 0),
+        storageKey: `bee_account_list_${openid}_${targetLedgerId}`,
+        canWrite: this.data.canWriteLedger !== false,
+      };
+    }
+    const personalRev = Number(this.data.personalRevision || this.data.assetRevision || 0);
+    return {
+      scope: "personal",
+      ledgerId: "",
+      payload: {},
+      revision: personalRev,
+      storageKey: this.getAccountStorageKey(openid),
+      canWrite: true,
+    };
+  },
+
+  accountsForScope(accounts, scope, ledgerId = "") {
+    return (accounts || []).filter((item) => {
+      const itemScope = item && item.scope === "ledger" ? "ledger" : "personal";
+      if (itemScope !== scope) return false;
+      if (scope === "ledger" && ledgerId) {
+        return !item.ledgerId || item.ledgerId === ledgerId;
+      }
+      return true;
+    });
+  },
+
+  getScopePayload(account = null) {
+    if (account) return this.getAccountScopeContext(account).payload;
     return this.data.assetScope === "ledger" && this.data.ledgerId
       ? { scope: "ledger", ledgerId: this.data.ledgerId }
       : {};
@@ -393,6 +409,9 @@ Page({
 
   getAccountStorageKey(openid) {
     const id = openid || "anonymous";
+    if (this.data.currentLedgerIsShared && this.data.ledgerId) {
+      return `bee_account_list_${id}_combined_${this.data.ledgerId}`;
+    }
     return this.data.assetScope === "ledger" && this.data.ledgerId
       ? `bee_account_list_${id}_${this.data.ledgerId}`
       : `bee_account_list_${id}`;
@@ -473,13 +492,13 @@ Page({
         return;
       }
 
-      const nextScope = meta.currentLedgerIsShared ? this.data.assetScope : "personal";
-      const canManageAssets = nextScope === "personal" || meta.currentLedgerRole === "owner" || meta.currentLedgerRole === "member";
+      const canWriteLedger = !meta.currentLedgerIsShared || meta.currentLedgerRole === "owner" || meta.currentLedgerRole === "member";
 
       this.setData({
         ...meta,
-        assetScope: nextScope,
-        canManageAssets,
+        assetScope: "personal",
+        canManageAssets: true,
+        canWriteLedger,
       });
 
       this.loadAccounts(true);
@@ -490,12 +509,17 @@ Page({
     const allowCache = Boolean(options && options.allowCache);
     const forceTrend = Boolean(options && options.forceTrend);
     const ledgerId = this.data.ledgerId;
-    const assetScope = this.data.assetScope === "ledger" && ledgerId ? "ledger" : "personal";
+    const isCombined = Boolean(this.data.currentLedgerIsShared && ledgerId);
+    const assetScope = isCombined ? "combined" : "personal";
     const openid = app.globalData.openid;
-    const cacheDomainKey = assetScope === "ledger" ? `accounts_${ledgerId}` : "accounts";
-    const assetDomainRev = typeof app.getDomainRevision === "function"
-      ? app.getDomainRevision("asset", assetScope === "ledger" ? ledgerId : openid)
+    const cacheDomainKey = isCombined ? `accounts_combined_${ledgerId}` : "accounts";
+    const personalRev = typeof app.getDomainRevision === "function"
+      ? app.getDomainRevision("asset", openid)
       : 0;
+    const ledgerRev = isCombined && typeof app.getDomainRevision === "function"
+      ? app.getDomainRevision("asset", ledgerId)
+      : 0;
+    const assetDomainRev = isCombined ? `${personalRev}:${ledgerRev}` : personalRev;
 
     if (allowCache && openid) {
       const cached = dataCache.get("asset", cacheDomainKey, {
@@ -504,17 +528,22 @@ Page({
         staleTimeMs: STALE_TIMES.ASSET_MS,
       });
       if (cached.hit && cached.fresh && cached.data) {
-        const loadedKey = `${openid}:${assetScope}:${assetScope === "ledger" ? ledgerId : ""}`;
+        const loadedKey = `${openid}:${assetScope}:${isCombined ? ledgerId : ""}`;
         if (this._loadedAccountsOwner === loadedKey && !this.data.loading) {
           return true;
         }
         const cachedPayload = cached.data;
         let localAccounts = Array.isArray(cachedPayload.accounts) ? cachedPayload.accounts.slice() : [];
         const deletedAccounts = Array.isArray(cachedPayload.deletedAccounts) ? cachedPayload.deletedAccounts : [];
+        const cachedPersonalRev = Number(cachedPayload.personalRevision ?? cachedPayload.revision ?? 0);
+        const cachedLedgerRev = Number(cachedPayload.ledgerRevision ?? 0);
         this.setData({
-          assetRevision: Number(cachedPayload.revision || 0),
+          personalRevision: cachedPersonalRev,
+          ledgerRevision: cachedLedgerRev,
+          assetRevision: cachedPersonalRev,
           deletedAccounts,
-          ...(assetScope === "ledger" && cachedPayload.canWrite !== undefined ? { canManageAssets: cachedPayload.canWrite } : {}),
+          canManageAssets: true,
+          ...(cachedPayload.canWriteLedger !== undefined ? { canWriteLedger: cachedPayload.canWriteLedger } : {}),
         });
         const savedOrder = wx.getStorageSync(`bee_account_order_${openid || "anonymous"}`);
         if (Array.isArray(savedOrder) && savedOrder.length) {
@@ -540,34 +569,49 @@ Page({
     }
 
     try {
-      const queryPayload = assetScope === "ledger"
-        ? { scope: "ledger", ledgerId, includeDeleted: true }
+      const queryPayload = isCombined
+        ? { scope: "combined", ledgerId, includeDeleted: true }
         : { includeDeleted: true };
       const response = await callCloud("asset/accounts/get", queryPayload, { showError: false });
+      const currentScope = (this.data.currentLedgerIsShared && this.data.ledgerId) ? "combined" : "personal";
       if (requestId !== this._accountLoadRequestId || openid !== app.globalData.openid ||
-          ledgerId !== this.data.ledgerId || assetScope !== (this.data.assetScope === "ledger" && this.data.ledgerId ? "ledger" : "personal")) return;
+          ledgerId !== this.data.ledgerId || assetScope !== currentScope) return;
       let localAccounts = response.accounts || [];
       this._locallyDeletedAccountIds = new Set();
       const rawDeleted = response.deletedAccounts || [];
       const deletedAccounts = rawDeleted.map(account => {
         const typeKey = accountTypeKey(account);
         const typeMeta = ACCOUNT_TYPES.find(t => t.key === typeKey) || {};
+        const scope = account.scope === "ledger" ? "ledger" : "personal";
         return {
           ...account,
+          scope,
+          isSharedAccount: scope === "ledger",
+          uid: `${scope}:${account.id}`,
           icon: account.icon || typeMeta.icon || "/icons/account/other_account.svg",
           color: account.color || typeMeta.color || "#FACB16",
         };
       });
-      const nextRevision = Number(response.revision || 0);
-      const canManageAssets = assetScope === "ledger" ? response.canWrite !== false : true;
-      this.setData({ assetRevision: nextRevision, deletedAccounts, canManageAssets });
+      const nextPersonalRev = Number(response.personalRevision ?? response.revision ?? 0);
+      const nextLedgerRev = Number(response.ledgerRevision ?? 0);
+      const canWriteLedger = isCombined ? response.canWriteLedger !== false : true;
+      this.setData({
+        personalRevision: nextPersonalRev,
+        ledgerRevision: nextLedgerRev,
+        assetRevision: nextPersonalRev,
+        deletedAccounts,
+        canManageAssets: true,
+        canWriteLedger,
+      });
       wx.setStorageSync(accountStorageKey, localAccounts);
       if (openid) {
         dataCache.set("asset", cacheDomainKey, {
           accounts: localAccounts,
           deletedAccounts,
-          revision: nextRevision,
-          canWrite: canManageAssets,
+          personalRevision: nextPersonalRev,
+          ledgerRevision: nextLedgerRev,
+          revision: nextPersonalRev,
+          canWriteLedger,
         }, {
           openid,
           domainRevision: assetDomainRev,
@@ -580,7 +624,7 @@ Page({
         localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
       }
       this.calculateAndSetAccounts(localAccounts);
-      this._loadedAccountsOwner = `${openid}:${assetScope}:${assetScope === "ledger" ? ledgerId : ""}`;
+      this._loadedAccountsOwner = `${openid}:${assetScope}:${isCombined ? ledgerId : ""}`;
       this.loadNetWorthTrend({ force: forceTrend });
       return true;
     } catch (err) {
@@ -597,8 +641,10 @@ Page({
 
   async loadNetWorthTrend({ force = false } = {}) {
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    const { ledgerId, assetRevision } = this.data;
-    const assetScope = this.data.assetScope === "ledger" && ledgerId ? "ledger" : "personal";
+    const { ledgerId, personalRevision, ledgerRevision } = this.data;
+    const isCombined = Boolean(this.data.currentLedgerIsShared && ledgerId);
+    const assetScope = isCombined ? "combined" : "personal";
+    const trendRevisionKey = isCombined ? `${personalRevision}:${ledgerRevision}` : personalRevision;
     const openid = app.globalData.openid;
     const requestId = this._trendRequestId = (this._trendRequestId || 0) + 1;
 
@@ -610,7 +656,7 @@ Page({
       _trendMemoryCache.openid === openid &&
       _trendMemoryCache.ledgerId === ledgerId &&
       _trendMemoryCache.assetScope === assetScope &&
-      _trendMemoryCache.assetRevision === assetRevision &&
+      _trendMemoryCache.assetRevision === trendRevisionKey &&
       _trendMemoryCache.month === currentMonth;
 
     if (cacheHit) {
@@ -626,11 +672,15 @@ Page({
     }
 
     try {
-      const payload = assetScope === "ledger" ? { scope: "ledger", ledgerId } : {};
+      const payload = isCombined ? { scope: "combined", ledgerId } : {};
       const result = await callCloud("asset/net-worth/trend", payload, { showError: false });
+      const currentScope = (this.data.currentLedgerIsShared && this.data.ledgerId) ? "combined" : "personal";
+      const currentTrendRevKey = currentScope === "combined"
+        ? `${this.data.personalRevision}:${this.data.ledgerRevision}`
+        : this.data.personalRevision;
       if (requestId !== this._trendRequestId || openid !== app.globalData.openid ||
-          ledgerId !== this.data.ledgerId || assetRevision !== this.data.assetRevision ||
-          assetScope !== (this.data.assetScope === "ledger" && this.data.ledgerId ? "ledger" : "personal")) return;
+          ledgerId !== this.data.ledgerId || trendRevisionKey !== currentTrendRevKey ||
+          assetScope !== currentScope) return;
       const source = (result && result.points ? result.points : []).slice(-6);
       if (!source.length) {
         if (!cacheHit) {
@@ -653,7 +703,7 @@ Page({
         openid,
         ledgerId,
         assetScope,
-        assetRevision,
+        assetRevision: trendRevisionKey,
         month: currentMonth,
         points,
         selectedTrendIndex: selectedIndex,
@@ -699,8 +749,14 @@ Page({
         sumAssets += signedBalance;
       }
 
+      const scope = acc.scope === "ledger" ? "ledger" : "personal";
+      const isSharedAccount = scope === "ledger";
+
       return {
         ...acc,
+        scope,
+        isSharedAccount,
+        uid: `${scope}:${acc.id}`,
         _originalIndex: index,
         displayTypeKey: typeKey,
         displayTypeName: typeMeta.label || acc.typeName || "其他账户",
@@ -902,28 +958,22 @@ Page({
 
   // 新增/编辑使用独立二级页面，保留原有弹窗方法供历史调用方兼容。
   onOpenAddAccountPage() {
-    if (!this.data.canManageAssets) {
-      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
-      return;
-    }
-    const query = this.data.assetScope === "ledger" && this.data.ledgerId
-      ? `?mode=create&scope=ledger&ledgerId=${encodeURIComponent(this.data.ledgerId)}`
-      : "?mode=create";
     wx.navigateTo({
-      url: `/pkg-record/account/edit${query}`,
+      url: "/pkg-record/account/edit?mode=create",
       fail: () => wx.showToast({ title: "无法打开新增账户，请重试", icon: "none" }),
     });
   },
 
   onEditAccountPage(e) {
-    if (!this.data.canManageAssets) {
+    const account = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
+    if (!account || !account.id) return;
+    const scopeCtx = this.getAccountScopeContext(account);
+    if (!scopeCtx.canWrite) {
       wx.showToast({ title: "只读成员无法编辑共享账本账户", icon: "none" });
       return;
     }
-    const account = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
-    if (!account || !account.id) return;
-    const scopeQuery = this.data.assetScope === "ledger" && this.data.ledgerId
-      ? `&scope=ledger&ledgerId=${encodeURIComponent(this.data.ledgerId)}`
+    const scopeQuery = scopeCtx.scope === "ledger" && scopeCtx.ledgerId
+      ? `&scope=ledger&ledgerId=${encodeURIComponent(scopeCtx.ledgerId)}`
       : "";
     wx.navigateTo({
       url: `/pkg-record/account/edit?id=${encodeURIComponent(account.id)}&name=${encodeURIComponent(account.name || "")}${scopeQuery}`,
@@ -951,8 +1001,9 @@ Page({
   onAccountTap(e) {
     const acc = e.currentTarget.dataset.account;
     if (!acc) return;
-    const scopeQuery = this.data.assetScope === "ledger" && this.data.ledgerId
-      ? `&scope=ledger&ledgerId=${encodeURIComponent(this.data.ledgerId)}`
+    const scopeCtx = this.getAccountScopeContext(acc);
+    const scopeQuery = scopeCtx.scope === "ledger" && scopeCtx.ledgerId
+      ? `&scope=ledger&ledgerId=${encodeURIComponent(scopeCtx.ledgerId)}`
       : "";
     wx.navigateTo({
       url: `/pkg-record/account/detail?id=${acc.id}&name=${encodeURIComponent(acc.name)}${scopeQuery}`,
@@ -1010,11 +1061,12 @@ Page({
     const isNegative = Number.isFinite(cleanBal) && cleanBal < 0;
     const inputBalance = Number.isFinite(cleanBal) ? String(Math.abs(cleanBal)) : (acc.balance == null ? "" : String(acc.balance));
 
+    const scopeCtx = this.getAccountScopeContext(acc);
     this.setData({
       showModal: true,
       isEditing: true,
       editingAccount: acc,
-      editingAssetRevision: this.data.assetRevision,
+      editingAssetRevision: scopeCtx.revision,
       modalCategory: category,
       selectedTypeIndex: selectedIndex,
       accountTypeChoices: accountTypeChoices(category),
@@ -1089,13 +1141,20 @@ Page({
 
     const balanceNum = isNegative ? -Math.abs(rawBalance) : (rawBalance < 0 ? rawBalance : Math.abs(rawBalance));
 
+    const scopeCtx = this.getAccountScopeContext(isEditing ? editingAccount : null);
+    if (!scopeCtx.canWrite) {
+      wx.showToast({ title: "只读成员无法修改共享账本账户", icon: "none" });
+      return;
+    }
+
     const loadingToken = showOverlay(this, "保存中…");
 
     try {
-      let updatedList = [...allAccounts];
+      const scopedList = this.accountsForScope(allAccounts, scopeCtx.scope, scopeCtx.ledgerId);
+      let updatedScopedList = [...scopedList];
 
       if (isEditing && editingAccount) {
-        updatedList = updatedList.map((a) => {
+        updatedScopedList = updatedScopedList.map((a) => {
           if (a.id === editingAccount.id) {
             return {
               ...a,
@@ -1116,13 +1175,13 @@ Page({
           return a;
         });
       } else {
-        if (updatedList.filter((account) => !account.hidden).length >= 16) {
+        if (updatedScopedList.filter((account) => !account.hidden).length >= 16) {
           hideOverlay(this, loadingToken);
           wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
           return;
         }
 
-        updatedList.push({
+        updatedScopedList.push({
           id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           name: trimmedName,
           typeKey: typeObj.key,
@@ -1138,14 +1197,21 @@ Page({
       }
 
       const saved = await callCloud("asset/accounts/update", {
-        ...this.getScopePayload(),
-        accounts: updatedList,
-        expectedRevision: isEditing ? editingAssetRevision : assetRevision,
+        ...scopeCtx.payload,
+        accounts: updatedScopedList,
+        expectedRevision: isEditing ? editingAssetRevision : scopeCtx.revision,
       });
-      this.setData({ assetRevision: saved.revision });
+      if (scopeCtx.scope === "ledger") {
+        this.setData({ ledgerRevision: Number(saved.revision || 0) });
+      } else {
+        this.setData({
+          personalRevision: Number(saved.revision || 0),
+          assetRevision: Number(saved.revision || 0),
+        });
+      }
 
-      // 持久化到本地存储
-      wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), updatedList);
+      const otherScoped = allAccounts.filter((item) => (item.scope === "ledger" ? "ledger" : "personal") !== scopeCtx.scope);
+      wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), [...otherScoped, ...updatedScopedList]);
       await this.loadAccounts(false);
 
       hideOverlay(this, loadingToken);
@@ -1192,22 +1258,40 @@ Page({
   async onUnhideAccount(e) {
     const account = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
     if (!account || !account.id || this._unhidingAccount) return;
+    const scopeCtx = this.getAccountScopeContext(account);
+    if (!scopeCtx.canWrite) {
+      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      return;
+    }
     this._unhidingAccount = true;
     const openid = app.globalData.openid;
     const loadingToken = showOverlay(this, "取消隐藏中…");
     try {
-      const updatedList = (this.data.allAccounts || []).map((item) => (
+      const scopedList = this.accountsForScope(this.data.allAccounts, scopeCtx.scope, scopeCtx.ledgerId);
+      const updatedScopedList = scopedList.map((item) => (
         item.id === account.id ? { ...item, hidden: false } : item
       ));
       const saved = await callCloud("asset/accounts/update", {
-        ...this.getScopePayload(),
-        accounts: updatedList,
-        expectedRevision: this.data.assetRevision,
+        ...scopeCtx.payload,
+        accounts: updatedScopedList,
+        expectedRevision: scopeCtx.revision,
       }, { showError: false });
       if (openid !== app.globalData.openid) return;
-      this.setData({ assetRevision: Number(saved.revision || 0) });
+      if (scopeCtx.scope === "ledger") {
+        this.setData({ ledgerRevision: Number(saved.revision || 0) });
+      } else {
+        this.setData({
+          personalRevision: Number(saved.revision || 0),
+          assetRevision: Number(saved.revision || 0),
+        });
+      }
       try {
-        wx.setStorageSync(this.getAccountStorageKey(openid), updatedList);
+        const merged = (this.data.allAccounts || []).map((item) => (
+          item.id === account.id && (item.scope === "ledger" ? "ledger" : "personal") === scopeCtx.scope
+            ? { ...item, hidden: false }
+            : item
+        ));
+        wx.setStorageSync(this.getAccountStorageKey(openid), merged);
       } catch (storageErr) {
         console.warn("[AccountPage] account cache update failed:", storageErr);
       }
@@ -1243,12 +1327,17 @@ Page({
   async onConfirmPurgeAccount() {
     const target = this.data.accountStateTarget;
     if (!target || this.data.accountStateBusy || !this.data.showAccountPurgeConfirm) return;
+    const scopeCtx = this.getAccountScopeContext(target);
+    if (!scopeCtx.canWrite) {
+      wx.showToast({ title: "只读成员无法删除共享账本账户", icon: "none" });
+      return;
+    }
     const openid = app.globalData.openid;
     this.setData({ accountStateBusy: true });
     try {
       const result = await callCloud("asset/accounts/purge", {
-        ...this.getScopePayload(),
-        accountId: target.id, expectedRevision: this.data.assetRevision,
+        ...scopeCtx.payload,
+        accountId: target.id, expectedRevision: scopeCtx.revision,
       }, { showError: false, timeoutMs: 10000 });
       if (openid !== app.globalData.openid) return;
       if (!result || !Number.isSafeInteger(result.revision) || result.revision < 0) {
@@ -1257,9 +1346,12 @@ Page({
       this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
       this._trendRequestId = (this._trendRequestId || 0) + 1;
       _trendMemoryCache = { openid: "", ledgerId: "", assetRevision: 0, month: "", points: [], selectedTrendIndex: 0 };
+      const revPatch = scopeCtx.scope === "ledger"
+        ? { ledgerRevision: Number(result.revision) }
+        : { personalRevision: Number(result.revision), assetRevision: Number(result.revision) };
       this.setData({
-        assetRevision: Number(result.revision),
-        deletedAccounts: this.data.deletedAccounts.filter(item => item.id !== target.id),
+        ...revPatch,
+        deletedAccounts: this.data.deletedAccounts.filter(item => !(item.id === target.id && (item.scope === "ledger" ? "ledger" : "personal") === scopeCtx.scope)),
         trendPoints: [], accountStateBusy: false, showAccountPurgeConfirm: false, accountStateTarget: null,
       });
       this.setModalTabBarHidden(false);
@@ -1283,6 +1375,11 @@ Page({
   async onConfirmAccountStateChange(deleted) {
     const target = this.data.accountStateTarget;
     if (!target || this.data.accountStateBusy) return;
+    const scopeCtx = this.getAccountScopeContext(target);
+    if (!scopeCtx.canWrite) {
+      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      return;
+    }
     this.setData({ accountStateBusy: true });
     const openid = app.globalData.openid;
     const route = deleted ? "asset/accounts/delete" : "asset/accounts/restore";
@@ -1290,15 +1387,15 @@ Page({
       let result;
       try {
         result = await callCloud(route, {
-          ...this.getScopePayload(),
+          ...scopeCtx.payload,
           accountId: target.id,
-          expectedRevision: deleted && this.data.editingAccount ? this.data.editingAssetRevision : this.data.assetRevision,
+          expectedRevision: deleted && this.data.editingAccount ? this.data.editingAssetRevision : scopeCtx.revision,
         }, { showError: false, timeoutMs: 10000 });
       } catch (error) {
         if (error.code && error.code !== "CLOUD_TIMEOUT") throw error;
         let state;
         try {
-          state = await callCloud("asset/accounts/get", { ...this.getScopePayload(), includeDeleted: true }, { showError: false, timeoutMs: 10000 });
+          state = await callCloud("asset/accounts/get", { ...scopeCtx.payload, includeDeleted: true }, { showError: false, timeoutMs: 10000 });
         } catch (_) {
           const uncertain = new Error("操作结果尚未确认，请刷新后查看");
           uncertain.code = "ASSET_ACCOUNT_RESULT_UNKNOWN";
@@ -1317,8 +1414,11 @@ Page({
       this._accountLoadRequestId = (this._accountLoadRequestId || 0) + 1;
       this._trendRequestId = (this._trendRequestId || 0) + 1;
       _trendMemoryCache = { openid: "", ledgerId: "", assetRevision: 0, month: "", points: [], selectedTrendIndex: 0 };
+      const revPatch = scopeCtx.scope === "ledger"
+        ? { ledgerRevision: Number(result.revision || 0) }
+        : { personalRevision: Number(result.revision || 0), assetRevision: Number(result.revision || 0) };
       this.setData({
-        assetRevision: Number(result.revision || 0),
+        ...revPatch,
         trendPoints: [],
         showAccountDeleteConfirm: false,
         showAccountRestoreConfirm: false,
@@ -1384,19 +1484,37 @@ Page({
   async onConfirmHideAccount() {
     const { editingAccount, allAccounts, hideBusy } = this.data;
     if (!editingAccount || hideBusy) return;
+    const scopeCtx = this.getAccountScopeContext(editingAccount);
+    if (!scopeCtx.canWrite) {
+      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      return;
+    }
 
     this.setData({ hideBusy: true });
     try {
-      const updatedList = allAccounts.map((a) => (a.id === editingAccount.id ? { ...a, hidden: true } : a));
+      const scopedList = this.accountsForScope(allAccounts, scopeCtx.scope, scopeCtx.ledgerId);
+      const updatedScopedList = scopedList.map((a) => (a.id === editingAccount.id ? { ...a, hidden: true } : a));
 
       const saved = await callCloud("asset/accounts/update", {
-        ...this.getScopePayload(),
-        accounts: updatedList,
+        ...scopeCtx.payload,
+        accounts: updatedScopedList,
         expectedRevision: this.data.editingAssetRevision,
       });
-      this.setData({ assetRevision: saved.revision });
+      if (scopeCtx.scope === "ledger") {
+        this.setData({ ledgerRevision: Number(saved.revision || 0) });
+      } else {
+        this.setData({
+          personalRevision: Number(saved.revision || 0),
+          assetRevision: Number(saved.revision || 0),
+        });
+      }
 
-      wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), updatedList);
+      const merged = allAccounts.map((a) => (
+        a.id === editingAccount.id && (a.scope === "ledger" ? "ledger" : "personal") === scopeCtx.scope
+          ? { ...a, hidden: true }
+          : a
+      ));
+      wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), merged);
       await this.loadAccounts(false);
 
       wx.showToast({ title: "已隐藏", icon: "success" });

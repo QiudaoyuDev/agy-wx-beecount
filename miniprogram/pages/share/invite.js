@@ -610,14 +610,59 @@ Page({
             preview.currentRole === "member" ||
             preview.currentRole === "readonly")
         ) {
-          // 如果是所有者或者已经是成员，在邀请码下方提示“你已加入该账本，无需重复加入”，而不是新出一个完整的界面
+          const targetId = preview.ledgerId || (preview.ledger && preview.ledger._id) || "";
+          const ledgerName = preview.ledgerName || "共享账本";
+          const notice = {
+            title: "你已加入该账本，无需重复加入",
+            ledgerName,
+            currentRole: preview.currentRole || "member",
+            ledgerId: targetId,
+          };
+
+          // 微信邀请深链进入且已是该账本成员：静默切换至目标账本并直达首页（明细），无需手动点击跳转
+          if (this.data.isDeepLinkMode && wx && typeof wx.switchTab === "function") {
+            let resolvedId = targetId;
+            if (!resolvedId) {
+              try {
+                const list = await callCloud("ledger/list", {}, { showError: false });
+                const found = (list && list.ledgers || []).find((item) => item.name === ledgerName);
+                if (found) resolvedId = found._id;
+              } catch (_) {}
+            }
+            if (resolvedId) {
+              const currentId = app && app.globalData && app.globalData.currentLedger && app.globalData.currentLedger._id;
+              if (currentId !== resolvedId) {
+                try {
+                  await callCloud("ledger/current/set", { ledgerId: resolvedId }, { showError: false });
+                  const nextLedger = (preview && preview.ledger) || { _id: resolvedId, name: ledgerName };
+                  if (typeof app.setCurrentLedger === "function") app.setCurrentLedger(nextLedger);
+                  if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
+                  if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(resolvedId);
+                } catch (switchErr) {
+                  console.warn("[Invite] deep-link switch joined ledger failed:", switchErr && switchErr.message);
+                }
+              }
+            }
+            if (this._unloaded) return;
+            wx.switchTab({
+              url: "/pages/index/index",
+              fail: () => {
+                if (!this._unloaded) {
+                  this.setData({
+                    alreadyJoinedNotice: notice,
+                    previewData: null,
+                    isDeepLinkMode: false,
+                    isInvalidCodeLocked: false,
+                  });
+                }
+              },
+            });
+            return;
+          }
+
+          // 手动输入邀请码场景：在邀请码下方提示“你已加入该账本，无需重复加入”，而不是新出一个完整的界面
           this.setData({
-            alreadyJoinedNotice: {
-              title: "你已加入该账本，无需重复加入",
-              ledgerName: preview.ledgerName || "共享账本",
-              currentRole: preview.currentRole || "member",
-              ledgerId: preview.ledgerId || (preview.ledger && preview.ledger._id) || "",
-            },
+            alreadyJoinedNotice: notice,
             previewData: null,
             isDeepLinkMode: false,
             isInvalidCodeLocked: false,

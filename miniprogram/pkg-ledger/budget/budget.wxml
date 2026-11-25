@@ -10,29 +10,31 @@
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
-    <!-- 顶部周期分段器（月预算 / 年预算） + 日期与账本上下文 -->
-    <view class="budget-top-bar">
-      <view class="bee-segmented period-segmented" role="tablist">
-        <view
-          class="bee-segmented-item {{period === 'month' ? 'active' : ''}}"
-          data-period="month"
-          bindtap="onSwitchPeriod"
-          role="tab"
-          aria-selected="{{period === 'month'}}"
-        >
-          月预算
-        </view>
-        <view
-          class="bee-segmented-item {{period === 'year' ? 'active' : ''}}"
-          data-period="year"
-          bindtap="onSwitchPeriod"
-          role="tab"
-          aria-selected="{{period === 'year'}}"
-        >
-          年预算
-        </view>
+    <!-- 顶部周期 Underline Tab（纯白通栏） -->
+    <view class="budget-top-bar" role="tablist" aria-label="预算周期">
+      <view
+        class="budget-tab-item {{period === 'month' ? 'active' : ''}}"
+        data-period="month"
+        bindtap="onSwitchPeriod"
+        role="tab"
+        aria-selected="{{period === 'month'}}"
+      >
+        <text>月预算</text>
+        <view class="budget-tab-line" aria-hidden="true"></view>
       </view>
+      <view
+        class="budget-tab-item {{period === 'year' ? 'active' : ''}}"
+        data-period="year"
+        bindtap="onSwitchPeriod"
+        role="tab"
+        aria-selected="{{period === 'year'}}"
+      >
+        <text>年预算</text>
+        <view class="budget-tab-line" aria-hidden="true"></view>
+      </view>
+    </view>
 
+    <view class="budget-body">
       <view class="period-nav-row">
         <view class="period-nav-pill">
           <view class="period-nav-btn" hover-class="btn-tap" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
@@ -52,7 +54,6 @@
           <text wx:if="{{!isOwner}}" class="readonly-pill">仅查看</text>
         </view>
       </view>
-    </view>
 
     <!-- 1. 未开启/未设置总预算的空状态 -->
     <view wx:if="{{!activeTotalEnabled}}" class="empty-budget-card bee-card">
@@ -74,10 +75,7 @@
       <view class="budget-card-header">
         <view class="hero-eyebrow-group">
           <text class="hero-eyebrow">{{activeRemainingAmount < 0 ? (period === 'month' ? '本月已超支' : '本年已超支') : (period === 'month' ? '本月剩余可用' : '本年剩余可用')}}</text>
-          <view class="status-badge status-badge--{{progressStatus}}">
-            <view class="status-dot status-dot--{{progressStatus}}"></view>
-            <text class="status-badge-text">{{statusLabel}}</text>
-          </view>
+          <text class="status-text status-text--{{progressStatus}}">{{statusLabel}}</text>
         </view>
         <view wx:if="{{isOwner}}" class="edit-btn" hover-class="btn-tap" bindtap="onOpenTotalBudgetModal" role="button" aria-label="编辑总预算">
           <text class="edit-text">编辑</text>
@@ -239,6 +237,7 @@
         </view>
         <switch checked="{{showOnHome}}" color="{{appearance.primaryColor}}" bindchange="onToggleShowHome" />
       </view>
+    </view>
     </view>
   </block>
 

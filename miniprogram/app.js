@@ -66,9 +66,10 @@ Page = function (options) {
   function requireLogin(page) {
     const app = getApp();
     if (page.route === 'pages/index/index' || (app && app.globalData && app.globalData.isLoggedIn)) return false;
-    // 只提示一次：未登录深链会连续经过 onLoad、onShow 两次守卫，
-    // 避免两个 toast 叠加。用防御式调用，兼容无 showToast 的测试桩。
-    if (!page._loginRedirectNotified) {
+    // 邀请深链或启动恢复态静默回首页由品牌引导页承接，不弹出原生 toast 打断体验
+    const isSilentRedirect = page.route === 'pages/share/invite' ||
+      (app && app.globalData && app.globalData.loginStatus === 'restoring');
+    if (!isSilentRedirect && !page._loginRedirectNotified) {
       page._loginRedirectNotified = true;
       if (wx.showToast) wx.showToast({ title: '请先登录后再使用', icon: 'none', duration: 1800 });
     }

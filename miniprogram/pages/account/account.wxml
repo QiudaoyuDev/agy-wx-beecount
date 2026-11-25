@@ -33,24 +33,12 @@
                 aria-label="正在统计资产账户" />
 
   <block wx:else>
-    <!-- 0. 资产视角切换：左对齐大标题 Underline Tab（个人资产 / 共享账本） -->
-    <view wx:if="{{currentLedgerIsShared}}" class="asset-scope-switcher" role="tablist" aria-label="资产视角">
-      <view class="asset-scope-tab {{assetScope === 'personal' ? 'active' : ''}}" data-scope="personal" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'personal'}}">
-        <text class="asset-scope-text">个人资产</text>
-        <view class="asset-scope-line personal" aria-hidden="true"></view>
-      </view>
-      <view class="asset-scope-tab {{assetScope === 'ledger' ? 'active' : ''}}" data-scope="ledger" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'ledger'}}">
-        <text class="asset-scope-text">{{currentLedgerName}} · 共享</text>
-        <view class="asset-scope-line shared" aria-hidden="true"></view>
-      </view>
-    </view>
-
-    <!-- 1. 净资产汇总与趋势/构成概览区 (视觉统一分区) -->
+    <!-- 1. 净资产汇总与趋势/构成概览区 (个人资产 + 当前共享账本专属资产统一汇总) -->
     <view class="asset-overview-section">
       <view class="net-worth-card bee-card">
         <view class="net-worth-header">
           <view class="summary-heading">
-            <text class="net-worth-label">{{assetScope === 'ledger' ? (currentLedgerName + '净资产') : '净资产'}}</text>
+            <text class="net-worth-label">净资产</text>
             <view class="privacy-toggle" bindtap="onTogglePrivacy" hover-class="touch-active" role="button" aria-label="{{privacyHidden ? '显示金额' : '隐藏金额'}}"><image class="privacy-icon" src="{{privacyHidden ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" /></view>
             <view wx:if="{{currentLedgerIsShared}}" class="scope-help-btn" bindtap="onOpenAssetScopeHelp" hover-class="touch-active" role="button" aria-label="查看资产统计说明"><image class="scope-help-icon" src="/icons/ui/CircleHelp.svg" mode="aspectFit" /></view>
           </view>
@@ -134,14 +122,13 @@
 
     <!-- 顶部操作栏: 账户新增 -->
     <view class="accounts-header-row">
-      <view class="accounts-title-group"><text class="accounts-main-title">{{assetScope === 'ledger' ? '本账本专属账户' : '我的账户列表'}}</text></view>
-      <view wx:if="{{canManageAssets}}" class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
+      <view class="accounts-title-group"><text class="accounts-main-title">账户列表</text></view>
+      <view class="add-account-btn" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增账户">
         <view class="add-account-pill">
           <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           <text class="add-label">新增账户</text>
         </view>
       </view>
-      <view wx:else class="readonly-scope-tag">只读成员</view>
     </view>
 
     <!-- 账户筛选与排序解耦：左墨黑轻胶囊过滤，右独立文字排序 -->
@@ -177,14 +164,17 @@
           <image class="type-group-chevron {{section.collapsed ? '' : 'type-group-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
         </view>
         <view class="account-list" wx:if="{{!section.collapsed}}">
-          <block wx:for="{{section.accounts}}" wx:key="id">
+          <block wx:for="{{section.accounts}}" wx:key="uid">
             <view class="account-item type-account-item" hover-class="touch-active" bindtap="onAccountTap" data-account="{{item}}">
               <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
                 <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
               </view>
               <view class="account-info">
                 <text class="account-name">{{item.name}}</text>
-                <text class="account-type-tag" wx:if="{{item.isLiability || item.isCreditOverpayment || item.isNegativeBalance}}">{{item.isLiability ? '待还' : (item.isCreditOverpayment ? '溢缴款' : '透支')}}</text>
+                <view class="account-meta-row">
+                  <text class="account-scope-badge {{item.isSharedAccount ? 'is-shared' : 'is-personal'}}">{{item.isSharedAccount ? '共享' : '个人'}}</text>
+                  <text class="account-type-tag" wx:if="{{item.isLiability || item.isCreditOverpayment}}">{{item.isLiability ? '待还' : '溢缴款'}}</text>
+                </view>
               </view>
               <view class="type-account-right">
                 <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
@@ -207,14 +197,17 @@
         <image class="type-group-chevron {{hiddenAccountsCollapsed ? '' : 'type-group-expanded'}}" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
       </view>
       <view class="account-list" wx:if="{{!hiddenAccountsCollapsed}}">
-        <block wx:for="{{hiddenAccounts}}" wx:key="id">
+        <block wx:for="{{hiddenAccounts}}" wx:key="uid">
           <view class="account-item type-account-item hidden-account-item" hover-class="touch-active" bindtap="onEditAccountPage" data-account="{{item}}">
             <view class="account-icon-wrap" style="background-color: {{item.color}}15;">
               <image class="account-svg-icon" src="{{item.icon}}" mode="aspectFit"></image>
             </view>
             <view class="account-info">
               <text class="account-name">{{item.name}}</text>
-              <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
+              <view class="account-meta-row">
+                <text class="account-scope-badge {{item.isSharedAccount ? 'is-shared' : 'is-personal'}}">{{item.isSharedAccount ? '共享' : '个人'}}</text>
+                <text class="account-type-tag">{{item.typeName}} · 已隐藏</text>
+              </view>
             </view>
             <view class="type-account-right hidden-account-right">
               <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
@@ -223,6 +216,7 @@
               </view>
             </view>
             <view
+              wx:if="{{!item.isSharedAccount || canWriteLedger}}"
               class="hidden-unhide-btn"
               hover-class="touch-active"
               catchtap="onUnhideAccount"
@@ -248,12 +242,15 @@
         </view>
       </view>
       <view class="account-list" wx:if="{{!deletedAccountsCollapsed}}">
-        <view wx:for="{{deletedAccounts}}" wx:for-item="deletedAccount" wx:key="id" class="account-item deleted-account-item">
+        <view wx:for="{{deletedAccounts}}" wx:for-item="deletedAccount" wx:key="uid" class="account-item deleted-account-item">
           <view class="account-icon-wrap" style="background-color: {{deletedAccount.color ? deletedAccount.color + '15' : 'rgba(0,0,0,0.04)'}};">
             <image class="account-svg-icon" src="{{deletedAccount.icon || '/icons/account/other_account.svg'}}" mode="aspectFit"></image>
           </view>
-          <view class="deleted-account-name">{{deletedAccount.name}}</view>
-          <view class="deleted-account-actions">
+          <view class="deleted-account-info">
+            <text class="deleted-account-name">{{deletedAccount.name}}</text>
+            <text class="account-scope-badge {{deletedAccount.isSharedAccount ? 'is-shared' : 'is-personal'}}">{{deletedAccount.isSharedAccount ? '共享' : '个人'}}</text>
+          </view>
+          <view wx:if="{{!deletedAccount.isSharedAccount || canWriteLedger}}" class="deleted-account-actions">
             <view class="deleted-action restore-action" role="button" hover-class="touch-active" bindtap="onOpenRestoreAccount" data-account="{{deletedAccount}}" aria-label="恢复账户{{deletedAccount.name}}"><image class="deleted-action-icon" src="/icons/ui/Undo2.svg" mode="aspectFit"></image><text>恢复</text></view>
             <view class="deleted-action purge-action" role="button" hover-class="touch-active" bindtap="onOpenPurgeAccount" data-account="{{deletedAccount}}" aria-label="彻底删除账户{{deletedAccount.name}}"><image class="deleted-action-icon" src="/icons/ui/Trash2.svg" mode="aspectFit"></image><text>删除</text></view>
           </view>
@@ -262,8 +259,8 @@
     </view>
 
     <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">
-      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : (assetScope === 'ledger' ? '该共享账本暂无专属账户' : '还没有添加账户')}}</text>
-      <view wx:if="{{!accountSearch && canManageAssets}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
+      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : '还没有添加账户'}}</text>
+      <view wx:if="{{!accountSearch}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
         <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
         <text class="accounts-empty-cta-text">新增第一个账户</text>
       </view>
@@ -436,8 +433,8 @@
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showAssetScopeHelp}}"
-    title="{{assetScope === 'ledger' ? '共享账本资产说明' : '个人资产说明'}}"
-    content="{{assetScope === 'ledger' ? '仅统计当前共享账本的专属账户，不与个人资产混算。账本创建者与共享成员均可管理专属账户，只读访客仅可查看余额与流水。' : '仅统计本人名下的个人账户（包含在本人参与的各账本中使用个人账户的交易），不混算共享账本专属账户。'}}"
+    title="资产统计说明"
+    content="已汇总统计您的个人账户与当前共享账本「{{currentLedgerName}}」的专属账户。账户行中的「个人 / 共享」标识用于区分归属。"
     confirmText="知道了"
     showCancel="{{false}}"
     icon="/icons/ui/CircleHelp.svg"

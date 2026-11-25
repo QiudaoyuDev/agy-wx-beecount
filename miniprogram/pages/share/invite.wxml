@@ -369,11 +369,17 @@
         </view>
       </view>
 
-      <!-- 卡外操作区：修复 previewData.already 死胡同，提供「进入该账本」主按钮 -->
-      <view class="invite-actions-area">
+      <!-- 卡外操作区：一左一右主次分明（左：换一个邀请码 / 右：接受邀请并加入） -->
+      <view class="invite-actions-area invite-join-actions">
+        <button
+          class="secondary-button edit-button join-secondary-btn"
+          hover-class="touch-active"
+          bindtap="onEditCode"
+          disabled="{{isJoining}}"
+        >换一个邀请码</button>
         <button
           wx:if="{{!previewData.already}}"
-          class="primary-button confirm-button"
+          class="primary-button confirm-button join-primary-btn"
           hover-class="touch-active"
           bindtap="onConfirmJoin"
           loading="{{isJoining}}"
@@ -381,18 +387,12 @@
         >接受邀请并加入</button>
         <button
           wx:else
-          class="primary-button confirm-button"
+          class="primary-button confirm-button join-primary-btn"
           hover-class="touch-active"
           bindtap="onEnterJoinedLedger"
           loading="{{isJoining}}"
           disabled="{{isJoining}}"
         >进入该账本</button>
-        <button
-          class="secondary-button edit-button"
-          hover-class="touch-active"
-          bindtap="onEditCode"
-          disabled="{{isJoining}}"
-        >换一个邀请码</button>
       </view>
     </block>
   </block>

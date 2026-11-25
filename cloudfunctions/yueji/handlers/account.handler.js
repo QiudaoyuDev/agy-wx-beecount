@@ -173,6 +173,73 @@ function sortAccounts(list) {
 }
 
 async function getAccounts(openid, data = {}) {
+  // 合并资产视图：个人账户 + 当前共享账本专属账户
+  if (data.scope === "combined" && data.ledgerId) {
+    const callerUser = await getUser(openid);
+    if (!callerUser) throw new Error("USER_NOT_FOUND");
+    const ledger = await getLedgerForUser(openid, data.ledgerId);
+    const role = getLedgerRole(openid, ledger);
+    assertReadable(role);
+
+    const personalAll = await readOwnerAccounts(openid);
+    const ledgerAll = ledger.type === "shared" ? await readLedgerAccounts(ledger._id) : [];
+
+    const personalActive = personalAll.filter((account) => !account.archived && !account.deleted);
+    const ledgerActive = ledgerAll.filter((account) => !account.archived && !account.deleted);
+
+    let personalBalances = new Map();
+    if (personalActive.length) {
+      const accessible = await userAccessibleLedgers(openid);
+      const personalRecords = await readRecords(
+        accessible.map((l) => l._id),
+        { accountIds: personalActive.map((a) => a.id) },
+      );
+      personalBalances = currentBalanceMap(personalActive, personalRecords, buildLedgerOwnerMap(accessible));
+    }
+
+    let ledgerBalances = new Map();
+    if (ledgerActive.length) {
+      const ledgerRecords = await readRecords([ledger._id], {
+        accountIds: ledgerActive.map((a) => a.id),
+      });
+      ledgerBalances = currentBalanceMap(ledgerActive, ledgerRecords);
+    }
+
+    const personalClient = sortAccounts(personalActive.slice()).map((account) =>
+      toClientAccount(account, personalBalances.get(account.id) ?? Number(account.initialBalance || 0)));
+    const ledgerClient = sortAccounts(ledgerActive.slice()).map((account) =>
+      toClientAccount(account, ledgerBalances.get(account.id) ?? Number(account.initialBalance || 0)));
+
+    const deletedAccounts = data.includeDeleted === true
+      ? [
+        ...personalAll.filter((account) => account.deleted && !account.archived).map((account) => ({
+          id: account.id, name: account.name, type: account.type,
+          typeKey: account.typeKey, icon: account.icon || "", color: account.color || "",
+          scope: "personal", ledgerId: "",
+        })),
+        ...ledgerAll.filter((account) => account.deleted && !account.archived).map((account) => ({
+          id: account.id, name: account.name, type: account.type,
+          typeKey: account.typeKey, icon: account.icon || "", color: account.color || "",
+          scope: "ledger", ledgerId: ledger._id,
+        })),
+      ]
+      : undefined;
+
+    return ok({
+      configured: true,
+      scope: "combined",
+      ledgerId: ledger._id,
+      ledgerType: ledger.type || "personal",
+      ledgerRole: role,
+      canWriteLedger: role === "owner" || role === "member",
+      personalRevision: Number(callerUser.assetRevision || 0),
+      ledgerRevision: Number(ledger.assetRevision || 0),
+      revision: Number(callerUser.assetRevision || 0),
+      accounts: [...personalClient, ...ledgerClient],
+      ...(deletedAccounts ? { deletedAccounts } : {}),
+    });
+  }
+
   const ctx = await accountOwnerAndScope(openid, data);
 
   // 记账/搜索选账户：返回「本账本专属可交易账户」+「本人允许在此账本使用的个人可交易账户」
@@ -629,10 +696,87 @@ function projectRecordsForTrend(rawAccounts, rawRecords, ledgerOwnerById = null)
   return projected;
 }
 
+function trendAccountKey(account) {
+  return `${normalizeAccountScope(account && account.scope)}:${account && account.id ? account.id : ""}`;
+}
+
+function projectRecordsForTrendCombined(rawAccounts, rawRecords, ledgerOwnerById = null) {
+  const byId = new Map();
+  for (const acc of rawAccounts) {
+    if (!acc || !acc.id) continue;
+    if (!byId.has(acc.id)) byId.set(acc.id, []);
+    byId.get(acc.id).push(acc);
+  }
+  const matchSide = (record, side) => {
+    const targetId = side === "to" ? record.toAccountId : record.accountId;
+    if (!targetId) return null;
+    const candidates = byId.get(targetId) || [];
+    return candidates.find((acc) => accountMatchesRecordSide(acc, record, side, ledgerOwnerById)) || null;
+  };
+  const projected = [];
+  for (const record of rawRecords) {
+    const amountCents = Math.round(Number(record.amount) * 100);
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) continue;
+    const fromAcc = matchSide(record, "from");
+    const toAcc = matchSide(record, "to");
+    const fromKey = fromAcc ? trendAccountKey(fromAcc) : "";
+    const toKey = toAcc ? trendAccountKey(toAcc) : "";
+    if (record.type === "transfer") {
+      if (fromKey && toKey && fromKey !== toKey) {
+        projected.push({ date: record.date, type: "transfer", accountId: fromKey, toAccountId: toKey, amountCents });
+      } else if (fromKey && !toKey) {
+        projected.push({ date: record.date, type: "expense", accountId: fromKey, toAccountId: "", amountCents });
+      } else if (!fromKey && toKey) {
+        projected.push({ date: record.date, type: "income", accountId: toKey, toAccountId: "", amountCents });
+      }
+    } else if (fromKey && (record.type === "income" || record.type === "expense")) {
+      projected.push({ date: record.date, type: record.type, accountId: fromKey, toAccountId: "", amountCents });
+    }
+  }
+  return projected;
+}
+
 async function getNetWorthTrend(openid, data = {}) {
   const endDate = data.endDate || dateValue(new Date());
   const startDate = data.startDate || shiftDate(endDate, -179);
   assertDateRange(startDate, endDate);
+
+  if (data.scope === "combined" && data.ledgerId) {
+    const ledger = await getLedgerForUser(openid, data.ledgerId);
+    assertReadable(getLedgerRole(openid, ledger));
+    const personalRaw = (await readOwnerAccounts(openid)).filter((account) => !account.archived);
+    const ledgerRaw = ledger.type === "shared"
+      ? (await readLedgerAccounts(ledger._id)).filter((account) => !account.archived)
+      : [];
+    const rawAccounts = [
+      ...personalRaw.map((acc) => ({ ...acc, scope: "personal" })),
+      ...ledgerRaw.map((acc) => ({ ...acc, scope: "ledger", ledgerId: ledger._id })),
+    ];
+    if (!rawAccounts.length) return ok({ startDate, endDate, points: [] });
+
+    const accounts = rawAccounts.map((account) => ({
+      id: trendAccountKey(account),
+      kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
+      initialCents: Math.round(Number(account.initialBalance || 0) * 100),
+      valuationOnly: isValuationOnly(account.type),
+      createdDate: account.createdAt ? dateValue(account.createdAt) : startDate,
+      statusChanges: account.statusChanges || [],
+    }));
+    const accessible = await userAccessibleLedgers(openid);
+    const ledgerIds = Array.from(new Set([
+      ...accessible.map((l) => l._id),
+      ledger._id,
+    ].filter(Boolean)));
+    const rawRecords = await readRecords(ledgerIds, {
+      endDate,
+      accountIds: Array.from(new Set(rawAccounts.map((account) => account.id))),
+    });
+    const ledgerOwnerMap = buildLedgerOwnerMap([...accessible, ledger]);
+    const records = projectRecordsForTrendCombined(rawAccounts, rawRecords, ledgerOwnerMap);
+    const points = dailyNetWorth(accounts, records, startDate, endDate);
+    return ok({ startDate, endDate, points });
+  }
+
   const ctx = await accountOwnerAndScope(openid, data);
   const accountResult = ctx.scope === "ledger"
     ? await readLedgerAccounts(ctx.ledger._id)

@@ -615,6 +615,54 @@ button.pass-copy-icon-btn::after {
   gap: 16rpx;
 }
 
+.invite-join-actions {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 18rpx;
+}
+
+.invite-join-actions .join-secondary-btn {
+  flex: 0.92;
+  min-width: 0;
+  height: 92rpx;
+  padding: 0 20rpx;
+  font-size: 27rpx;
+  font-weight: 500;
+  white-space: nowrap;
+  background: #FFFFFF;
+  color: var(--bee-text-secondary, #4B5563);
+  border: 1.5rpx solid rgba(17, 24, 39, 0.12);
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
+  border-radius: var(--bee-button-radius, 24rpx);
+}
+
+.appearance-skinned .invite-join-actions .join-secondary-btn {
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: var(--bee-card-blur);
+  backdrop-filter: var(--bee-card-blur);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.theme-dark .invite-join-actions .join-secondary-btn,
+.theme-dark.appearance-skinned .invite-join-actions .join-secondary-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #E5E7EB;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.invite-join-actions .join-primary-btn {
+  flex: 1.28;
+  min-width: 0;
+  height: 92rpx;
+  padding: 0 24rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--bee-button-radius, 24rpx);
+  box-shadow: 0 6rpx 18rpx rgba(248, 201, 28, 0.24);
+}
+
 .invite-generated-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
