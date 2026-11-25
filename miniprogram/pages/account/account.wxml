@@ -33,15 +33,15 @@
                 aria-label="正在统计资产账户" />
 
   <block wx:else>
-    <!-- 0. 资产视角切换：当前为共享账本时展示「个人资产 / 共享账本资产」双轨切换 -->
-    <view wx:if="{{currentLedgerIsShared}}" class="asset-scope-switcher" role="tablist">
+    <!-- 0. 资产视角切换：左对齐大标题 Underline Tab（个人资产 / 共享账本） -->
+    <view wx:if="{{currentLedgerIsShared}}" class="asset-scope-switcher" role="tablist" aria-label="资产视角">
       <view class="asset-scope-tab {{assetScope === 'personal' ? 'active' : ''}}" data-scope="personal" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'personal'}}">
-        <view class="asset-scope-dot personal"></view>
         <text class="asset-scope-text">个人资产</text>
+        <view class="asset-scope-line personal" aria-hidden="true"></view>
       </view>
       <view class="asset-scope-tab {{assetScope === 'ledger' ? 'active' : ''}}" data-scope="ledger" bindtap="onAssetScopeChange" hover-class="touch-active" role="tab" aria-selected="{{assetScope === 'ledger'}}">
-        <view class="asset-scope-dot shared"></view>
         <text class="asset-scope-text">{{currentLedgerName}} · 共享</text>
+        <view class="asset-scope-line shared" aria-hidden="true"></view>
       </view>
     </view>
 
@@ -76,14 +76,16 @@
       </view>
 
       <view class="asset-chart-card bee-card">
-        <view class="chart-header"><text class="chart-title">{{cardTab === 'trend' ? '净资产趋势' : '资产构成'}}</text></view>
-        <!-- 趋势 vs 构成 分段切换 -->
-        <view class="net-worth-tab-row">
-          <view class="card-segment-pill {{cardTab === 'trend' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="trend">
-            <text class="tab-pill-text">走势</text>
-          </view>
-          <view class="card-segment-pill {{cardTab === 'composition' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="composition">
-            <text class="tab-pill-text">资产构成</text>
+        <view class="chart-header">
+          <text class="chart-title">{{cardTab === 'trend' ? '净资产趋势' : '资产构成'}}</text>
+          <!-- 走势 vs 构成：标题同行右侧无槽轻切换 -->
+          <view class="net-worth-tab-row" role="tablist" aria-label="图表视图">
+            <view class="card-segment-pill {{cardTab === 'trend' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="trend" role="tab" aria-selected="{{cardTab === 'trend'}}">
+              <text class="tab-pill-text">走势</text>
+            </view>
+            <view class="card-segment-pill {{cardTab === 'composition' ? 'active' : ''}}" hover-class="touch-active" bindtap="onCardTabChange" data-tab="composition" role="tab" aria-selected="{{cardTab === 'composition'}}">
+              <text class="tab-pill-text">构成</text>
+            </view>
           </view>
         </view>
 
@@ -142,20 +144,23 @@
       <view wx:else class="readonly-scope-tag">只读成员</view>
     </view>
 
-    <!-- 账户筛选、搜索与排序入口 -->
+    <!-- 账户筛选与排序解耦：左墨黑轻胶囊过滤，右独立文字排序 -->
     <view class="account-toolbar">
-      <view class="filter-segments">
-        <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange">
-          <text>全部</text>
-          <image wx:if="{{assetFilter === 'all' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+      <view class="account-filter-row">
+        <view class="filter-segments" role="tablist" aria-label="账户类型筛选">
+          <view class="filter-segment {{assetFilter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="onAssetFilterChange" role="tab" aria-selected="{{assetFilter === 'all'}}">
+            <text>全部</text>
+          </view>
+          <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange" role="tab" aria-selected="{{assetFilter === 'assets'}}">
+            <text>资产</text>
+          </view>
+          <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange" role="tab" aria-selected="{{assetFilter === 'liabilities'}}">
+            <text>负债</text>
+          </view>
         </view>
-        <view class="filter-segment {{assetFilter === 'assets' ? 'selected' : ''}}" data-filter="assets" bindtap="onAssetFilterChange">
-          <text>资产</text>
-          <image wx:if="{{assetFilter === 'assets' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
-        </view>
-        <view class="filter-segment {{assetFilter === 'liabilities' ? 'selected' : ''}}" data-filter="liabilities" bindtap="onAssetFilterChange">
-          <text>负债</text>
-          <image wx:if="{{assetFilter === 'liabilities' && sortBy === 'balance'}}" class="sort-direction-svg" src="{{sortDirection === 'asc' ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" />
+        <view class="sort-toggle-btn {{sortBy === 'balance' ? 'active' : ''}}" bindtap="onToggleAssetSort" hover-class="touch-active" role="button" aria-label="切换账户排序方式">
+          <image class="sort-direction-svg" src="/icons/ui/ArrowDownUp.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{sortBy === 'balance' ? (sortDirection === 'asc' ? '余额↑' : '余额↓') : '排序'}}</text>
         </view>
       </view>
       <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />

@@ -16,7 +16,7 @@
 }
 
 /* =======================================================
-   1. 顶部三段高对比胶囊切换 Tab（月 / 年 / 全部）
+   1. 顶部纯白通栏 Underline Tab（月 / 年 / 全部）
    ======================================================= */
 
 .control-header {
@@ -24,13 +24,13 @@
   top: 0;
   z-index: 50;
   background-color: var(--bee-surface, #FFFFFF);
-  padding: 18rpx var(--bee-page-inset, 34rpx) 20rpx;
-  border-bottom: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.06));
+  padding: 0 var(--bee-page-inset, 34rpx);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
   box-sizing: border-box;
 }
 
 .appearance-skinned .control-header {
-  background-color: var(--bee-surface, rgba(255, 255, 255, 0.82));
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
   -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
   backdrop-filter: var(--bee-card-blur, blur(12px));
 }
@@ -39,40 +39,31 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  height: 84rpx;
-  padding: 6rpx;
-  border-radius: 26rpx;
-  background-color: rgba(17, 24, 39, 0.075);
-  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  height: 88rpx;
   box-sizing: border-box;
 }
 
-.mode-tab-slider {
+.mode-tab-underline {
   position: absolute;
-  top: 6rpx;
-  left: 6rpx;
-  width: calc((100% - 12rpx) / 3);
-  height: calc(100% - 12rpx);
-  border-radius: 20rpx;
-  background-color: var(--bee-surface, #FFFFFF);
-  box-shadow: 0 4rpx 14rpx rgba(17, 24, 39, 0.11), 0 1rpx 3rpx rgba(17, 24, 39, 0.06);
-  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 0;
+  left: 0;
+  bottom: 0;
+  width: calc(100% / 3);
+  height: 6rpx;
   display: flex;
-  align-items: flex-end;
   justify-content: center;
-  padding-bottom: 8rpx;
-  box-sizing: border-box;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  z-index: 2;
 }
 
-.mode-tab-slider-accent {
-  width: 36rpx;
-  height: 5rpx;
-  border-radius: 999rpx;
+.mode-tab-underline-bar {
+  width: 44rpx;
+  height: 6rpx;
+  border-radius: 4rpx;
   background-color: var(--bee-primary, #F8C91C);
 }
 
-.mode-tab-slider.no-motion {
+.mode-tab-underline.no-motion {
   transition: none;
 }
 
@@ -83,8 +74,6 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  border-radius: 20rpx;
-  padding-bottom: 4rpx;
   box-sizing: border-box;
 }
 
@@ -92,15 +81,16 @@
   font-size: 28rpx;
   font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, font-size 0.15s ease;
 }
 
 .mode-tab-item.active .mode-tab-text {
-  font-weight: 700;
+  font-size: 30rpx;
+  font-weight: 600;
   color: var(--bee-text-primary, #111827);
 }
 
-/* 总览卡内嵌账期与收支视角紧凑分段器 */
+/* 总览卡内嵌账期与无槽收支轻胶囊 */
 .summary-period-wrap {
   display: flex;
   align-items: center;
@@ -112,60 +102,53 @@
 .perspective-segment {
   display: inline-flex;
   align-items: center;
-  padding: 4rpx;
-  border-radius: 20rpx;
-  background-color: rgba(17, 24, 39, 0.065);
+  gap: 6rpx;
   flex-shrink: 0;
 }
 
 .perspective-seg-item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
   height: 56rpx;
-  padding: 0 18rpx;
-  border-radius: 16rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
   color: var(--bee-text-secondary, #6B7280);
+  background-color: transparent;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.perspective-seg-item.active {
-  background-color: var(--bee-surface, #FFFFFF);
-  color: var(--bee-text-primary, #111827);
-  box-shadow: 0 2rpx 8rpx rgba(17, 24, 39, 0.09);
+.perspective-seg-item::after {
+  content: "";
+  position: absolute;
+  inset: -16rpx 0;
 }
 
 .perspective-seg-text {
-  font-size: 23rpx;
-  font-weight: 600;
+  font-size: 24rpx;
+  font-weight: 500;
   line-height: 1;
 }
 
-.perspective-dot {
-  width: 11rpx;
-  height: 11rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-  opacity: 0.34;
-  transition: opacity 0.15s ease;
-}
-
-.perspective-seg-item.active .perspective-dot {
-  opacity: 1;
+.perspective-seg-item.active .perspective-seg-text {
+  font-weight: 600;
 }
 
 /* 严格绑定个性化收支语义变量，切换收支颜色方案后自动更新 */
-.perspective-dot-expense {
-  background-color: var(--bee-expense, #22C55E);
+.perspective-seg-item.active-expense {
+  background-color: var(--bee-expense-light, rgba(34, 197, 94, 0.10));
+  color: var(--bee-expense, #22C55E);
 }
 
-.perspective-dot-income {
-  background-color: var(--bee-income, #EF4444);
+.perspective-seg-item.active-income {
+  background-color: var(--bee-income-light, rgba(239, 68, 68, 0.10));
+  color: var(--bee-income, #EF4444);
 }
 
-.perspective-dot-balance {
-  background-color: var(--bee-primary, #F8C91C);
+.perspective-seg-item.active-balance {
+  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.16));
+  color: var(--bee-text-primary, #111827);
 }
 
 .period-navigator {

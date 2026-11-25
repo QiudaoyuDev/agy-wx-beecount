@@ -128,15 +128,20 @@
 .privacy-toggle { width:72rpx; height:72rpx; display:flex; align-items:center; justify-content:center; }
 .privacy-icon { width:34rpx; height:34rpx; }
 .asset-chart-card { background:var(--bee-surface,#fff); border-radius:var(--bee-radius-card,44rpx); padding:30rpx 32rpx; margin-bottom:28rpx; }
-.chart-header { margin-bottom:20rpx; }
+.chart-header { display:flex; align-items:center; justify-content:space-between; gap:16rpx; margin-bottom:20rpx; }
 .chart-title { font-size:28rpx; font-weight:600; color:var(--bee-text-primary,#111827); }
 .accounts-title-group { display:flex; align-items:center; gap:18rpx; }
-.account-toolbar { margin:4rpx 0 24rpx; padding:18rpx; border-radius:28rpx; background:var(--bee-surface,#fff); }
-.filter-segments { display:flex; gap:10rpx; margin-bottom:14rpx; }
-.filter-segment { flex:1; display:flex; align-items:center; justify-content:center; gap:4rpx; padding:14rpx 8rpx; border-radius:999rpx; color:var(--bee-text-secondary,#667085); font-size:24rpx; }
-.sort-direction-svg { width: 22rpx; height: 22rpx; display: inline-block; vertical-align: middle; }
-.filter-segment.selected { color:var(--bee-text-primary,#222); background:var(--bee-primary-soft-20,#fff2b3); font-weight:700; }
-.account-search { height:68rpx; padding:0 20rpx; border-radius:18rpx; background:var(--bee-canvas,#f5f6f7); font-size:24rpx; }
+.account-toolbar { margin:4rpx 0 24rpx; display:flex; flex-direction:column; gap:16rpx; }
+.account-filter-row { display:flex; align-items:center; justify-content:space-between; gap:16rpx; }
+.filter-segments { display:inline-flex; align-items:center; gap:10rpx; }
+.filter-segment { position:relative; display:inline-flex; align-items:center; justify-content:center; height:56rpx; padding:0 24rpx; border-radius:999rpx; background:var(--bee-surface,#fff); color:var(--bee-text-secondary,#6B7280); font-size:24rpx; font-weight:500; box-shadow:0 2rpx 6rpx rgba(17,24,39,0.03); transition:background-color 0.15s ease, color 0.15s ease; }
+.filter-segment::after { content:""; position:absolute; inset:-16rpx 0; }
+.filter-segment.selected { color:#FFFFFF; background:var(--bee-text-primary,#111827); font-weight:600; }
+.sort-toggle-btn { position:relative; display:inline-flex; align-items:center; gap:8rpx; height:56rpx; padding:0 16rpx; border-radius:16rpx; color:var(--bee-text-secondary,#6B7280); font-size:24rpx; font-weight:500; flex-shrink:0; }
+.sort-toggle-btn::after { content:""; position:absolute; inset:-16rpx -8rpx; }
+.sort-toggle-btn.active { color:var(--bee-text-primary,#111827); font-weight:600; }
+.sort-direction-svg { width: 24rpx; height: 24rpx; display: inline-block; vertical-align: middle; opacity: 0.7; }
+.account-search { height:72rpx; padding:0 24rpx; border-radius:20rpx; background:var(--bee-surface,#fff); font-size:24rpx; box-shadow:0 2rpx 8rpx rgba(17,24,39,0.03); }
 .group-chevron { margin-left:12rpx; color:var(--bee-text-secondary,#6b7280); font-size:30rpx; }
 .accounts-empty {
   padding: 64rpx 24rpx;
@@ -285,40 +290,44 @@
   margin: 0 16rpx;
 }
 
-/* 走势 vs 构成 分段按钮 */
+/* 走势 vs 构成：标题同行右侧无槽轻切换 */
 .net-worth-tab-row {
-  display: flex;
-  background: rgba(0, 0, 0, 0.06);
-  border-radius: 9999rpx;
-  padding: 6rpx;
-  margin-bottom: 20rpx;
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
 }
 
 .card-segment-pill {
-  flex: 1;
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 56rpx;
-  min-height: 56rpx;
+  height: 52rpx;
+  padding: 0 20rpx;
   border-radius: 9999rpx;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.card-segment-pill::after {
+  content: "";
+  position: absolute;
+  inset: -18rpx 0;
 }
 
 .card-segment-pill.active {
-  background-color: #FFFFFF;
-  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.08);
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
 .tab-pill-text {
   font-size: 24rpx;
-  font-weight: 600;
-  color: var(--bee-on-primary, #111827);
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .card-segment-pill.active .tab-pill-text {
-  color: #111827;
-  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
 }
 
 /* 走势图 mini 区域 */
@@ -1253,53 +1262,52 @@
   opacity: 0.72;
 }
 
-/* 双轨资产视角切换器（个人资产 vs 共享账本专属资产） */
+/* 双轨资产视角切换器：左对齐大标题 Underline Tab */
 .asset-scope-switcher {
   display: flex;
   align-items: center;
-  background-color: var(--bee-soft, #ECEEEF);
-  padding: 8rpx;
-  border-radius: 28rpx;
-  margin-bottom: 24rpx;
-  gap: 8rpx;
+  gap: 40rpx;
+  padding: 0 6rpx;
+  margin-bottom: 20rpx;
 }
 
 .asset-scope-tab {
-  flex: 1;
-  min-width: 0;
-  height: 72rpx;
-  border-radius: 20rpx;
-  display: flex;
+  position: relative;
+  height: 76rpx;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  padding: 0 16rpx;
   color: var(--bee-text-secondary, #6B7280);
-  font-size: 26rpx;
+  font-size: 30rpx;
   font-weight: 500;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: color 150ms ease, font-size 150ms ease;
 }
 
 .asset-scope-tab.active {
-  background-color: var(--bee-surface, #FFFFFF);
   color: var(--bee-text-primary, #111827);
-  font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(17, 24, 39, 0.06);
+  font-size: 34rpx;
+  font-weight: 700;
 }
 
-.asset-scope-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  background-color: var(--bee-text-muted, #9CA3AF);
-  flex-shrink: 0;
+.asset-scope-line {
+  position: absolute;
+  left: 50%;
+  bottom: 2rpx;
+  width: 44rpx;
+  height: 6rpx;
+  border-radius: 4rpx;
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.asset-scope-tab.active .asset-scope-dot.personal {
+.asset-scope-tab.active .asset-scope-line {
+  transform: translateX(-50%) scaleX(1);
+}
+
+.asset-scope-line.personal {
   background-color: var(--bee-primary, #F8C91C);
 }
 
-.asset-scope-tab.active .asset-scope-dot.shared {
+.asset-scope-line.shared {
   background-color: #0D9488;
 }
 

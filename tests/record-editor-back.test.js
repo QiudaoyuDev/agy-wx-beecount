@@ -11,21 +11,22 @@ test('记账页面 WXML 与 WXSS 包含规范的顶部返回按钮与样式', ()
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const wxss = fs.readFileSync(wxssPath, 'utf8');
 
-  // WXML: 分类步提供顶部左侧返回按钮，绑定 handleBack，无障碍标签为“返回”并使用 ChevronLeft.svg
+  // WXML: 顶部提供唯一左侧返回按钮，绑定 handleBack，无障碍标签为“返回”并使用 ChevronLeft.svg
   assert.match(wxml, /class="[^"]*nav-back-btn[^"]*"/);
   assert.match(wxml, /bindtap="handleBack"/);
   assert.match(wxml, /aria-label="返回"/);
   assert.match(wxml, /ChevronLeft\.svg/);
 
-  // WXML: 表单步提供取消按钮，绑定 handleBack，无障碍标签为“取消记账”并使用 X.svg
-  assert.match(wxml, /class="[^"]*form-cancel-btn[^"]*"/);
-  assert.match(wxml, /aria-label="取消记账"/);
-  assert.match(wxml, /X\.svg/);
+  // WXML: 收支模式提供分类管理入口（Grid2x2.svg），转账模式留空对称避免重复返回按钮
+  assert.match(wxml, /class="[^"]*nav-more-btn[^"]*"/);
+  assert.match(wxml, /aria-label="管理分类"/);
+  assert.match(wxml, /Grid2x2\.svg/);
+  assert.match(wxml, /class="[^"]*nav-more-spacer[^"]*"/);
 
-  // WXSS: 包含 nav-back-btn 与 form-cancel-btn 样式
-  assert.match(wxss, /\.nav-back-btn[\s\S]*?border-radius:\s*50%;/);
+  // WXSS: 包含 nav-back-btn、nav-more-btn 与 nav-more-spacer 样式
+  assert.match(wxss, /\.nav-back-btn,\s*\.nav-more-btn\s*\{/);
   assert.match(wxss, /\.nav-back-btn-hover\s*\{/);
-  assert.match(wxss, /\.form-cancel-btn\s*\{/);
+  assert.match(wxss, /\.nav-more-spacer\s*\{/);
 });
 
 // 2. 自定义 TabBar switchTab 记录切入前页面路径

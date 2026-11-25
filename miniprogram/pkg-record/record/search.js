@@ -570,6 +570,28 @@ Page({
   preventTouchMove() {},
   preventBubble() {},
 
+  clearAccountFilter() {
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, '全部账户', this.data.selectedDateRange);
+    this.setData({
+      accountIndex: 0,
+      selectedAccount: '全部账户',
+      showResetBtn,
+    });
+    this.fetchRecords();
+  },
+
+  clearDateFilter() {
+    const showResetBtn = checkResetBtnVisible(this.data.selectedType, this.data.selectedAccount, '全部时间');
+    this.setData({
+      dateRangeIndex: 0,
+      selectedDateRange: '全部时间',
+      customStart: '',
+      customEnd: '',
+      showResetBtn,
+    });
+    this.fetchRecords();
+  },
+
   /**
    * 重置全部筛选条件
    */

@@ -4,11 +4,11 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部三段时间维度切换 Tab（月 / 年 / 全部） -->
+  <!-- 顶部三段时间维度切换 Underline Tab（月 / 年 / 全部） -->
   <view class="control-header">
     <view class="mode-tab-bar" role="tablist" aria-label="时间粒度">
-      <view class="mode-tab-slider {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{modeIndex * 100}}%);" aria-hidden="true">
-        <view class="mode-tab-slider-accent"></view>
+      <view class="mode-tab-underline {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{modeIndex * 100}}%);" aria-hidden="true">
+        <view class="mode-tab-underline-bar"></view>
       </view>
       <view class="mode-tab-item {{mode === 'month' ? 'active' : ''}}" bindtap="onModeChange" data-mode="month" role="tab" aria-selected="{{mode === 'month'}}" aria-label="月度">
         <text class="mode-tab-text">月</text>
@@ -49,18 +49,15 @@
             </view>
           </view>
 
-          <!-- 收支视角紧凑分段器 (支出 / 收入 / 结余) -->
+          <!-- 收支视角无槽语义轻胶囊 (支出 / 收入 / 结余) -->
           <view class="perspective-segment" role="tablist" aria-label="统计视角">
-            <view class="perspective-seg-item {{type === 'expense' ? 'active' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
-              <view class="perspective-dot perspective-dot-expense" aria-hidden="true"></view>
+            <view class="perspective-seg-item {{type === 'expense' ? 'active active-expense' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
               <text class="perspective-seg-text">支出</text>
             </view>
-            <view class="perspective-seg-item {{type === 'income' ? 'active' : ''}}" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
-              <view class="perspective-dot perspective-dot-income" aria-hidden="true"></view>
+            <view class="perspective-seg-item {{type === 'income' ? 'active active-income' : ''}}" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
               <text class="perspective-seg-text">收入</text>
             </view>
-            <view class="perspective-seg-item {{type === 'balance' ? 'active' : ''}}" bindtap="onTypeChange" data-type="balance" role="tab" aria-selected="{{type === 'balance'}}" aria-label="结余分析">
-              <view class="perspective-dot perspective-dot-balance" aria-hidden="true"></view>
+            <view class="perspective-seg-item {{type === 'balance' ? 'active active-balance' : ''}}" bindtap="onTypeChange" data-type="balance" role="tab" aria-selected="{{type === 'balance'}}" aria-label="结余分析">
               <text class="perspective-seg-text">结余</text>
             </view>
           </view>

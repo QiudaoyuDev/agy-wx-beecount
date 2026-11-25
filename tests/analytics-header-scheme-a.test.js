@@ -83,18 +83,18 @@ test('洞察页顶部三段 Tab 与内嵌视角切换、个性化收支语义变
 
   // WXML 结构与无障碍契约
   assert.match(wxml, /class="mode-tab-bar"[^>]*role="tablist"/);
-  assert.match(wxml, /class="mode-tab-slider[^"]*"[^>]*style="transform: translateX\(\{\{modeIndex \* 100\}\}%\);"/);
+  assert.match(wxml, /class="mode-tab-underline[^"]*"[^>]*style="transform: translateX\(\{\{modeIndex \* 100\}\}%\);"/);
   assert.match(wxml, /class="perspective-segment"[^>]*role="tablist"/);
-  assert.match(wxml, /class="perspective-dot perspective-dot-expense"/);
-  assert.match(wxml, /class="perspective-dot perspective-dot-income"/);
-  assert.match(wxml, /class="perspective-dot perspective-dot-balance"/);
+  assert.match(wxml, /active-expense/);
+  assert.match(wxml, /active-income/);
+  assert.match(wxml, /active-balance/);
   assert.match(wxml, /<picker[^>]*mode="date"[^>]*end="\{\{maxPickerDate\}\}"[^>]*bindchange="onPickerChange"/);
   assert.match(wxml, /bindtap="onBackToCurrentPeriod"/);
   assert.match(wxml, /<canvas[\s\S]*?id="trendWaveCanvas"/);
 
   // WXSS 收支色必须绑定 --bee-expense / --bee-income，fallback 与 app.wxss 默认方向一致
-  assert.match(wxss, /\.perspective-dot-expense\s*\{[^}]*background-color:\s*var\(--bee-expense,\s*#22C55E\)/);
-  assert.match(wxss, /\.perspective-dot-income\s*\{[^}]*background-color:\s*var\(--bee-income,\s*#EF4444\)/);
+  assert.match(wxss, /\.perspective-seg-item\.active-expense\s*\{[^}]*color:\s*var\(--bee-expense,\s*#22C55E\)/);
+  assert.match(wxss, /\.perspective-seg-item\.active-income\s*\{[^}]*color:\s*var\(--bee-income,\s*#EF4444\)/);
   assert.match(wxss, /\.text-income\s*\{[^}]*color:\s*var\(--bee-income,\s*#EF4444\)/);
   assert.match(wxss, /\.text-expense\s*\{[^}]*color:\s*var\(--bee-expense,\s*#22C55E\)/);
   assert.match(wxss, /\.amount-number\.text-negative\s*\{[^}]*color:\s*var\(--bee-expense,\s*#22C55E\)/);
