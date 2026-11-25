@@ -18,7 +18,7 @@
       <view class="choices">
         <view class="choice choice-recommended" bindtap="create" data-default="yes" role="button" aria-label="使用默认账本">
           <view class="choice-icon choice-icon-primary" aria-hidden="true">
-            <image src="/icons/ui/BookOpen.svg" mode="aspectFit" />
+            <image class="choice-icon-svg" src="/icons/ui/BookOpen.svg" mode="aspectFit" />
           </view>
           <view class="choice-text">
             <view class="choice-title">直接用「日常账本」</view>
@@ -29,7 +29,7 @@
 
         <view class="choice" bindtap="choose" data-stage="create" role="button" aria-label="创建账本">
           <view class="choice-icon" aria-hidden="true">
-            <image src="/icons/ui/Plus.svg" mode="aspectFit" />
+            <image class="choice-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
           </view>
           <view class="choice-text">
             <view class="choice-title">自定义新建账本</view>
@@ -40,7 +40,7 @@
 
         <view class="choice" bindtap="choose" data-stage="join" role="button" aria-label="加入账本">
           <view class="choice-icon" aria-hidden="true">
-            <image src="/icons/ui/UserPlus.svg" mode="aspectFit" />
+            <image class="choice-icon-svg" src="/icons/ui/UserPlus.svg" mode="aspectFit" />
           </view>
           <view class="choice-text">
             <view class="choice-title">输入邀请码加入</view>
