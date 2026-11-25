@@ -1,80 +1,208 @@
 /* 蜜记账本 - 标签管理 (pkg-settings/tag-management/tag-management.wxss) */
 .tag-page {
   min-height: 100vh;
-  background-color: var(--bee-page-bg, #f7f8fa);
-  color: var(--bee-text-primary, #20242a);
-  padding: 24rpx 32rpx 60rpx;
+  background-color: var(--bee-canvas, #F5F6F7);
+  color: var(--bee-text-primary, #111827);
+  padding: 0 0 calc(env(safe-area-inset-bottom, 32rpx) + 40rpx);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
 
-/* 顶部操作条：三键协同 */
-.tag-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12rpx 0 28rpx;
-}
-
-.toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.toolbar-right {
-  display: flex;
-  align-items: center;
-}
-
-.toolbar-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  height: 70rpx;
-  padding: 0 26rpx;
-  border-radius: 35rpx;
-  font-size: 26rpx;
-  font-weight: 600;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+.tag-body {
+  padding: 24rpx 32rpx 0;
   box-sizing: border-box;
 }
 
-/* 1. 生成默认：暖金柔和底色，呼应预设功能 */
-.toolbar-btn.btn-preset {
-  background-color: var(--bee-soft, rgba(248, 201, 28, 0.14));
-  color: #8C6200;
-  border: 1rpx solid rgba(248, 201, 28, 0.28);
-  box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.08);
+/* 顶部状态条 + 筛选 Underline Tab + 克制操作区 */
+.tag-top-shell {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+  position: relative;
+  z-index: 8;
 }
 
-/* 2. 清理未用：浅粉淡红柔和底色，明确清理语义 */
-.toolbar-btn.btn-cleanup {
-  background-color: var(--bee-expense-soft, #FFF1F0);
-  color: var(--bee-expense, #EF4444);
-  border: 1rpx solid rgba(239, 68, 68, 0.2);
-  box-shadow: 0 2rpx 8rpx rgba(239, 68, 68, 0.06);
+.appearance-skinned .tag-top-shell {
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
+  backdrop-filter: var(--bee-card-blur, blur(12px));
 }
 
-/* 3. 新建标签：品牌暖蜜金高亮主底色，醒目引导创建 */
-.toolbar-btn.btn-add {
+.context-status-strip {
+  height: 72rpx;
+  padding: 0 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+}
+
+.context-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.context-icon {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.context-ledger-name {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-role-badge {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  background: var(--bee-soft, #F3F4F5);
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  flex-shrink: 0;
+}
+
+.context-right {
+  font-size: 24rpx;
+  color: var(--text-muted, #9CA3AF);
+  flex-shrink: 0;
+}
+
+.tab-header-row {
+  height: 88rpx;
+  padding: 0 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  box-sizing: border-box;
+}
+
+.underline-tabs {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 40rpx;
+}
+
+.u-tab-item {
+  position: relative;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 0 8rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  transition: color var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.u-tab-item.active {
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
+}
+
+.u-tab-count {
+  font-size: 24rpx;
+  font-weight: 400;
+  color: var(--text-muted, #9CA3AF);
+}
+
+.u-tab-item.active .u-tab-count {
+  color: var(--bee-text-secondary, #6B7280);
+  font-weight: 500;
+}
+
+.u-tab-line {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48rpx;
+  height: 6rpx;
+  border-radius: 6rpx;
   background-color: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #1F1A00);
-  border: 1rpx solid transparent;
-  box-shadow: 0 4rpx 14rpx rgba(248, 201, 28, 0.32);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.u-tab-item.active .u-tab-line {
+  transform: translateX(-50%) scaleX(1);
+}
+
+.tag-quiet-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.quiet-icon-btn {
+  height: 60rpx;
+  padding: 0 16rpx;
+  border-radius: 16rpx;
+  background-color: transparent;
+  color: var(--bee-text-secondary, #6B7280);
+  font-size: 24rpx;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  box-sizing: border-box;
+  transition: background-color var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1)), opacity var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.quiet-icon-btn--danger {
+  color: var(--bee-danger, #DC2626);
+}
+
+.primary-compact-btn {
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 16rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  font-size: 24rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  box-sizing: border-box;
+  transition: opacity var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1)), transform var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+@media (max-width: 340px) {
+  .underline-tabs {
+    gap: 24rpx;
+  }
+  .btn-label-hide-sm {
+    display: none;
+  }
 }
 
 .btn-icon {
-  width: 30rpx;
-  height: 30rpx;
+  width: 28rpx;
+  height: 28rpx;
   display: block;
 }
 
 .btn-hover {
-  opacity: 0.85;
-  transform: scale(0.96);
+  opacity: 0.78;
+  transform: scale(0.97);
 }
 
 /* 状态容器 (加载中) */

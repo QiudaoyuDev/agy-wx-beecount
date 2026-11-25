@@ -1,27 +1,46 @@
-<view class="page appearance-root" style="{{appearance.style}}">
-  <!-- 收支类型分段选择器 -->
-  <view class="section-group">
-    <view class="bee-segmented">
+<view class="page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+
+  <!-- 顶部状态条 + 统一 Underline Tab（纯白通栏） -->
+  <view class="migration-top-shell">
+    <view class="context-status-strip">
+      <view class="context-left">
+        <image class="context-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+        <text class="context-ledger-name">{{ledgerName || '当前账本'}}</text>
+        <text wx:if="{{!isOwner}}" class="context-role-badge">仅查看</text>
+      </view>
+      <text class="context-right tabular-nums">{{categories.length}} 个可选分类</text>
+    </view>
+
+    <view class="tab-header-row" role="tablist" aria-label="迁移分类类型">
       <view
-        class="bee-segmented-item {{type === 'expense' ? 'active' : ''}}"
+        class="u-tab-item {{type === 'expense' ? 'active' : ''}}"
         bindtap="changeType"
         data-type="expense"
         role="tab"
         aria-selected="{{type === 'expense'}}"
       >
-        支出
+        <view class="u-tab-dot u-tab-dot--expense" aria-hidden="true"></view>
+        <text>支出</text>
+        <view class="u-tab-line" aria-hidden="true"></view>
       </view>
       <view
-        class="bee-segmented-item {{type === 'income' ? 'active' : ''}}"
+        class="u-tab-item {{type === 'income' ? 'active' : ''}}"
         bindtap="changeType"
         data-type="income"
         role="tab"
         aria-selected="{{type === 'income'}}"
       >
-        收入
+        <view class="u-tab-dot u-tab-dot--income" aria-hidden="true"></view>
+        <text>收入</text>
+        <view class="u-tab-line" aria-hidden="true"></view>
       </view>
     </view>
   </view>
+
+  <view class="migration-body">
 
   <!-- 迁移对卡片 (来源分类 -> 目标分类) -->
   <view class="migration-pair">
@@ -100,6 +119,7 @@
   <!-- 底部轻提示 -->
   <view class="footnote">
     <text>迁移完成后，原来源分类仍会保留，账单全部平移至目标分类</text>
+  </view>
   </view>
 
   <!-- 底部操作按钮区域 -->

@@ -28,12 +28,25 @@ function hideOverlay(page, token) {
   }
 }
 
+function computeTagView(tags, activeTab) {
+  const list = Array.isArray(tags) ? tags : [];
+  const unusedCount = list.filter((t) => !(t && t.transactionCount > 0)).length;
+  const displayTags = activeTab === 'unused'
+    ? list.filter((t) => !(t && t.transactionCount > 0))
+    : list;
+  return { unusedCount, displayTags };
+}
+
 Page({
   data: {
     ledgerId: '',
+    ledgerName: '',
     role: '',
     isOwner: false,
+    activeTab: 'all', // 'all' | 'unused'
     tags: [],
+    displayTags: [],
+    unusedCount: 0,
     presetColors: PRESET_COLORS,
     loading: true,
 
@@ -59,8 +72,20 @@ Page({
       const l = (d && d.currentLedger) || app.globalData.currentLedger;
       if (l) {
         const ledgerId = l._id;
-        this.setData({ ledgerId }, () => this.load(ledgerId));
+        const ledgerName = l.name || (l.type === 'shared' ? '共享账本' : '个人账本');
+        this.setData({ ledgerId, ledgerName }, () => this.load(ledgerId));
       }
+    });
+  },
+
+  onSwitchTab(e) {
+    const tab = e.currentTarget.dataset.tab;
+    if (!tab || tab === this.data.activeTab) return;
+    const { unusedCount, displayTags } = computeTagView(this.data.tags, tab);
+    this.setData({
+      activeTab: tab,
+      unusedCount,
+      displayTags,
     });
   },
 
@@ -81,8 +106,12 @@ Page({
     try {
       const r = await callCloud('tag/list', { ledgerId }, { showError: false });
       const isOwner = r.role === 'owner';
+      const tags = r.tags || [];
+      const { unusedCount, displayTags } = computeTagView(tags, this.data.activeTab);
       this.setData({
-        tags: r.tags || [],
+        tags,
+        displayTags,
+        unusedCount,
         presetColors: (r.presetColors && r.presetColors.length) ? r.presetColors : PRESET_COLORS,
         role: r.role || '',
         isOwner,

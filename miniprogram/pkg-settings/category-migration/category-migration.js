@@ -8,6 +8,8 @@ Page({
     appearanceVisible: true,
     type: 'expense', // 'expense' | 'income'
     ledgerId: '',
+    ledgerName: '',
+    isOwner: true,
     categories: [],
 
     // 选中项对象
@@ -30,8 +32,16 @@ Page({
     app.whenLoginReady((d) => {
       const l = (d && d.currentLedger) || app.globalData.currentLedger;
       if (l) {
+        const openid = (d && d.openid) || (app.globalData && app.globalData.openid) || '';
         const ledgerId = l._id;
-        this.setData({ ledgerId }, () => this.loadCategories());
+        const ledgerName = l.name || (l.type === 'shared' ? '共享账本' : '个人账本');
+        const isOwner =
+          !l.type ||
+          l.type !== 'shared' ||
+          l.role === 'owner' ||
+          l.myRole === 'owner' ||
+          Boolean(openid && l.ownerOpenid && l.ownerOpenid === openid);
+        this.setData({ ledgerId, ledgerName, isOwner }, () => this.loadCategories());
       }
     });
   },

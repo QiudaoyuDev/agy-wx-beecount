@@ -1,26 +1,64 @@
 <!-- 蜜记账本 - 标签管理 (pkg-settings/tag-management/tag-management.wxml) -->
-<view class="tag-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}}">
+<view class="tag-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
 
-  <!-- 顶部操作栏：三键协同布局 (无重复大标题与多余数量文字) -->
-  <view class="tag-toolbar" wx:if="{{!loading && tags.length > 0}}">
-    <view class="toolbar-left">
-      <view class="toolbar-btn btn-preset" bindtap="promptGenerateDefaults" hover-class="btn-hover" aria-label="生成预设标签">
-        <image class="btn-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
-        <text>生成默认</text>
+  <!-- 顶部状态条 + 筛选 Underline Tab + 克制操作区（纯白通栏） -->
+  <view class="tag-top-shell" wx:if="{{!loading}}">
+    <view class="context-status-strip">
+      <view class="context-left">
+        <image class="context-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+        <text class="context-ledger-name">{{ledgerName || '当前账本'}}</text>
+        <text wx:if="{{!isOwner}}" class="context-role-badge">仅查看</text>
       </view>
-      <view class="toolbar-btn btn-cleanup" wx:if="{{isOwner}}" bindtap="confirmClearUnused" hover-class="btn-hover" aria-label="清理未用标签">
-        <image class="btn-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" />
-        <text>清理未用</text>
-      </view>
+      <text class="context-right tabular-nums">未用 {{unusedCount}} 项</text>
     </view>
-    <view class="toolbar-right">
-      <view class="toolbar-btn btn-add" bindtap="openAdd" hover-class="btn-hover" aria-label="新建标签">
-        <image class="btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit" />
-        <text>新建标签</text>
+
+    <view class="tab-header-row">
+      <view class="underline-tabs" role="tablist" aria-label="标签筛选">
+        <view
+          class="u-tab-item {{activeTab === 'all' ? 'active' : ''}}"
+          bindtap="onSwitchTab"
+          data-tab="all"
+          role="tab"
+          aria-selected="{{activeTab === 'all'}}"
+        >
+          <text>全部</text>
+          <text class="u-tab-count tabular-nums">{{tags.length}}</text>
+          <view class="u-tab-line" aria-hidden="true"></view>
+        </view>
+        <view
+          class="u-tab-item {{activeTab === 'unused' ? 'active' : ''}}"
+          bindtap="onSwitchTab"
+          data-tab="unused"
+          role="tab"
+          aria-selected="{{activeTab === 'unused'}}"
+        >
+          <text>未用</text>
+          <text class="u-tab-count tabular-nums">{{unusedCount}}</text>
+          <view class="u-tab-line" aria-hidden="true"></view>
+        </view>
+      </view>
+
+      <view class="tag-quiet-actions">
+        <view class="quiet-icon-btn" bindtap="promptGenerateDefaults" hover-class="btn-hover" role="button" aria-label="生成预设标签">
+          <image class="btn-icon" src="/icons/ui/Layers.svg" mode="aspectFit" />
+          <text class="btn-label-hide-sm">预设</text>
+        </view>
+        <view class="quiet-icon-btn quiet-icon-btn--danger" wx:if="{{isOwner}}" bindtap="confirmClearUnused" hover-class="btn-hover" role="button" aria-label="清理未用标签">
+          <image class="btn-icon" src="/icons/ui/Trash2.svg" mode="aspectFit" />
+          <text class="btn-label-hide-sm">清理</text>
+        </view>
+        <view class="primary-compact-btn" bindtap="openAdd" hover-class="btn-hover" role="button" aria-label="新建标签">
+          <image class="btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit" />
+          <text>新建</text>
+        </view>
       </view>
     </view>
   </view>
 
+  <view class="tag-body">
   <!-- 骨架/加载状态 -->
   <view wx:if="{{loading}}" class="state-container">
     <bee-loading variant="block" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
@@ -34,15 +72,21 @@
     <text class="empty-title">还没有标签</text>
     <text class="empty-desc">一键生成涵盖商家、场景与记账方式的 24 个预设标签</text>
     <view class="empty-action-btn" bindtap="generateDefaults" hover-class="btn-hover">
-      <image class="btn-icon-empty" src="/icons/ui/Sparkles.svg" mode="aspectFit" />
+      <image class="btn-icon-empty" src="/icons/ui/Layers.svg" mode="aspectFit" />
       <text>生成 24 个预设标签</text>
     </view>
+  </view>
+
+  <!-- 筛选为空状态（如“未用”Tab 无未用标签） -->
+  <view wx:elif="{{!displayTags.length}}" class="empty-state">
+    <text class="empty-title">暂无未用标签</text>
+    <text class="empty-desc">当前账本下的所有标签均已关联账单记录</text>
   </view>
 
   <!-- 标签卡片网格列表 -->
   <view wx:else class="tags-grid">
     <view
-      wx:for="{{tags}}"
+      wx:for="{{displayTags}}"
       wx:key="_id"
       class="tag-card"
       bindtap="openEdit"
@@ -72,6 +116,7 @@
         </view>
       </view>
     </view>
+  </view>
   </view>
 
   <!-- 新建/编辑标签抽屉模态框 (Bottom Sheet) -->

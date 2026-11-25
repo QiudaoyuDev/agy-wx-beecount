@@ -6,26 +6,41 @@
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 1. 顶部固定区：分类类型分段切换器 -->
-  <view class="category-header-fixed">
-    <view class="segmented-bar-wrap">
-      <view class="segmented-bar bee-segmented bee-segmented-pill">
-        <view
-          class="segment-item bee-segmented-item {{activeTab === 'expense' ? 'active' : ''}}"
-          bindtap="onSwitchTab"
-          data-tab="expense"
-        >
-          <text class="segment-text">支出分类</text>
-          <text class="segment-count">({{expenseCategories.length}})</text>
-        </view>
-        <view
-          class="segment-item bee-segmented-item {{activeTab === 'income' ? 'active' : ''}}"
-          bindtap="onSwitchTab"
-          data-tab="income"
-        >
-          <text class="segment-text">收入分类</text>
-          <text class="segment-count">({{incomeCategories.length}})</text>
-        </view>
+  <!-- 1. 顶部固定区：纯白通栏账本状态条 + Underline Tab -->
+  <view class="category-top-shell">
+    <view class="context-status-strip">
+      <view class="context-left">
+        <image class="context-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true" />
+        <text class="context-ledger-name">{{ledgerName || '当前账本'}}</text>
+        <text wx:if="{{!isOwner}}" class="context-role-badge">仅查看</text>
+      </view>
+      <text class="context-right tabular-nums">共 {{expenseCategories.length + incomeCategories.length}} 个分类</text>
+    </view>
+
+    <view class="tab-header-row" role="tablist" aria-label="分类类型">
+      <view
+        class="u-tab-item {{activeTab === 'expense' ? 'active' : ''}}"
+        bindtap="onSwitchTab"
+        data-tab="expense"
+        role="tab"
+        aria-selected="{{activeTab === 'expense'}}"
+      >
+        <view class="u-tab-dot u-tab-dot--expense" aria-hidden="true"></view>
+        <text>支出</text>
+        <text class="u-tab-count tabular-nums">{{expenseCategories.length}}</text>
+        <view class="u-tab-line" aria-hidden="true"></view>
+      </view>
+      <view
+        class="u-tab-item {{activeTab === 'income' ? 'active' : ''}}"
+        bindtap="onSwitchTab"
+        data-tab="income"
+        role="tab"
+        aria-selected="{{activeTab === 'income'}}"
+      >
+        <view class="u-tab-dot u-tab-dot--income" aria-hidden="true"></view>
+        <text>收入</text>
+        <text class="u-tab-count tabular-nums">{{incomeCategories.length}}</text>
+        <view class="u-tab-line" aria-hidden="true"></view>
       </view>
     </view>
   </view>

@@ -1,8 +1,143 @@
 .page {
   min-height: 100vh;
-  padding: 24rpx 32rpx calc(env(safe-area-inset-bottom, 32rpx) + 140rpx);
-  background: var(--bee-bg-surface, #F7F8FA);
-  color: var(--bee-text-primary, #273246);
+  padding: 0 0 calc(env(safe-area-inset-bottom, 32rpx) + 140rpx);
+  background: var(--bee-canvas, #F5F6F7);
+  color: var(--bee-text-primary, #111827);
+  box-sizing: border-box;
+}
+
+.migration-top-shell {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+  position: relative;
+  z-index: 8;
+}
+
+.appearance-skinned .migration-top-shell {
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
+  backdrop-filter: var(--bee-card-blur, blur(12px));
+}
+
+.context-status-strip {
+  height: 72rpx;
+  padding: 0 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+}
+
+.context-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.context-icon {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.context-ledger-name {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-role-badge {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  background: var(--bee-soft, #F3F4F5);
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  flex-shrink: 0;
+}
+
+.context-right {
+  font-size: 24rpx;
+  color: var(--text-muted, #9CA3AF);
+  flex-shrink: 0;
+}
+
+.tab-header-row {
+  height: 88rpx;
+  padding: 0 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 88rpx;
+  box-sizing: border-box;
+}
+
+.u-tab-item {
+  position: relative;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 0 12rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--bee-text-secondary, #6B7280);
+  transition: color var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.u-tab-item.active {
+  color: var(--bee-text-primary, #111827);
+  font-weight: 600;
+}
+
+.u-tab-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.u-tab-item.active .u-tab-dot {
+  opacity: 1;
+}
+
+.u-tab-dot--expense {
+  background-color: var(--bee-expense, #22C55E);
+}
+
+.u-tab-dot--income {
+  background-color: var(--bee-income, #EF4444);
+}
+
+.u-tab-line {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48rpx;
+  height: 6rpx;
+  border-radius: 6rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.u-tab-item.active .u-tab-line {
+  transform: translateX(-50%) scaleX(1);
+}
+
+.migration-body {
+  padding: 24rpx 32rpx 0;
   box-sizing: border-box;
 }
 
@@ -20,8 +155,8 @@
   width: 56rpx;
   height: 56rpx;
   border-radius: 50%;
-  background: var(--bee-soft, rgba(248, 201, 28, 0.15));
-  border: 1rpx solid var(--bee-border-subtle, rgba(248, 201, 28, 0.3));
+  background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -148,7 +283,7 @@
 }
 
 .count-badge {
-  background: var(--bee-soft, rgba(248, 201, 28, 0.14));
+  background: var(--bee-soft, #F3F4F5);
   padding: 4rpx 14rpx;
   border-radius: 12rpx;
   display: inline-flex;
@@ -157,16 +292,17 @@
 
 .count-badge-text {
   font-size: 20rpx;
-  color: var(--bee-primary-text, #8A6400);
+  color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .target-badge {
-  background: rgba(34, 197, 94, 0.12);
+  background: var(--bee-soft, #F3F4F5);
 }
 
 .target-badge .count-badge-text {
-  color: #16A34A;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .choice-subtext {

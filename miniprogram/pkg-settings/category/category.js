@@ -64,6 +64,7 @@ Page({
   data: {
     loading: true,
     ledgerId: "",
+    ledgerName: "",
     isOwner: true,
     activeTab: "expense", // 'expense' | 'income'
 
@@ -171,6 +172,7 @@ Page({
 
       const openid = (loginData && loginData.openid) || (app.globalData && app.globalData.openid) || "";
       const ledgerId = currentLedger._id || "";
+      const ledgerName = currentLedger.name || (currentLedger.type === "shared" ? "共享账本" : "个人账本");
       const isOwner =
         !currentLedger.type ||
         currentLedger.type !== "shared" ||
@@ -180,6 +182,7 @@ Page({
 
       this.setData({
         ledgerId,
+        ledgerName,
         isOwner,
       });
 
