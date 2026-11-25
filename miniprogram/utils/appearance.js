@@ -75,19 +75,25 @@ function luminance(hex) {
   });
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
+function computeOpInk(hex) {
+  if (hex === '#F8C91C') return '#854D0E';
+  const [r, g, b] = [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.42));
+  return `rgb(${r},${g},${b})`;
+}
 function getResolvedAppearance() {
   init();
   const primaryColor = BOUND[state.skinId] || state.userChosenPrimary;
   const light = luminance(primaryColor);
   const onPrimary = (light + 0.05) / (luminance('#111827') + 0.05) >= 1.05 / (light + 0.05) ? '#111827' : '#FFFFFF';
+  const opInk = computeOpInk(primaryColor);
   const incomeColor = state.incomeIsRed ? '#EF4444' : '#22C55E';
   const expenseColor = state.incomeIsRed ? '#22C55E' : '#EF4444';
   const surface = state.skinId === 'none' ? '#fff' : `rgba(255,255,255,${state.materialOpacity})`;
   const canvas = state.skinId === 'none' ? '#f5f6f7' : 'transparent';
   const blur = state.skinId === 'none' ? 0 : state.materialBlur;
   const primaryTones = [12, 14, 16, 20, 22, 25, 28, 30, 35, 40, 45, 60, 80].map(alpha => `--bee-primary-soft-${alpha}:${rgba(primaryColor, alpha / 100)};`).join('');
-  const style = `--bee-on-primary:${onPrimary};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);`;
-  return { ...state, primaryColor, onPrimary, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
+  const style = `--bee-on-primary:${onPrimary};--bee-key-op-ink:${opInk};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);`;
+  return { ...state, primaryColor, onPrimary, opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
 }
 function notify() { const value = getResolvedAppearance(); listeners.slice().forEach(fn => { try { fn(value); } catch (e) { console.warn('[appearance] listener failed', e); } }); }
 function subscribe(fn) { listeners.push(fn); return () => { listeners = listeners.filter(item => item !== fn); }; }

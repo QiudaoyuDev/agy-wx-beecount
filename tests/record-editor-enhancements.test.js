@@ -4,12 +4,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('module');
 
-// 1. 数字键盘四则计算器布局检查 (方案 A：123⌫ / 456+ / 789− / .0×÷)
-test('数字键盘采用 123⌫/456+/789−/.0×÷ 布局与等高底部操作行', () => {
+// 1. 数字键盘四则计算器布局检查 (方案 B：顶部运算条 +−×÷ + 左3列数字 + 右列退格/清零/完成跨2行 + 再记/0/.)
+test('数字键盘采用方案 B 右脊柱布局（+−×÷ 顶栏、右列完成跨2行、编辑/转账态 0 跨两列）', () => {
   const wxmlPath = path.join(__dirname, '../miniprogram/pages/record/editor.wxml');
+  const pkgWxmlPath = path.join(__dirname, '../miniprogram/pkg-record/record/editor.wxml');
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const pkgWxml = fs.readFileSync(pkgWxmlPath, 'utf8');
 
-  const gridMatch = wxml.match(/<view class="keypad-grid">([\s\S]*?)<\/view>\s*\n\s*<!-- 底部主操作条/);
+  assert.match(pkgWxml, /include src="\.\.\/\.\.\/pages\/record\/editor\.wxml"/, '分包记账页应复用主包 editor.wxml');
+
+  const gridMatch = wxml.match(/<view class="keypad-grid">([\s\S]*?)<\/view>\s*\n\s*<\/view>\s*\n\s*<\/block>/);
   assert.ok(gridMatch, '必须包含 keypad-grid');
   const gridContent = gridMatch[1];
 
@@ -20,12 +24,14 @@ test('数字键盘采用 123⌫/456+/789−/.0×÷ 布局与等高底部操作�
 
   assert.deepEqual(
     keyMatches.map((k) => k.key),
-    ['1', '2', '3', '4', '5', '6', '+', '7', '8', '9', '-', '.', '0', '×', '÷']
+    ['+', '-', '×', '÷', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.']
   );
 
   assert.match(gridContent, /bindtap="onBackspace"/);
-  assert.match(wxml, /bindtap="onClearAmount"/);
-  assert.match(wxml, /bindtap="onDoneOrEquals"/);
+  assert.match(gridContent, /bindtap="onClearAmount"/);
+  assert.match(gridContent, /bindtap="onDoneOrEquals"/);
+  assert.match(gridContent, /bindtap="saveAndContinue"/);
+  assert.match(gridContent, /key-btn-zero-wide/, '编辑或转账模式 0 键应跨两列');
 });
 
 // 2. 标签选择视觉与结构规范

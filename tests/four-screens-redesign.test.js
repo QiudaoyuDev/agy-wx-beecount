@@ -224,8 +224,9 @@ test('精修回归门禁：日历内联今天与透明滚轮指示层、记账�
   assert.equal((edWxss.match(/\.keypad-grid\s*\{/g) || []).length, 1, 'editor.wxss 不得残留重复 .keypad-grid 覆盖');
   assert.equal((edWxss.match(/\.record-tags-section\s*\{/g) || []).length, 0, 'editor.wxss 不得残留旧 .record-tags-section 覆盖 .dock-tag-chip');
   assert.equal((edWxss.match(/\.action-btn-secondary\s*\{/g) || []).length, 1, 'editor.wxss 不得残留旧 .action-btn-secondary 高度覆盖');
-  assert.match(edWxss, /\.key-btn-op\s*\{[^}]*var\(--bee-soft/);
-  assert.match(edWxss, /\.key-btn-op\.op-active\s*\{[^}]*var\(--bee-primary-soft-20/);
+  assert.match(edWxss, /\.key-btn-op\s*\{[^}]*--bee-primary-soft-16/);
+  assert.match(edWxss, /\.key-btn-op\s*\{[^}]*--bee-key-op-ink/);
+  assert.match(edWxss, /\.key-btn-op\.op-active\s*\{[^}]*var\(--bee-primary/);
 
   const anaWxml = fs.readFileSync(path.join(root, 'miniprogram/pages/analytics/analytics.wxml'), 'utf8');
   const anaWxss = fs.readFileSync(path.join(root, 'miniprogram/pages/analytics/analytics.wxss'), 'utf8');

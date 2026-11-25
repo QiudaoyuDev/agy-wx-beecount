@@ -237,59 +237,53 @@
         </view>
       </view>
 
-      <!-- 四则运算数字键盘 (方案 A：123⌫ / 456+ / 789− / .0×÷) -->
+      <!-- 四则运算数字键盘（方案 B：顶部运算条 + 左3列数字 + 右侧功能与跨2行主提交脊柱） -->
       <view class="keypad-grid">
+        <!-- 第 1 行：独立四则运算条 -->
+        <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
+        <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
+        <view class="key-btn key-btn-op {{op === '×' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="×" hover-class="key-hover">×</view>
+        <view class="key-btn key-btn-op {{op === '÷' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="÷" hover-class="key-hover">÷</view>
+
+        <!-- 第 2 行：1 2 3 退格 -->
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="1" hover-class="key-hover">1</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="2" hover-class="key-hover">2</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="3" hover-class="key-hover">3</view>
-        <view class="key-btn key-btn-backspace" bindtap="onBackspace" bindlongpress="onClearAmount" hover-class="key-hover" role="button" aria-label="退格，长按清零">
+        <view class="key-btn key-btn-func key-btn-backspace" bindtap="onBackspace" bindlongpress="onClearAmount" hover-class="key-hover" role="button" aria-label="退格，长按清零">
           <image class="key-del-svg" src="/icons/ui/Backspace.svg" mode="aspectFit"></image>
         </view>
 
+        <!-- 第 3 行：4 5 6 清零 -->
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="4" hover-class="key-hover">4</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="5" hover-class="key-hover">5</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="6" hover-class="key-hover">6</view>
-        <view class="key-btn key-btn-op {{op === '+' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="+" hover-class="key-hover">+</view>
+        <view class="key-btn key-btn-func" bindtap="onClearAmount" hover-class="key-hover" role="button" aria-label="清零金额">清零</view>
 
+        <!-- 第 4 行：7 8 9 完成入账（右列跨 2 行） -->
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="7" hover-class="key-hover">7</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="8" hover-class="key-hover">8</view>
         <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="9" hover-class="key-hover">9</view>
-        <view class="key-btn key-btn-op {{op === '-' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="-" hover-class="key-hover">−</view>
+        <view class="action-btn-primary keypad-submit-btn {{op ? 'is-equals' : ''}}" bindtap="onDoneOrEquals" hover-class="key-submit-hover" role="button" aria-label="{{op ? '计算结果' : '完成入账'}}">
+          <text wx:if="{{isSaving}}" class="submit-saving-text">保存中...</text>
+          <text wx:elif="{{op}}">=</text>
+          <text wx:elif="{{isEdit}}">保存\n修改</text>
+          <text wx:elif="{{recordType === 'transfer'}}">完成\n转账</text>
+          <text wx:else>完成\n入账</text>
+        </view>
 
-        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
-        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
-        <view class="key-btn key-btn-op {{op === '×' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="×" hover-class="key-hover">×</view>
-        <view class="key-btn key-btn-op {{op === '÷' ? 'op-active' : ''}}" bindtap="onKeyTap" data-key="÷" hover-class="key-hover">÷</view>
-      </view>
-
-      <!-- 底部主操作条：4 列等分 50/50（再记一笔/清零[跨2列] | 完成入账/=[跨2列]） -->
-      <view class="keypad-action-row">
+        <!-- 第 5 行：新建收支为 再记 / 0 / . ；编辑与转账模式由 0 跨两列 -->
         <view
           wx:if="{{!isEdit && recordType !== 'transfer'}}"
-          class="action-btn-secondary"
+          class="key-btn key-btn-func action-btn-secondary"
           bindtap="saveAndContinue"
           hover-class="key-hover"
           role="button"
+          aria-label="保存并再记一笔"
         >
-          <text>再记一笔</text>
+          <text>再记</text>
         </view>
-        <view
-          wx:else
-          class="action-btn-secondary"
-          bindtap="onClearAmount"
-          hover-class="key-hover"
-          role="button"
-          aria-label="清零金额"
-        >
-          <text>清零</text>
-        </view>
-        <view class="action-btn-primary {{op ? 'is-equals' : ''}}" bindtap="onDoneOrEquals" hover-class="key-submit-hover" role="button" aria-label="{{op ? '计算结果' : '完成入账'}}">
-          <text wx:if="{{isSaving}}">保存中...</text>
-          <text wx:elif="{{op}}">=</text>
-          <text wx:elif="{{isEdit}}">保存修改</text>
-          <text wx:elif="{{recordType === 'transfer'}}">完成转账</text>
-          <text wx:else>完成入账</text>
-        </view>
+        <view class="key-btn tabular-nums {{(isEdit || recordType === 'transfer') ? 'key-btn-zero-wide' : ''}}" bindtap="onKeyTap" data-key="0" hover-class="key-hover">0</view>
+        <view class="key-btn tabular-nums" bindtap="onKeyTap" data-key="." hover-class="key-hover">.</view>
       </view>
     </view>
   </block>

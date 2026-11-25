@@ -426,13 +426,18 @@
    ======================================================= */
 
 .bottom-input-dock {
-  background: var(--bee-canvas, #F5F6F7);
-  border-radius: 32rpx 32rpx 0 0;
-  box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.05);
-  padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  background: #EAECEF;
+  border-radius: 36rpx 36rpx 0 0;
+  box-shadow: 0 -4rpx 24rpx rgba(17, 24, 39, 0.06);
+  padding: 16rpx 22rpx calc(env(safe-area-inset-bottom) + 20rpx);
   flex-shrink: 0;
   box-sizing: border-box;
   z-index: 20;
+}
+
+.appearance-skinned .bottom-input-dock {
+  background: rgba(234, 236, 239, 0.90);
+  backdrop-filter: blur(12px);
 }
 
 .dock-meta-card {
@@ -628,18 +633,21 @@
   flex-shrink: 0;
 }
 
-/* 4x4 四则数字键盘（Unslop 精修：纯净白底数字键 + 中性浅灰功能/运算键 + 唯一蜜金主按钮） */
+/* 5x4 四则数字键盘（方案 B 右脊柱 + 暖蜜琥珀功能阶 + 实体键帽微唇边） */
 .keypad-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, var(--bee-keypad-row-h, 84rpx));
   gap: 12rpx;
 }
 
 .key-btn {
-  height: 88rpx;
-  border-radius: 20rpx;
+  height: 100%;
+  min-height: 76rpx;
+  border-radius: 22rpx;
   background: var(--bee-surface, #FFFFFF);
-  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
+  border: 1rpx solid rgba(17, 24, 39, 0.05);
+  box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.10);
   color: var(--bee-text-primary, #111827);
   font-size: 38rpx;
   font-weight: 500;
@@ -647,32 +655,45 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+  transition: opacity 0.12s ease, transform 0.10s ease, background-color 0.12s ease, box-shadow 0.10s ease;
 }
 
-.key-btn-op {
-  background: var(--bee-soft, #ECEEF0);
-  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
-  color: var(--bee-text-primary, #111827);
-  font-size: 38rpx;
-  font-weight: 500;
+.key-btn-zero-wide {
+  grid-column: span 2;
 }
 
-.key-btn-op.op-active {
-  background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.20));
-  border-color: var(--bee-primary, #F8C91C);
-  color: var(--bee-text-primary, #111827);
+.key-btn-func {
+  background: #DFE3EA;
+  border: 1rpx solid rgba(17, 24, 39, 0.06);
+  box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.10);
+  color: #374151;
+  font-size: 27rpx;
   font-weight: 600;
 }
 
-.key-btn-backspace {
-  background: var(--bee-soft, #ECEEF0);
-  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
+.key-btn-op {
+  background-color: #FFFFFF;
+  background-image: linear-gradient(var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16)), var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16)));
+  border: 1rpx solid var(--bee-primary-soft-30, rgba(248, 201, 28, 0.30));
+  box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.09);
+  color: var(--bee-key-op-ink, #854D0E);
+  font-size: 42rpx;
+  font-weight: 600;
+}
+
+.key-btn-op.op-active {
+  background-color: var(--bee-primary, #F8C91C);
+  background-image: none;
+  border-color: transparent;
+  color: var(--bee-on-primary, #111827);
+  box-shadow: 0 4rpx 12rpx rgba(17, 24, 39, 0.14);
+  font-weight: 600;
 }
 
 .key-hover {
-  opacity: 0.78;
-  transform: scale(0.96);
+  opacity: 0.86;
+  transform: translateY(2rpx) scale(0.97);
+  box-shadow: none;
 }
 
 .key-del-svg {
@@ -681,53 +702,45 @@
   opacity: 0.85;
 }
 
-/* 底部操作条：再记一笔/清零 与 完成入账/= 严格统一 88rpx 等高、4 列 50/50 像素对齐 */
-.keypad-action-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12rpx;
-  margin-top: 12rpx;
-  align-items: stretch;
-}
-
-.action-btn-secondary,
-.action-btn-primary {
-  height: 88rpx;
-  min-height: 88rpx;
-  border-radius: 20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 27rpx;
-  font-weight: 500;
-  line-height: 1;
-  box-sizing: border-box;
-  transition: opacity 0.12s ease, transform 0.12s ease;
-}
-
+/* 右侧脊柱跨 2 行主操作键：完成入账 / 保存修改 / 完成转账 / = */
 .action-btn-secondary {
-  grid-column: span 2;
-  background: var(--bee-soft, #ECEEF0);
-  border: 1rpx solid var(--bee-border, rgba(17, 24, 39, 0.07));
-  color: var(--bee-text-primary, #111827);
+  font-size: 27rpx;
+  font-weight: 600;
 }
 
 .action-btn-primary {
-  grid-column: span 2;
+  grid-column: 4;
+  grid-row: 4 / span 2;
+  height: 100%;
+  border-radius: 22rpx;
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
+  box-shadow: 0 4rpx 0 rgba(17, 24, 39, 0.14);
   font-size: 29rpx;
   font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: opacity 0.12s ease, transform 0.10s ease, box-shadow 0.10s ease;
 }
 
 .action-btn-primary.is-equals {
-  font-size: 40rpx;
+  font-size: 46rpx;
   font-weight: 600;
 }
 
+.submit-saving-text {
+  font-size: 24rpx;
+}
+
 .key-submit-hover {
-  opacity: 0.88;
-  transform: scale(0.97);
+  opacity: 0.90;
+  transform: translateY(2rpx) scale(0.97);
+  box-shadow: none;
 }
 
 /* 凭证预览与管理底部弹窗（对标 BeeCount） */
@@ -1275,14 +1288,9 @@
   box-shadow: 0 6rpx 18rpx var(--bee-primary-soft-25);
 }
 
-.key-btn-op {
-  color: var(--bee-text-primary);
-}
-
 @media (max-height: 740px) {
-  .key-btn { height: 82rpx; }
+  .bottom-input-dock { --bee-keypad-row-h: 76rpx; }
   .keypad-container { padding-top: 10rpx; }
-  .action-btn-secondary, .action-btn-primary { height: 76rpx; min-height: 76rpx; }
   .category-grid-section { padding-top: 18rpx; }
   .category-grid { row-gap: 18rpx; }
   .category-icon-wrapper { width: 88rpx; height: 88rpx; }
