@@ -32,14 +32,14 @@
           <image class="ledger-switch-hint-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit" />
         </view>
         <view class="ledger-badges-row">
-          <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '多人协同' : '个人专属'}}</text>
+          <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '共享账本' : '个人账本'}}</text>
           <text class="hero-chip chip-role">{{canManage ? '创建者' : '成员'}}</text>
         </view>
       </view>
       <view class="ledger-hero-meta">
         <text class="meta-item">共 {{members.length}} 位成员</text>
         <text class="meta-dot">·</text>
-        <text class="meta-item">{{canManage ? (invites.length ? '待加入成员 ' + invites.length + ' 位' : '可邀请成员协同记账') : '多人协同记账'}}</text>
+        <text class="meta-item">{{canManage ? (invites.length ? '待加入成员 ' + invites.length + ' 位' : '可邀请成员协同记账') : '共享账本记账'}}</text>
       </view>
     </view>
 
@@ -335,7 +335,7 @@
           <view class="choice-info-col">
             <view class="choice-title-row">
               <text class="choice-ledger-name">{{item.name}}</text>
-              <text class="choice-type-pill {{item.type === 'shared' ? 'pill-shared' : 'pill-personal'}}">{{item.type === 'shared' ? '多人协同' : '个人专属'}}</text>
+              <text class="choice-type-pill {{item.type === 'shared' ? 'pill-shared' : 'pill-personal'}}">{{item.type === 'shared' ? '共享账本' : '个人账本'}}</text>
             </view>
             <text class="choice-sub-desc">{{item.remark || (item.type === 'shared' ? '小家与伙伴收支共同记录' : '仅自己可见与记账')}}</text>
           </view>

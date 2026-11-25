@@ -24,9 +24,12 @@
       >
         <view class="bee-center-wrapper {{selected === index ? 'bee-center-active' : ''}}">
           <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}}">
-            <image class="bee-center-icon" src="{{selected === index ? item.selectedIconPath : item.iconPath}}" mode="aspectFit" />
+            <view class="bee-center-plus" aria-hidden="true">
+              <view class="bee-center-plus-h"></view>
+              <view class="bee-center-plus-v"></view>
+            </view>
           </view>
-          <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
+          <text class="bee-tab-label bee-center-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
         </view>
       </view>
 

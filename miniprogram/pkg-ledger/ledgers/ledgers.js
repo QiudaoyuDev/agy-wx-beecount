@@ -181,7 +181,7 @@ Page({
         isShared,
         role,
         memberCount,
-        typeLabel: isShared ? "多人协同账本" : "个人专属账本",
+        typeLabel: isShared ? "共享账本" : "个人账本",
         roleTag: role === "owner" ? "所有者" : role === "member" ? "成员" : role === "readonly" ? "访客" : "角色未知",
       };
     });
@@ -322,7 +322,7 @@ Page({
       const invitePickerItems = ownedLedgers.map((item) => ({
         id: item._id,
         label: item.name || "未命名账本",
-        description: item.isShared ? "多人协同账本 · 可邀请成员或访客" : "个人专属账本 · 仅支持只读访客",
+        description: item.isShared ? "共享账本 · 可邀请成员或访客" : "个人账本 · 仅支持只读访客",
         icon: item.isShared ? "/icons/ui/Users.svg" : "/icons/ui/BookOpen.svg",
         showArrow: true,
       }));
@@ -343,7 +343,7 @@ Page({
         {
           id: "__create__",
           label: "新建账本",
-          description: "创建个人或多人协同账本后即可生成邀请码",
+          description: "创建个人或共享账本后即可生成邀请码",
           icon: "/icons/ui/Plus.svg",
           showArrow: true,
         },

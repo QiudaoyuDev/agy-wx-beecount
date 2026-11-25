@@ -85,7 +85,7 @@
         </view>
         <view class="amount-cat-pill" wx:else>
           <image class="pill-transfer-svg" src="/icons/ui/ArrowLeftRight.svg" mode="aspectFit"></image>
-          <text class="pill-name">CNY · 转账</text>
+          <text class="pill-name">转账</text>
         </view>
 
         <text class="amount-ledger-name" wx:if="{{currentLedgerName}}">{{currentLedgerName}}</text>
@@ -148,7 +148,7 @@
             <image class="account-svg-tag" src="{{fromAccountIcon}}" mode="aspectFit"></image>
             <view class="transfer-account-info">
               <text class="account-name-text">{{fromAccount || '选择账户'}}</text>
-              <text class="transfer-sub-label">转出账户 · CNY</text>
+              <text class="transfer-sub-label">转出账户</text>
             </view>
             <image class="arrow-right-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
           </view>
