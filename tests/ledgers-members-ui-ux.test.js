@@ -43,18 +43,24 @@ test('成员管理全局 loading：加载期间使用 bee-loading block，不提
   assert.ok(heroIdx > elseIdx, '当前账本卡片应位于正常内容分支内，加载完毕后再展示');
 });
 
-test('成员管理方案 M1：保留透明品牌蜜蜂图标与原中文文案，零邀请态横向紧凑 + 固定底栏', () => {
+test('成员管理方案 M1：保留透明品牌蜜蜂图标，移除冗余权限与引导描述，零邀请态横向紧凑 + 固定底栏', () => {
   const wxml = read('miniprogram/pkg-ledger/members/members.wxml');
   const wxss = read('miniprogram/pkg-ledger/members/members.wxss');
+  const js = read('miniprogram/pkg-ledger/members/members.js');
 
-  // Hero 元信息去重：零邀请时不重复打印“暂无有效邀请”
-  assert.match(wxml, /待加入成员 ' \+ invites\.length \+ ' 位' : '可邀请成员协同记账'/);
+  // Hero 元信息去重：零邀请时不显示“可邀请成员协同记账”与“暂无有效邀请”
+  assert.doesNotMatch(wxml, /可邀请成员协同记账/);
+  assert.match(wxml, /待加入成员 ' \+ invites\.length \+ ' 位/);
 
-  // 零邀请态紧凑横向行：保留 /images/logo_216.png 透明主体 + 原有文案 + 右侧“去邀请”及 ChevronRight.svg
+  // 成员角色说明移除“拥有全部管理权限”和“可共同记账与查看”
+  assert.doesNotMatch(js, /拥有全部管理权限/);
+  assert.doesNotMatch(js, /可共同记账与查看/);
+
+  // 零邀请态紧凑横向行：保留 /images/logo_216.png 透明主体 + 暂无有效邀请 + 右侧“去邀请”及 ChevronRight.svg
   assert.match(wxml, /class="invites-empty-row"[^>]*bindtap="onInvite"[^>]*role="button"/);
   assert.match(wxml, /class="invites-empty-bee"\s+src="\/images\/logo_216\.png"/);
   assert.match(wxml, /<text class="invites-empty-title">暂无有效邀请<\/text>/);
-  assert.match(wxml, /<text class="invites-empty-desc">可邀请成员加入，共同记账与查看报表<\/text>/);
+  assert.doesNotMatch(wxml, /可邀请成员加入，共同记账与查看报表/);
   assert.match(wxml, /<text class="invites-empty-action-text">去邀请<\/text>/);
   assert.match(wxml, /class="invites-empty-chevron"\s+src="\/icons\/ui\/ChevronRight\.svg"/);
   const invitesBlock = wxml.match(/<view class="card invites-card">[\s\S]*?<view class="members-bottom-spacer"/)?.[0] || '';
@@ -64,7 +70,7 @@ test('成员管理方案 M1：保留透明品牌蜜蜂图标与原中文文案�
   // 底部固定 CTA 栏与安全区留白，移除黄色发光阴影
   assert.match(wxml, /class="members-bottom-spacer"/);
   assert.match(wxml, /class="members-cta-bar"/);
-  assert.match(wxss, /\.invites-empty-row\s*\{[^}]*min-height:\s*128rpx/);
+  assert.match(wxss, /\.invites-empty-row\s*\{[^}]*min-height:\s*112rpx/);
   assert.match(wxss, /\.invites-empty-action\s*\{[^}]*min-height:\s*var\(--bee-touch-target,\s*88rpx\)/);
   assert.match(wxss, /\.members-cta-bar\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;/);
   assert.match(wxss, /\.btn-primary-main\s*\{[^}]*height:\s*var\(--bee-button-height,\s*88rpx\)/);

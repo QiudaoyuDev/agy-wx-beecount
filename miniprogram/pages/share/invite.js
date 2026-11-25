@@ -231,7 +231,7 @@ Page({
     const current = resolved || appearance.getResolvedAppearance();
     let darkMode = false;
     try {
-      darkMode = !!(wx.getSystemInfoSync && wx.getSystemInfoSync().theme === "dark");
+      darkMode = appearance.isDarkMode();
     } catch (_) {}
     this.setData({ appearance: current, darkMode });
     appearance.applyThemeBackgrounds(current, undefined, true);

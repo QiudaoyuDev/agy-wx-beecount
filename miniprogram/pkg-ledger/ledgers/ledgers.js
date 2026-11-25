@@ -150,7 +150,7 @@ Page({
   applyTheme(resolved) {
     const current = resolved || appearance.getResolvedAppearance();
     let darkMode = false;
-    try { darkMode = (wx.getSystemInfoSync && wx.getSystemInfoSync().theme === "dark"); } catch (_) {}
+    try { darkMode = appearance.isDarkMode(); } catch (_) {}
     this.setData({ appearance: current, darkMode });
     appearance.applyThemeBackgrounds(current, undefined, true);
     const color = darkMode ? '#24292E' : (current.primaryColor || '#F8C91C');

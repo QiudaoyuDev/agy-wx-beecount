@@ -19,7 +19,7 @@
     </view>
     <view class="anniv-bee-flight"><view class="anniv-bee"><view class="anniv-wing wing-a"/><view class="anniv-wing wing-b"/></view></view>
     <view class="anniv-bee-flight companion"><view class="anniv-bee"><view class="anniv-wing wing-a"/><view class="anniv-wing wing-b"/></view></view>
-    <view class="anniv-mark"><view class="anniv-mark-cross"/>1st ANNIVERSARY<text>SINCE 2025.9.10</text></view>
+    <view class="anniv-mark"><view class="anniv-mark-cross"/>1st ANNIVERSARY<text class="anniv-mark-sub">SINCE 2025.9.10</text></view>
   </block>
   <block wx:elif="{{skin === 'anniv_cake'}}">
     <view class="cake-atmosphere">
@@ -32,6 +32,6 @@
       <view class="cake-top"><view class="cream-lobes top-lobes"/><view class="berry berry-a"/><view class="berry berry-b"/><view class="berry berry-c"/></view>
       <view class="candle"><view class="candle-fill"/></view><view class="wick"/><view class="flame-halo"/><view class="flame"><view class="flame-inner"/></view>
     </view>
-    <view class="inscription">1st ANNIVERSARY<text>SINCE 2025.9.10</text></view>
+    <view class="inscription">1st ANNIVERSARY<text class="inscription-sub">SINCE 2025.9.10</text></view>
   </block>
 </view>

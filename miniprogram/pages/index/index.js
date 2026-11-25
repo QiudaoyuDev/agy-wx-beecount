@@ -258,7 +258,14 @@ Page({
   applyTheme(themeValue, systemTheme) {
     let darkMode = systemTheme === 'dark';
     if (!systemTheme) {
-      try { darkMode = !!(wx.getSystemInfoSync && wx.getSystemInfoSync().theme === 'dark'); } catch (_) {}
+      try {
+        if (appearance && appearance.isDarkMode) {
+          darkMode = appearance.isDarkMode();
+        } else {
+          const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
+          darkMode = !!(sys && sys.theme === 'dark');
+        }
+      } catch (_) {}
     }
     if (this.data.reportSheetDark !== darkMode) this.setData({ reportSheetDark: darkMode });
     const currentAppearance = themeValue || (this.data && this.data.appearance) || (appearance && appearance.getResolvedAppearance ? appearance.getResolvedAppearance() : null);
@@ -296,7 +303,7 @@ Page({
       const primaryColor = currentAppearance.primaryColor || '#F8C91C';
       let isDark = false;
       try {
-        const sys = wx.getSystemInfoSync ? wx.getSystemInfoSync() : (wx.getAppBaseInfo ? wx.getAppBaseInfo() : null);
+        const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
         if (sys && sys.theme === 'dark') isDark = true;
       } catch (_) {}
 

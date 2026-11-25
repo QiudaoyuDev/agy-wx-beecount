@@ -1,0 +1,376 @@
+var DRAG_SCALE = 1.03;
+var MOVE_SLOP = 10;
+var LONGPRESS_MS = 350;
+var LIFT_TRANSITION = 'transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 120ms ease';
+var SHIFT_TRANSITION = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+var SNAP_TRANSITION = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms ease';
+
+function toNumber(val, fallback) {
+  if (val === null || val === undefined || val === '') {
+    return fallback;
+  }
+  var num = parseFloat(val);
+  if (isNaN(num)) {
+    return fallback;
+  }
+  return num;
+}
+
+function clamp(val, minVal, maxVal) {
+  if (val < minVal) return minVal;
+  if (val > maxVal) return maxVal;
+  return val;
+}
+
+function getTouchY(touch) {
+  if (!touch) return 0;
+  if (touch.clientY !== undefined && touch.clientY !== null) {
+    return touch.clientY;
+  }
+  return toNumber(touch.pageY, 0);
+}
+
+function getTouchX(touch) {
+  if (!touch) return 0;
+  if (touch.clientX !== undefined && touch.clientX !== null) {
+    return touch.clientX;
+  }
+  return toNumber(touch.pageX, 0);
+}
+
+function getRowInstance(ownerInstance, rows, index) {
+  if (rows && index >= 0 && index < rows.length && rows[index]) {
+    return rows[index];
+  }
+  if (ownerInstance && index >= 0) {
+    return ownerInstance.selectComponent('#cat-row-' + index);
+  }
+  return null;
+}
+
+function activateDrag(ownerInstance, state, index, startY, slotHeight, sortableCount) {
+  if (!ownerInstance || state.dragging || state.snapping) {
+    return false;
+  }
+  if (index < 0 || index >= sortableCount || sortableCount <= 1) {
+    return false;
+  }
+
+  var rows = ownerInstance.selectAllComponents('.category-row');
+  var row = getRowInstance(ownerInstance, rows, index);
+  if (!row) {
+    return false;
+  }
+
+  state.dragging = true;
+  state.snapping = false;
+  state.startIndex = index;
+  state.targetIndex = index;
+  state.startY = startY;
+  state.lastY = startY;
+  state.slotHeight = slotHeight > 0 ? slotHeight : 64;
+  state.sortableCount = sortableCount;
+  state.pendingIndex = -1;
+
+  row.addClass('dragging');
+  row.setStyle({
+    transform: 'translate3d(0, 0px, 0) scale(' + DRAG_SCALE + ')',
+    transition: LIFT_TRANSITION,
+    'z-index': '100',
+    opacity: '1'
+  });
+
+  return true;
+}
+
+function applyRowShifts(ownerInstance, rows, state, nextTarget) {
+  var i;
+  var shift;
+  var row;
+  var startIndex = state.startIndex;
+  var slotHeight = state.slotHeight;
+  var limit = state.sortableCount;
+  if (rows && rows.length > 0 && rows.length < limit) {
+    limit = rows.length;
+  }
+
+  for (i = 0; i < limit; i++) {
+    if (i === startIndex) {
+      continue;
+    }
+    row = getRowInstance(ownerInstance, rows, i);
+    if (!row) {
+      continue;
+    }
+    shift = 0;
+    if (nextTarget > startIndex && i > startIndex && i <= nextTarget) {
+      shift = -slotHeight;
+    } else if (nextTarget < startIndex && i >= nextTarget && i < startIndex) {
+      shift = slotHeight;
+    }
+    row.setStyle({
+      transform: 'translate3d(0, ' + shift + 'px, 0)',
+      transition: SHIFT_TRANSITION
+    });
+  }
+}
+
+function clearAllRowStyles(ownerInstance) {
+  if (!ownerInstance) {
+    return;
+  }
+  var rows = ownerInstance.selectAllComponents('.category-row');
+  if (!rows) {
+    return;
+  }
+  var i;
+  for (i = 0; i < rows.length; i++) {
+    if (!rows[i]) {
+      continue;
+    }
+    rows[i].removeClass('dragging');
+    rows[i].setStyle({
+      transform: 'none',
+      transition: 'none',
+      'z-index': 'auto',
+      opacity: '1'
+    });
+  }
+}
+
+function recoverStaleSnapIfNeeded(ownerInstance, state, e) {
+  if (!state.snapping) {
+    return;
+  }
+  var nowTs = toNumber(e && e.timeStamp, 0);
+  var snapTs = toNumber(state.snapStartTime, 0);
+  if (!snapTs || !nowTs || nowTs - snapTs > 350 || nowTs < snapTs) {
+    state.snapping = false;
+    state.snapStartTime = 0;
+    clearAllRowStyles(ownerInstance);
+  }
+}
+
+function onHandleTouchStart(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  recoverStaleSnapIfNeeded(ownerInstance, state, e);
+  if (state.dragging || state.snapping) {
+    return;
+  }
+  var touches = e.touches;
+  if (!touches || touches.length !== 1) {
+    return;
+  }
+
+  var dataset = (e.currentTarget && e.currentTarget.dataset) || {};
+  var index = toNumber(dataset.index, -1);
+  var slotHeight = toNumber(dataset.slotHeight, 64);
+  var sortableCount = toNumber(dataset.sortableCount, 0);
+
+  if (index < 0 || index >= sortableCount || sortableCount <= 1) {
+    return;
+  }
+
+  state.touchActive = true;
+  var startY = getTouchY(touches[0]);
+  if (activateDrag(ownerInstance, state, index, startY, slotHeight, sortableCount)) {
+    ownerInstance.callMethod('onDragStart', { index: index });
+  }
+}
+
+function onRowTouchStart(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  recoverStaleSnapIfNeeded(ownerInstance, state, e);
+  if (state.dragging || state.snapping) {
+    return;
+  }
+  var touches = e.touches;
+  if (!touches || !touches.length) {
+    return;
+  }
+  var dataset = (e.currentTarget && e.currentTarget.dataset) || {};
+  var touch = touches[0];
+  state.touchActive = true;
+  state.pendingIndex = toNumber(dataset.index, -1);
+  state.pendingStartX = getTouchX(touch);
+  state.pendingStartY = getTouchY(touch);
+  state.lastY = state.pendingStartY;
+  state.pendingTimeStamp = toNumber(e.timeStamp, 0);
+  state.pendingSlotHeight = toNumber(dataset.slotHeight, 64);
+  state.pendingSortableCount = toNumber(dataset.sortableCount, 0);
+  state.movedBeforeHold = false;
+}
+
+function onDragActivate(newVal, oldVal, ownerInstance) {
+  if (!newVal || newVal === oldVal || oldVal === undefined) {
+    return;
+  }
+
+  var parts = ('' + newVal).split(':');
+  if (parts.length < 4) {
+    return;
+  }
+
+  var index = toNumber(parts[1], -1);
+  var slotHeight = toNumber(parts[2], 64);
+  var sortableCount = toNumber(parts[3], 0);
+  if (index < 0 || index >= sortableCount || sortableCount <= 1) {
+    return;
+  }
+
+  var state = ownerInstance.getState();
+  if (!state.touchActive) {
+    ownerInstance.callMethod('onDragFinish', {
+      fromIndex: index,
+      toIndex: index
+    });
+    return;
+  }
+
+  if (state.dragging || state.snapping) {
+    return;
+  }
+
+  var startY = typeof state.lastY === 'number' ? state.lastY : toNumber(state.pendingStartY, 0);
+  activateDrag(ownerInstance, state, index, startY, slotHeight, sortableCount);
+}
+
+function onTouchMove(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  var touches = e.touches;
+  if (!touches || !touches.length) {
+    return state.dragging ? false : undefined;
+  }
+
+  var touch = touches[0];
+  var clientX = getTouchX(touch);
+  var clientY = getTouchY(touch);
+
+  if (!state.dragging) {
+    state.lastY = clientY;
+    if (!state.touchActive || state.snapping || state.pendingIndex < 0) {
+      return;
+    }
+
+    var preDx = Math.abs(clientX - toNumber(state.pendingStartX, clientX));
+    var preDy = Math.abs(clientY - toNumber(state.pendingStartY, clientY));
+
+    if (!state.movedBeforeHold && state.pendingTimeStamp > 0) {
+      var nowTs = toNumber(e.timeStamp, 0);
+      if (nowTs - state.pendingTimeStamp >= LONGPRESS_MS) {
+        var holdIdx = state.pendingIndex;
+        if (activateDrag(
+          ownerInstance,
+          state,
+          holdIdx,
+          toNumber(state.pendingStartY, clientY),
+          toNumber(state.pendingSlotHeight, 64),
+          toNumber(state.pendingSortableCount, 0)
+        )) {
+          ownerInstance.callMethod('onDragStart', { index: holdIdx });
+        }
+      }
+    }
+
+    if (!state.dragging) {
+      if (preDx > MOVE_SLOP || preDy > MOVE_SLOP) {
+        state.movedBeforeHold = true;
+      }
+      return;
+    }
+  }
+
+  state.lastY = clientY;
+
+  var dy = clientY - state.startY;
+  var minDy = -state.startIndex * state.slotHeight;
+  var maxDy = (state.sortableCount - 1 - state.startIndex) * state.slotHeight;
+  var clampedDy = clamp(dy, minDy, maxDy);
+
+  var rows = ownerInstance.selectAllComponents('.category-row');
+  var draggedRow = getRowInstance(ownerInstance, rows, state.startIndex);
+  if (draggedRow) {
+    draggedRow.setStyle({
+      transform: 'translate3d(0, ' + clampedDy + 'px, 0) scale(' + DRAG_SCALE + ')',
+      transition: 'none',
+      'z-index': '100',
+      opacity: '1'
+    });
+  }
+
+  var nextTarget = clamp(
+    state.startIndex + Math.round(clampedDy / state.slotHeight),
+    0,
+    state.sortableCount - 1
+  );
+
+  if (nextTarget !== state.targetIndex) {
+    state.targetIndex = nextTarget;
+    applyRowShifts(ownerInstance, rows, state, nextTarget);
+    ownerInstance.callMethod('onDragTargetChange', { targetIndex: nextTarget });
+  }
+
+  return false;
+}
+
+function onTouchEnd(e, ownerInstance) {
+  var state = ownerInstance.getState();
+  state.touchActive = false;
+  state.pendingIndex = -1;
+  state.movedBeforeHold = false;
+
+  if (!state.dragging) {
+    return;
+  }
+
+  var fromIndex = state.startIndex;
+  var toIndex = state.targetIndex;
+  var slotHeight = state.slotHeight;
+
+  state.dragging = false;
+  state.snapping = true;
+  state.snapStartTime = toNumber(e && e.timeStamp, 0);
+
+  var snapDy = (toIndex - fromIndex) * slotHeight;
+  var rows = ownerInstance.selectAllComponents('.category-row');
+  var draggedRow = getRowInstance(ownerInstance, rows, fromIndex);
+  if (draggedRow) {
+    draggedRow.setStyle({
+      transform: 'translate3d(0, ' + snapDy + 'px, 0) scale(1)',
+      transition: SNAP_TRANSITION,
+      'z-index': '100',
+      opacity: '1'
+    });
+  }
+
+  ownerInstance.callMethod('onDragFinish', {
+    fromIndex: fromIndex,
+    toIndex: toIndex
+  });
+}
+
+function onResetSignal(newVal, oldVal, ownerInstance) {
+  if (oldVal === undefined || newVal === oldVal) {
+    return;
+  }
+
+  var state = ownerInstance.getState();
+  state.dragging = false;
+  state.snapping = false;
+  state.snapStartTime = 0;
+  state.startIndex = -1;
+  state.targetIndex = -1;
+  state.pendingIndex = -1;
+  state.movedBeforeHold = false;
+
+  clearAllRowStyles(ownerInstance);
+}
+
+module.exports = {
+  onHandleTouchStart: onHandleTouchStart,
+  onRowTouchStart: onRowTouchStart,
+  onDragActivate: onDragActivate,
+  onTouchMove: onTouchMove,
+  onTouchEnd: onTouchEnd,
+  onResetSignal: onResetSignal
+};

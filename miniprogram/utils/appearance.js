@@ -245,7 +245,7 @@ async function refreshAppearance() {
 function isDarkMode() {
   try {
     if (typeof wx !== 'undefined') {
-      const sys = wx.getSystemInfoSync ? wx.getSystemInfoSync() : (wx.getAppBaseInfo ? wx.getAppBaseInfo() : null);
+      const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
       if (sys && sys.theme === 'dark') return true;
     }
   } catch (_) {}

@@ -28,6 +28,38 @@ function hideOverlay(page, token) {
   }
 }
 
+function estimateRowMetrics() {
+  let windowWidth = 375;
+  try {
+    if (typeof wx !== "undefined") {
+      const info = wx.getWindowInfo ? wx.getWindowInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
+      if (info && info.windowWidth > 0) {
+        windowWidth = info.windowWidth;
+      }
+    }
+  } catch (_) {}
+  const ratio = windowWidth / 750;
+  const gapPx = Math.round(16 * ratio * 100) / 100;
+  const slotHeightPx = Math.round(128 * ratio * 100) / 100 || 64;
+  return { gapPx: gapPx || 8, slotHeightPx };
+}
+
+function sortCategoryList(list) {
+  return [...list].sort((a, b) => {
+    const aOther = a && a.isOther ? 1 : 0;
+    const bOther = b && b.isOther ? 1 : 0;
+    if (aOther !== bOther) return aOther - bOther;
+    return Number((a && a.sort) || 0) - Number((b && b.sort) || 0);
+  });
+}
+
+function calcSortableCount(list, isOwner) {
+  if (!isOwner || !Array.isArray(list)) return 0;
+  return list.filter((item) => item && !item.isOther).length;
+}
+
+const INITIAL_METRICS = estimateRowMetrics();
+
 Page({
   data: {
     loading: true,
@@ -55,14 +87,21 @@ Page({
     showDeleteConfirm: false,
     deleteBusy: false,
 
-    // 安全区域与长按拖拽
+    // 安全区域与列表拖拽排序
     safeBottom: 0,
     isDragging: false,
     draggingIndex: -1,
+    slotHeightPx: INITIAL_METRICS.slotHeightPx,
+    sortableCount: 0,
+    dragActivateToken: "",
+    dragResetSignal: 0,
+    refresherTriggered: false,
   },
 
   onLoad(options = {}) {
     this._skipNextOnShow = true;
+    this._gapPx = INITIAL_METRICS.gapPx;
+    this._dragSeq = 0;
     if (options.type === "income") this.setData({ activeTab: "income" });
     this.initSafeArea();
     this.initLedgerAndLoad();
@@ -79,22 +118,39 @@ Page({
   },
 
   onHide() {
-    if (this.data.reorderMode && this._hasReordered) {
-      this._hasReordered = false;
-      this.saveReorder();
-    }
+    this.flushPendingDragCommit();
   },
 
   onUnload() {
-    if (this.data.reorderMode && this._hasReordered) {
-      this._hasReordered = false;
-      this.saveReorder();
+    if (this._justDraggedTimer) {
+      clearTimeout(this._justDraggedTimer);
+      this._justDraggedTimer = null;
     }
+    this.flushPendingDragCommit();
   },
 
   onPullDownRefresh() {
+    if (this._isDragging || this._isSnapping) {
+      if (typeof wx !== "undefined" && typeof wx.stopPullDownRefresh === "function") {
+        wx.stopPullDownRefresh();
+      }
+      return;
+    }
     this.loadCategories(false).then(() => {
-      wx.stopPullDownRefresh();
+      if (typeof wx !== "undefined" && typeof wx.stopPullDownRefresh === "function") {
+        wx.stopPullDownRefresh();
+      }
+    });
+  },
+
+  onRefresherRefresh() {
+    if (this._isDragging || this._isSnapping) {
+      this.setData({ refresherTriggered: false });
+      return;
+    }
+    this.setData({ refresherTriggered: true });
+    this.loadCategories(false).finally(() => {
+      this.setData({ refresherTriggered: false });
     });
   },
 
@@ -107,14 +163,20 @@ Page({
 
   initLedgerAndLoad() {
     app.whenLoginReady((loginData) => {
-      const currentLedger = loginData.currentLedger || app.globalData.currentLedger;
+      const currentLedger = (loginData && loginData.currentLedger) || app.globalData.currentLedger;
       if (!currentLedger) {
         this.setData({ loading: false });
         return;
       }
 
+      const openid = (loginData && loginData.openid) || (app.globalData && app.globalData.openid) || "";
       const ledgerId = currentLedger._id || "";
-      const isOwner = !currentLedger.type || currentLedger.type !== "shared" || currentLedger.role === "owner" || currentLedger.myRole === "owner";
+      const isOwner =
+        !currentLedger.type ||
+        currentLedger.type !== "shared" ||
+        currentLedger.role === "owner" ||
+        currentLedger.myRole === "owner" ||
+        Boolean(openid && currentLedger.ownerOpenid && currentLedger.ownerOpenid === openid);
 
       this.setData({
         ledgerId,
@@ -184,15 +246,19 @@ Page({
       const meta = getCategoryMeta(item.icon || item.name, item.colorFamily);
       return { ...item, iconPath: meta.iconPath, colorFamily: item.colorFamily || meta.family, color: meta.color };
     });
-    expenseList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
-    incomeList.sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+    expenseList = sortCategoryList(expenseList);
+    incomeList = sortCategoryList(incomeList);
     const activeTab = this.data.activeTab;
+    const displayList = activeTab === "expense" ? expenseList : incomeList;
+    const sortableCount = calcSortableCount(displayList, this.data.isOwner);
     this.setData({
       loading: false,
       expenseCategories: expenseList,
       incomeCategories: incomeList,
-      displayList: activeTab === "expense" ? expenseList : incomeList,
+      displayList,
+      sortableCount,
     });
+    this.measureSlotHeight();
   },
 
   async loadCategories(showLoading = false, options = {}) {
@@ -231,6 +297,12 @@ Page({
         const res = await dataCache.dedupe(`categories:${openid}:${ledgerId}:${domainRevision}`, () =>
           callCloud("category/list", { ledgerId }, { showError: false })
         );
+        if (res && typeof res.role === "string") {
+          const nextIsOwner = res.role === "owner";
+          if (nextIsOwner !== this.data.isOwner) {
+            this.setData({ isOwner: nextIsOwner });
+          }
+        }
         if (res && Array.isArray(res.categories)) {
           cloudCategories = res.categories;
           if (openid) {
@@ -253,24 +325,51 @@ Page({
     }
   },
 
+  measureSlotHeight() {
+    if (typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") {
+      return;
+    }
+    const schedule = typeof wx.nextTick === "function" ? wx.nextTick.bind(wx) : (fn) => setTimeout(fn, 0);
+    schedule(() => {
+      if (this._isDragging || this._isSnapping) return;
+      const query = wx.createSelectorQuery().in(this);
+      query.selectAll(".category-row").boundingClientRect((rects) => {
+        if (!Array.isArray(rects) || !rects.length) return;
+        let measured = 0;
+        if (rects.length >= 2) {
+          measured = Math.round((rects[1].top - rects[0].top) * 100) / 100;
+        } else if (rects[0].height > 0) {
+          measured = Math.round((rects[0].height + (this._gapPx || 8)) * 100) / 100;
+        }
+        if (measured > 0 && Math.abs(measured - Number(this.data.slotHeightPx || 0)) > 0.5) {
+          this.setData({ slotHeightPx: measured });
+        }
+      }).exec();
+    });
+  },
+
   // 切换支出/收入 Tab
   async onSwitchTab(e) {
+    if (this._isDragging || this._isSnapping) return;
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.activeTab) return;
 
-    if (this.data.reorderMode && this._hasReordered) {
-      this._hasReordered = false;
-      await this.saveReorder();
-    }
-
+    const displayList = tab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
+    const sortableCount = calcSortableCount(displayList, this.data.isOwner);
     this.setData({
       activeTab: tab,
-      displayList: tab === "expense" ? this.data.expenseCategories : this.data.incomeCategories,
+      displayList,
+      sortableCount,
+      isDragging: false,
+      draggingIndex: -1,
+      dragResetSignal: Number(this.data.dragResetSignal || 0) + 1,
     });
+    this.measureSlotHeight();
   },
 
   // 打开新建弹窗
   onOpenAddModal() {
+    if (this._isDragging || this._isSnapping) return;
     this.setData({
       showModal: true,
       isEditing: false,
@@ -282,9 +381,9 @@ Page({
     });
   },
 
-  // 点击分类卡片进行编辑
+  // 点击分类行进行编辑
   onCategoryTap(e) {
-    if (this._isDragging || this._justDragged) return;
+    if (this._isDragging || this._isSnapping || this._justDragged) return;
     const item = e.currentTarget.dataset.item;
     if (!item) return;
 
@@ -300,27 +399,17 @@ Page({
     });
   },
 
-  // 直接长按触发拖拽
-  onCategoryLongPress(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const list = this.data.activeTab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
-    if (index < 0 || index >= list.length) return;
+  // WXS 手柄触摸开始或 350ms 兜底激活回调
+  onDragStart(payload = {}) {
+    const index = Number(payload.index);
+    if (!this.data.isOwner || index < 0 || index >= this.data.sortableCount) return;
 
     this._isDragging = true;
-    this._currentDragIndex = index;
-    this._dragStartIndex = index;
-    this._hasOrderChanged = false;
-
-    // 轻微触觉振动反馈
     try {
-      wx.vibrateShort({ type: "medium" });
+      if (typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
+        wx.vibrateShort({ type: "medium" });
+      }
     } catch (_) {}
-
-    // 缓存所有分类卡片的位置
-    const query = wx.createSelectorQuery().in(this);
-    query.selectAll(".category-card").boundingClientRect((rects) => {
-      this._cardRects = rects || [];
-    }).exec();
 
     this.setData({
       isDragging: true,
@@ -328,81 +417,134 @@ Page({
     });
   },
 
-  onTouchStart(e) {
-    this._touchStartX = e.touches && e.touches[0] ? e.touches[0].clientX : 0;
-    this._touchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
-  },
+  // 原生 view 整行长按（JS 层稳定响应并通过 kebab-case change:drag-activate 通知 WXS）
+  onCategoryLongPress(e) {
+    if (!this.data.isOwner || this._isDragging || this._isSnapping) return;
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const index = Number(dataset.index);
+    const sortableCount = Number(this.data.sortableCount || 0);
+    if (index < 0 || index >= sortableCount || sortableCount <= 1) return;
 
-  onTouchMove(e) {
-    if (!this._isDragging || !e.touches || !e.touches[0]) return;
-    const touchX = e.touches[0].clientX;
-    const touchY = e.touches[0].clientY;
-
-    if (!this._cardRects || !this._cardRects.length) return;
-
-    let targetIndex = -1;
-    for (let i = 0; i < this._cardRects.length; i++) {
-      const r = this._cardRects[i];
-      if (touchX >= r.left && touchX <= r.right && touchY >= r.top && touchY <= r.bottom) {
-        targetIndex = i;
-        break;
-      }
-    }
-
-    const maxIdx = this.data.displayList.length - 1;
-    if (targetIndex >= 0 && targetIndex <= maxIdx && targetIndex !== this._currentDragIndex) {
-      const isExpense = this.data.activeTab === "expense";
-      const list = isExpense ? [...this.data.expenseCategories] : [...this.data.incomeCategories];
-      const moved = list.splice(this._currentDragIndex, 1)[0];
-      list.splice(targetIndex, 0, moved);
-
-      this._hasOrderChanged = true;
-      this._currentDragIndex = targetIndex;
-
-      const patch = isExpense
-        ? { expenseCategories: list, displayList: list, draggingIndex: targetIndex }
-        : { incomeCategories: list, displayList: list, draggingIndex: targetIndex };
-      this.setData(patch);
-
-      try {
-        wx.vibrateShort({ type: "light" });
-      } catch (_) {}
-
-      // 更新卡片位置信息
-      const q = wx.createSelectorQuery().in(this);
-      q.selectAll(".category-card").boundingClientRect((rects) => {
-        this._cardRects = rects || [];
-      }).exec();
-    }
-  },
-
-  onTouchEnd() {
-    if (!this._isDragging) return;
-    this._isDragging = false;
-    this._justDragged = true;
-    setTimeout(() => {
-      this._justDragged = false;
-    }, 350);
-
-    this.setData({
-      isDragging: false,
-      draggingIndex: -1,
-    });
+    this._isDragging = true;
+    this._dragSeq = (this._dragSeq || 0) + 1;
+    const activateToken = `${this._dragSeq}:${index}:${this.data.slotHeightPx}:${sortableCount}`;
 
     try {
-      wx.vibrateShort({ type: "light" });
+      if (typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
+        wx.vibrateShort({ type: "medium" });
+      }
     } catch (_) {}
 
-    if (this._hasOrderChanged) {
-      this._hasOrderChanged = false;
-      this.saveReorder();
+    this.setData({
+      isDragging: true,
+      draggingIndex: index,
+      dragActivateToken: activateToken,
+    });
+  },
+
+  // WXS 目标槽位变更震动反馈（禁止 setData）
+  onDragTargetChange() {
+    try {
+      if (typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
+        wx.vibrateShort({ type: "light" });
+      }
+    } catch (_) {}
+  },
+
+  // WXS 松手后触发吸附动画，动画结束后原子提交新顺序
+  onDragFinish(payload = {}) {
+    const fromIndex = Number(payload.fromIndex);
+    const toIndex = Number(payload.toIndex);
+
+    this._isDragging = false;
+    this._isSnapping = true;
+    this._justDragged = true;
+    if (this._justDraggedTimer) {
+      clearTimeout(this._justDraggedTimer);
+    }
+    this._justDraggedTimer = setTimeout(() => {
+      this._justDragged = false;
+      this._justDraggedTimer = null;
+    }, 350);
+
+    try {
+      if (typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
+        wx.vibrateShort({ type: "light" });
+      }
+    } catch (_) {}
+
+    this._pendingDragCommit = { fromIndex, toIndex };
+    if (this._snapTimer) {
+      clearTimeout(this._snapTimer);
+    }
+    this._snapTimer = setTimeout(() => {
+      this.commitDragReorder(fromIndex, toIndex);
+    }, 210);
+  },
+
+  flushPendingDragCommit() {
+    if (this._snapTimer && this._pendingDragCommit) {
+      clearTimeout(this._snapTimer);
+      this._snapTimer = null;
+      const { fromIndex, toIndex } = this._pendingDragCommit;
+      this.commitDragReorder(fromIndex, toIndex);
     }
   },
 
-  // 兼容旧接口桩
-  onDragMove() {},
-  toggleReorder() {},
-  onMoveStep() {},
+  commitDragReorder(fromIndex, toIndex) {
+    if (this._snapTimer) {
+      clearTimeout(this._snapTimer);
+      this._snapTimer = null;
+    }
+    this._pendingDragCommit = null;
+    this._isSnapping = false;
+
+    const sortableCount = Number(this.data.sortableCount || 0);
+    const isExpense = this.data.activeTab === "expense";
+    const currentList = isExpense ? this.data.expenseCategories : this.data.incomeCategories;
+    const validRange =
+      Number.isInteger(fromIndex) &&
+      Number.isInteger(toIndex) &&
+      fromIndex >= 0 &&
+      toIndex >= 0 &&
+      fromIndex < sortableCount &&
+      toIndex < sortableCount &&
+      fromIndex !== toIndex &&
+      toIndex < currentList.length;
+
+    const nextResetSignal = Number(this.data.dragResetSignal || 0) + 1;
+
+    if (!validRange) {
+      this.setData({
+        isDragging: false,
+        draggingIndex: -1,
+        dragResetSignal: nextResetSignal,
+      });
+      return;
+    }
+
+    const list = [...currentList];
+    const moved = list.splice(fromIndex, 1)[0];
+    list.splice(toIndex, 0, moved);
+
+    const patch = isExpense
+      ? {
+          expenseCategories: list,
+          displayList: list,
+          isDragging: false,
+          draggingIndex: -1,
+          dragResetSignal: nextResetSignal,
+        }
+      : {
+          incomeCategories: list,
+          displayList: list,
+          isDragging: false,
+          draggingIndex: -1,
+          dragResetSignal: nextResetSignal,
+        };
+    this.setData(patch);
+    this.saveReorder();
+  },
 
   // 持久化当前排序到云端（静默无黑框弹窗）
   async saveReorder() {
@@ -416,20 +558,30 @@ Page({
       });
       const type = this.data.activeTab;
       const mappedList = list.map((c, idx) => {
-        const meta = getCategoryMeta(c.icon || c.name);
+        const meta = getCategoryMeta(c.icon || c.name, c.colorFamily);
         return {
           id: c._id,
           name: c.name,
           icon: c.icon || meta.icon,
           iconPath: meta.iconPath || '/icons/category/category-other.svg',
           color: meta.color || '#FACB16',
+          colorFamily: c.colorFamily || meta.family,
           type: c.type || type,
           sort: idx,
         };
       });
       try {
-        wx.setStorageSync(`beecount_categories_${this.data.ledgerId}_${type}`, mappedList);
+        if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
+          wx.setStorageSync(`beecount_categories_${this.data.ledgerId}_${type}`, mappedList);
+        }
       } catch (_) {}
+      const openid = (app.globalData && app.globalData.openid) || "";
+      if (openid && typeof dataCache.remove === "function") {
+        dataCache.remove("meta", `categories:${this.data.ledgerId}`, openid);
+      }
+      if (typeof app.invalidateDashboardCache === "function") {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
     } catch (err) {
       console.warn("[CategoryPage] saveReorder sync error:", err);
       this.loadCategories(false);

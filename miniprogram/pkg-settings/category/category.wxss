@@ -3,9 +3,35 @@
  */
 
 .category-container {
-  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background-color: var(--bee-canvas, #F5F6F7);
-  padding: 20rpx 24rpx;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.category-container.is-dragging-page {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.category-header-fixed {
+  flex-shrink: 0;
+  padding: 20rpx 24rpx 0;
+  box-sizing: border-box;
+}
+
+.category-scroll {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.category-scroll-inner {
+  padding: 8rpx 24rpx calc(env(safe-area-inset-bottom) + 40rpx);
   box-sizing: border-box;
 }
 
@@ -60,19 +86,7 @@
 }
 
 /* =======================================================
-   2. 拖拽排序提示 (Drag Hint)
-   ======================================================= */
-.drag-hint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6rpx 8rpx 18rpx;
-  font-size: 23rpx;
-  color: var(--bee-text-muted, #9CA3AF);
-}
-
-/* =======================================================
-   3. 加载状态
+   2. 加载状态
    ======================================================= */
 .loading-state {
   display: flex;
@@ -104,92 +118,128 @@
 }
 
 /* =======================================================
-   4. 分类网格（4列布局）
+   4. 分类列表（单列可拖拽布局）
    ======================================================= */
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20rpx 16rpx;
-  margin-bottom: 32rpx;
-}
-
-.category-card {
-  background: var(--bee-surface, #FFFFFF);
-  border-radius: 28rpx;
-  border: 1rpx solid var(--bee-border-subtle, rgba(0, 0, 0, 0.04));
-  padding: 24rpx 10rpx 20rpx;
+.category-list {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.02);
-  transition: transform var(--bee-transition-fast, 0.15s ease), box-shadow var(--bee-transition-fast, 0.15s ease), border-color var(--bee-transition-fast, 0.15s ease);
+  gap: 16rpx;
+  margin-bottom: 20rpx;
   position: relative;
-  overflow: hidden;
+}
+
+.category-list.is-dragging {
+  touch-action: none;
+}
+
+.category-row {
+  height: 112rpx;
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 12rpx 0 24rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: 24rpx;
+  border: 1rpx solid var(--bee-border-subtle, rgba(0, 0, 0, 0.04));
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.02);
+  position: relative;
+  will-change: transform;
+  transition: background-color var(--bee-transition-fast, 0.15s ease), box-shadow var(--bee-transition-fast, 0.15s ease), border-color var(--bee-transition-fast, 0.15s ease);
 }
 
-.category-card:active {
-  transform: scale(0.96);
+.category-list:not(.is-dragging) .category-row:active {
+  background: var(--bee-soft, #F3F4F5);
 }
 
-.category-card.dragging {
-  transform: scale(1.12);
-  box-shadow: 0 16rpx 36rpx rgba(0, 0, 0, 0.16), 0 0 0 2rpx var(--bee-primary, #FFC72C);
+.category-row.dragging,
+.appearance-skinned .category-row.dragging {
+  opacity: 1 !important;
+  background: var(--bee-surface, #FFFFFF);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 20rpx 44rpx rgba(17, 24, 39, 0.16), 0 4rpx 12rpx rgba(17, 24, 39, 0.08), 0 0 0 2rpx var(--bee-primary, #FFC72C);
+  border-color: var(--bee-primary, #FFC72C);
   z-index: 100;
-  opacity: 0.95;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.card-icon-badge {
-  margin-bottom: 12rpx;
+.row-icon-badge {
+  margin-right: 22rpx;
   flex-shrink: 0;
 }
 
-.card-icon-circle {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 24rpx;
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.row-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.row-tag,
+.row-count {
+  font-size: 22rpx;
+  color: var(--bee-text-muted, #9CA3AF);
   background: var(--bee-soft, #F3F4F5);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+.drag-handle {
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12rpx;
-  flex-shrink: 0;
+  touch-action: none;
+}
+
+.drag-handle-icon {
+  width: 36rpx;
+  height: 36rpx;
+  opacity: 0.45;
+  display: block;
+  transition: opacity var(--bee-transition-fast, 0.15s ease);
+}
+
+.category-row.dragging .drag-handle-icon {
+  opacity: 0.85;
+}
+
+/* 添加分类行按钮 */
+.add-row-btn {
+  height: 104rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  border: 2rpx dashed var(--bee-border-subtle, #D1D5DB);
+  background: var(--bee-surface, #FFFFFF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  margin-bottom: 32rpx;
+  transition: background-color var(--bee-transition-fast, 0.15s ease);
+}
+
+.add-row-btn:active {
+  background: var(--bee-soft, #F3F4F5);
 }
 
 .category-icon-image {
   width: 44rpx;
   height: 44rpx;
-}
-
-.card-name {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: var(--bee-text-primary, #111827);
-  max-width: 140rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-  line-height: 1.3;
-}
-
-/* 添加分类卡片 */
-.add-card {
-  border: 2rpx dashed var(--bee-border-subtle, #D1D5DB);
-  background: var(--bee-surface, #FFFFFF);
-  box-shadow: none;
-}
-
-.add-circle {
-  background: var(--bee-soft, #F3F4F5);
-}
-
-.add-plus-icon {
-  font-size: 38rpx;
-  color: var(--bee-text-secondary, #6B7280);
-  line-height: 1;
 }
 
 .add-plus-icon-svg {
@@ -201,11 +251,12 @@
 
 .add-text {
   color: var(--bee-text-secondary, #6B7280);
-  font-size: 24rpx;
+  font-size: 26rpx;
+  font-weight: 500;
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告 */
-.appearance-skinned .category-card {
+.appearance-skinned .category-row {
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));

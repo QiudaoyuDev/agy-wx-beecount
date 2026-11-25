@@ -34,7 +34,7 @@
 .hat-a { left:18%; top:35%; }.hat-b { left:34%; top:19%; }.foot-a { left:24%; top:85%; }.foot-b { left:50%; top:85%; }.foot-c { left:76%; top:85%; }
 .bee-orbit { position:absolute; left:65%; top:10%; width:25%; height:70%; animation:orbit 10s linear infinite; }.bee-light { position:absolute; top:0; left:50%; width:10rpx; height:10rpx; background:currentColor; border-radius:50%; box-shadow:0 0 16rpx 4rpx currentColor; }
 .meteor { position:absolute; top:20%; left:15%; width:70rpx; height:3rpx; background:linear-gradient(90deg,transparent,currentColor); transform:rotate(30deg); animation:shoot 5s ease-out infinite; }
-.inscription { position:absolute; left:8%; bottom:12%; font:700 15rpx Georgia,serif; letter-spacing:2rpx; color:#8a5a12; opacity:.8; }.inscription text { display:block; font-size:11rpx; font-weight:400; }.dark .inscription { color:#f8c91c; }
+.inscription { position:absolute; left:8%; bottom:12%; font:700 15rpx Georgia,serif; letter-spacing:2rpx; color:#8a5a12; opacity:.8; }.inscription-sub { display:block; font-size:11rpx; font-weight:400; }.dark .inscription { color:#f8c91c; }
 /* Compact cards use header-style scene geometry instead of full-page offsets. */
 .preview.anniversary .anniv-atmosphere, .preview.anniv_cake .cake-atmosphere { height:100%; mask-image:none; }
 .preview.anniversary .anniv-one { top:50%; height:70%; }
@@ -85,7 +85,7 @@
 .anniv-wing { position:absolute; left:1rpx; width:11rpx; height:6rpx; border-radius:50%; background:currentColor; opacity:.7; animation:anniv-flap .14s ease-in-out infinite alternate; }.wing-a { top:-7rpx; }.wing-b { bottom:-7rpx; animation-direction:alternate-reverse; }
 .companion { animation-name:anniv-companion-page; opacity:.72; }.companion .anniv-bee { transform:scale(.62); }
 .anniv-meteor { position:absolute; width:80rpx; height:3rpx; border-radius:3rpx; background:linear-gradient(to right,transparent,currentColor); transform:rotate(32deg); opacity:0; animation:anniv-shoot 3s linear infinite; }.anniv-meteor:after { content:''; position:absolute; right:-2rpx; top:-3rpx; width:8rpx; height:8rpx; border-radius:50%; background:currentColor; }.meteor-a { left:8%; top:4%; }.meteor-b { left:34%; top:16%; animation-duration:3.4s; animation-delay:-1.4s; }.meteor-c { left:60%; top:2%; animation-duration:3.8s; animation-delay:-2.8s; }
-.anniv-mark { position:absolute; left:46%; top:6rpx; color:#805d00; font:700 13rpx Georgia,serif; letter-spacing:1.8rpx; white-space:nowrap; }.anniv-mark text { display:block; font-size:10rpx; font-weight:400; letter-spacing:2.6rpx; margin-top:3rpx; }.anniv-mark-cross { width:11rpx; height:11rpx; left:-16rpx; top:4rpx; opacity:.7; }
+.anniv-mark { position:absolute; left:46%; top:6rpx; color:#805d00; font:700 13rpx Georgia,serif; letter-spacing:1.8rpx; white-space:nowrap; }.anniv-mark-sub { display:block; font-size:10rpx; font-weight:400; letter-spacing:2.6rpx; margin-top:3rpx; }.anniv-mark-cross { width:11rpx; height:11rpx; left:-16rpx; top:4rpx; opacity:.7; }
 .anniversary.dark .anniv-glow { background:radial-gradient(ellipse at 80% 44%,rgba(248,201,28,.15),transparent 70%); }.anniversary.dark .anniv-band { background:linear-gradient(transparent,rgba(248,201,28,.11),transparent); }.anniversary.dark .anniv-nebula { background:radial-gradient(ellipse,rgba(248,201,28,.09),transparent 70%); }.anniversary.dark .anniv-mark { color:#f8c91c; }.anniversary.dark .anniv-line { box-shadow:0 0 0 5rpx rgba(248,201,28,.15); }.anniversary.dark .anniv-point { box-shadow:0 0 0 8rpx rgba(248,201,28,.17); }.anniversary.dark .anniv-point.main { box-shadow:0 0 0 10rpx rgba(248,201,28,.17); }
 /* Pause both sampled tracks at 15%: both bees are inside the clipped scene. */
 .still .anniv-nebula,.still .anniv-dust,.still .anniv-moon,.still .anniv-cross,.still .anniv-line,.still .anniv-point,.still .anniv-wing { animation:none; }.still .anniv-meteor { animation:none; opacity:0; }.still .anniv-bee-flight { animation:none; transform:translate(33.43%,52.44%) rotate(-117.8deg); }.still .anniv-bee-flight.companion { animation:none; transform:translate(20.08%,55.96%) rotate(-40.22deg); }
@@ -306,7 +306,23 @@
 .still .star,.still .constellation,.still .bee-orbit,.still .meteor,.still .flame,.still .ribbon,.still .confetti { animation:none; }
 @keyframes twinkle { from { opacity:.25; } to { opacity:.95; } } @keyframes breathe { from { opacity:.65; } to { opacity:1; } } @keyframes orbit { to { transform:rotate(360deg); } } @keyframes flicker { from { transform:rotate(-12deg) scale(.9); } to { transform:rotate(12deg) scale(1.1); } } @keyframes shoot { 0%,70% { opacity:0; transform:translate(0,0) rotate(30deg); } 75% { opacity:.8; } 95%,100% { opacity:0; transform:translate(130rpx,75rpx) rotate(30deg); } } @keyframes rise { from { opacity:0; transform:translateY(0) rotate(0); } 20%,80% { opacity:.7; } to { opacity:0; transform:translateY(-150rpx) rotate(180deg); } }
 
-.scene.paused view,
-.scene.paused .anniv-line:after {
+.scene.paused .star,
+.scene.paused .constellation,
+.scene.paused .bee-orbit,
+.scene.paused .meteor,
+.scene.paused .anniv-nebula,
+.scene.paused .anniv-dust,
+.scene.paused .anniv-moon,
+.scene.paused .anniv-cross,
+.scene.paused .anniv-line,
+.scene.paused .anniv-line:after,
+.scene.paused .anniv-point,
+.scene.paused .anniv-bee-flight,
+.scene.paused .anniv-wing,
+.scene.paused .anniv-meteor,
+.scene.paused .flame-halo,
+.scene.paused .flame,
+.scene.paused .ribbon,
+.scene.paused .confetti {
   animation-play-state: paused;
 }

@@ -51,7 +51,7 @@ Page({
   applyTheme(value) {
     const current = value || appearance.getResolvedAppearance();
     let darkMode = false;
-    try { darkMode = !!(wx.getSystemInfoSync && wx.getSystemInfoSync().theme === 'dark'); } catch (_) {}
+    try { darkMode = appearance.isDarkMode(); } catch (_) {}
     this.setData({ appearance: current, darkMode });
     appearance.applyThemeBackgrounds(current, undefined, true);
     if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: darkMode ? '#FFFFFF' : '#000000', backgroundColor: darkMode ? '#24292E' : (current.primaryColor || '#F8C91C') });
@@ -113,7 +113,7 @@ Page({
       const members = (result.members || []).map((item) => ({
         ...item,
         roleText: item.role === 'owner' ? '所有者' : item.role === 'member' ? '协作成员' : '只读访客',
-        roleDesc: item.role === 'owner' ? '账本所有者 · 拥有全部管理权限' : item.role === 'member' ? '协作成员 · 可共同记账与查看' : '只读访客 · 仅支持查看账目'
+        roleDesc: item.role === 'owner' ? '账本所有者' : item.role === 'member' ? '协作成员' : '只读访客 · 仅支持查看账目'
       }));
       const canManage = !!result.canManage;
       this.setData({ loading: canManage && !keepVisible, error: false, ledger: result.ledger || {}, members, canManage, ownerTransfer: result.ownerTransfer || null, invitesLoading: canManage && !keepVisible });

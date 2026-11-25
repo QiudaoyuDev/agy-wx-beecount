@@ -518,17 +518,17 @@ button.btn-more-trigger::after {
 }
 
 .invites-empty-row {
-  padding: 24rpx 28rpx;
-  min-height: 128rpx;
+  padding: 20rpx 28rpx;
+  min-height: 112rpx;
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 18rpx;
   box-sizing: border-box;
 }
 
 .invites-empty-bee {
-  width: 72rpx;
-  height: 72rpx;
+  width: 60rpx;
+  height: 60rpx;
   flex-shrink: 0;
   display: block;
 }
@@ -538,29 +538,31 @@ button.btn-more-trigger::after {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4rpx;
+  justify-content: center;
 }
 
 .invites-empty-title {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #18191B);
   line-height: 1.35;
 }
 
-.invites-empty-desc {
-  font-size: 22rpx;
-  color: var(--bee-text-secondary, #5F6672);
-  line-height: 1.4;
-}
-
 .invites-empty-action {
   flex-shrink: 0;
   min-height: var(--bee-touch-target, 88rpx);
-  padding-left: 8rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.invites-empty-action-pill {
   display: inline-flex;
   align-items: center;
   gap: 4rpx;
+  padding: 12rpx 18rpx 12rpx 22rpx;
+  border-radius: 9999rpx;
+  background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.14));
 }
 
 .invites-empty-action-text {
@@ -571,9 +573,9 @@ button.btn-more-trigger::after {
 }
 
 .invites-empty-chevron {
-  width: 28rpx;
-  height: 28rpx;
-  opacity: 0.65;
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.75;
   display: block;
 }
 

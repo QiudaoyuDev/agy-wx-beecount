@@ -1,34 +1,33 @@
+<page-meta page-style="{{isDragging ? 'overflow: hidden;' : ''}}" />
+<wxs src="./category-drag.wxs" module="drag" />
 <!-- pkg-settings/category/category.wxml -->
-<view class="category-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="category-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{isDragging ? 'is-dragging-page' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 1. 分类类型分段切换器 (支出 / 收入) -->
-  <view class="segmented-bar-wrap">
-    <view class="segmented-bar bee-segmented bee-segmented-pill">
-      <view
-        class="segment-item bee-segmented-item {{activeTab === 'expense' ? 'active' : ''}}"
-        bindtap="onSwitchTab"
-        data-tab="expense"
-      >
-        <text class="segment-text">支出分类</text>
-        <text class="segment-count">({{expenseCategories.length}})</text>
-      </view>
-      <view
-        class="segment-item bee-segmented-item {{activeTab === 'income' ? 'active' : ''}}"
-        bindtap="onSwitchTab"
-        data-tab="income"
-      >
-        <text class="segment-text">收入分类</text>
-        <text class="segment-count">({{incomeCategories.length}})</text>
+  <!-- 1. 顶部固定区：分类类型分段切换器 -->
+  <view class="category-header-fixed">
+    <view class="segmented-bar-wrap">
+      <view class="segmented-bar bee-segmented bee-segmented-pill">
+        <view
+          class="segment-item bee-segmented-item {{activeTab === 'expense' ? 'active' : ''}}"
+          bindtap="onSwitchTab"
+          data-tab="expense"
+        >
+          <text class="segment-text">支出分类</text>
+          <text class="segment-count">({{expenseCategories.length}})</text>
+        </view>
+        <view
+          class="segment-item bee-segmented-item {{activeTab === 'income' ? 'active' : ''}}"
+          bindtap="onSwitchTab"
+          data-tab="income"
+        >
+          <text class="segment-text">收入分类</text>
+          <text class="segment-count">({{incomeCategories.length}})</text>
+        </view>
       </view>
     </view>
-  </view>
-
-  <!-- 轻量长按调序提示 -->
-  <view class="drag-hint">
-    <text>长按分类卡片可直接拖动排序</text>
   </view>
 
   <!-- 加载状态 -->
@@ -36,45 +35,85 @@
                appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
-  <block wx:else>
-    <!-- 2. 分类网格（4列布局，支持直接长按拖拽重排） -->
-    <view class="category-grid">
-      <block wx:for="{{displayList}}" wx:key="_id">
+  <!-- 2. 可锁滚列表区域（拖拽时 scroll-y 立即关闭，彻底防止页面滚动） -->
+  <scroll-view
+    wx:else
+    class="category-scroll"
+    scroll-y="{{!isDragging}}"
+    show-scrollbar="{{false}}"
+    refresher-enabled="{{!isDragging}}"
+    refresher-triggered="{{refresherTriggered}}"
+    bindrefresherrefresh="onRefresherRefresh"
+  >
+    <view
+      class="category-scroll-inner"
+      bind:touchmove="{{drag.onTouchMove}}"
+      bind:touchend="{{drag.onTouchEnd}}"
+      bind:touchcancel="{{drag.onTouchEnd}}"
+    >
+      <view
+        class="category-list {{isDragging ? 'is-dragging' : ''}}"
+        activate="{{dragActivateToken}}"
+        change:activate="{{drag.onDragActivate}}"
+        reset="{{dragResetSignal}}"
+        change:reset="{{drag.onResetSignal}}"
+      >
         <view
-          class="category-card {{isDragging && draggingIndex === index ? 'dragging' : ''}}"
+          wx:for="{{displayList}}"
+          wx:key="_id"
+          id="cat-row-{{index}}"
+          class="category-row {{isDragging && draggingIndex === index ? 'dragging' : ''}}"
           bindtap="onCategoryTap"
           bindlongpress="onCategoryLongPress"
-          bindtouchstart="onTouchStart"
-          bindtouchmove="onTouchMove"
-          bindtouchend="onTouchEnd"
-          bindtouchcancel="onTouchEnd"
+          bind:touchstart="{{drag.onRowTouchStart}}"
+          bind:touchmove="{{drag.onTouchMove}}"
+          bind:touchend="{{drag.onTouchEnd}}"
+          bind:touchcancel="{{drag.onTouchEnd}}"
           data-item="{{item}}"
           data-index="{{index}}"
+          data-slot-height="{{slotHeightPx}}"
+          data-sortable-count="{{sortableCount}}"
         >
           <bee-category-icon
-            class="card-icon-badge"
+            class="row-icon-badge"
             icon="{{item.icon || item.name}}"
             src="{{item.iconPath}}"
             family="{{item.colorFamily}}"
-            size="md"
+            size="sm"
             appearance-style="{{appearance.style}}"
           />
-          <text class="card-name">{{item.name}}</text>
+          <view class="row-main">
+            <text class="row-name">{{item.name}}</text>
+            <text wx:if="{{item.isOther}}" class="row-tag">系统默认</text>
+            <text wx:elif="{{item.transactionCount > 0}}" class="row-count">{{item.transactionCount}} 笔</text>
+          </view>
+          <view
+            wx:if="{{isOwner && !item.isOther}}"
+            class="drag-handle"
+            catch:touchstart="{{drag.onHandleTouchStart}}"
+            catch:touchmove="{{drag.onTouchMove}}"
+            catch:touchend="{{drag.onTouchEnd}}"
+            catch:touchcancel="{{drag.onTouchEnd}}"
+            catchtap="preventBubble"
+            catchlongpress="preventBubble"
+            data-index="{{index}}"
+            data-slot-height="{{slotHeightPx}}"
+            data-sortable-count="{{sortableCount}}"
+            role="button"
+            aria-label="拖动排序 {{item.name}}"
+          >
+            <image class="drag-handle-icon" src="/icons/ui/GripVertical.svg" mode="aspectFit" />
+          </view>
         </view>
-      </block>
+      </view>
 
-      <!-- 添加分类卡片 -->
-      <view class="category-card add-card" bindtap="onOpenAddModal">
-        <view class="card-icon-circle add-circle">
-          <image class="add-plus-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-        </view>
-        <text class="card-name add-text">新建分类</text>
+      <!-- 添加分类按钮（位于列表外，避免影响 .category-row 索引） -->
+      <view class="add-row-btn" bindtap="onOpenAddModal" role="button" aria-label="新建分类">
+        <image class="add-plus-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
+        <text class="add-text">新建分类</text>
       </view>
     </view>
-  </block>
-
-  <!-- 底部安全留白 -->
-  <view class="safe-bottom-holder"></view>
+  </scroll-view>
 
   <!-- 3. 添加 / 编辑分类模态弹窗 -->
   <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal" catchtouchmove="preventTouchMove">

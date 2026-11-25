@@ -211,7 +211,7 @@
       <image class="bee-logo-transparent join-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
       <view class="join-header-texts">
         <text class="join-header-title intro-title">凭邀请码加入账本</text>
-        <text class="join-header-sub intro-desc">输入 8 位邀请码，加入好友分享的个人或协同账本</text>
+        <text class="join-header-sub intro-desc">输入好友分享的邀请码即可加入</text>
       </view>
     </view>
 
@@ -224,7 +224,7 @@
     <!-- 路径 A：4+4 弹性等宽邀请码输入卡 -->
     <view wx:elif="{{!previewData}}" class="panel join-panel join-input-card">
       <view class="join-card-top-row input-heading">
-        <label class="join-code-label section-title" for="invite-code-input">8 位邀请码</label>
+        <label class="join-code-label section-title" for="invite-code-input">邀请码</label>
         <view class="join-quick-actions">
           <view wx:if="{{inputCode.length > 0}}" class="clear-code-action" hover-class="touch-active" bindtap="onClearCode" role="button" aria-label="清空邀请码">
             <image class="action-mini-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />

@@ -19,7 +19,10 @@ test('数据管理入口与页面注册', () => {
     assert.ok(pkgSettings.pages.includes(page), `registered ${page}`);
   }
   const page = read('miniprogram/pkg-settings/data-management/data-management.wxml');
-  assert.match(page, /分类与标签/);
+  const pageJson = JSON.parse(read('miniprogram/pkg-settings/data-management/data-management.json'));
+  assert.equal(pageJson.navigationBarTitleText, '分类与标签');
+  assert.doesNotMatch(page, /class="section-title"/);
+  assert.doesNotMatch(page, /class="row-desc"/);
   assert.match(page, /分类管理/);
   assert.match(page, /分类迁移/);
   assert.match(page, /标签管理/);
@@ -111,31 +114,371 @@ test('TagSeedService 规范对齐：24个预设标签与20色预设调色板', (
   assert.equal(tagMap['AI记账'], '#9C27B0');
 });
 
-test('分类管理交互：移除card-chevron，支持直接长按拖拽调序与设计系统token', () => {
+test('分类管理交互：列表 WXS 拖拽排序、悬浮不半透明、防滚动及设计系统 token', () => {
+  const json = JSON.parse(read('miniprogram/pkg-settings/category/category.json'));
   const wxml = read('miniprogram/pkg-settings/category/category.wxml');
   const wxss = read('miniprogram/pkg-settings/category/category.wxss');
   const js = read('miniprogram/pkg-settings/category/category.js');
+  const wxs = read('miniprogram/pkg-settings/category/category-drag.wxs');
 
-  // 确保没有 squeezed card-chevron
-  assert.doesNotMatch(wxml, /<image[^>]*class="card-chevron"/);
+  // 页面级禁止窗口滚动 + scroll-view 锁滚 + page-meta 双重防滚
+  assert.equal(json.disableScroll, true);
+  assert.match(wxml, /^<page-meta[^>]*overflow:\s*hidden;/);
+  assert.match(wxml, /<scroll-view[\s\S]*?scroll-y="\{\{!isDragging\}\}"/);
+  assert.match(wxml, /<wxs\s+src="\.\/category-drag\.wxs"\s+module="drag"\s*\/>/);
 
-  // 确保移除了入侵性的全局拖拽 touchstart
-  assert.doesNotMatch(wxml, /bindtouchstart="onDragStart"/);
-
-  // 具备长按拖拽排序控制与拖拽高亮
+  // 列表结构、手柄与原生 JS bindlongpress（change: 属性须使用纯小写单单词，禁用连字符与大写）
+  assert.match(wxml, /class="category-list/);
+  assert.match(wxml, /class="category-row/);
+  assert.match(wxml, /class="drag-handle"/);
+  assert.match(wxml, /\bactivate="\{\{dragActivateToken\}\}"/);
+  assert.match(wxml, /\bchange:activate="\{\{drag\.onDragActivate\}\}"/);
+  assert.match(wxml, /\breset="\{\{dragResetSignal\}\}"/);
+  assert.match(wxml, /\bchange:reset="\{\{drag\.onResetSignal\}\}"/);
+  assert.doesNotMatch(wxml, /change:[a-zA-Z]*[-A-Z]/);
+  assert.doesNotMatch(wxml, /bind:longpress="\{\{drag\./);
   assert.match(wxml, /bindlongpress="onCategoryLongPress"/);
-  assert.match(wxml, /dragging/);
+  assert.match(wxml, /catch:touchmove="\{\{drag\.onTouchMove\}\}"/);
+  assert.match(wxml, /GripVertical\.svg/);
 
-  // 脚本支持长按拖拽触觉震动与排序保存
-  assert.match(js, /onCategoryLongPress/);
-  assert.match(js, /onTouchMove/);
-  assert.match(js, /saveReorder/);
-  assert.match(js, /category\/reorder/);
-
-  // 样式使用设计变量且不包含已弃用的写死黄色
+  // 样式使用设计变量、悬浮不半透明、不含已弃用黄色
+  assert.match(wxss, /\.category-row\.dragging/);
+  assert.match(wxss, /opacity:\s*1\s*!important/);
+  assert.doesNotMatch(wxss, /opacity:\s*0\.95/);
   assert.match(wxss, /--bee-primary/);
   assert.doesNotMatch(wxss, /#fff5d0/);
   assert.doesNotMatch(wxss, /#9a7510/);
+
+  // WXS ES5 合规性与导出
+  assert.match(wxs, /onDragActivate:\s*onDragActivate/);
+  assert.doesNotMatch(wxs, /\b(let|const)\b/);
+  assert.doesNotMatch(wxs, /=>/);
+  assert.doesNotMatch(wxs, /`/);
+  assert.doesNotMatch(wxs, /\bNumber\s*\(/);
+
+  // 脚本支持 JS 长按激活、WXS 拖拽生命周期与排序保存
+  assert.match(js, /onCategoryLongPress/);
+  assert.match(js, /onDragStart/);
+  assert.match(js, /onDragTargetChange/);
+  assert.match(js, /onDragFinish/);
+  assert.match(js, /commitDragReorder/);
+  assert.match(js, /saveReorder/);
+  assert.match(js, /category\/reorder/);
+});
+
+function loadCategoryPageForTest({ isOwner = true, cloudHandler }) {
+  const fullPath = path.resolve(__dirname, '../miniprogram/pkg-settings/category/category.js');
+  const prevApp = global.getApp;
+  const prevPage = global.Page;
+  const prevWx = global.wx;
+  const origLoad = Module._load;
+
+  let capturedDef = null;
+  let invalidatedLedgerId = null;
+  const storage = {};
+  const requests = [];
+
+  const app = {
+    globalData: {
+      openid: 'cat-test-user',
+      safeAreaInsets: { bottom: 0 },
+      currentLedger: { _id: 'ledger-1', type: 'shared', role: isOwner ? 'owner' : 'member' },
+    },
+    whenLoginReady(cb) {
+      cb({ currentLedger: app.globalData.currentLedger });
+      return () => {};
+    },
+    getDomainRevision() {
+      return 1;
+    },
+    invalidateDashboardCache(id) {
+      invalidatedLedgerId = id;
+    },
+  };
+
+  global.getApp = () => app;
+  global.Page = (def) => {
+    capturedDef = def;
+  };
+  global.wx = {
+    getSystemInfoSync: () => ({ windowWidth: 375 }),
+    getStorageSync: (k) => storage[k] || null,
+    setStorageSync: (k, v) => {
+      storage[k] = v;
+    },
+    removeStorageSync: (k) => {
+      delete storage[k];
+    },
+    vibrateShort: () => {},
+    stopPullDownRefresh: () => {},
+  };
+
+  Module._load = function (request) {
+    if (request === '../../utils/cloud') {
+      return {
+        callCloud: (route, payload = {}, options = {}) => {
+          requests.push({ route, payload, options });
+          return cloudHandler ? cloudHandler(route, payload, options) : Promise.resolve({});
+        },
+      };
+    }
+    return origLoad.apply(this, arguments);
+  };
+
+  delete require.cache[fullPath];
+  try {
+    require(fullPath);
+  } finally {
+    Module._load = origLoad;
+  }
+
+  const page = {
+    ...capturedDef,
+    data: structuredClone(capturedDef.data),
+    setData(patch, cb) {
+      Object.assign(this.data, patch);
+      if (typeof cb === 'function') cb();
+    },
+  };
+
+  return {
+    page,
+    requests,
+    storage,
+    getInvalidatedLedgerId: () => invalidatedLedgerId,
+    restore() {
+      global.getApp = prevApp;
+      global.Page = prevPage;
+      global.wx = prevWx;
+    },
+  };
+}
+
+test('分类管理行为：isOther 置底与 sortableCount 权限计算', (t) => {
+  const ownerCtx = loadCategoryPageForTest({ isOwner: true });
+  t.after(ownerCtx.restore);
+  ownerCtx.page.setData({ ledgerId: 'ledger-1', isOwner: true });
+  ownerCtx.page.applyCloudCategories([
+    { _id: 'c_other', name: '其他', type: 'expense', isOther: true, sort: 0 },
+    { _id: 'c2', name: '交通', type: 'expense', sort: 2 },
+    { _id: 'c1', name: '餐饮', type: 'expense', sort: 1 },
+  ]);
+
+  assert.deepEqual(
+    ownerCtx.page.data.displayList.map((c) => c._id),
+    ['c1', 'c2', 'c_other'],
+    '系统其他分类必须固定置底'
+  );
+  assert.equal(ownerCtx.page.data.sortableCount, 2, 'owner 可排序数应排除 isOther');
+
+  const memberCtx = loadCategoryPageForTest({ isOwner: false });
+  t.after(memberCtx.restore);
+  memberCtx.page.setData({ ledgerId: 'ledger-1', isOwner: false });
+  memberCtx.page.applyCloudCategories([
+    { _id: 'c1', name: '餐饮', type: 'expense', sort: 1 },
+    { _id: 'c2', name: '交通', type: 'expense', sort: 2 },
+    { _id: 'c_other', name: '其他', type: 'expense', isOther: true, sort: 99 },
+  ]);
+  assert.equal(memberCtx.page.data.sortableCount, 0, '非 owner 不可排序');
+});
+
+test('分类管理行为：拖拽完成提交重排、排除 isOther、失效缓存与拦截误点击', async (t) => {
+  const ctx = loadCategoryPageForTest({
+    isOwner: true,
+    cloudHandler: async () => ({ ledgerId: 'ledger-1' }),
+  });
+  t.after(ctx.restore);
+
+  ctx.page.setData({ ledgerId: 'ledger-1', isOwner: true });
+  ctx.page.applyCloudCategories([
+    { _id: 'c1', name: '餐饮', type: 'expense', icon: 'Utensils', sort: 0 },
+    { _id: 'c2', name: '交通', type: 'expense', icon: 'Bus', sort: 1 },
+    { _id: 'c3', name: '购物', type: 'expense', icon: 'ShoppingBag', sort: 2 },
+    { _id: 'c_other', name: '其他', type: 'expense', icon: 'Shapes', isOther: true, sort: 3 },
+  ]);
+
+  ctx.page.onDragStart({ index: 0 });
+  assert.equal(ctx.page.data.isDragging, true);
+
+  // 拖拽过程中点击应被拦截，不打开编辑弹窗
+  ctx.page.onCategoryTap({ currentTarget: { dataset: { item: ctx.page.data.displayList[0] } } });
+  assert.equal(ctx.page.data.showModal, false);
+
+  // 拖到原位置不发云请求，但复位 dragResetSignal
+  const prevSignal = ctx.page.data.dragResetSignal;
+  ctx.page.commitDragReorder(0, 0);
+  assert.equal(ctx.page.data.dragResetSignal, prevSignal + 1);
+  assert.equal(ctx.requests.length, 0);
+
+  // 拖到新位置并提交
+  ctx.page.onDragFinish({ fromIndex: 0, toIndex: 2 });
+  assert.equal(ctx.page._isSnapping, true);
+
+  // 吸附期间点击也应被拦截
+  ctx.page.onCategoryTap({ currentTarget: { dataset: { item: ctx.page.data.displayList[1] } } });
+  assert.equal(ctx.page.data.showModal, false);
+
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  assert.deepEqual(
+    ctx.page.data.displayList.map((c) => c._id),
+    ['c2', 'c3', 'c1', 'c_other']
+  );
+  assert.equal(ctx.page.data.isDragging, false);
+  assert.equal(ctx.page.data.draggingIndex, -1);
+  assert.equal(ctx.page.data.dragResetSignal, prevSignal + 2);
+  assert.equal(ctx.requests.length, 1);
+  assert.equal(ctx.requests[0].route, 'category/reorder');
+  assert.deepEqual(ctx.requests[0].payload.items, [
+    { categoryId: 'c2', sortOrder: 0 },
+    { categoryId: 'c3', sortOrder: 1 },
+    { categoryId: 'c1', sortOrder: 2 },
+  ]);
+  assert.equal(ctx.getInvalidatedLedgerId(), 'ledger-1');
+  assert.ok(Array.isArray(ctx.storage['beecount_categories_ledger-1_expense']));
+
+  // 清理 _justDraggedTimer，防止句柄残留
+  ctx.page.onUnload();
+});
+
+test('分类管理行为：共享账本无 role 字段但 ownerOpenid 匹配时仍支持长按拖拽，且 WXS 双路激活正常跟手让位', async (t) => {
+  // 1. 验证 auth/login 原始共享账本（无 role 字段，有 ownerOpenid）正确识别 isOwner = true
+  const fullPath = path.resolve(__dirname, '../miniprogram/pkg-settings/category/category.js');
+  const prevApp = global.getApp;
+  const prevPage = global.Page;
+  const prevWx = global.wx;
+  const origLoad = Module._load;
+
+  let capturedDef = null;
+  const rawSharedLedger = { _id: 'ledger-shared-raw', type: 'shared', ownerOpenid: 'owner-u1' };
+  const app = {
+    globalData: {
+      openid: 'owner-u1',
+      safeAreaInsets: { bottom: 0 },
+      currentLedger: rawSharedLedger,
+    },
+    whenLoginReady(cb) {
+      cb({ openid: 'owner-u1', currentLedger: rawSharedLedger });
+      return () => {};
+    },
+    getDomainRevision: () => 1,
+    invalidateDashboardCache: () => {},
+  };
+
+  global.getApp = () => app;
+  global.Page = (def) => { capturedDef = def; };
+  global.wx = {
+    getSystemInfoSync: () => ({ windowWidth: 375 }),
+    getStorageSync: () => null,
+    setStorageSync: () => {},
+    removeStorageSync: () => {},
+    vibrateShort: () => {},
+  };
+  Module._load = function (req) {
+    if (req === '../../utils/cloud') {
+      return {
+        callCloud: async () => ({
+          role: 'owner',
+          categories: [
+            { _id: 'c1', name: '餐饮', type: 'expense', sort: 0 },
+            { _id: 'c2', name: '交通', type: 'expense', sort: 1 },
+            { _id: 'c3', name: '数码', type: 'expense', sort: 2 },
+          ],
+        }),
+      };
+    }
+    return origLoad.apply(this, arguments);
+  };
+  delete require.cache[fullPath];
+  try {
+    require(fullPath);
+  } finally {
+    Module._load = origLoad;
+  }
+  t.after(() => {
+    global.getApp = prevApp;
+    global.Page = prevPage;
+    global.wx = prevWx;
+  });
+
+  const page = {
+    ...capturedDef,
+    data: structuredClone(capturedDef.data),
+    setData(patch, cb) {
+      Object.assign(this.data, patch);
+      if (typeof cb === 'function') cb();
+    },
+  };
+  page.onLoad({});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(page.data.isOwner, true, '共享账本 ownerOpenid 匹配时必须识别为 owner');
+  assert.equal(page.data.sortableCount, 3);
+
+  // 触发整行长按 -> 生成字符串令牌并锁定 isDragging
+  page.onCategoryLongPress({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(page.data.isDragging, true);
+  assert.match(page.data.dragActivateToken, /^1:0:\d+(\.\d+)?:3$/);
+
+  // 2. 直接执行 category-drag.wxs 验证完整跟手、让位、吸附与复位逻辑
+  const dragWxs = require('../miniprogram/pkg-settings/category/category-drag.wxs');
+  const wxsState = {};
+  const calls = [];
+  const rows = [0, 1, 2].map(() => ({
+    classes: new Set(),
+    style: {},
+    addClass(c) { this.classes.add(c); },
+    removeClass(c) { this.classes.delete(c); },
+    setStyle(s) { Object.assign(this.style, s); },
+  }));
+  const ownerInstance = {
+    getState: () => wxsState,
+    selectAllComponents: () => rows,
+    selectComponent: (sel) => rows[Number(sel.replace('#cat-row-', ''))] || null,
+    callMethod: (name, payload) => calls.push({ name, payload }),
+  };
+
+  // 按下行 0 -> JS longpress token 到达 -> 向下拖动 120px（跨越 2 个槽位，slotHeight=64）
+  dragWxs.onRowTouchStart(
+    { timeStamp: 100, touches: [{ clientX: 100, clientY: 200 }], currentTarget: { dataset: { index: 0, slotHeight: 64, sortableCount: 3 } } },
+    ownerInstance
+  );
+  dragWxs.onDragActivate('1:0:64:3', '', ownerInstance);
+  assert.equal(wxsState.dragging, true);
+  assert.equal(rows[0].classes.has('dragging'), true);
+  assert.equal(rows[0].style.opacity, '1');
+
+  const moveRet = dragWxs.onTouchMove({ timeStamp: 500, touches: [{ clientX: 100, clientY: 320 }] }, ownerInstance);
+  assert.equal(moveRet, false, '拖拽态 touchmove 必须返回 false 阻止默认滚动');
+  assert.equal(rows[0].style.transform, 'translate3d(0, 120px, 0) scale(1.03)');
+  assert.equal(rows[0].style.transition, 'none', '拖拽跟手禁止 transition 滞后');
+  assert.equal(rows[1].style.transform, 'translate3d(0, -64px, 0)', '其余项平滑让位');
+  assert.equal(rows[2].style.transform, 'translate3d(0, -64px, 0)', '其余项平滑让位');
+
+  // 松手吸附到槽位 2（snapDy = 128px, scale(1)）
+  dragWxs.onTouchEnd({}, ownerInstance);
+  assert.equal(rows[0].style.transform, 'translate3d(0, 128px, 0) scale(1)');
+  assert.deepEqual(calls[calls.length - 1], { name: 'onDragFinish', payload: { fromIndex: 0, toIndex: 2 } });
+
+  // 复位信号清零所有 transform，且切换 Tab 与二次长按拖拽均可正常恢复（含 snapping 超时自愈）
+  dragWxs.onResetSignal(1, 0, ownerInstance);
+  assert.equal(rows[0].style.transform, 'none');
+  assert.equal(rows[0].classes.has('dragging'), false);
+  assert.equal(wxsState.snapping, false);
+
+  // 模拟异常未收到 reset 信号时，超过 350ms 后再次长按也能自动自愈解锁
+  wxsState.snapping = true;
+  wxsState.snapStartTime = 500;
+  dragWxs.onRowTouchStart(
+    { timeStamp: 1000, touches: [{ clientX: 80, clientY: 200 }], currentTarget: { dataset: { index: 1, slotHeight: 64, sortableCount: 3 } } },
+    ownerInstance
+  );
+  assert.equal(wxsState.snapping, false, '超时残留 snapping 必须自动自愈解锁');
+  const fallbackMove = dragWxs.onTouchMove({ timeStamp: 1400, touches: [{ clientX: 80, clientY: 264 }] }, ownerInstance);
+  assert.equal(fallbackMove, false);
+  assert.equal(wxsState.dragging, true);
+  assert.equal(wxsState.targetIndex, 2);
+  dragWxs.onTouchEnd({ timeStamp: 1450 }, ownerInstance);
+  dragWxs.onResetSignal(2, 1, ownerInstance);
 });
 
 test('分类迁移契约：修复属性插值，支持底部抽屉选择器，禁用同源目标与二次确认', () => {

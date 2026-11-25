@@ -38,8 +38,10 @@
       </view>
       <view class="ledger-hero-meta">
         <text class="meta-item">共 {{members.length}} 位成员</text>
-        <text class="meta-dot">·</text>
-        <text class="meta-item">{{canManage ? (invites.length ? '待加入成员 ' + invites.length + ' 位' : '可邀请成员协同记账') : '共享账本记账'}}</text>
+        <block wx:if="{{canManage ? invites.length > 0 : true}}">
+          <text class="meta-dot">·</text>
+          <text class="meta-item">{{canManage ? ('待加入成员 ' + invites.length + ' 位') : '共享账本记账'}}</text>
+        </block>
       </view>
     </view>
 
@@ -115,16 +117,17 @@
           hover-class="touch-active"
           bindtap="onInvite"
           role="button"
-          aria-label="暂无有效邀请，可邀请成员加入，共同记账与查看报表，点击去邀请"
+          aria-label="暂无有效邀请，点击去邀请"
         >
           <image class="invites-empty-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
           <view class="invites-empty-copy">
             <text class="invites-empty-title">暂无有效邀请</text>
-            <text class="invites-empty-desc">可邀请成员加入，共同记账与查看报表</text>
           </view>
           <view class="invites-empty-action" aria-hidden="true">
-            <text class="invites-empty-action-text">去邀请</text>
-            <image class="invites-empty-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+            <view class="invites-empty-action-pill">
+              <text class="invites-empty-action-text">去邀请</text>
+              <image class="invites-empty-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+            </view>
           </view>
         </view>
         <block wx:else>
