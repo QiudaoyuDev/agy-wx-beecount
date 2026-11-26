@@ -1,6 +1,7 @@
 // miniprogram/pkg-record/record/search.js
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
+const { fetchAllRecords, addOneDayYMD } = require('../../utils/record-pager');
 const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
@@ -102,6 +103,7 @@ Page({
     categoryName: '',
     customStart: '',
     customEnd: '',
+    customEndInclusive: false,
     inputFocus: false,
   },
 
@@ -187,9 +189,14 @@ Page({
   },
 
   onShow() {
-    // 若从编辑页返回，重新刷新当前数据
+    // 若从编辑页返回且缓存修订号已变化，静默刷新当前数据；未变更则避免盲刷网络
     if (this.data.ledgerId && this.data.hasSearched) {
-      this.fetchRecords({ silent: true });
+      const currentRev = typeof app.getDashboardCacheRevision === 'function'
+        ? app.getDashboardCacheRevision(this.data.ledgerId)
+        : 0;
+      if (currentRev !== this._loadedDashboardRevision) {
+        this.fetchRecords({ silent: true });
+      }
     }
   },
 
@@ -271,7 +278,9 @@ Page({
       let { start, end } = this.getDateRangeBoundaries(this.data.selectedDateRange);
       if (this.data.customStart && this.data.customEnd) {
         start = this.data.customStart;
-        end = this.data.customEnd;
+        end = this.data.customEndInclusive
+          ? (addOneDayYMD(this.data.customEnd) || this.data.customEnd)
+          : this.data.customEnd;
       }
       const queryPayload = {
         ledgerId,
@@ -286,9 +295,17 @@ Page({
         queryPayload.end = end;
       }
 
-      const res = await callCloud('record/list', queryPayload, { showError: false });
+      const res = await fetchAllRecords(queryPayload, {
+        showError: false,
+        maxPages: 40,
+        throwOnLimit: false,
+        callCloud,
+      });
       if (seq !== this._fetchSeq) return;
       const rawList = res.records || [];
+      this._loadedDashboardRevision = typeof app.getDashboardCacheRevision === 'function'
+        ? app.getDashboardCacheRevision(ledgerId)
+        : 0;
 
       this.data.rawRecords = rawList;
       this.applyFilterAndSearch({
@@ -357,7 +374,7 @@ Page({
 
       if (item.type === 'income') {
         incomeSum += num;
-      } else {
+      } else if (item.type === 'expense') {
         expenseSum += num;
       }
 
@@ -522,6 +539,7 @@ Page({
       selectedDateRange: chosen,
       customStart: '',
       customEnd: '',
+      customEndInclusive: false,
       showResetBtn,
     });
     this.fetchRecords();
@@ -554,6 +572,7 @@ Page({
     const showResetBtn = checkResetBtnVisible(this.data.selectedType, this.data.selectedAccount, rangeText);
     this.setData({
       selectedDateRange: rangeText,
+      customEndInclusive: true,
       showDateRangeSheet: false,
       dateRangeSheetAnim: false,
       showResetBtn,
@@ -570,6 +589,7 @@ Page({
       selectedDateRange: chosen,
       customStart: '',
       customEnd: '',
+      customEndInclusive: false,
       showResetBtn,
     });
     this.fetchRecords();
@@ -595,6 +615,7 @@ Page({
       selectedDateRange: '全部时间',
       customStart: '',
       customEnd: '',
+      customEndInclusive: false,
       showResetBtn,
     });
     this.fetchRecords();
@@ -609,6 +630,7 @@ Page({
       categoryName: '',
       customStart: '',
       customEnd: '',
+      customEndInclusive: false,
       selectedType: 'all',
       accountIndex: 0,
       selectedAccount: '全部账户',

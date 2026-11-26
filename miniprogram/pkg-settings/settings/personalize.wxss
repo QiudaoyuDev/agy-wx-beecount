@@ -1,4 +1,4 @@
-page { background:#F3F4F6; color:#26282A; }
+page { background:var(--bee-canvas, #F3F4F6); color:var(--bee-text-primary, #26282A); }
 .page { padding:32rpx 28rpx 72rpx; }
 .intro { padding:8rpx 8rpx 24rpx; display:flex; flex-direction:column; }
 .eyebrow { color:#A38924; font-size:19rpx; font-weight:700; letter-spacing:4rpx; }
@@ -29,7 +29,7 @@ page { background:#F3F4F6; color:#26282A; }
 .filter { flex:1; text-align:center; padding:12rpx; color:#777; font-size:24rpx; }
 .filter.active { background:white; color:#242424; border-radius:14rpx; font-weight:600; }
 .skin-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:18rpx; }
-.skin-card { background:#fff; border:3rpx solid transparent; border-radius:24rpx; padding:8rpx 8rpx 16rpx; overflow:hidden; }
+.skin-card { background:var(--bee-surface, #fff); border:3rpx solid transparent; border-radius:24rpx; padding:8rpx 8rpx 16rpx; overflow:hidden; }
 .skin-selected { border-color:var(--bee-primary, #F8C91C); }
 .skin-preview { height:140rpx; border-radius:17rpx; overflow:hidden; background:#F8C91C; }
 .skin-info { display:flex; justify-content:space-between; align-items:center; padding:12rpx 10rpx 0; }
@@ -55,10 +55,10 @@ page { background:#F3F4F6; color:#26282A; }
 .scheme-option + .scheme-option { border-top:1rpx solid #EEEEEF; }
 .income-red { color:#EF4444; }.expense-green { color:#22C55E; }
 .overlay { position:fixed; z-index:100; inset:0; background:rgba(0,0,0,.42); display:flex; align-items:center; justify-content:center; padding:30rpx; }
-.dialog { width:100%; max-width:620rpx; background:white; border-radius:28rpx; padding:32rpx; box-sizing:border-box; }
+.dialog { width:100%; max-width:620rpx; background:var(--bee-surface, white); color:var(--bee-text-primary, #26282A); border-radius:28rpx; padding:32rpx; box-sizing:border-box; }
 .dialog-title { font-size:31rpx; font-weight:700; margin-bottom:20rpx; }
 .draft-preview { height:90rpx; border-radius:16rpx; }
-.hex-input { margin-top:24rpx; height:72rpx; padding:0 18rpx; background:#F3F4F6; border-radius:12rpx; font-size:26rpx; }
+.hex-input { margin-top:24rpx; height:72rpx; padding:0 18rpx; background:var(--bee-soft, #F3F4F6); color:var(--bee-text-primary, #26282A); border-radius:12rpx; font-size:26rpx; }
 .dialog-actions { display:flex; justify-content:flex-end; align-items:center; gap:20rpx; margin-top:28rpx; font-size:25rpx; }
 .cancel,.confirm { padding:16rpx 26rpx; }.cancel { color:#777; }.confirm { background:var(--bee-primary, #F8C91C); color:var(--bee-on-primary, #111827); border-radius:40rpx; font-weight:600; }
 

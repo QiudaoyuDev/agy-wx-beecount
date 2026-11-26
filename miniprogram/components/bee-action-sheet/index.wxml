@@ -1,6 +1,6 @@
 <view
   wx:if="{{mounted}}"
-  class="bee-sheet-mask {{innerShow ? 'sheet-show' : ''}} {{innerShow ? '' : 'overlay-closing'}}"
+  class="bee-sheet-mask {{dark ? 'theme-dark' : ''}} {{innerShow ? 'sheet-show' : ''}} {{innerShow ? '' : 'overlay-closing'}}"
   catchtouchmove="preventTouchMove"
   bindtap="onTapOverlay"
   style="{{appearanceStyle}}"
@@ -11,6 +11,7 @@
     role="dialog"
     aria-modal="true"
     aria-label="{{title || '操作菜单'}}"
+    style="{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}"
   >
     <!-- 顶部拉手条 -->
     <view class="sheet-handle-bar"></view>
@@ -29,8 +30,11 @@
       </view>
     </view>
 
-    <!-- 列表区 -->
-    <scroll-view class="sheet-list" scroll-y enhanced show-scrollbar="{{false}}">
+    <!-- 列表区 / 自定义插槽区 -->
+    <view wx:if="{{useSlot}}" class="sheet-custom-body">
+      <slot></slot>
+    </view>
+    <scroll-view wx:else class="sheet-list" scroll-y enhanced show-scrollbar="{{false}}">
       <view
         wx:for="{{items}}"
         wx:key="id"

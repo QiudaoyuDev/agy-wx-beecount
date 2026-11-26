@@ -148,6 +148,9 @@ Page({
       const res = await callCloud('tag/generate-default', { ledgerId: this.data.ledgerId });
       hideOverlay(this, loadingToken);
       this.setData({ actionBusy: false });
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
       this.load(this.data.ledgerId, { silent: true });
       const count = res.created || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
@@ -225,6 +228,9 @@ Page({
         color: this.data.color,
       });
       hideOverlay(this, loadingToken);
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
       this.closeModal();
       this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
@@ -274,6 +280,9 @@ Page({
         pendingDeleteTag: null,
         actionBusy: false,
       });
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
       this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
       wx.showToast({ title: '已删除', icon: 'none', duration: 1500 });
@@ -304,6 +313,9 @@ Page({
         confirmClearVisible: false,
         actionBusy: false,
       });
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(this.data.ledgerId);
+      }
       this.load(this.data.ledgerId, { silent: true });
       const count = res.cleared || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}

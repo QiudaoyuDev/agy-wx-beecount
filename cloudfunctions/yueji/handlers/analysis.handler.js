@@ -3,6 +3,7 @@ const { familyExpenseGroups, creatorExpenseGroups } = require("../family.helpers
 const {
   db,
   _,
+  $,
   ok,
   getLedgerForUser,
   getLedgerRole,
@@ -267,6 +268,44 @@ async function loadAnalysisCategoryRows(ledgerId, rows = []) {
   return categoryRows;
 }
 
+async function aggregatePeriodTotals(ledgerId, startDate, endDate, prefixLength) {
+  if (!db || typeof db.collection !== "function" || !$ || typeof $.substr !== "function") {
+    return null;
+  }
+  const coll = db.collection("records");
+  if (!coll || typeof coll.aggregate !== "function") return null;
+  try {
+    const res = await coll
+      .aggregate()
+      .match({
+        ledgerId,
+        date: _.gte(startDate).and(_.lt(endDate)),
+        type: _.in(["income", "expense"]),
+      })
+      .group({
+        _id: {
+          period: $.substr(["$date", 0, prefixLength]),
+          type: "$type",
+        },
+        total: $.sum($.floor($.add([$.multiply(["$amount", 100]), 0.5]))),
+      })
+      .end();
+    const map = new Map();
+    for (const row of (res && res.list) || []) {
+      const period = row && row._id && row._id.period ? String(row._id.period) : "";
+      const type = row && row._id && row._id.type ? String(row._id.type) : "";
+      if (!period || (type !== "income" && type !== "expense")) continue;
+      const bucket = map.get(period) || { income: 0, expense: 0 };
+      bucket[type] += Number(row.total || 0);
+      map.set(period, bucket);
+    }
+    return map;
+  } catch (error) {
+    console.warn("analysis aggregation fallback to record scan", error);
+    return null;
+  }
+}
+
 async function getAnalysis(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
   if (!ledger) return ok({ noLedger: true });
@@ -292,30 +331,65 @@ async function getAnalysis(openid, data = {}) {
   }
   const query = { ledgerId: ledger._id };
   if (range.start) query.date = _.gte(range.start).and(_.lt(range.end));
+  const previousRange = getPreviousAnalysisRange(mode, range, currentMonthRange);
+  const isCurrentMonth = mode === "month" && range.start === currentMonthRange.start;
+  const selectedYear = mode === "year" ? Number(range.start.slice(0, 4)) : 0;
+
   let extendedRecords = null;
+  let aggregatedMonthsMap = null;
+  let aggregatedYearsMap = null;
+
   if (data.analysisView && mode === "month") {
     const first = addMonth(range.year, range.month, -5);
     const start = makeDateText(first.year, first.month, 1);
-    extendedRecords = await getAnalysisRecords({
-      ledgerId: ledger._id,
-      date: _.gte(start).and(_.lt(range.end)),
-    });
+    aggregatedMonthsMap = await aggregatePeriodTotals(ledger._id, start, range.end, 7);
+    if (!aggregatedMonthsMap) {
+      extendedRecords = await getAnalysisRecords({
+        ledgerId: ledger._id,
+        date: _.gte(start).and(_.lt(range.end)),
+      });
+    }
   }
-  if (data.analysisView && mode === "year") {
-    const selectedYear = Number(range.start.slice(0, 4));
-    extendedRecords = await getAnalysisRecords({
-      ledgerId: ledger._id,
-      date: _.gte(`${selectedYear - 4}-01-01`).and(_.lt(range.end)),
-    });
-  }
-  const records = extendedRecords
-    ? extendedRecords.filter((record) => record.date >= range.start && record.date < range.end)
-    : await getAnalysisRecords(query);
-  let previousRecords = [];
-  const isCurrentMonth = mode === "month" && range.start === currentMonthRange.start;
-  let recentYearRecords = [];
-  const selectedYear = mode === "year" ? Number(range.start.slice(0, 4)) : 0;
   if (mode === "year" && selectedYear <= currentMonthRange.year) {
+    const yearTrendStart = `${selectedYear - 4}-01-01`;
+    const yearTrendEnd =
+      selectedYear === currentMonthRange.year
+        ? addAnalysisDays(today, 1)
+        : `${selectedYear + 1}-01-01`;
+    aggregatedYearsMap = await aggregatePeriodTotals(ledger._id, yearTrendStart, yearTrendEnd, 4);
+    if (!aggregatedYearsMap && data.analysisView) {
+      extendedRecords = await getAnalysisRecords({
+        ledgerId: ledger._id,
+        date: _.gte(yearTrendStart).and(_.lt(range.end)),
+      });
+    }
+  }
+
+  let records;
+  let previousRecords = [];
+  if (extendedRecords) {
+    records = extendedRecords.filter((record) => record.date >= range.start && record.date < range.end);
+    if (previousRange) {
+      previousRecords = extendedRecords.filter(
+        (record) => record.date >= previousRange.start && record.date < previousRange.end
+      );
+    }
+  } else {
+    const [curRes, prevRes] = await Promise.all([
+      getAnalysisRecords(query),
+      previousRange
+        ? getAnalysisRecords({
+            ledgerId: ledger._id,
+            date: _.gte(previousRange.start).and(_.lt(previousRange.end)),
+          })
+        : Promise.resolve([]),
+    ]);
+    records = curRes;
+    previousRecords = prevRes;
+  }
+
+  let recentYearRecords = [];
+  if (mode === "year" && selectedYear <= currentMonthRange.year && !aggregatedYearsMap) {
     recentYearRecords =
       extendedRecords ||
       (await getAnalysisRecords({
@@ -329,37 +403,41 @@ async function getAnalysis(openid, data = {}) {
         ),
       }));
   }
-  const previousRange = getPreviousAnalysisRange(mode, range, currentMonthRange);
-  if (previousRange && extendedRecords) {
-    previousRecords = extendedRecords.filter(
-      (record) => record.date >= previousRange.start && record.date < previousRange.end
-    );
-  } else if (previousRange) {
-    previousRecords = await getAnalysisRecords({
-      ledgerId: ledger._id,
-      date: _.gte(previousRange.start).and(_.lt(previousRange.end)),
-    });
-  }
+
   let recentMonths = [];
   if (data.analysisView && mode === "month") {
     const first = addMonth(range.year, range.month, -5);
-    const buckets = new Map(
-      Array.from({ length: 6 }, (_, index) => {
+    if (aggregatedMonthsMap) {
+      recentMonths = Array.from({ length: 6 }, (_, index) => {
         const month = addMonth(first.year, first.month, index);
         const key = `${month.year}-${String(month.month).padStart(2, "0")}`;
-        return [key, { key, label: `${month.month}月`, income: 0, expense: 0 }];
-      })
-    );
-    extendedRecords.forEach((record) => {
-      const bucket = buckets.get(record.date.slice(0, 7));
-      if (bucket && (record.type === "income" || record.type === "expense"))
-        bucket[record.type] += moneyCents(record.amount);
-    });
-    recentMonths = Array.from(buckets.values(), (bucket) => ({
-      ...bucket,
-      income: bucket.income / 100,
-      expense: bucket.expense / 100,
-    }));
+        const bucket = aggregatedMonthsMap.get(key) || { income: 0, expense: 0 };
+        return {
+          key,
+          label: `${month.month}月`,
+          income: bucket.income / 100,
+          expense: bucket.expense / 100,
+        };
+      });
+    } else {
+      const buckets = new Map(
+        Array.from({ length: 6 }, (_, index) => {
+          const month = addMonth(first.year, first.month, index);
+          const key = `${month.year}-${String(month.month).padStart(2, "0")}`;
+          return [key, { key, label: `${month.month}月`, income: 0, expense: 0 }];
+        })
+      );
+      (extendedRecords || []).forEach((record) => {
+        const bucket = buckets.get(record.date.slice(0, 7));
+        if (bucket && (record.type === "income" || record.type === "expense"))
+          bucket[record.type] += moneyCents(record.amount);
+      });
+      recentMonths = Array.from(buckets.values(), (bucket) => ({
+        ...bucket,
+        income: bucket.income / 100,
+        expense: bucket.expense / 100,
+      }));
+    }
   }
   const hasDailyRange = ["week", "month", "year", "calendar", "custom"].includes(mode);
   const analysisEnd = hasDailyRange ? range.end : "";
@@ -592,44 +670,46 @@ async function getAnalysis(openid, data = {}) {
     },
     recentYearTrend:
       mode === "year" && selectedYear <= currentMonthRange.year
-        ? makeAnalysisRecentYearTrend(selectedYear, recentYearRecords)
+        ? (aggregatedYearsMap
+            ? Array.from({ length: 5 }, (_, idx) => {
+                const yr = selectedYear - 4 + idx;
+                const key = String(yr);
+                const bucket = aggregatedYearsMap.get(key) || { income: 0, expense: 0 };
+                return {
+                  key,
+                  label: key,
+                  income: bucket.income / 100,
+                  expense: bucket.expense / 100,
+                  balance: (bucket.income - bucket.expense) / 100,
+                };
+              })
+            : makeAnalysisRecentYearTrend(selectedYear, recentYearRecords))
         : [],
     calendarDays:
       mode === "calendar"
-        ? Object.keys(
-            records.reduce((result, record) => {
-              const item = result[record.date] || {
+        ? (() => {
+            const byDate = {};
+            for (const record of records) {
+              if (record.type !== "income" && record.type !== "expense") continue;
+              const item = byDate[record.date] || {
                 date: record.date,
                 income: 0,
                 expense: 0,
                 recordCount: 0,
               };
-              item[record.type === "income" ? "income" : "expense"] += Number(record.amount || 0);
+              item[record.type] += moneyCents(record.amount);
               item.recordCount += 1;
-              result[record.date] = item;
-              return result;
-            }, {})
-          )
-            .sort()
-            .map((date) => {
-              const item = records
-                .filter((record) => record.date === date)
-                .reduce(
-                  (result, record) => {
-                    result[record.type === "income" ? "income" : "expense"] += moneyCents(
-                      record.amount
-                    );
-                    result.recordCount += 1;
-                    return result;
-                  },
-                  { date, income: 0, expense: 0, recordCount: 0 }
-                );
-              return {
-                ...item,
-                income: item.income / 100,
-                expense: item.expense / 100,
-              };
-            })
+              byDate[record.date] = item;
+            }
+            return Object.keys(byDate)
+              .sort()
+              .map((date) => ({
+                date,
+                income: byDate[date].income / 100,
+                expense: byDate[date].expense / 100,
+                recordCount: byDate[date].recordCount,
+              }));
+          })()
         : [],
     calendarRecords:
       mode === "calendar"

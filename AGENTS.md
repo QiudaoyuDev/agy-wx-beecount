@@ -87,7 +87,7 @@
 - 洞察页年月请求分别使用 `YYYY-MM` 和 `YYYY`；总额包含所选完整月份或年份的账单，与明细月度口径一致。当前周期的日均分母和部分趋势仍按已过时间计算；转账不计入收支金额、收支笔数与趋势。日历页与洞察页支持停留 400ms 后对上一个月静默预取（页面隐藏/卸载时取消）。
 - 影响数据的写操作要通过 `app.invalidateDomain(domain, id)`（支持 `ledger / ledgers / asset / user`）或兼容入口 `app.invalidateDashboardCache(ledgerId)` 广播失效；它会递增领域 revision、清理对应内存 LRU 与 Storage 并通知存活首页，仅删 storage 无法拦截旧在途响应。
 - 新增异步链路参考现有 requestId、revision、epoch/代次机制。旧账本、旧月份、旧账号的成功或失败都不能覆盖新界面，也不能结束新请求的 loading。
-- 记账页是 Tab，不能依赖 `switchTab` URL query。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
+- 记账入口（TabBar `+`、首页、资产快捷转账、日历记账）优先通过 `wx.navigateTo` 入栈打开分包栈页 `/pkg-record/record/editor`（避免 Tab 栈深为 1 时侧滑直接退出小程序），`pages/record/editor` 保留作为降级兜底页。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
 - 记账页采用单屏统一交互：顶栏为居中紧凑分段胶囊（「支出 / 收入 / 转账」配语义圆点），新增收支先展示分类网格（分类管理入口位于分类网格底部），选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。
 
 ### 统一云调用
@@ -200,10 +200,10 @@ git diff --check
 
 以下是源码审阅发现的风险入口，不是本指南已修复的问题，也不是要求每次任务顺手修复的清单。
 
-1. **读取条数与完整性**：首页、搜索当前只请求一页 50 条；搜索部分筛选在本地完成。[CSV 导出](<miniprogram/pages/data/export.js>) 每次申请 100 条、最多循环 10 次，但服务端仍最多返回 50 条。涉及“全部记录”时重新核查上限和停止条件，不承诺完整导出。
-2. **搜索删除与首页缓存联动**：[搜索页](<miniprogram/pages/record/search.js>) 当前删除路径未像详情删除一样调用首页缓存失效；相关写路径变更需核对，不推广为正确模板。
+1. **读取条数与完整性**：首页当前请求一页 50 条（直接复用 `record/list` 返回的 `ledger` 预算字段，不再并发调用 `ledger/dashboard/get`）。[日历页](<miniprogram/pkg-record/calendar/calendar.js>)、[CSV 导出](<miniprogram/pkg-settings/data/export.js>) 与 [搜索页](<miniprogram/pkg-record/record/search.js>) 已改为通过 [record-pager.js](<miniprogram/utils/record-pager.js>) 按 `pageSize <= 50` 携带游标与 `expectedRevision` 自动翻页拉取全量（服务端单页上限仍为 50 条）。
+2. **搜索与写操作缓存联动**：[搜索页](<miniprogram/pkg-record/record/search.js>)、[分类迁移](<miniprogram/pkg-settings/category-migration/category-migration.js>) 与 [标签管理](<miniprogram/pkg-settings/tag-management/tag-management.js>) 写操作后均已调用 `invalidateDashboardCache` 触发首页缓存与 revision 失效；搜索页 `onShow` 仅在缓存修订号变化时静默刷新。
 3. **未登录邀请回跳**：全局守卫会暂存邀请页的 `inviteCode`，无账本时引导预览加入，有账本时回到邀请页；冷启动、权限失败和真机回跳仍需实际验证。
-4. **转账统计口径**：洞察总额、收支笔数及其趋势已排除转账；[analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>) 日历聚合仍有将非收入归入支出的路径，不能宣称整个后端均已排除转账。
-5. **跨页读取快照**：记录列表有 revision 检查，但 dashboard/资产普通分页读取不能自动视为稳定快照；并发写入期间的完整性需要专门验证。
+4. **转账统计口径**：洞察总额、收支笔数、趋势及 [analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>) 日历聚合已排除转账（月/年多周期对比趋势优先走 `aggregate()` 聚合管道，不支持环境自动回退扫描）；[搜索页](<miniprogram/pkg-record/record/search.js>) 总支出汇总亦已排除转账。
+5. **跨页读取快照**：记录列表与 [record-pager.js](<miniprogram/utils/record-pager.js>) 均支持 `expectedRevision` 检查，[account.handler.js](<cloudfunctions/yueji/handlers/account.handler.js>) `readRecords` 已支持 `_id` 游标读取（无 `_.gt` 的测试环境保留 `.skip()` 回退）；但并发写入期间的跨页一致性仍需云端压测验证。
 6. **所有权转移与资产归属**：转移改变 owner/epoch，但交易账户又按当前 owner 解析，旧记录的账户引用不会由转移流程自动迁移。改共享账本转移时必须明确资产语义，不能擅自搬迁个人资产或假定已经自动完成。
-7. **本地资料边界**：忽略目录中的技能/个人配置是可选工具资产，不是应用运行依赖；不要要求每个协作者具备相同本机路径。部署环境、云端集合权限/索引、真实多成员并发和真机兼容性仍需授权环境证据。
+7. **本地资料边界与弹窗/导入说明**：客户端已统一使用 `<bee-confirm>` / `<bee-action-sheet>` 并清除 `wx.showModal`；后端 `import-source.js` 导入路由继续保留以备后续接入前端入口。部署环境、云端集合权限/索引、真实多成员并发和真机兼容性仍需授权环境证据。

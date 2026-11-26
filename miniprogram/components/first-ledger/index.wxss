@@ -114,3 +114,17 @@
 .secondary{margin-top:18rpx;background:var(--bee-soft, #F3F4F5);color:var(--bee-text-primary, #111827)}
 .primary::after,.secondary::after{border:0}
 .back-icon{width:44rpx;height:44rpx;display:block}
+
+@media (prefers-color-scheme: dark) {
+  .first-ledger {
+    background: var(--bee-canvas, #0E1116);
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+  .notice, .envelope-role-badge.is-visitor, .secondary {
+    background: var(--bee-soft, #222732);
+    color: var(--bee-text-secondary, #94A3B8);
+  }
+  .pass-brand-title, .preview-name, .notice-title {
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+}

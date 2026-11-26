@@ -1,7 +1,7 @@
 <!-- miniprogram/pkg-report/report/annual_report.wxml -->
-<view class="annual-report-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="annual-report-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
   <!-- 顶部年份选择器 (克制精致胶囊) -->
   <view class="year-selector-bar">
@@ -206,7 +206,12 @@
             <view class="cat-content-col">
               <view class="cat-name-line">
                 <view class="cat-name-wrap">
-                  <text class="cat-emoji-tag">{{item.emoji || '🔖'}}</text>
+                  <bee-category-icon
+                    class="cat-svg-icon"
+                    icon="{{item.icon || item.name}}"
+                    size="xs"
+                    appearance-style="{{appearance.style}}"
+                  />
                   <text class="cat-name">{{item.name}}</text>
                 </view>
                 <view class="cat-figures-wrap font-tabular">
@@ -248,7 +253,10 @@
             </view>
             <view class="moment-body">
               <view class="moment-info">
-                <text class="moment-cat">{{largestExpenseRecord.categoryEmoji || '🏷️'}} {{largestExpenseRecord.categoryName}}</text>
+                <view class="moment-cat-row">
+                  <image class="moment-cat-icon" src="/icons/ui/Tag.svg" mode="aspectFit" aria-hidden="true" />
+                  <text class="moment-cat">{{largestExpenseRecord.categoryName}}</text>
+                </view>
                 <text class="moment-note" wx:if="{{largestExpenseRecord.note}}">“{{largestExpenseRecord.note}}”</text>
               </view>
               <text class="moment-amount exp-val font-tabular">{{hidePosterAmount ? '****' : '-¥' + largestExpenseRecord.amountFormatted}}</text>
@@ -266,7 +274,10 @@
             </view>
             <view class="moment-body">
               <view class="moment-info">
-                <text class="moment-cat">{{largestIncomeRecord.categoryEmoji || '💰'}} {{largestIncomeRecord.categoryName}}</text>
+                <view class="moment-cat-row">
+                  <image class="moment-cat-icon" src="/icons/ui/TrendingUp.svg" mode="aspectFit" aria-hidden="true" />
+                  <text class="moment-cat">{{largestIncomeRecord.categoryName}}</text>
+                </view>
                 <text class="moment-note" wx:if="{{largestIncomeRecord.note}}">“{{largestIncomeRecord.note}}”</text>
               </view>
               <text class="moment-amount inc-val font-tabular">{{hidePosterAmount ? '****' : '+¥' + largestIncomeRecord.amountFormatted}}</text>
@@ -284,7 +295,10 @@
             </view>
             <view class="moment-body">
               <view class="moment-info">
-                <text class="moment-cat">{{firstRecord.categoryEmoji || '🚩'}} {{firstRecord.categoryName}}</text>
+                <view class="moment-cat-row">
+                  <image class="moment-cat-icon" src="/icons/ui/Flag.svg" mode="aspectFit" aria-hidden="true" />
+                  <text class="moment-cat">{{firstRecord.categoryName}}</text>
+                </view>
                 <text class="moment-note" wx:if="{{firstRecord.note}}">“{{firstRecord.note}}”</text>
               </view>
               <text class="moment-amount neutral-val font-tabular">{{hidePosterAmount ? '****' : '¥' + firstRecord.amountFormatted}}</text>

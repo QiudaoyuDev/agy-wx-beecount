@@ -181,7 +181,11 @@ async function updateLedger(openid, data = {}) {
 async function listLedgers(openid) {
   const ledgers = await listLedgersForUser(openid);
   const initialized = await Promise.all(
-    ledgers.map((ledger) => ensureLedgerSyncRevision(openid, ledger._id))
+    ledgers.map((ledger) =>
+      Number.isInteger(ledger.syncRevision)
+        ? ledger
+        : ensureLedgerSyncRevision(openid, ledger._id)
+    )
   );
   return ok({ ledgers: initialized.filter(Boolean) });
 }
@@ -827,8 +831,14 @@ async function runLedgerDeletion(openid, ledgerId) {
   }
   if (operation.stage === "categories") {
     const deletedCategories = await deleteByQuery("categories", { ledgerId });
-    operation = await advanceLedgerDeletion(operation, "categories", "invites", {
+    operation = await advanceLedgerDeletion(operation, "categories", "tags", {
       deletedCategories,
+    });
+  }
+  if (operation.stage === "tags") {
+    const deletedTags = await deleteByQuery("tags", { ledgerId });
+    operation = await advanceLedgerDeletion(operation, "tags", "invites", {
+      deletedTags,
     });
   }
   if (operation.stage === "invites") {
@@ -862,7 +872,9 @@ async function runLedgerDeletion(openid, ledgerId) {
   let currentLedger = null;
   let currentLedgerId = user && user.currentLedgerId !== ledgerId ? user.currentLedgerId || "" : "";
   if (user && user.currentLedgerId === ledgerId) {
-    const rest = await listLedgersForUser(openid);
+    const rest = (await listLedgersForUser(openid)).filter(
+      (item) => item && item.deletionState !== "deleting"
+    );
     currentLedger = rest[0] || null;
     currentLedgerId = currentLedger ? currentLedger._id : "";
     await db

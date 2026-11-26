@@ -65,6 +65,18 @@
   color: #F9FAFB;
 }
 
+@media (prefers-color-scheme: dark) {
+  .bee-toast {
+    background: #232730;
+    color: #F9FAFB;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.45);
+  }
+  .bee-toast__text {
+    color: #F9FAFB;
+  }
+}
+
 @keyframes beeToastIn {
   from {
     opacity: 0;

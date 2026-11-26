@@ -466,6 +466,7 @@ Page({
         return {
           key: c.key,
           name: c.name,
+          icon: c.icon || c.name,
           emoji: meta.emoji,
           color: meta.color,
           amount: c.amount,

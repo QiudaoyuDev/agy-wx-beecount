@@ -137,6 +137,9 @@ Page({
     showAccountPurgeConfirm: false,
     showAccountDeleteConfirm: false,
     showAccountRestoreConfirm: false,
+    showAccountNoticeConfirm: false,
+    accountNoticeTitle: "",
+    accountNoticeContent: "",
     accountStateBusy: false,
     accountStateTarget: null,
     toastState: { show: false, text: "", variant: "success" },
@@ -148,20 +151,9 @@ Page({
     privacyHidden: false,
     collapsedClassifications: {},
 
-    // 模态弹窗与分类选择
-    showModal: false,
-    isEditing: false,
-    editingAccount: null,
-    editingAssetRevision: null,
-    modalCategory: "daily", // 'daily' | 'valuation'
-    accountTypeOptions: ACCOUNT_TYPES,
-    accountTypeChoices: accountTypeChoices("daily"),
-    selectedTypeIndex: 0,
     showHideConfirm: false,
     hideBusy: false,
-    inputName: "",
-    inputBalance: "",
-    isNegative: false,
+    editingAccount: null,
 
     // 安全区域
     safeBottom: 0,
@@ -209,7 +201,14 @@ Page({
     }
     this.setData({ privacyHidden: !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 3, modalHidden: this.data.showModal });
+      this.getTabBar().setData({
+        selected: 3,
+        modalHidden: Boolean(
+          this.data.showAccountRestoreConfirm ||
+          this.data.showAccountPurgeConfirm ||
+          this.data.showAccountNoticeConfirm
+        ),
+      });
     }
 
     this.syncCurrentLedgerFromApp();
@@ -227,7 +226,7 @@ Page({
       this.data.allAccounts.find(item => item.id === pending.accountId);
     if (cachedAccount) {
       app.globalData.pendingAccountSettings = null;
-      this.onEditAccountModal({ currentTarget: { dataset: { account: cachedAccount } } });
+      this.onEditAccountPage({ currentTarget: { dataset: { account: cachedAccount } } });
     }
     if (this._skipNextOnShow && !pending) {
       this._skipNextOnShow = false;
@@ -243,7 +242,7 @@ Page({
         wx.showToast({ title: "账户已不可用，请刷新后重试", icon: "none" });
         return;
       }
-      this.onEditAccountModal({ currentTarget: { dataset: { account } } });
+      this.onEditAccountPage({ currentTarget: { dataset: { account } } });
     });
   },
 
@@ -468,9 +467,9 @@ Page({
     }
     if (wasActive) {
       const keepHidden = Boolean(
-        this.data.showModal ||
         this.data.showAccountRestoreConfirm ||
-        this.data.showAccountPurgeConfirm
+        this.data.showAccountPurgeConfirm ||
+        this.data.showAccountNoticeConfirm
       );
       this.setModalTabBarHidden(keepHidden);
       if (this._hidNativeTabBar) {
@@ -721,6 +720,7 @@ Page({
       const points = source.map((point, index) => ({
         ...point,
         label: point.date.slice(5),
+        isNegative: point.netCents < 0,
         amount: formatAmount(Math.abs(point.netCents) / 100, { showSymbol: false }),
         height: max === min ? 50 : Math.round(12 + ((point.netCents - min) / (max - min)) * 78),
         isActive: index === source.length - 1,
@@ -880,12 +880,18 @@ Page({
 
     // 优先复用有效缓存的走势点，无快照数据时不伪造
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const isCombined = Boolean(this.data.currentLedgerIsShared && this.data.ledgerId);
+    const assetScope = isCombined ? "combined" : "personal";
+    const trendRevisionKey = isCombined
+      ? `${this.data.personalRevision}:${this.data.ledgerRevision}`
+      : this.data.personalRevision;
     const canUseCachedTrend =
       _trendMemoryCache.points &&
       _trendMemoryCache.points.length > 0 &&
       _trendMemoryCache.openid === app.globalData.openid &&
       _trendMemoryCache.ledgerId === this.data.ledgerId &&
-      _trendMemoryCache.assetRevision === this.data.assetRevision &&
+      _trendMemoryCache.assetScope === assetScope &&
+      _trendMemoryCache.assetRevision === trendRevisionKey &&
       _trendMemoryCache.month === currentMonth;
 
     const trendPoints = canUseCachedTrend
@@ -1025,19 +1031,7 @@ Page({
   },
 
   onOpenAddAccountModal() {
-    this.setModalTabBarHidden(true);
-    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "新增账户" });
-    this.setData({
-      showModal: true,
-      isEditing: false,
-      editingAccount: null,
-      modalCategory: "daily",
-      selectedTypeIndex: 0,
-      accountTypeChoices: accountTypeChoices("daily"),
-      inputName: "",
-      inputBalance: "",
-      isNegative: false,
-    });
+    this.onOpenAddAccountPage();
   },
 
   // 点击账户卡片跳转流水明细页
@@ -1076,195 +1070,23 @@ Page({
     };
     app.globalData.pendingRecordContext = context;
     this._openingTransfer = true;
-    wx.switchTab({
-      url: '/pages/record/editor',
+    wx.navigateTo({
+      url: '/pkg-record/record/editor',
       fail: () => {
-        if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
-        wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+        wx.switchTab({
+          url: '/pages/record/editor',
+          fail: () => {
+            if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
+            wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+          },
+        });
       },
       complete: () => { this._openingTransfer = false; },
     });
   },
 
-  // 点击齿轮配置按钮打开编辑弹窗
   onEditAccountModal(e) {
-    const acc = e.currentTarget.dataset.account;
-    if (!acc) return;
-
-    this.setModalTabBarHidden(true);
-    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "编辑账户" });
-
-    const typeIdx = ACCOUNT_TYPES.findIndex((t) => t.key === accountTypeKey(acc));
-    const selectedIndex = typeIdx >= 0 ? typeIdx : 0;
-    const typeObj = ACCOUNT_TYPES[selectedIndex];
-    const category = typeObj.category || acc.category || "daily";
-
-    const rawBal = Number(acc.balance);
-    const cleanBal = Number.isFinite(rawBal) ? (Math.round(rawBal * 100) / 100 || 0) : NaN;
-    const isNegative = Number.isFinite(cleanBal) && cleanBal < 0;
-    const inputBalance = Number.isFinite(cleanBal) ? String(Math.abs(cleanBal)) : (acc.balance == null ? "" : String(acc.balance));
-
-    const scopeCtx = this.getAccountScopeContext(acc);
-    this.setData({
-      showModal: true,
-      isEditing: true,
-      editingAccount: acc,
-      editingAssetRevision: scopeCtx.revision,
-      modalCategory: category,
-      selectedTypeIndex: selectedIndex,
-      accountTypeChoices: accountTypeChoices(category),
-      inputName: acc.name,
-      inputBalance,
-      isNegative,
-    });
-  },
-
-  onToggleSign() {
-    this.setData({ isNegative: !this.data.isNegative });
-  },
-
-  onModalCategoryChange(e) {
-    const category = e.currentTarget.dataset.category;
-    if ((category !== "daily" && category !== "valuation") || category === this.data.modalCategory) return;
-    this.setData({ modalCategory: category, accountTypeChoices: accountTypeChoices(category) });
-  },
-
-  onSelectAccountType(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const type = ACCOUNT_TYPES[index];
-    if (!type || type.category !== this.data.modalCategory) return;
-    this.setData({ selectedTypeIndex: index });
-  },
-
-  onNameInput(e) {
-    this.setData({ inputName: e.detail.value });
-  },
-
-  onBalanceInput(e) {
-    const value = e.detail.value;
-    if (typeof value === "string" && value.startsWith("-")) {
-      this.setData({ isNegative: true, inputBalance: value.replace(/^-/, "") });
-    } else {
-      this.setData({ inputBalance: value });
-    }
-  },
-
-  onCloseModal() {
-    this.setModalTabBarHidden(false);
-    if (wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title: "资产" });
-    this.setData({
-      showModal: false,
-      editingAccount: null,
-      editingAssetRevision: null,
-      isNegative: false,
-    });
-  },
-
-  // 保存账户并同步
-  async onSaveAccount() {
-    const { assetRevision, editingAssetRevision, isEditing, editingAccount, allAccounts, selectedTypeIndex, inputName, inputBalance, isNegative } = this.data;
-    const trimmedName = String(inputName || "").trim();
-    const typeObj = ACCOUNT_TYPES[selectedTypeIndex];
-
-    if (!trimmedName) {
-      wx.showToast({ title: "请输入账户名称", icon: "none" });
-      return;
-    }
-
-    if (trimmedName.length > 12) {
-      wx.showToast({ title: "账户名称最多12个字", icon: "none" });
-      return;
-    }
-
-    const rawBalance = Number(inputBalance);
-    if (isNaN(rawBalance)) {
-      wx.showToast({ title: "请输入有效金额", icon: "none" });
-      return;
-    }
-
-    const balanceNum = isNegative ? -Math.abs(rawBalance) : (rawBalance < 0 ? rawBalance : Math.abs(rawBalance));
-
-    const scopeCtx = this.getAccountScopeContext(isEditing ? editingAccount : null);
-    if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法修改共享账本账户", icon: "none" });
-      return;
-    }
-
-    const loadingToken = showOverlay(this, "保存中…");
-
-    try {
-      const scopedList = this.accountsForScope(allAccounts, scopeCtx.scope, scopeCtx.ledgerId);
-      let updatedScopedList = [...scopedList];
-
-      if (isEditing && editingAccount) {
-        updatedScopedList = updatedScopedList.map((a) => {
-          if (a.id === editingAccount.id) {
-            return {
-              ...a,
-              name: trimmedName,
-              type: typeObj.key === accountTypeKey(a) ? (a.type || typeObj.key) : typeObj.key,
-              typeKey: typeObj.key,
-              typeName: typeObj.label,
-              category: typeObj.category,
-              group: typeObj.group,
-              icon: typeObj.icon,
-              color: typeObj.color,
-              isLiability: typeObj.isLiability,
-              balance: balanceNum,
-              balanceAdjusted: Math.abs(balanceNum - Number(a.balance || 0)) > 0.000001 || typeObj.key !== accountTypeKey(a),
-              hidden: false,
-            };
-          }
-          return a;
-        });
-      } else {
-        if (updatedScopedList.filter((account) => !account.hidden).length >= 16) {
-          hideOverlay(this, loadingToken);
-          wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
-          return;
-        }
-
-        updatedScopedList.push({
-          id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          name: trimmedName,
-          typeKey: typeObj.key,
-          typeName: typeObj.label,
-          category: typeObj.category,
-          group: typeObj.group,
-          icon: typeObj.icon,
-          color: typeObj.color,
-          isLiability: typeObj.isLiability,
-          balance: balanceNum,
-          hidden: false,
-        });
-      }
-
-      const saved = await callCloud("asset/accounts/update", {
-        ...scopeCtx.payload,
-        accounts: updatedScopedList,
-        expectedRevision: isEditing ? editingAssetRevision : scopeCtx.revision,
-      });
-      if (scopeCtx.scope === "ledger") {
-        this.setData({ ledgerRevision: Number(saved.revision || 0) });
-      } else {
-        this.setData({
-          personalRevision: Number(saved.revision || 0),
-          assetRevision: Number(saved.revision || 0),
-        });
-      }
-
-      const otherScoped = allAccounts.filter((item) => (item.scope === "ledger" ? "ledger" : "personal") !== scopeCtx.scope);
-      wx.setStorageSync(this.getAccountStorageKey(app.globalData.openid), [...otherScoped, ...updatedScopedList]);
-      await this.loadAccounts(false);
-
-      hideOverlay(this, loadingToken);
-      wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
-      this.onCloseModal();
-    } catch (err) {
-      hideOverlay(this, loadingToken);
-      console.error("[AccountPage] onSaveAccount error:", err);
-      wx.showToast({ title: err.message || "保存失败", icon: "none" });
-    }
+    this.onEditAccountPage(e);
   },
 
   onOpenDeleteAccount() {
@@ -1405,14 +1227,32 @@ Page({
       this.setData({ accountStateBusy: false, showAccountPurgeConfirm: false, accountStateTarget: null });
       this.setModalTabBarHidden(false);
       if (error.code === "ASSET_ACCOUNT_HAS_RECORDS") {
-        wx.showModal({ title: "无法彻底删除", content: "该账户存在关联账单（包括转账记录），请先处理关联账单后再操作。", showCancel: false });
+        this.openAccountNotice("无法彻底删除", "该账户存在关联账单（包括转账记录），请先处理关联账单后再操作。");
       } else if (!error.code || error.code === "CLOUD_TIMEOUT") {
-        wx.showModal({ title: "操作结果待确认", content: "网络连接异常，删除可能仍在处理中。请稍后刷新账户列表核对结果。", showCancel: false });
+        this.openAccountNotice("操作结果待确认", "网络连接异常，删除可能仍在处理中。请稍后刷新账户列表核对结果。");
       } else {
         wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
         if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_NOT_FOUND" || error.code === "ASSET_ACCOUNT_NOT_DELETED") this.loadAccounts(false);
       }
     }
+  },
+
+  openAccountNotice(title, content) {
+    this.setModalTabBarHidden(true);
+    this.setData({
+      showAccountNoticeConfirm: true,
+      accountNoticeTitle: title || "提示",
+      accountNoticeContent: content || "",
+    });
+  },
+
+  onCloseAccountNoticeConfirm() {
+    this.setData({
+      showAccountNoticeConfirm: false,
+      accountNoticeTitle: "",
+      accountNoticeContent: "",
+    });
+    this.setModalTabBarHidden(false);
   },
 
   async onConfirmAccountStateChange(deleted) {

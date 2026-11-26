@@ -1199,7 +1199,7 @@ page {
 .bee-modal-card {
   width: 100%;
   max-width: 620rpx;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-radius-sheet);
   padding: 48rpx 36rpx 36rpx;
   box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.16);

@@ -94,7 +94,10 @@ Component({
 
     syncAppearance() {
       const resolved = appearance.getResolvedAppearance();
-      this.setData({ appearanceStyle: resolved.style, primaryColor: resolved.primaryColor, skinId: resolved.skinId, animationEnabled: resolved.animationEnabled });
+      const darkMode = typeof resolved.darkMode === 'boolean'
+        ? resolved.darkMode
+        : (typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false);
+      this.setData({ appearanceStyle: resolved.style, primaryColor: resolved.primaryColor, skinId: resolved.skinId, animationEnabled: resolved.animationEnabled, darkMode });
     },
     syncUserInfo() {
       try {
@@ -123,15 +126,14 @@ Component({
           return;
         }
         if (path === '/pages/record/editor') {
+          if (this._openingEditor) return;
           const app = getApp();
-          if (app && app.globalData) {
-            if (!isEditor) {
-              const currentRoute = current && current.route;
-              if (currentRoute) {
-                app.globalData.previousTabPath = currentRoute.startsWith('/') ? currentRoute : `/${currentRoute}`;
-              } else {
-                app.globalData.previousTabPath = '/pages/index/index';
-              }
+          if (app && app.globalData && !isEditor) {
+            const currentRoute = current && current.route;
+            if (currentRoute) {
+              app.globalData.previousTabPath = currentRoute.startsWith('/') ? currentRoute : `/${currentRoute}`;
+            } else {
+              app.globalData.previousTabPath = '/pages/index/index';
             }
           }
           if (isEditor && current.startRecordContext) {
@@ -142,6 +144,21 @@ Component({
           if (app && app.globalData) {
             app.globalData.pendingRecordContext = { type: 'expense' };
           }
+          this._openingEditor = true;
+          wx.navigateTo({
+            url: '/pkg-record/record/editor',
+            fail: () => {
+              this.setData({ selected: index });
+              wx.switchTab({
+                url: '/pages/record/editor',
+                fail: (err) => console.error('[TabBar] switchTab failed for path:', path, err),
+              });
+            },
+            complete: () => {
+              this._openingEditor = false;
+            },
+          });
+          return;
         }
         this.setData({ selected: index });
         wx.switchTab({ url: path, fail: (err) => console.error('[TabBar] switchTab failed for path:', path, err) });
@@ -154,17 +171,11 @@ Component({
           });
           return;
         }
-        wx.showModal({
-          title: '放弃这笔记录？',
-          content: '当前填写内容尚未保存，离开后将丢失。',
-          confirmText: '放弃',
-          cancelText: '继续填写',
-          success: (result) => {
-            if (!result.confirm) return;
-            current.resetForm();
-            openTarget();
-          },
-        });
+        if (typeof current.handleBack === 'function') {
+          current.handleBack();
+          return;
+        }
+        wx.showToast({ title: '请先保存或放弃当前草稿', icon: 'none' });
         return;
       }
       openTarget();

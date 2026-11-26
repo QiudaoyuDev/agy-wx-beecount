@@ -1,7 +1,7 @@
 <!-- pages/account/account.wxml -->
-<view class="account-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="account-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
   <!-- 从记账页经资产 Tab 返回账户明细/账单详情时的无缝过渡层（避免切 Tab 瞬间闪现资产列表） -->
   <view wx:if="{{returningToAccountDetail}}"
@@ -45,19 +45,19 @@
         </view>
 
         <view class="net-worth-main">
-          <text class="currency-symbol {{isNegativeNet ? 'text-expense' : ''}}" wx:if="{{!privacyHidden}}">{{isNegativeNet ? '-¥' : '¥'}}</text>
-          <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-expense' : ''}}">{{privacyHidden ? '••••••' : netWorth}}</text>
+          <text class="currency-symbol {{isNegativeNet ? 'text-liability-warn' : ''}}" wx:if="{{!privacyHidden}}">{{isNegativeNet ? '-¥' : '¥'}}</text>
+          <text class="net-worth-amount amount-font tabular-nums {{isNegativeNet ? 'text-liability-warn' : ''}}">{{privacyHidden ? '••••••' : netWorth}}</text>
         </view>
 
         <view class="net-worth-stats-row">
           <view class="stat-col">
             <text class="stat-label">总资产</text>
-            <text class="stat-val {{isNegativeAssets ? 'text-expense' : 'text-income'}} amount-font tabular-nums">{{privacyHidden ? '••••' : ((isNegativeAssets ? '-¥' : '+¥') + totalAssets)}}</text>
+            <text class="stat-val {{isNegativeAssets ? 'text-liability-warn' : 'text-asset-positive'}} amount-font tabular-nums">{{privacyHidden ? '••••' : ((isNegativeAssets ? '-¥' : '+¥') + totalAssets)}}</text>
           </view>
           <view class="stat-sep"></view>
           <view class="stat-col text-right">
             <text class="stat-label">总负债</text>
-            <text class="stat-val text-expense amount-font tabular-nums">{{privacyHidden ? '••••' : ('-¥' + totalLiabilities)}}</text>
+            <text class="stat-val text-liability-warn amount-font tabular-nums">{{privacyHidden ? '••••' : ('-¥' + totalLiabilities)}}</text>
           </view>
         </view>
 
@@ -84,7 +84,7 @@
               <view class="trend-col-mini">
                 <view class="trend-bar-track">
                   <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;" bindtap="onTrendPointTap" data-index="{{index}}">
-                    <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ('¥' + item.amount)}}</text>
+                    <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ((item.isNegative ? '-¥' : '¥') + item.amount)}}</text>
                   </view>
                 </view>
                 <text class="trend-month-label {{item.isActive ? 'active-month' : ''}}">{{item.label}}</text>
@@ -184,7 +184,7 @@
                 </view>
               </view>
               <view class="type-account-right">
-                <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
+                <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-liability-warn' : ''}}">
                   <text wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
                   <text class="tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
                 </view>
@@ -217,7 +217,7 @@
               </view>
             </view>
             <view class="type-account-right hidden-account-right">
-              <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-expense' : ''}}">
+              <view class="type-account-amount {{(item.isLiability || item.isNegativeBalance) ? 'text-liability-warn' : ''}}">
                 <text wx:if="{{!privacyHidden}}">{{(item.isLiability || item.isNegativeBalance) ? '-¥ ' : '¥ '}}</text>
                 <text class="tabular-nums">{{privacyHidden ? '••••' : item.balanceFormatted}}</text>
               </view>
@@ -279,121 +279,18 @@
   <view class="safe-bottom-holder"></view>
 </view>
 
-  <!-- 3. 账户新增 / 编辑模态弹窗 -->
-  <view wx:if="{{showModal}}" class="modal-mask appearance-root" style="{{appearance.style}}" bindtap="onCloseModal" catchtouchmove="stopModalScroll">
-    <view class="modal-sheet" catchtap="stopModalTap">
-      <view class="modal-header">
-        <view class="modal-back-btn" hover-class="touch-active" bindtap="onCloseModal" role="button" aria-label="返回账户列表">
-          <image class="modal-back-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
-        </view>
-        <view class="account-editor-heading">
-          <text class="account-editor-subtitle">{{isEditing ? '管理账户信息与当前余额' : '设置账户信息与初始余额'}}</text>
-        </view>
-      </view>
-
-      <scroll-view class="modal-body" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" catchtouchmove="stopModalScroll">
-        <view class="account-form-card">
-          <!-- 账户名称 -->
-          <view class="form-item">
-            <text class="form-label">账户名称</text>
-            <input
-              class="form-input"
-              placeholder="例如：工资卡、微信、支付宝"
-              placeholder-class="input-placeholder"
-              maxlength="12"
-              value="{{inputName}}"
-              bindinput="onNameInput"
-            />
-          </view>
-
-          <!-- 当前余额 -->
-          <view class="form-item">
-            <text class="form-label">{{accountTypeOptions[selectedTypeIndex].isLiability ? '当前待还金额' : (accountTypeOptions[selectedTypeIndex].category === 'valuation' ? '当前估值市值' : '当前可用余额')}}</text>
-            <view class="account-amount-field">
-              <view class="sign-toggle-wrap">
-                <view class="sign-toggle-pill" role="button" aria-label="{{isNegative ? '当前为负数金额，点击切换为正数' : '当前为正数金额，点击切换为负数'}}" bindtap="onToggleSign" hover-class="touch-active">
-                  <text class="sign-toggle-opt {{!isNegative ? 'active-plus' : ''}}">+</text>
-                  <text class="sign-toggle-opt {{isNegative ? 'active-minus' : ''}}">-</text>
-                </view>
-              </view>
-              <text class="account-amount-currency {{isNegative ? 'currency-negative' : ''}}">¥</text>
-              <input
-                class="account-amount-input amount-font tabular-nums {{isNegative ? 'amount-negative' : ''}}"
-                type="digit"
-                placeholder="0.00"
-                placeholder-class="input-placeholder"
-                value="{{inputBalance}}"
-                bindinput="onBalanceInput"
-              />
-            </view>
-            <text class="account-amount-hint text-expense-hint" wx:if="{{isNegative}}">当前为负数/透支余额，将在资产汇总中按负值计算</text>
-            <text class="account-amount-hint" wx:elif="{{isEditing}}">修改余额不会删除历史账单</text>
-          </view>
-        </view>
-
-        <view class="account-type-card">
-          <view class="account-type-heading">
-            <text class="form-label">账户类型</text>
-            <text class="account-type-current">{{accountTypeOptions[selectedTypeIndex].label}}</text>
-          </view>
-          <view class="type-category-segments">
-            <view class="type-category-pill {{modalCategory === 'daily' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModalCategoryChange" data-category="daily" role="button" aria-label="日常账户">
-              <text class="segment-text">日常账户</text>
-            </view>
-            <view class="type-category-pill {{modalCategory === 'valuation' ? 'active' : ''}}" hover-class="touch-active" bindtap="onModalCategoryChange" data-category="valuation" role="button" aria-label="估值账户">
-              <text class="segment-text">估值账户</text>
-            </view>
-          </view>
-          <view class="account-type-grid">
-            <view wx:for="{{accountTypeChoices}}" wx:key="key" class="account-type-choice {{selectedTypeIndex === item.index ? 'account-type-selected' : ''}}" hover-class="touch-active" bindtap="onSelectAccountType" data-index="{{item.index}}" role="button" aria-label="{{item.label}}">
-              <view class="account-type-icon" style="background-color: {{item.color}}18;">
-                <image src="{{item.icon}}" mode="aspectFit"></image>
-              </view>
-              <text class="account-type-name">{{item.label}}</text>
-            </view>
-          </view>
-        </view>
-
-      </scroll-view>
-
-      <view class="modal-footer">
-        <button
-          class="btn-save"
-          hover-class="touch-active"
-          bindtap="onSaveAccount"
-        >
-          保存
-        </button>
-      </view>
-
-      <view wx:if="{{isEditing}}" class="modal-danger-actions">
-        <button
-          class="btn-delete modal-danger-btn"
-          hover-class="touch-active"
-          bindtap="onDeleteAccount"
-        >
-          隐藏账户
-        </button>
-        <button
-          class="btn-delete account-remove-button modal-danger-btn"
-          hover-class="touch-active"
-          bindtap="onOpenDeleteAccount"
-        >删除账户</button>
-      </view>
-    </view>
-  </view>
-
   <!-- 隐藏账户确认弹层 (bee-confirm) -->
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showHideConfirm}}"
+    dark="{{darkMode}}"
     title="隐藏账户"
     content="隐藏账户「{{editingAccount.name}}」？隐藏后该账户不会展示在常规资产列表中，但账户余额和历史记账仍计入资产统计。"
     confirmText="确认隐藏"
     cancelText="取消"
     variant="danger"
     busy="{{hideBusy}}"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    appearanceStyle="{{appearance.style}}"
     bind:confirm="onConfirmHideAccount"
     bind:cancel="onCancelHideConfirm"
   ></bee-confirm>
@@ -401,12 +298,13 @@
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showAccountDeleteConfirm}}"
+    dark="{{darkMode}}"
     title="删除账户"
     content="删除账户「{{accountStateTarget.name}}」？删除后不再计入当前资产，历史账单和删除前的趋势仍会保留。"
     confirmText="确认删除"
     variant="danger"
     busy="{{accountStateBusy}}"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    appearanceStyle="{{appearance.style}}"
     bind:confirm="onConfirmDeleteAccount"
     bind:cancel="onCancelDeleteAccount"
   ></bee-confirm>
@@ -414,11 +312,12 @@
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showAccountRestoreConfirm}}"
+    dark="{{darkMode}}"
     title="恢复账户"
     content="恢复账户「{{accountStateTarget.name}}」？恢复后账户余额将重新计入当前资产。"
     confirmText="确认恢复"
     busy="{{accountStateBusy}}"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    appearanceStyle="{{appearance.style}}"
     bind:confirm="onConfirmRestoreAccount"
     bind:cancel="onCancelRestoreAccount"
   ></bee-confirm>
@@ -426,13 +325,14 @@
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showAccountPurgeConfirm}}"
+    dark="{{darkMode}}"
     title="彻底删除账户"
     content="彻底删除「{{accountStateTarget.name}}」后无法恢复，删除前的历史资产走势也会变化。有关联账单时无法删除；旧账单若仅记录账户名称，可能无法识别，请先核对。"
     confirmText="彻底删除"
     cancelText="取消"
     variant="danger"
     busy="{{accountStateBusy}}"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    appearanceStyle="{{appearance.style}}"
     bind:confirm="onConfirmPurgeAccount"
     bind:cancel="onCancelPurgeAccount"
   ></bee-confirm>
@@ -440,14 +340,28 @@
   <bee-confirm
     class="account-hide-confirm"
     visible="{{showAssetScopeHelp}}"
+    dark="{{darkMode}}"
     title="资产统计说明"
     content="已汇总统计您的个人账户与当前共享账本「{{currentLedgerName}}」的专属账户。账户行中的「个人 / 共享」标识用于区分归属。"
     confirmText="知道了"
     showCancel="{{false}}"
     icon="/icons/ui/CircleHelp.svg"
-    appearanceStyle="{{appearance.style ? appearance.style + ';' : ''}}z-index: 11000 !important;"
+    appearanceStyle="{{appearance.style}}"
     bind:confirm="onCloseAssetScopeHelp"
     bind:cancel="onCloseAssetScopeHelp"
+  ></bee-confirm>
+
+  <bee-confirm
+    class="account-hide-confirm"
+    visible="{{showAccountNoticeConfirm}}"
+    dark="{{darkMode}}"
+    title="{{accountNoticeTitle}}"
+    content="{{accountNoticeContent}}"
+    confirmText="我知道了"
+    showCancel="{{false}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onCloseAccountNoticeConfirm"
+    bind:cancel="onCloseAccountNoticeConfirm"
   ></bee-confirm>
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />

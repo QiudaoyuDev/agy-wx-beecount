@@ -3,6 +3,7 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
+const { fetchAllRecords, addOneDayYMD } = require("../../utils/record-pager");
 const { formatAmount, toCSV, formatDate } = require("../../utils/format");
 
 Page({
@@ -146,42 +147,28 @@ Page({
     try {
       const queryPayload = {
         ledgerId,
-        pageSize: 100,
+        pageSize: 50,
       };
 
       if (rangeOption !== "all") {
         queryPayload.start = startDate;
-        queryPayload.end = endDate ? `${endDate} 23:59:59` : undefined;
+        queryPayload.end = endDate ? (addOneDayYMD(endDate) || endDate) : undefined;
       }
 
       this.setData({ exportProgress: 30 });
 
-      // 拉取流水记录
-      let allRecords = [];
-      let cursor = null;
-      let hasMore = true;
-      let iteration = 0;
-
-      while (hasMore && iteration < 10) {
-        iteration++;
-        const currentPayload = { ...queryPayload };
-        if (cursor) {
-          currentPayload.cursor = cursor;
-        }
-
-        const res = await callCloud("record/list", currentPayload, { showError: false });
-        const list = (res && res.records) || [];
-        allRecords = allRecords.concat(list);
-
-        if (res && res.hasMore && res.nextCursor) {
-          cursor = res.nextCursor;
+      // 游标全量拉取流水记录（带 snapshotRevision 校验，避免 500 条截断）
+      const paged = await fetchAllRecords(queryPayload, {
+        showError: false,
+        maxPages: 1000,
+        callCloud,
+        onPage: ({ pageCount }) => {
           this.setData({
-            exportProgress: Math.min(80, 30 + iteration * 10),
+            exportProgress: Math.min(80, 30 + pageCount * 5),
           });
-        } else {
-          hasMore = false;
-        }
-      }
+        },
+      });
+      const allRecords = paged.records || [];
 
       this.setData({ exportProgress: 85 });
 
@@ -199,7 +186,7 @@ Page({
       let sumInc = 0;
 
       // 构建 CSV 表头与行数据
-      const headers = ["记账日期", "收支类型", "金额(元)", "分类", "账户", "备注说明", "关联标签", "记录成员"];
+      const headers = ["记账日期", "收支类型", "金额(元)", "分类", "账户", "转入账户", "备注说明", "关联标签", "记录成员"];
       const rows = allRecords.map((r) => {
         const amt = Number(r.amount) || 0;
         if (r.type === "expense") sumExp += amt;
@@ -208,7 +195,9 @@ Page({
         const typeLabel = r.type === "expense" ? "支出" : r.type === "income" ? "收入" : "转账";
         const dateStr = r.date || (r.createdAt ? formatDate(r.createdAt, "YYYY-MM-DD") : "");
         const tagsStr = Array.isArray(r.tags) ? r.tags.join(";") : "";
-        const creator = (r.creator && r.creator.nickName) || r.ownerName || "";
+        const creator = r.memberName || (r.creator && r.creator.nickName) || r.ownerName || "";
+        const toAccount = r.type === "transfer" ? (r.toAccount || "") : "";
+        const noteText = r.note || r.remark || "";
 
         return [
           dateStr,
@@ -216,7 +205,8 @@ Page({
           amt.toFixed(2),
           r.categoryName || "其他",
           r.account || r.accountName || "现金",
-          r.remark || "",
+          toAccount,
+          noteText,
           tagsStr,
           creator,
         ];

@@ -130,3 +130,8 @@
   0% { transform: translateX(-120%); }
   100% { transform: translateX(360%); }
 }
+
+@media (prefers-color-scheme: dark) {
+  .auth-restore__title { color: var(--bee-text-primary, #F3F4F6); }
+  .auth-restore__subtitle { color: var(--bee-text-secondary, #94A3B8); }
+}

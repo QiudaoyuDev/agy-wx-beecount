@@ -169,6 +169,9 @@ Page({
     const key = this.getCacheKey();
     const ledgerId = this.data.currentLedger ? this.data.currentLedger._id : "";
     const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+    if (cache.has(key)) {
+      cache.delete(key);
+    }
     cache.set(key, {
       res,
       ledgerId,
@@ -176,6 +179,12 @@ Page({
       dashboardRevision: currentDashRev,
       timestamp: Date.now(),
     });
+    const MAX_ANALYSIS_CACHE_SIZE = 24;
+    while (cache.size > MAX_ANALYSIS_CACHE_SIZE) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      cache.delete(oldestKey);
+    }
   },
 
   invalidateCache(ledgerId) {
@@ -345,6 +354,12 @@ Page({
         Date.now() - existing.timestamp <= getPeriodStaleTimeMs({ mode: "month", month: prevAnchor })) {
       return;
     }
+    const loadedRecent = Array.isArray(this.data.recentMonths)
+      ? this.data.recentMonths.find((item) => item && item.key === prevAnchor)
+      : null;
+    if (loadedRecent && Number(loadedRecent.income || 0) === 0 && Number(loadedRecent.expense || 0) === 0) {
+      return;
+    }
 
     this._prefetchTimer = setTimeout(() => {
       this._prefetchTimer = null;
@@ -374,7 +389,7 @@ Page({
           timestamp: Date.now(),
         });
       }).catch(() => {});
-    }, 400);
+    }, 1200);
   },
 
   /**

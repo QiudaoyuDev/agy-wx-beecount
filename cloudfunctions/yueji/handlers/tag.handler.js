@@ -1,4 +1,65 @@
-const { db, _, ok, now, getLedgerForUser, getLedgerRole, assertReadable } = require("../shared/helpers");
+const {
+  db, _, ok, now, getLedgerForUser, getLedgerRole, assertReadable, bumpLedgerSyncRevision,
+} = require("../shared/helpers");
+const { assertLedgerActive } = require("../shared/ledger-state");
+
+async function safeBumpTagRevision(ledgerId) {
+  if (!ledgerId || !db || typeof db.collection !== "function") return;
+  try {
+    if (typeof bumpLedgerSyncRevision === "function") {
+      await bumpLedgerSyncRevision(db, ledgerId);
+    }
+  } catch (_) {}
+}
+
+async function collectLedgerTagCounts(ledgerId) {
+  const counts = {};
+  const canCursor = Boolean(_ && typeof _.gt === "function");
+  let lastId = "";
+  for (let offset = 0; ; offset += 100) {
+    const query = { ledgerId };
+    if (canCursor && lastId) query._id = _.gt(lastId);
+    let builder = db.collection("records").where(query);
+    if (typeof builder.field === "function") {
+      builder = builder.field({ _id: true, tagIds: true });
+    }
+    if (canCursor && typeof builder.orderBy === "function") {
+      builder = builder.orderBy("_id", "asc");
+    } else if (!canCursor && typeof builder.skip === "function") {
+      builder = builder.skip(offset);
+    }
+    const res = await builder.limit(100).get();
+    const page = (res && res.data) || [];
+    for (const record of page) {
+      for (const id of (Array.isArray(record.tagIds) ? record.tagIds : [])) {
+        counts[id] = (counts[id] || 0) + 1;
+      }
+    }
+    if (page.length < 100) break;
+    if (canCursor) {
+      const nextId = page[page.length - 1] && page[page.length - 1]._id;
+      if (!nextId || nextId === lastId) break;
+      lastId = nextId;
+    }
+  }
+  return counts;
+}
+
+async function fetchTagDoc(tagId) {
+  if (typeof tagId !== "string" || !tagId.trim() || tagId.length > 128) {
+    const err = new Error("TAG_NOT_FOUND");
+    err.code = "TAG_NOT_FOUND";
+    throw err;
+  }
+  try {
+    const res = await db.collection("tags").doc(tagId.trim()).get();
+    return res && res.data ? res.data : null;
+  } catch (_) {
+    const err = new Error("TAG_NOT_FOUND");
+    err.code = "TAG_NOT_FOUND";
+    throw err;
+  }
+}
 
 // 20色预设调色板，完全对齐 BeeCount TagSeedService
 const PRESET_COLORS = [
@@ -123,13 +184,7 @@ async function listTags(openid, data = {}) {
     }
   }
 
-  const counts = {};
-  const records = (await db.collection("records").where({ ledgerId: ledger._id }).limit(1000).get()).data || [];
-  for (const record of records) {
-    for (const id of (Array.isArray(record.tagIds) ? record.tagIds : [])) {
-      counts[id] = (counts[id] || 0) + 1;
-    }
-  }
+  const counts = await collectLedgerTagCounts(ledger._id);
 
   return ok({
     tags: tags.map((tag) => ({ ...tag, transactionCount: counts[tag._id] || 0 })),
@@ -140,14 +195,19 @@ async function listTags(openid, data = {}) {
 
 async function saveTag(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   const role = getLedgerRole(openid, ledger);
   if (!["owner", "member"].includes(role)) throw new Error("NO_TAG_PERMISSION");
 
   const name = cleanName(data.name);
   const color = cleanColor(data.color);
 
-  const existing = data.tagId ? (await db.collection("tags").doc(data.tagId).get()).data : null;
-  if (existing && (existing.ledgerId !== ledger._id || existing.status !== "active")) throw new Error("TAG_NOT_FOUND");
+  const existing = data.tagId ? await fetchTagDoc(data.tagId) : null;
+  if (data.tagId && (!existing || existing.ledgerId !== ledger._id || existing.status !== "active")) {
+    const err = new Error("TAG_NOT_FOUND");
+    err.code = "TAG_NOT_FOUND";
+    throw err;
+  }
   if (existing && role !== "owner") throw new Error("ONLY_OWNER_CAN_EDIT_TAG");
 
   const duplicates = (await db.collection("tags").where({ ledgerId: ledger._id, name, status: "active" }).limit(2).get()).data || [];
@@ -157,6 +217,7 @@ async function saveTag(openid, data = {}) {
     await db.collection("tags").doc(existing._id).update({
       data: { name, color, updatedAt: now() },
     });
+    await safeBumpTagRevision(ledger._id);
     return ok({ tagId: existing._id });
   }
 
@@ -172,15 +233,21 @@ async function saveTag(openid, data = {}) {
       updatedAt: now(),
     },
   });
+  await safeBumpTagRevision(ledger._id);
   return ok({ tagId: result._id });
 }
 
 async function deleteTag(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   if (getLedgerRole(openid, ledger) !== "owner") throw new Error("ONLY_OWNER_CAN_DELETE_TAG");
 
-  const tag = (await db.collection("tags").doc(data.tagId).get()).data;
-  if (!tag || tag.ledgerId !== ledger._id || tag.status !== "active") throw new Error("TAG_NOT_FOUND");
+  const tag = await fetchTagDoc(data.tagId);
+  if (!tag || tag.ledgerId !== ledger._id || tag.status !== "active") {
+    const err = new Error("TAG_NOT_FOUND");
+    err.code = "TAG_NOT_FOUND";
+    throw err;
+  }
 
   const used = (await db.collection("records").where({ ledgerId: ledger._id, tagIds: tag._id }).limit(1).get()).data || [];
   if (used.length) throw new Error("TAG_IN_USE");
@@ -188,11 +255,13 @@ async function deleteTag(openid, data = {}) {
   await db.collection("tags").doc(tag._id).update({
     data: { status: "deleted", updatedAt: now() },
   });
+  await safeBumpTagRevision(ledger._id);
   return ok({ tagId: tag._id });
 }
 
 async function reorderTags(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   if (getLedgerRole(openid, ledger) !== "owner") throw new Error("ONLY_OWNER_CAN_REORDER_TAG");
 
   const items = Array.isArray(data.items) ? data.items : [];
@@ -207,19 +276,22 @@ async function reorderTags(openid, data = {}) {
       data: { sort: Number(item.sortOrder), updatedAt: now() },
     });
   }
+  await safeBumpTagRevision(ledger._id);
   return ok({ ledgerId: ledger._id });
 }
 
 async function generateDefaultTags(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   const role = getLedgerRole(openid, ledger);
   if (!['owner', 'member'].includes(role)) throw new Error('NO_TAG_PERMISSION');
 
+  const existingTags = (await db.collection('tags').where({ ledgerId: ledger._id, status: 'active' }).limit(200).get()).data || [];
+  const existingNames = new Set(existingTags.map((t) => t && t.name).filter(Boolean));
   let created = 0;
   for (let i = 0; i < DEFAULT_TAGS.length; i++) {
     const { name, color } = DEFAULT_TAGS[i];
-    const exists = (await db.collection('tags').where({ ledgerId: ledger._id, name, status: 'active' }).limit(1).get()).data || [];
-    if (exists.length) continue;
+    if (existingNames.has(name)) continue;
 
     await db.collection('tags').add({
       data: {
@@ -233,35 +305,33 @@ async function generateDefaultTags(openid, data = {}) {
         updatedAt: now(),
       },
     });
+    existingNames.add(name);
     created += 1;
   }
+  if (created > 0) await safeBumpTagRevision(ledger._id);
   return ok({ created, total: DEFAULT_TAGS.length });
 }
 
 async function clearUnusedTags(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   if (getLedgerRole(openid, ledger) !== "owner") throw new Error("ONLY_OWNER_CAN_DELETE_TAG");
 
   const tags = (await db.collection("tags").where({ ledgerId: ledger._id, status: "active" }).limit(200).get()).data || [];
   if (!tags.length) return ok({ cleared: 0 });
 
-  const records = (await db.collection("records").where({ ledgerId: ledger._id }).limit(1000).get()).data || [];
-  const usedTagIds = new Set();
-  for (const record of records) {
-    for (const id of (Array.isArray(record.tagIds) ? record.tagIds : [])) {
-      usedTagIds.add(id);
-    }
-  }
+  const counts = await collectLedgerTagCounts(ledger._id);
 
   let cleared = 0;
   for (const tag of tags) {
-    if (!usedTagIds.has(tag._id)) {
+    if (!counts[tag._id]) {
       await db.collection("tags").doc(tag._id).update({
         data: { status: "deleted", updatedAt: now() },
       });
       cleared += 1;
     }
   }
+  if (cleared > 0) await safeBumpTagRevision(ledger._id);
   return ok({ cleared });
 }
 

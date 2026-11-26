@@ -62,9 +62,14 @@ page {
   /* 层级阶梯：同语义同层级，组件内部引用，页面不再手写数字 */
   --bee-z-background: -1;
   --bee-z-content: 0;
-  --bee-z-sheet: 200;                 /* 抽屉 / 动作面板 */
-  --bee-z-action-overlay: 600;        /* 操作阻断遮罩（bee-loading overlay） */
-  --bee-z-modal: 1000;                /* 二次确认弹窗 */
+  --bee-z-nav: 100;
+  --bee-z-sheet: 1200;                /* 抽屉 / 动作面板 */
+  --bee-z-confirm: 1300;              /* 二次确认弹窗 */
+  --bee-z-action-overlay: 9000;       /* 操作阻断遮罩（bee-loading overlay） */
+  --bee-z-loading: 9000;
+  --bee-z-modal: 1300;                /* 二次确认弹窗 */
+  --bee-z-toast: 12000;
+  --bee-tabbar-clearance: calc(156rpx + env(safe-area-inset-bottom));
 
   /* =======================================================
      2. 别名与向下兼容层 (Backward Compatibility Aliases)
@@ -135,6 +140,59 @@ page {
   --liability-amber: var(--bee-liability);
 }
 
+/* 全局深色模式语义令牌：同时响应系统偏好与页面级 .theme-dark 类 */
+.theme-dark,
+.appearance-root.theme-dark {
+  --bee-canvas: #0E1116;
+  --bee-surface: #181C23;
+  --bee-soft: #222732;
+  --bee-divider: #2A313D;
+  --bee-border: #2A313D;
+  --bee-text-primary: #F3F4F6;
+  --bee-text-secondary: #94A3B8;
+  --bee-text-muted: #64748B;
+  --bee-overlay-bg: rgba(0, 0, 0, 0.68);
+  --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
+  --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
+  --bee-shadow-floating: 0 8rpx 32rpx rgba(0, 0, 0, 0.45);
+  --surface: var(--bee-surface);
+  --background: var(--bee-canvas);
+  --surface-alt: var(--bee-soft);
+  --text-primary: var(--bee-text-primary);
+  --text-secondary: var(--bee-text-secondary);
+  --border-color: var(--bee-divider);
+  --border-color-dark: #394252;
+  background-color: var(--bee-canvas);
+  color: var(--bee-text-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  page,
+  .appearance-root {
+    --bee-canvas: #0E1116;
+    --bee-surface: #181C23;
+    --bee-soft: #222732;
+    --bee-divider: #2A313D;
+    --bee-border: #2A313D;
+    --bee-text-primary: #F3F4F6;
+    --bee-text-secondary: #94A3B8;
+    --bee-text-muted: #64748B;
+    --bee-overlay-bg: rgba(0, 0, 0, 0.68);
+    --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
+    --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
+    --bee-shadow-floating: 0 8rpx 32rpx rgba(0, 0, 0, 0.45);
+    --surface: var(--bee-surface);
+    --background: var(--bee-canvas);
+    --surface-alt: var(--bee-soft);
+    --text-primary: var(--bee-text-primary);
+    --text-secondary: var(--bee-text-secondary);
+    --border-color: var(--bee-divider);
+    --border-color-dark: #394252;
+    background-color: var(--bee-canvas);
+    color: var(--bee-text-primary);
+  }
+}
+
 view, text, image, input, textarea {
   box-sizing: border-box;
 }
@@ -189,7 +247,7 @@ view, text, image, input, textarea {
 
 /* 预留浮动导航栏高度与安全区 */
 .safe-bottom-tabbar {
-  padding-bottom: calc(144rpx + env(safe-area-inset-bottom));
+  padding-bottom: var(--bee-tabbar-clearance, calc(156rpx + env(safe-area-inset-bottom)));
 }
 
 /* =======================================================
@@ -660,4 +718,23 @@ scroll-view::-webkit-scrollbar {
 
 .bee-segmented-pill .bee-segmented-item {
   border-radius: var(--radius-full, 9999rpx);
+}
+
+/* 资产净值状态色：正资产为中性主文本色，负债与负净资产为预警红 */
+.text-asset-positive {
+  color: var(--bee-text-primary, #111827);
+}
+
+.text-liability-warn {
+  color: var(--bee-danger, #DC2626);
+}
+
+.theme-dark .text-liability-warn {
+  color: #F87171;
+}
+
+@media (prefers-color-scheme: dark) {
+  .text-liability-warn {
+    color: #F87171;
+  }
 }

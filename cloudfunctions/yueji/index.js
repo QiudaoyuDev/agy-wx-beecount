@@ -37,6 +37,7 @@ function wrap(handler) {
 
 const routes = {
   "auth/login": wrap(authHandler.login),
+  "user/stats/get": wrap(authHandler.getUserStatsProfile),
   "auth/profile/update": wrap(authHandler.updateProfile),
   "appearance/get": wrap(appearanceHandler.get),
   "appearance/update": wrap(appearanceHandler.update),
@@ -110,7 +111,7 @@ function logRequest(fields) {
   console.info(JSON.stringify({ type: "yueji", ...fields }));
 }
 
-const sensitiveFieldPattern = /password|token|secret|credential|authorization|cookie|session|code/i;
+const sensitiveFieldPattern = /password|token|secret|credential|authorization|cookie|session|code|note|remark|nickname|avatarurl|phone|mobile|email|openid|rows|content|rawtext/i;
 
 function sanitizePayload(value, depth = 0) {
   if (typeof value === "string") return value.slice(0, 1000);
@@ -130,12 +131,21 @@ function sanitizePayload(value, depth = 0) {
 }
 
 async function writeErrorLog(fields) {
+  let timer = null;
   try {
-    await db.collection("errorLogs").add({
-      data: { type: "yuejiError", occurredAt: new Date(), status: "failure", ...fields },
-    });
+    await Promise.race([
+      db.collection("errorLogs").add({
+        data: { type: "yuejiError", occurredAt: new Date(), status: "failure", ...fields },
+      }),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 500);
+        if (timer && typeof timer.unref === "function") timer.unref();
+      }),
+    ]);
   } catch (error) {
     console.warn("Failed to write yueji error log", error);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

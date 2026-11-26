@@ -12,7 +12,7 @@
   backdrop-filter: var(--bee-overlay-blur, blur(8px));
   -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
   /* 操作面板必须盖过页面级弹窗（report 两页海报弹层为 z-index: 999）。 */
-  z-index: 1200;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   opacity: 0;
@@ -300,6 +300,29 @@
 .sheet-cancel-btn::after {
   display: none !important;
 }
+
+.sheet-custom-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.bee-sheet-mask.theme-dark .bee-sheet-panel {
+  background: #181B20;
+  box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.4);
+}
+.bee-sheet-mask.theme-dark .sheet-handle-bar { background: #414750; }
+.bee-sheet-mask.theme-dark .sheet-title { color: #F1F3F5; }
+.bee-sheet-mask.theme-dark .sheet-subtitle { color: #B3BAC5; }
+.bee-sheet-mask.theme-dark .sheet-close-btn { background: #242932; color: #E2E6EB; }
+.bee-sheet-mask.theme-dark .sheet-item { background: #242932; }
+.bee-sheet-mask.theme-dark .sheet-item-icon-wrap { background: #2E3440; box-shadow: none; }
+.bee-sheet-mask.theme-dark .sheet-item-danger { background: rgba(239, 68, 68, 0.12); }
+.bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-icon-wrap { background: rgba(239, 68, 68, 0.18); }
+.bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-desc { color: rgba(248, 113, 113, 0.85); }
+.bee-sheet-mask.theme-dark .sheet-item-label { color: #F1F3F5; }
+.bee-sheet-mask.theme-dark .sheet-item-desc { color: #B3BAC5; }
+.bee-sheet-mask.theme-dark .sheet-cancel-btn { background: #242932; color: #E2E6EB; }
 
 @media (prefers-color-scheme: dark) {
   .bee-sheet-panel {

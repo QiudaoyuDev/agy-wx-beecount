@@ -81,6 +81,24 @@ function assertRecordPayload(data = {}) {
     error.code = ERR.INVALID_RECORD_TAGS;
     throw error;
   }
+  if (data.note !== undefined && data.note !== null) {
+    if (typeof data.note !== "string" || [...data.note].length > 200) {
+      const error = new Error("INVALID_RECORD_NOTE");
+      error.code = "INVALID_RECORD_NOTE";
+      throw error;
+    }
+  }
+  if (data.attachmentUrl !== undefined && data.attachmentUrl !== null && data.attachmentUrl !== "") {
+    if (
+      typeof data.attachmentUrl !== "string" ||
+      data.attachmentUrl.length > 512 ||
+      !/^cloud:\/\//.test(data.attachmentUrl)
+    ) {
+      const error = new Error("INVALID_ATTACHMENT_URL");
+      error.code = "INVALID_ATTACHMENT_URL";
+      throw error;
+    }
+  }
 }
 
 function assertRecordCursor(cursor, createdAt) {

@@ -1,9 +1,9 @@
 <!-- 蜜记 - 明细首页 (pages/index/index.wxml) -->
 <wxs src="../../utils/swipe-delete.wxs" module="swipe" />
 <page-meta page-style="background-color: {{appearance.primaryColor}};" />
-<view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{0}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{0}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
   <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
@@ -283,62 +283,42 @@
     <view class="safe-bottom-tabbar"></view>
   </scroll-view>
 
-  <!-- 4. 蜜记专属自定义删除二次确认弹窗 (无 Emoji，纯 SVG 矢量) -->
-  <view class="bee-modal-overlay appearance-root {{showDeleteModal ? 'modal-show' : ''}} {{overlayClosing === 'delete' ? 'overlay-exit' : ''}}"
-        style="{{appearance.style}}"
-        wx:if="{{showDeleteModal || overlayClosing === 'delete'}}"
-        catchtouchmove="preventTouchMove"
-        bindtap="closeDeleteModal">
-    <view class="bee-modal-card" catchtap="preventBubble">
-      <!-- 顶部警示/删除图标徽标 -->
-      <view class="modal-badge-wrapper">
-        <view class="modal-badge-outer">
-          <view class="modal-badge-inner">
-            <image class="modal-del-svg" src="/icons/ui/Trash2.svg" mode="aspectFit"></image>
+  <!-- 4. 统一删除二次确认弹窗 (<bee-confirm>) -->
+  <bee-confirm
+    visible="{{showDeleteModal}}"
+    dark="{{darkMode}}"
+    variant="danger"
+    title="删除这笔记录？"
+    content="删除后无法恢复，将同步更新本月收支统计。"
+    confirmText="确认删除"
+    cancelText="取消"
+    busy="{{deletingLoading}}"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="confirmDeleteRecord"
+    bind:cancel="closeDeleteModal"
+  >
+    <view class="modal-record-card" wx:if="{{deletingRecord}}">
+      <view class="modal-record-left">
+        <bee-category-icon
+          class="modal-cat-icon"
+          icon="{{deletingRecord.categoryIcon || deletingRecord.categoryName}}"
+          src="{{deletingRecord.iconPath}}"
+          size="sm"
+          appearance-style="{{appearance.style}}"
+        />
+        <view class="modal-record-info">
+          <view class="modal-record-title">
+            <text class="modal-cat-name">{{deletingRecord.categoryName || '日常记账'}}</text>
+            <text wx:if="{{deletingRecord.displayAccount}}" class="modal-acc-tag">{{deletingRecord.displayAccount}}</text>
           </view>
+          <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.displayTime ? ' ' + deletingRecord.displayTime : ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
         </view>
       </view>
-
-      <!-- 弹窗标题与描述 -->
-      <view class="modal-text-content">
-        <text class="modal-title">确认删除这笔账单？</text>
-        <text class="modal-desc">删除后该笔账单记录将无法恢复，相关月度统计与账户结余将同步更新。</text>
-      </view>
-
-      <!-- 待删除账单预览信息卡片 -->
-      <view class="modal-record-card" wx:if="{{deletingRecord}}">
-        <view class="modal-record-left">
-          <bee-category-icon
-            class="modal-cat-icon"
-            icon="{{deletingRecord.categoryIcon || deletingRecord.categoryName}}"
-            src="{{deletingRecord.iconPath}}"
-            size="sm"
-            appearance-style="{{appearance.style}}"
-          />
-          <view class="modal-record-info">
-            <view class="modal-record-title">
-              <text class="modal-cat-name">{{deletingRecord.categoryName || '日常记账'}}</text>
-              <text wx:if="{{deletingRecord.displayAccount}}" class="modal-acc-tag">{{deletingRecord.displayAccount}}</text>
-            </view>
-            <text class="modal-record-sub">{{deletingRecord.date || ''}} {{deletingRecord.displayTime ? ' ' + deletingRecord.displayTime : ''}} {{deletingRecord.note ? '· ' + deletingRecord.note : ''}}</text>
-          </view>
-        </view>
-        <view class="modal-record-amount tabular-nums {{hideAmounts ? 'is-hidden' : (deletingRecord.isTransfer ? 'color-transfer' : (deletingRecord.isExpense ? 'color-expense' : 'color-income'))}}">
-          {{hideAmounts ? '••••' : (deletingRecord.displayFormattedAmount || deletingRecord.formattedAmount)}}
-        </view>
-      </view>
-
-      <!-- 底部操作按钮组 -->
-      <view class="modal-btn-group">
-        <button class="modal-btn modal-btn-cancel" bindtap="closeDeleteModal" hover-class="btn-hover" disabled="{{deletingLoading}}">
-          取消
-        </button>
-        <button class="modal-btn modal-btn-danger" bindtap="confirmDeleteRecord" hover-class="btn-danger-hover" loading="{{deletingLoading}}" disabled="{{deletingLoading}}">
-          确认删除
-        </button>
+      <view class="modal-record-amount tabular-nums {{hideAmounts ? 'is-hidden' : (deletingRecord.isTransfer ? 'color-transfer' : (deletingRecord.isExpense ? 'color-expense' : 'color-income'))}}">
+        {{hideAmounts ? '••••' : (deletingRecord.displayFormattedAmount || deletingRecord.formattedAmount)}}
       </view>
     </view>
-  </view>
+  </bee-confirm>
 
   <!-- 首页账本选择抽屉 -->
   <view wx:if="{{showLedgerSheet || overlayClosing === 'ledger'}}" class="ledger-sheet-mask appearance-root {{reportSheetDark ? 'ledger-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'ledger-sheet-still'}} {{overlayClosing === 'ledger' ? 'overlay-exit' : ''}}" style="{{appearance.style}}" bindtap="closeLedgerSheet" catchtouchmove="preventTouchMove">

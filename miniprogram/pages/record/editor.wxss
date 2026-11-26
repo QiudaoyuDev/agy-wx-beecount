@@ -34,22 +34,22 @@
 }
 
 .nav-back-btn {
-  width: 72rpx;
-  height: 72rpx;
-  min-width: 72rpx;
-  min-height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 88rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
   background: transparent;
   box-sizing: border-box;
   flex-shrink: 0;
 }
 
 .nav-more-spacer {
-  width: 72rpx;
-  min-width: 72rpx;
+  width: 88rpx;
+  min-width: 88rpx;
   flex-shrink: 0;
 }
 
@@ -121,12 +121,16 @@
 }
 
 .edit-mode-badge {
-  flex: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 32rpx;
-  font-weight: 700;
+  gap: 10rpx;
+  height: 56rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  font-size: 26rpx;
+  font-weight: 600;
   color: var(--bee-text-primary, #111827);
 }
 
@@ -139,6 +143,10 @@
   box-shadow: 0 4rpx 16rpx rgba(17, 24, 39, 0.04);
   flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.amount-card--edit-top {
+  margin-top: 16rpx;
 }
 
 .amount-card-top {
@@ -171,6 +179,26 @@
   font-size: 24rpx;
   font-weight: 700;
   color: var(--bee-text-primary, #111827);
+}
+
+.amount-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.edit-type-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--bee-soft, #F3F4F5);
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary, #6B7280);
+  flex-shrink: 0;
 }
 
 .amount-ledger-name {
@@ -248,7 +276,7 @@
 }
 
 .category-step .editor-content-scroll {
-  padding-bottom: 140rpx;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 140rpx);
 }
 
 .category-grid-section {
@@ -426,17 +454,18 @@
    ======================================================= */
 
 .bottom-input-dock {
-  background: #EAECEF;
-  border-radius: 36rpx 36rpx 0 0;
-  box-shadow: 0 -4rpx 24rpx rgba(17, 24, 39, 0.06);
-  padding: 16rpx 22rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  background: var(--bee-canvas, #F5F6F7);
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14rpx 22rpx calc(env(safe-area-inset-bottom) + 8rpx);
   flex-shrink: 0;
   box-sizing: border-box;
   z-index: 20;
 }
 
 .appearance-skinned .bottom-input-dock {
-  background: rgba(234, 236, 239, 0.90);
+  background: var(--bee-canvas, transparent);
   backdrop-filter: blur(12px);
 }
 
@@ -663,7 +692,7 @@
 }
 
 .key-btn-func {
-  background: #DFE3EA;
+  background: #E5E7EB;
   border: 1rpx solid rgba(17, 24, 39, 0.06);
   box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.10);
   color: #374151;
@@ -671,8 +700,42 @@
   font-weight: 600;
 }
 
+.theme-dark .key-btn {
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
+}
+
+.theme-dark .key-btn-func {
+  background: #2A313D;
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
+  color: #CBD5E1;
+}
+
+.theme-dark .key-btn-op {
+  color: var(--bee-primary, #FACC15);
+}
+
+@media (prefers-color-scheme: dark) {
+  .key-btn {
+    border-color: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .key-btn-func {
+    background: #2A313D;
+    border-color: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
+    color: #CBD5E1;
+  }
+
+  .key-btn-op {
+    color: var(--bee-primary, #FACC15);
+  }
+}
+
 .key-btn-op {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   background-image: linear-gradient(var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16)), var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16)));
   border: 1rpx solid var(--bee-primary-soft-30, rgba(248, 201, 28, 0.30));
   box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.09);
@@ -1478,7 +1541,7 @@
 .bee-modal-card {
   width: 100%;
   max-width: 620rpx;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-radius-sheet);
   padding: 48rpx 36rpx 36rpx;
   box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.16);
