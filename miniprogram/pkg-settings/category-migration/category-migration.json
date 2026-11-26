@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "分类迁移",
-  "navigationBarBackgroundColor": "#F8C91C",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#F7F8FA",
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
     "bee-confirm": "/components/bee-confirm/index"

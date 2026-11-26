@@ -17,6 +17,7 @@ Component({
     logoSrc: { type: String, value: '/images/logo_216.png' },
     // 页面注入的动态主题变量样式（跨组件样式隔离传递 --bee-primary 等）
     appearanceStyle: { type: String, value: '' },
+    dark: { type: Boolean, value: false },
     // 是否启用动效（由页面 appearance.animationEnabled 传入，关闭时静态化）
     animationEnabled: { type: Boolean, value: true },
   },

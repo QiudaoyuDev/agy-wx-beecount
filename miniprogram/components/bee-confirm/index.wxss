@@ -164,29 +164,34 @@
 }
 
 .bee-confirm-overlay.theme-dark .bee-confirm-card {
-  background: #181B20;
+  background: var(--bee-surface, #181C23);
   box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.4);
 }
-.bee-confirm-overlay.theme-dark .confirm-title { color: #F1F3F5; }
-.bee-confirm-overlay.theme-dark .confirm-desc { color: #A0A8B4; }
-.bee-confirm-overlay.theme-dark .btn-cancel { background-color: #242932; color: #E2E6EB; }
+.bee-confirm-overlay.theme-dark .confirm-title { color: var(--bee-text-primary, #F3F4F6); }
+.bee-confirm-overlay.theme-dark .confirm-desc { color: var(--bee-text-secondary, #94A3B8); }
+.bee-confirm-overlay.theme-dark .btn-cancel { background-color: var(--bee-soft, #222732); color: var(--bee-text-primary, #F3F4F6); }
+.bee-confirm-overlay.theme-dark .confirm-badge-icon { filter: brightness(0) invert(0.92); }
 
 @media (prefers-color-scheme: dark) {
   .bee-confirm-card {
-    background: #181B20;
+    background: var(--bee-surface, #181C23);
     box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.4);
   }
 
   .confirm-title {
-    color: #F1F3F5;
+    color: var(--bee-text-primary, #F3F4F6);
   }
 
   .confirm-desc {
-    color: #A0A8B4;
+    color: var(--bee-text-secondary, #94A3B8);
   }
 
   .btn-cancel {
-    background-color: #242932;
-    color: #E2E6EB;
+    background-color: var(--bee-soft, #222732);
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+
+  .confirm-badge-icon {
+    filter: brightness(0) invert(0.92);
   }
 }

@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "个性化设置",
-  "navigationBarBackgroundColor": "#F7F8FA",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#F7F8FA",
   "usingComponents": {
     "appearance": "/components/appearance/appearance"
   }

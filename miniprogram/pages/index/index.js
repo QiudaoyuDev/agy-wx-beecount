@@ -288,11 +288,12 @@ Page({
     }
     this._lastAppliedTheme = { darkMode, primaryColor, onPrimary };
 
-    const frontColor = onPrimary.toUpperCase() === '#FFFFFF' ? '#ffffff' : '#000000';
+    const frontColor = darkMode ? '#ffffff' : (onPrimary.toUpperCase() === '#FFFFFF' ? '#ffffff' : '#000000');
+    const navBgColor = darkMode ? '#181C23' : primaryColor;
     if (typeof wx !== 'undefined' && wx.setNavigationBarColor) {
       wx.setNavigationBarColor({
         frontColor,
-        backgroundColor: primaryColor,
+        backgroundColor: navBgColor,
         fail() {},
       });
     }
@@ -300,16 +301,17 @@ Page({
     if (appearance && appearance.applyThemeBackgrounds) {
       appearance.applyThemeBackgrounds(currentAppearance, darkMode, true, true);
     } else {
-      const primaryColor = currentAppearance.primaryColor || '#F8C91C';
-      let isDark = false;
-      try {
-        const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
-        if (sys && sys.theme === 'dark') isDark = true;
-      } catch (_) {}
+      let isDark = darkMode;
+      if (!isDark) {
+        try {
+          const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);
+          if (sys && sys.theme === 'dark') isDark = true;
+        } catch (_) {}
+      }
 
-      const backgroundColor = primaryColor;
-      const backgroundColorTop = primaryColor;
-      const backgroundColorBottom = isDark ? '#1D1D1D' : '#F5F6F7';
+      const backgroundColor = isDark ? '#0E1116' : primaryColor;
+      const backgroundColorTop = isDark ? '#181C23' : primaryColor;
+      const backgroundColorBottom = isDark ? '#0E1116' : '#F5F6F7';
 
       if (wx.setBackgroundColor) {
         wx.setBackgroundColor({
@@ -319,7 +321,7 @@ Page({
           fail() {}
         });
       }
-      const white = currentAppearance.onPrimary ? currentAppearance.onPrimary.toUpperCase() === '#FFFFFF' : false;
+      const white = isDark || (currentAppearance.onPrimary ? currentAppearance.onPrimary.toUpperCase() === '#FFFFFF' : false);
       if (wx.setBackgroundTextStyle) {
         wx.setBackgroundTextStyle({
           textStyle: white ? 'light' : 'dark',

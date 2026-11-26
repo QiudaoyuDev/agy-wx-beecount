@@ -46,7 +46,7 @@
             />
           </block>
           <block wx:else>
-            <image class="bee-tab-icon" src="{{selected === index ? item.selectedIconPath : item.iconPath}}" mode="aspectFit" />
+            <image class="bee-tab-icon {{selected === index ? 'bee-tab-icon-active' : 'bee-tab-icon-inactive'}}" src="{{selected === index ? item.selectedIconPath : item.iconPath}}" mode="aspectFit" />
           </block>
           <text class="bee-tab-label {{selected === index ? 'bee-tab-label-active' : ''}}">{{item.text}}</text>
         </view>

@@ -12,7 +12,7 @@
 .bs-donut, .bs-cal-cell {
   position: relative;
   overflow: hidden;
-  background: var(--bee-soft, #F3F4F5);
+  background: var(--bee-skeleton-base, var(--bee-soft, #F3F4F5));
   border-radius: 12rpx;
 }
 .bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.68) 45%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 52%, rgba(255, 255, 255, 0.68) 59%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, var(--bee-skeleton-shimmer, rgba(255, 255, 255, 0.68)) 45%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 52%, var(--bee-skeleton-shimmer, rgba(255, 255, 255, 0.68)) 59%, transparent 100%);
   animation: bee-skeleton-shimmer var(--bee-shimmer-duration, 1.3s) ease-in-out infinite;
 }
 
@@ -137,11 +137,20 @@
 }
 @keyframes bee-skeleton-shimmer { to { transform: translateX(100%); } }
 
+.bee-skeleton.theme-dark {
+  --bee-surface: #181C23;
+  --bee-soft: #222732;
+  --bee-divider: #2A313D;
+  --bee-skeleton-base: #222732;
+  --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
+}
+
 @media (prefers-color-scheme: dark) {
-  .bs-line, .bs-circle, .bs-pill {
-    background: var(--bee-soft, #222732);
-  }
-  .bs-shimmer::after {
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 45%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 52%, rgba(255, 255, 255, 0.08) 59%, transparent 100%);
+  .bee-skeleton {
+    --bee-surface: #181C23;
+    --bee-soft: #222732;
+    --bee-divider: #2A313D;
+    --bee-skeleton-base: #222732;
+    --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
   }
 }

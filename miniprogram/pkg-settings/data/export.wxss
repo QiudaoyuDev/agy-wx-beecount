@@ -106,7 +106,7 @@
 .ledger-name {
   font-size: 24rpx;
   font-weight: 600;
-  color: #92400E;
+  color: var(--bee-accent-ink, #854D0E);
 }
 
 .config-section {
@@ -134,7 +134,7 @@
 
 .chip-item.active {
   background: rgba(248, 201, 28, 0.16);
-  color: #8C5300;
+  color: var(--bee-accent-ink, #854D0E);
   border-color: var(--bee-primary, #F8C91C);
   box-shadow: 0 2rpx 8rpx rgba(248, 201, 28, 0.15);
 }
@@ -361,7 +361,7 @@
 }
 
 .preview-box {
-  background: rgba(254, 243, 199, 0.35);
+  background: var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12));
   border: 1rpx dashed rgba(245, 158, 11, 0.35);
   border-radius: 20rpx;
   padding: 20rpx;
@@ -371,7 +371,7 @@
   display: block;
   font-size: 22rpx;
   font-weight: 600;
-  color: #8C5300;
+  color: var(--bee-accent-ink, #854D0E);
   margin-bottom: 10rpx;
 }
 
@@ -420,4 +420,13 @@
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
+.theme-dark .success-badge {
+  color: #4ADE80;
+}
+.theme-dark .ledger-icon-svg,
+.theme-dark .preview-icon-svg,
+.theme-dark .copy-icon-svg {
+  filter: brightness(0) invert(0.88);
 }

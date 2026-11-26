@@ -11,14 +11,27 @@ page {
   --bee-on-primary: #111827;
   --bee-canvas: #F5F6F7;
   --bee-surface: #FFFFFF;
+  --bee-surface-elevated: #FFFFFF;
   --bee-soft: #F3F4F5;
+  --bee-soft-hover: #E5E7EB;
+  --bee-input-bg: #F3F4F5;
+  --bee-input-focus-bg: #FFFFFF;
   --bee-divider: #ECEEEF;
   --bee-border: var(--bee-divider);
+  --bee-border-strong: #D1D5DB;
   --bee-text-primary: #111827;
   --bee-text-secondary: #6B7280;
+  --bee-text-muted: #9CA3AF;
+  --bee-placeholder: #9CA3AF;
+  --bee-chip-active-bg: #111827;
+  --bee-chip-active-ink: #FFFFFF;
+  --bee-accent-ink: #854D0E;
+  --bee-skeleton-base: #ECEEEF;
+  --bee-skeleton-shimmer: rgba(255, 255, 255, 0.65);
   --bee-expense: #22C55E;
   --bee-income: #EF4444;
   --bee-transfer: #3B82F6;
+  --bee-transfer-soft: rgba(59, 130, 246, 0.10);
   /* 负债/透支与危险操作不再复用收支语义色：收入红、支出绿是产品既定映射，且可被用户反转。 */
   --bee-liability: #D97706;
   --bee-liability-soft: rgba(217, 119, 6, 0.10);
@@ -86,7 +99,7 @@ page {
 
   --text-primary: var(--bee-text-primary);
   --text-secondary: var(--bee-text-secondary);
-  --text-muted: #9CA3AF;
+  --text-muted: var(--bee-text-muted);
   --text-white: #FFFFFF;
 
   /* 历史别名（已弃用）：名称与实际色值方向相反，仅为兼容 budget.wxss 等旧调用方保留。
@@ -99,10 +112,10 @@ page {
   --danger-red: var(--bee-danger);
   --liability-amber: var(--bee-liability);
   --transfer-blue: var(--bee-transfer);
-  --transfer-light: rgba(59, 130, 246, 0.1);
+  --transfer-light: var(--bee-transfer-soft);
 
   --border-color: var(--bee-divider);
-  --border-color-dark: #D1D5DB;
+  --border-color-dark: var(--bee-border-strong);
   --shadow-sm: var(--bee-shadow-subtle);
   --shadow-md: var(--bee-shadow-card);
 
@@ -130,8 +143,15 @@ page {
 .appearance-root {
   --surface: var(--bee-surface);
   --background: var(--bee-canvas);
+  --surface-alt: var(--bee-soft);
   --honey-gold: var(--bee-primary);
   --honey-gold-light: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  --text-primary: var(--bee-text-primary);
+  --text-secondary: var(--bee-text-secondary);
+  --text-muted: var(--bee-text-muted);
+  --border-color: var(--bee-divider);
+  --border-color-dark: var(--bee-border-strong);
+  --transfer-light: var(--bee-transfer-soft);
   --expense-red: var(--bee-expense);
   --expense-light: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
   --income-green: var(--bee-income);
@@ -145,12 +165,29 @@ page {
 .appearance-root.theme-dark {
   --bee-canvas: #0E1116;
   --bee-surface: #181C23;
+  --bee-surface-elevated: #202632;
   --bee-soft: #222732;
+  --bee-soft-hover: #2D3544;
+  --bee-input-bg: #222732;
+  --bee-input-focus-bg: #262D3B;
   --bee-divider: #2A313D;
   --bee-border: #2A313D;
+  --bee-border-strong: #3B4455;
   --bee-text-primary: #F3F4F6;
   --bee-text-secondary: #94A3B8;
   --bee-text-muted: #64748B;
+  --bee-placeholder: #64748B;
+  --bee-chip-active-bg: var(--bee-primary, #F8C91C);
+  --bee-chip-active-ink: var(--bee-on-primary, #111827);
+  --bee-accent-ink: var(--bee-primary, #F8C91C);
+  --bee-skeleton-base: #222732;
+  --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
+  --bee-danger: #F87171;
+  --bee-danger-soft: rgba(248, 113, 113, 0.16);
+  --bee-liability: #FBBF24;
+  --bee-liability-soft: rgba(251, 191, 36, 0.16);
+  --bee-transfer: #60A5FA;
+  --bee-transfer-soft: rgba(96, 165, 250, 0.16);
   --bee-overlay-bg: rgba(0, 0, 0, 0.68);
   --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
   --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
@@ -160,8 +197,10 @@ page {
   --surface-alt: var(--bee-soft);
   --text-primary: var(--bee-text-primary);
   --text-secondary: var(--bee-text-secondary);
+  --text-muted: var(--bee-text-muted);
   --border-color: var(--bee-divider);
-  --border-color-dark: #394252;
+  --border-color-dark: var(--bee-border-strong);
+  --transfer-light: var(--bee-transfer-soft);
   background-color: var(--bee-canvas);
   color: var(--bee-text-primary);
 }
@@ -171,12 +210,29 @@ page {
   .appearance-root {
     --bee-canvas: #0E1116;
     --bee-surface: #181C23;
+    --bee-surface-elevated: #202632;
     --bee-soft: #222732;
+    --bee-soft-hover: #2D3544;
+    --bee-input-bg: #222732;
+    --bee-input-focus-bg: #262D3B;
     --bee-divider: #2A313D;
     --bee-border: #2A313D;
+    --bee-border-strong: #3B4455;
     --bee-text-primary: #F3F4F6;
     --bee-text-secondary: #94A3B8;
     --bee-text-muted: #64748B;
+    --bee-placeholder: #64748B;
+    --bee-chip-active-bg: var(--bee-primary, #F8C91C);
+    --bee-chip-active-ink: var(--bee-on-primary, #111827);
+    --bee-accent-ink: var(--bee-primary, #F8C91C);
+    --bee-skeleton-base: #222732;
+    --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
+    --bee-danger: #F87171;
+    --bee-danger-soft: rgba(248, 113, 113, 0.16);
+    --bee-liability: #FBBF24;
+    --bee-liability-soft: rgba(251, 191, 36, 0.16);
+    --bee-transfer: #60A5FA;
+    --bee-transfer-soft: rgba(96, 165, 250, 0.16);
     --bee-overlay-bg: rgba(0, 0, 0, 0.68);
     --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
     --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
@@ -186,8 +242,10 @@ page {
     --surface-alt: var(--bee-soft);
     --text-primary: var(--bee-text-primary);
     --text-secondary: var(--bee-text-secondary);
+    --text-muted: var(--bee-text-muted);
     --border-color: var(--bee-divider);
-    --border-color-dark: #394252;
+    --border-color-dark: var(--bee-border-strong);
+    --transfer-light: var(--bee-transfer-soft);
     background-color: var(--bee-canvas);
     color: var(--bee-text-primary);
   }
@@ -296,7 +354,7 @@ view, text, image, input, textarea {
   padding: 32rpx;
   margin-bottom: 24rpx;
   border: none;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.03);
+  box-shadow: var(--bee-shadow-subtle);
 }
 
 /* 品牌强调卡片 (黄金卡片) */
@@ -389,7 +447,7 @@ button::after {
 }
 
 .btn-secondary:active {
-  background-color: #E5E7EB;
+  background-color: var(--bee-soft-hover);
   transform: scale(0.98);
 }
 
@@ -400,7 +458,7 @@ button::after {
 }
 
 .btn-danger {
-  background-color: var(--bee-expense);
+  background-color: var(--bee-danger);
   color: #FFFFFF;
   border: none;
 }
@@ -469,7 +527,7 @@ button::after {
 }
 
 .bee-cell-active {
-  background-color: #F9FAFB;
+  background-color: var(--bee-soft);
 }
 
 .bee-cell-title {
@@ -493,7 +551,7 @@ button::after {
 }
 
 .bee-cell-arrow {
-  color: #9CA3AF;
+  color: var(--bee-text-muted);
   font-size: 28rpx;
   margin-left: 12rpx;
   line-height: 1;
@@ -733,8 +791,26 @@ scroll-view::-webkit-scrollbar {
   color: #F87171;
 }
 
+.bee-placeholder {
+  color: var(--bee-placeholder);
+}
+
+.theme-dark .bee-icon-adaptive {
+  filter: brightness(0) invert(0.92);
+}
+
+.theme-dark .bee-icon-adaptive-muted {
+  filter: brightness(0) invert(0.62);
+}
+
 @media (prefers-color-scheme: dark) {
   .text-liability-warn {
     color: #F87171;
+  }
+  .bee-icon-adaptive {
+    filter: brightness(0) invert(0.92);
+  }
+  .bee-icon-adaptive-muted {
+    filter: brightness(0) invert(0.62);
   }
 }

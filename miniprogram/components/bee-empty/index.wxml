@@ -1,6 +1,6 @@
 <!-- 统一空态：插画 + 标题 + 说明 + 单一主 CTA
      图标来源统一：默认使用品牌蜜蜂 logo；可通过 icon 覆盖为语义 SVG。 -->
-<view class="bee-empty {{compact ? 'bee-empty--compact' : ''}} {{animationEnabled ? '' : 'bee-empty--still'}}" role="status" aria-label="{{title}}">
+<view class="bee-empty {{compact ? 'bee-empty--compact' : ''}} {{animationEnabled ? '' : 'bee-empty--still'}} {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="status" aria-label="{{title}}">
   <view class="bee-empty__art {{compact ? 'bee-empty__art--compact' : ''}}" aria-hidden="true">
     <image class="bee-empty__icon {{compact ? 'bee-empty__icon--compact' : ''}}"
            src="{{icon || '/images/logo_216.png'}}" mode="aspectFit"></image>

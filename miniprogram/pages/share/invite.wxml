@@ -13,7 +13,7 @@
   <!-- ================= Tab 1：成员邀请（单层「蜜记账本 · 邀请函 / 通行证」） ================= -->
   <block wx:if="{{activeTab === 'invite'}}">
     <view wx:if="{{loading}}" class="panel state-panel invite-pass-card">
-      <bee-loading variant="block" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      <bee-loading variant="block" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
 
     <view wx:elif="{{ledgerUnavailable}}" class="panel state-panel invite-pass-card">
@@ -218,7 +218,7 @@
     <!-- 深链自动核验加载骨架：避免先闪现手输框再跳变 -->
     <view wx:if="{{isDeepLinkMode && isPreviewing && !previewData}}" class="envelope-card state-panel">
       <image class="bee-logo-transparent skeleton-bee-logo" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
-      <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+      <bee-loading variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     </view>
 
     <!-- 路径 A：4+4 弹性等宽邀请码输入卡 -->
@@ -402,6 +402,7 @@
   <!-- 加入成功提示：显式绑定 CircleCheck.svg 与 iconTone="primary"，消除默认警告三角误用 -->
   <bee-confirm
     visible="{{showJoinSuccessModal}}"
+    dark="{{darkMode}}"
     title="{{joinSuccessTitle}}"
     content="{{joinSuccessContent}}"
     confirmText="{{joinConfirmText}}"
@@ -416,6 +417,7 @@
   <!-- 作废旧码并重新生成：二次确认 -->
   <bee-confirm
     visible="{{showResetConfirm}}"
+    dark="{{darkMode}}"
     title="重新生成邀请码？"
     content="当前邀请码将立即失效，并生成新邀请码。已发出的旧码不可再用"
     confirmText="重新生成"
@@ -430,6 +432,7 @@
   <!-- 撤销邀请：二次确认 -->
   <bee-confirm
     visible="{{showRevokeConfirm}}"
+    dark="{{darkMode}}"
     title="撤销当前邀请？"
     content="撤销后当前邀请码与微信卡片将立即失效"
     confirmText="确认撤销"

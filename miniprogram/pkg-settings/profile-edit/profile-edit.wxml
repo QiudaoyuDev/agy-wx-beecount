@@ -9,7 +9,7 @@
     </view>
     <view class="form-group">
       <text class="form-label">昵称</text>
-      <input class="profile-input" type="nickname" value="{{nickName}}" placeholder="请输入昵称" maxlength="16" bindinput="onNickNameInput" disabled="{{saving}}" />
+      <input class="profile-input" placeholder-class="bee-placeholder" type="nickname" value="{{nickName}}" placeholder="请输入昵称" maxlength="16" bindinput="onNickNameInput" disabled="{{saving}}" />
     </view>
   </view>
   <button class="save-button" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving}}">{{saving ? '保存中...' : '保存资料'}}</button>

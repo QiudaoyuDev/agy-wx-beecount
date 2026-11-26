@@ -29,7 +29,7 @@
   justify-content: center;
   gap: 88rpx;
   height: 88rpx;
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
   box-sizing: border-box;
 }
@@ -165,7 +165,7 @@
    2. 未设置总预算空状态卡片
    ======================================================= */
 .empty-budget-card {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-card-radius-compact, 32rpx);
   text-align: center;
   padding: 56rpx 32rpx 48rpx;
@@ -234,7 +234,7 @@
    3. 总预算主角卡片（Hero Card）
    ======================================================= */
 .budget-card {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-card-radius-compact, 32rpx);
   padding: 32rpx;
   margin-bottom: 24rpx;
@@ -539,7 +539,7 @@
    4. 分类预算区块
    ======================================================= */
 .section-card {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-card-radius-compact, 32rpx);
   padding: 28rpx 32rpx 32rpx;
   margin-bottom: 24rpx;
@@ -805,7 +805,7 @@
    5. 首页显示偏好卡片
    ======================================================= */
 .settings-card {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-radius: var(--bee-card-radius-compact, 32rpx);
   padding: 24rpx 32rpx;
   box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
@@ -896,7 +896,7 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   border-top-left-radius: 40rpx;
   border-top-right-radius: 40rpx;
   padding: 32rpx 32rpx calc(env(safe-area-inset-bottom) + 32rpx);
@@ -1019,7 +1019,7 @@
   padding: 16rpx 8rpx;
   border-radius: 20rpx;
   border: 2rpx solid var(--bee-divider, #ECEEEF);
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   gap: 8rpx;
   transition: border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
               background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1064,7 +1064,7 @@
 
 .amount-input-box:focus-within {
   border-color: var(--bee-primary, #F8C91C);
-  background-color: #FFFFFF;
+  background-color: var(--bee-input-focus-bg, #FFFFFF);
 }
 
 .input-currency {
@@ -1089,7 +1089,7 @@
 }
 
 .amount-input-placeholder {
-  color: #9CA3AF;
+  color: var(--bee-placeholder, #9CA3AF);
   font-weight: 500;
 }
 
@@ -1170,7 +1170,7 @@
 .appearance-skinned .budget-card,
 .appearance-skinned .section-card,
 .appearance-skinned .settings-card {
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
@@ -1183,4 +1183,20 @@
   .modal-sheet {
     background-color: var(--bee-surface, #181C23);
   }
+}
+
+.theme-dark .status-text--normal {
+  color: #4ADE80;
+}
+
+.theme-dark .period-arrow-svg,
+.theme-dark .ledger-pill-icon,
+.theme-dark .empty-icon-svg,
+.theme-dark .cell-icon-svg,
+.theme-dark .modal-close-svg {
+  filter: brightness(0) invert(0.88);
+}
+
+.theme-dark .arrow-right-svg {
+  filter: brightness(0) invert(0.62);
 }

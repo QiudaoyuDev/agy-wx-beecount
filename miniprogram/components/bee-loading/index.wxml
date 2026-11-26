@@ -3,7 +3,7 @@
      block   —— 次级页面块级加载（96rpx 白色圆徽 + 主色单环 + 单行文案，不阻断）
      inline  —— 行内微加载（36rpx 主色环包裹 22rpx 小蜜蜂 + 文案，不阻断）
      overlay —— 全屏毛玻璃遮罩 + 浮起白卡 + 小蜜蜂转环 + 文案/慢请求副文案（阻断触摸） -->
-<view class="bee-loading bee-loading--{{variant}} {{animationEnabled ? '' : 'bee-loading--still'}}"
+<view class="bee-loading bee-loading--{{variant}} {{animationEnabled ? '' : 'bee-loading--still'}} {{dark ? 'theme-dark' : ''}}"
       wx:if="{{show}}"
       style="{{appearanceStyle}}"
       role="status"

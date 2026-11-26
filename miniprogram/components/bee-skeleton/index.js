@@ -5,6 +5,7 @@ Component({
     variant: { type: String, value: 'dashboard' },
     // 主题外观样式变量（组件样式隔离时由宿主页面透传）
     appearanceStyle: { type: String, value: '' },
+    dark: { type: Boolean, value: false },
     // 是否启用动效
     animationEnabled: { type: Boolean, value: true },
     // 无障碍标签

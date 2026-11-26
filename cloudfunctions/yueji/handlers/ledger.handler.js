@@ -72,11 +72,18 @@ async function createLedger(openid, data = {}) {
     createdAt: now(),
     updatedAt: now(),
   };
-  const res = await db.runTransaction(async (transaction) => {
-    const created = await transaction.collection("ledgers").add({ data: ledger });
-    await createDefaultCategories(created._id, openid, transaction);
-    return created;
-  });
+  const res = await db.collection("ledgers").add({ data: ledger });
+  try {
+    await createDefaultCategories(res._id, openid, db);
+  } catch (err) {
+    try {
+      await db.collection("categories").where({ ledgerId: res._id }).remove();
+    } catch (_) {}
+    try {
+      await db.collection("ledgers").doc(res._id).remove();
+    } catch (_) {}
+    throw err;
+  }
   await db
     .collection("users")
     .where({ openid })
@@ -88,7 +95,7 @@ async function createLedger(openid, data = {}) {
 async function ensureDefaultLedger(openid, userId, options = {}) {
   assertOpenid(openid);
   const ledgerNo = await generateUniqueLedgerCode("ledgerNo", { prefix: "L", min: 7, max: 11 });
-  return db.runTransaction(async (transaction) => {
+  const txResult = await db.runTransaction(async (transaction) => {
     const userRef = transaction.collection("users").doc(userId);
     const user = (await userRef.get()).data;
     if (!user) throw new Error("USER_NOT_FOUND");
@@ -96,7 +103,9 @@ async function ensureDefaultLedger(openid, userId, options = {}) {
     if (user.currentLedgerId) {
       let current = null;
       try { current = (await transaction.collection("ledgers").doc(user.currentLedgerId).get()).data; } catch (_) {}
-      if (current && current.deletionState !== "deleting" && getLedgerRole(openid, current) !== "none") return current;
+      if (current && current.deletionState !== "deleting" && getLedgerRole(openid, current) !== "none") {
+        return { ledger: current, isNew: false };
+      }
     }
 
     const memberships = await transaction.collection("ledgers").where({ memberOpenids: openid }).limit(100).get();
@@ -104,7 +113,7 @@ async function ensureDefaultLedger(openid, userId, options = {}) {
     const existing = [...(memberships.data || []), ...(viewerships.data || [])].find(item => item.deletionState !== "deleting");
     if (existing) {
       await userRef.update({ data: { currentLedgerId: existing._id, updatedAt: now() } });
-      return existing;
+      return { ledger: existing, isNew: false };
     }
 
     const ledger = {
@@ -129,10 +138,13 @@ async function ensureDefaultLedger(openid, userId, options = {}) {
       updatedAt: now(),
     };
     const created = await transaction.collection("ledgers").add({ data: ledger });
-    await createDefaultCategories(created._id, openid, transaction);
     await userRef.update({ data: { currentLedgerId: created._id, updatedAt: now() } });
-    return { ...ledger, _id: created._id };
+    return { ledger: { ...ledger, _id: created._id }, isNew: true };
   });
+  if (txResult && txResult.isNew && txResult.ledger && txResult.ledger._id) {
+    await createDefaultCategories(txResult.ledger._id, openid, db);
+  }
+  return txResult.ledger;
 }
 
 // 首本账本和当前账本在同一事务确认，重复请求复用已有结果。

@@ -1,5 +1,6 @@
 const { getCategoryMeta } = require("../../utils/icons");
 const { hasDuotoneGlyph, getDuotoneDataUri } = require("../../utils/category-svg");
+const appearance = require("../../utils/appearance");
 
 const FALLBACK_PATH = "/icons/category/category-other.svg";
 
@@ -42,6 +43,11 @@ Component({
       type: String,
       value: "",
     },
+    dark: {
+      type: null,
+      value: null,
+      observer: "syncMeta",
+    },
   },
   data: {
     resolvedPath: FALLBACK_PATH,
@@ -51,23 +57,34 @@ Component({
   },
   lifetimes: {
     attached() {
+      this._unsubscribeAppearance = appearance.subscribe(() => this.syncMeta());
       this.syncMeta();
+    },
+    detached() {
+      if (this._unsubscribeAppearance) {
+        this._unsubscribeAppearance();
+        this._unsubscribeAppearance = null;
+      }
     },
   },
   methods: {
     syncMeta() {
-      const { icon, src, family, active } = this.data;
+      const { icon, src, family, active, dark } = this.data;
+      const isDark = typeof dark === "boolean" ? dark : appearance.isDarkMode();
       const meta = getCategoryMeta(icon, family);
       const presetKey = hasDuotoneGlyph(meta.icon)
         ? meta.icon
         : extractPresetKey(src || meta.iconPath);
 
+      const tileBg = active ? meta.color : (isDark ? (meta.darkBg || meta.softBg) : meta.softBg);
+      const tileBorder = active ? meta.color : (isDark ? "rgba(255, 255, 255, 0.08)" : meta.softBorder);
+
       if (hasDuotoneGlyph(presetKey)) {
-        const glyphColor = active ? "#FFFFFF" : meta.ink;
+        const glyphColor = active ? "#FFFFFF" : (isDark ? (meta.darkInk || meta.ink) : meta.ink);
         this.setData({
           resolvedPath: getDuotoneDataUri(presetKey, glyphColor),
-          tileBg: active ? meta.color : meta.softBg,
-          tileBorder: active ? meta.color : meta.softBorder,
+          tileBg,
+          tileBorder,
           isInverted: false,
         });
         return;
@@ -76,9 +93,9 @@ Component({
       const path = src || meta.iconPath || FALLBACK_PATH;
       this.setData({
         resolvedPath: path,
-        tileBg: active ? meta.color : meta.softBg,
-        tileBorder: active ? meta.color : meta.softBorder,
-        isInverted: !!active,
+        tileBg,
+        tileBorder,
+        isInverted: !!active || isDark,
       });
     },
   },

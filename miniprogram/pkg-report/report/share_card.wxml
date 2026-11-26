@@ -18,7 +18,7 @@
   <bee-loading wx:if="{{loading}}" variant="block"
                appearance-style="{{appearance.style}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-  <bee-error wx:elif="{{reportError}}" message="月度报告加载失败" desc="请检查网络后重试"
+  <bee-error wx:elif="{{reportError}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="月度报告加载失败" desc="请检查网络后重试"
              retry-text="重试" bind:retry="loadMonthReportData" />
   <scroll-view wx:else scroll-y class="poster-scroll-wrapper" enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
     <view class="poster-card">
@@ -252,6 +252,7 @@
     subtitle="所有操作均在当前界面内完成"
     items="{{shareSheetItems}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:select="onShareSheetSelect"
     bind:cancel="closeShareSheet"
   ></bee-action-sheet>
@@ -263,6 +264,7 @@
     confirmText="{{shareGuideConfirmText}}"
     showCancel="{{shareGuideShowCancel}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onShareGuideConfirm"
     bind:cancel="closeShareGuide"
   ></bee-confirm>

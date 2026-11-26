@@ -157,7 +157,7 @@
           <text>{{sortBy === 'balance' ? (sortDirection === 'asc' ? '余额↑' : '余额↓') : '排序'}}</text>
         </view>
       </view>
-      <input class="account-search" placeholder="搜索账户" value="{{accountSearch}}" bindinput="onAccountSearch" />
+      <input class="account-search" placeholder="搜索账户" placeholder-class="bee-placeholder" value="{{accountSearch}}" bindinput="onAccountSearch" />
     </view>
 
     <!-- 按账户具体类型分组 -->
@@ -277,6 +277,8 @@
 
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-toast show="{{toastState.show}}" text="{{toastState.text}}" variant="{{toastState.variant}}" appearance-style="{{appearance.style}}" />
 </view>
 
   <!-- 隐藏账户确认弹层 (bee-confirm) -->
@@ -363,6 +365,3 @@
     bind:confirm="onCloseAccountNoticeConfirm"
     bind:cancel="onCloseAccountNoticeConfirm"
   ></bee-confirm>
-
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-  <bee-toast show="{{toastState.show}}" text="{{toastState.text}}" variant="{{toastState.variant}}" appearance-style="{{appearance.style}}" />

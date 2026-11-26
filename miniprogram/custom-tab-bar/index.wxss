@@ -197,6 +197,14 @@
   color: var(--bee-text-primary, #F3F4F6);
 }
 
+.theme-dark .bee-tab-icon-inactive {
+  filter: brightness(0) invert(0.75);
+}
+
+.theme-dark .tab-cream {
+  background: rgba(255, 240, 210, 0.14);
+}
+
 @media (prefers-color-scheme: dark) {
   .bee-tab-bar {
     background: var(--bee-surface, #181C23);
@@ -210,5 +218,11 @@
   }
   .bee-tab-label-active {
     color: var(--bee-text-primary, #F3F4F6);
+  }
+  .bee-tab-icon-inactive {
+    filter: brightness(0) invert(0.75);
+  }
+  .tab-cream {
+    background: rgba(255, 240, 210, 0.14);
   }
 }

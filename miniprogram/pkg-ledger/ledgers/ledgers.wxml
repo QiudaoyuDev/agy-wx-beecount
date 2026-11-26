@@ -8,11 +8,11 @@
 
     <!-- 加载中（统一 bee-loading） -->
     <bee-loading wx:if="{{loading && !refreshing}}" variant="block"
-                 appearance-style="{{appearance.style}}"
+                 appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 首次加载失败：整页错误态 + 重试入口（不再误显示为「没有账本」） -->
-    <bee-error wx:elif="{{loadError && !ledgers.length}}" message="账本列表加载失败" desc="请检查网络后重试"
+    <bee-error wx:elif="{{loadError && !ledgers.length}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="账本列表加载失败" desc="请检查网络后重试"
                retry-text="重新加载" bind:retry="retryLoadLedgers" />
 
     <!-- 账本列表 -->
@@ -272,6 +272,7 @@
     items="{{actionMenuItems}}"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:select="onActionMenuSelect"
     bind:cancel="onCloseActionMenu"
   ></bee-action-sheet>
@@ -283,6 +284,7 @@
     subtitle="{{invitePickerSubtitle}}"
     items="{{invitePickerItems}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:select="onSelectInviteLedger"
     bind:cancel="onCloseInvitePicker"
   ></bee-action-sheet>
@@ -297,10 +299,11 @@
     variant="{{confirmModalVariant}}"
     busy="{{confirmBusy}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onConfirmModal"
     bind:cancel="onCancelConfirmModal"
   ></bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

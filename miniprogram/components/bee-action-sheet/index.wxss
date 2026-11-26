@@ -308,60 +308,80 @@
 }
 
 .bee-sheet-mask.theme-dark .bee-sheet-panel {
-  background: #181B20;
+  background: var(--bee-surface, #181C23);
   box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.4);
 }
-.bee-sheet-mask.theme-dark .sheet-handle-bar { background: #414750; }
-.bee-sheet-mask.theme-dark .sheet-title { color: #F1F3F5; }
-.bee-sheet-mask.theme-dark .sheet-subtitle { color: #B3BAC5; }
-.bee-sheet-mask.theme-dark .sheet-close-btn { background: #242932; color: #E2E6EB; }
-.bee-sheet-mask.theme-dark .sheet-item { background: #242932; }
-.bee-sheet-mask.theme-dark .sheet-item-icon-wrap { background: #2E3440; box-shadow: none; }
-.bee-sheet-mask.theme-dark .sheet-item-danger { background: rgba(239, 68, 68, 0.12); }
-.bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-icon-wrap { background: rgba(239, 68, 68, 0.18); }
+.bee-sheet-mask.theme-dark .sheet-handle-bar { background: var(--bee-border-strong, #3B4455); }
+.bee-sheet-mask.theme-dark .sheet-title { color: var(--bee-text-primary, #F3F4F6); }
+.bee-sheet-mask.theme-dark .sheet-subtitle { color: var(--bee-text-secondary, #94A3B8); }
+.bee-sheet-mask.theme-dark .sheet-close-btn { background: var(--bee-soft, #222732); color: var(--bee-text-primary, #F3F4F6); }
+.bee-sheet-mask.theme-dark .sheet-close-svg { filter: brightness(0) invert(0.88); }
+.bee-sheet-mask.theme-dark .sheet-arrow-svg { filter: brightness(0) invert(0.65); }
+.bee-sheet-mask.theme-dark .sheet-item { background: var(--bee-soft, #222732); }
+.bee-sheet-mask.theme-dark .sheet-item-icon-wrap { background: var(--bee-surface-elevated, #202632); box-shadow: none; }
+
+  .sheet-item-icon {
+    filter: brightness(0) invert(0.88);
+  }
+
+  .sheet-item-danger .sheet-item-icon {
+    filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%);
+  }
+.bee-sheet-mask.theme-dark .sheet-item-icon { filter: brightness(0) invert(0.88); }
+.bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-icon { filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%); }
+.bee-sheet-mask.theme-dark .sheet-item-danger { background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16)); }
+.bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-icon-wrap { background: rgba(248, 113, 113, 0.22); }
 .bee-sheet-mask.theme-dark .sheet-item-danger .sheet-item-desc { color: rgba(248, 113, 113, 0.85); }
-.bee-sheet-mask.theme-dark .sheet-item-label { color: #F1F3F5; }
-.bee-sheet-mask.theme-dark .sheet-item-desc { color: #B3BAC5; }
-.bee-sheet-mask.theme-dark .sheet-cancel-btn { background: #242932; color: #E2E6EB; }
+.bee-sheet-mask.theme-dark .sheet-item-label { color: var(--bee-text-primary, #F3F4F6); }
+.bee-sheet-mask.theme-dark .sheet-item-desc { color: var(--bee-text-secondary, #94A3B8); }
+.bee-sheet-mask.theme-dark .sheet-cancel-btn { background: var(--bee-soft, #222732); color: var(--bee-text-primary, #F3F4F6); }
 
 @media (prefers-color-scheme: dark) {
   .bee-sheet-panel {
-    background: #181B20;
+    background: var(--bee-surface, #181C23);
     box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.4);
   }
 
   .sheet-handle-bar {
-    background: #414750;
+    background: var(--bee-border-strong, #3B4455);
   }
 
   .sheet-title {
-    color: #F1F3F5;
+    color: var(--bee-text-primary, #F3F4F6);
   }
 
   .sheet-subtitle {
-    color: #B3BAC5;
+    color: var(--bee-text-secondary, #94A3B8);
   }
 
   .sheet-close-btn {
-    background: #242932;
-    color: #E2E6EB;
+    background: var(--bee-soft, #222732);
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+
+  .sheet-close-svg {
+    filter: brightness(0) invert(0.88);
+  }
+
+  .sheet-arrow-svg {
+    filter: brightness(0) invert(0.65);
   }
 
   .sheet-item {
-    background: #242932;
+    background: var(--bee-soft, #222732);
   }
 
   .sheet-item-icon-wrap {
-    background: #2E3440;
+    background: var(--bee-surface-elevated, #202632);
     box-shadow: none;
   }
 
   .sheet-item-danger {
-    background: rgba(239, 68, 68, 0.12);
+    background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16));
   }
 
   .sheet-item-danger .sheet-item-icon-wrap {
-    background: rgba(239, 68, 68, 0.18);
+    background: rgba(248, 113, 113, 0.22);
   }
 
   .sheet-item-danger .sheet-item-desc {
@@ -369,15 +389,15 @@
   }
 
   .sheet-item-label {
-    color: #F1F3F5;
+    color: var(--bee-text-primary, #F3F4F6);
   }
 
   .sheet-item-desc {
-    color: #B3BAC5;
+    color: var(--bee-text-secondary, #94A3B8);
   }
 
   .sheet-cancel-btn {
-    background: #242932;
-    color: #E2E6EB;
+    background: var(--bee-soft, #222732);
+    color: var(--bee-text-primary, #F3F4F6);
   }
 }

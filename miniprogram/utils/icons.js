@@ -257,7 +257,7 @@ function getCategoryMeta(iconOrName, colorFamily) {
       family: "stone",
     });
     if (!customFam) return base;
-    return { ...base, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder, pebbleBg: customFam.pebbleBg };
+    return { ...base, family: customFam.id, ink: customFam.ink, color: customFam.color, softBg: customFam.softBg, softBorder: customFam.softBorder, darkBg: customFam.darkBg, darkInk: customFam.darkInk, pebbleBg: customFam.pebbleBg };
   }
 
   const legacy = LEGACY_EMOJI_ICONS[iconOrName];

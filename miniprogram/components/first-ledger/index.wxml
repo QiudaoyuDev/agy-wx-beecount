@@ -1,4 +1,4 @@
-<view wx:if="{{visible}}" class="first-ledger appearance-root" style="{{appearanceStyle}};padding-top: {{topInset}}px">
+<view wx:if="{{visible}}" class="first-ledger appearance-root {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}};padding-top: {{topInset}}px">
   <view class="first-nav">
     <view wx:if="{{stage !== 'choose'}}" class="back" bindtap="back" role="button" aria-label="返回">
       <image class="back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" aria-hidden="true" />

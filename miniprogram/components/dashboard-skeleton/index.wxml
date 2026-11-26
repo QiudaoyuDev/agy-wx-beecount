@@ -1,4 +1,4 @@
-<view class="dashboard-skeleton {{animationEnabled ? '' : 'reduced-motion'}}" role="status" aria-label="正在读取本月账单">
+<view class="dashboard-skeleton {{animationEnabled ? '' : 'reduced-motion'}} {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="status" aria-label="正在读取本月账单">
   <view class="skeleton-header">
     <view class="skeleton-line skeleton-brand"></view>
     <view class="skeleton-pill skeleton-tool"></view>

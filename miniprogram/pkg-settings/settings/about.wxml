@@ -76,6 +76,7 @@
     confirmText="温暖前行"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onCloseStoryModal"
     bind:cancel="onCloseStoryModal"
   ></bee-confirm>

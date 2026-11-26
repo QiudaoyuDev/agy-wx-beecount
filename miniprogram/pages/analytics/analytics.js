@@ -259,6 +259,19 @@ Page({
       }
       this.loadAnalysisData();
     });
+    const appearanceUtil = require("../../utils/appearance");
+    this._lastChartDark = Boolean(this.data.darkMode);
+    this._unsubscribeChartAppearance = appearanceUtil.subscribe((val) => {
+      const nextDark = Boolean(val && val.darkMode);
+      if (this._lastChartDark === nextDark) return;
+      this._lastChartDark = nextDark;
+      if (this._currentAnalysisRes && !this.data.loading) {
+        this.setData({ darkMode: nextDark }, () => {
+          this.applyAnalysisData(this._currentAnalysisRes);
+          this.drawTrendWaveChart();
+        });
+      }
+    });
   },
 
   onShow() {
@@ -321,6 +334,10 @@ Page({
     this.cancelPrevMonthPrefetch();
     this._analysisSequence = (this._analysisSequence || 0) + 1;
     if (this._cancelLoginWait) this._cancelLoginWait();
+    if (this._unsubscribeChartAppearance) {
+      this._unsubscribeChartAppearance();
+      this._unsubscribeChartAppearance = null;
+    }
   },
 
   cancelPrevMonthPrefetch() {
@@ -991,7 +1008,8 @@ Page({
         gradientStops.push(`${cat.color} ${startDeg.toFixed(1)}deg ${endDeg.toFixed(1)}deg`);
       });
       if (currentDeg < 360) {
-        gradientStops.push(`#F3F4F5 ${currentDeg.toFixed(1)}deg 360deg`);
+        const gapColor = this.data.darkMode ? "#222732" : "#F3F4F5";
+        gradientStops.push(`${gapColor} ${currentDeg.toFixed(1)}deg 360deg`);
       }
       pieGradientStyle = `background: conic-gradient(${gradientStops.join(", ")});`;
 
@@ -1213,7 +1231,7 @@ Page({
         const avgY = padT + plotH * (1 - Math.max(0, Math.min(1, avgRatioY)));
         ctx.save();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = "rgba(156, 163, 175, 0.45)";
+        ctx.strokeStyle = this.data.darkMode ? "rgba(148, 163, 184, 0.35)" : "rgba(156, 163, 175, 0.45)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(padL, avgY);
@@ -1268,7 +1286,7 @@ Page({
           }
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, isSel ? 4.8 : 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = isSel ? strokeColor : "#FFFFFF";
+          ctx.fillStyle = isSel ? strokeColor : (this.data.darkMode ? "#181C23" : "#FFFFFF");
           ctx.fill();
           ctx.strokeStyle = strokeColor;
           ctx.lineWidth = 2;

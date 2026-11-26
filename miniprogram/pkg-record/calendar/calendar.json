@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "日历",
-  "navigationBarBackgroundColor": "#F8C91C",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#F7F8FA",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "appearance": "/components/appearance/appearance"

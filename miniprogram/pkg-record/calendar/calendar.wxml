@@ -117,7 +117,7 @@
 
       <!-- 切月未命中缓存时的轻量局部加载态（仅超过 150ms 才展示，日历框保持可交互） -->
       <view class="day-loading-card bee-card" wx:elif="{{monthLoading}}" role="status" aria-live="polite" aria-label="正在加载当月账单">
-        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
       <!-- 当天无记录的空状态 -->
@@ -143,7 +143,8 @@
       <picker-view
         class="month-picker-view"
         indicator-class="month-picker-indicator"
-        indicator-style="height: 88rpx; background-color: rgba(17, 24, 39, 0.04);"
+        indicator-style="height: 88rpx; background-color: {{darkMode ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 39, 0.04)'}};"
+        mask-style="{{darkMode ? 'background-image: linear-gradient(180deg, rgba(24,28,35,0.92), rgba(24,28,35,0.45)), linear-gradient(0deg, rgba(24,28,35,0.92), rgba(24,28,35,0.45));' : ''}}"
         value="{{pickerValue}}"
         bindchange="onMonthPickerViewChange"
       >

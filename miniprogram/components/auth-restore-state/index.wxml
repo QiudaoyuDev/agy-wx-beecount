@@ -1,4 +1,4 @@
-<view class="auth-restore {{animationEnabled ? '' : 'reduced-motion'}}" role="status" aria-label="{{subtitle ? (title + '，' + subtitle) : title}}">
+<view class="auth-restore {{animationEnabled ? '' : 'reduced-motion'}} {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="status" aria-label="{{subtitle ? (title + '，' + subtitle) : title}}">
   <view class="auth-restore__visual" aria-hidden="true">
     <view class="auth-restore__orbit auth-restore__orbit--outer"></view>
     <view class="auth-restore__orbit auth-restore__orbit--inner"></view>
