@@ -78,6 +78,22 @@
 .bee-error__bar-extra { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); margin-top: 2rpx; }
 .bee-error__retry-inline { font-size: 26rpx; color: var(--bee-primary, #F8C91C); font-weight: 700; padding: 8rpx 12rpx; }
 
+.bee-error.theme-dark .bee-error__title {
+  color: var(--bee-text-primary, #F3F4F6);
+}
+.bee-error.theme-dark .bee-error__desc,
+.bee-error.theme-dark .bee-error__bar-extra {
+  color: var(--bee-text-secondary, #94A3B8);
+}
+.bee-error.theme-dark .bee-error__bar-text {
+  color: #FCA5A5;
+}
+.bee-error.theme-dark .bee-error--bar,
+.bee-error--bar.theme-dark {
+  background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16));
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
 @media (prefers-color-scheme: dark) {
   .bee-error__title {
     color: var(--bee-text-primary, #F3F4F6);
@@ -88,5 +104,9 @@
   }
   .bee-error__bar-text {
     color: #FCA5A5;
+  }
+  .bee-error--bar {
+    background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16));
+    border-color: rgba(248, 113, 113, 0.28);
   }
 }

@@ -1,7 +1,7 @@
 <!-- 统一错误态
      compact=false：整页错误 + 重试按钮
      compact=true ：降级条（保留旧数据，顶部温和提示 + 重试） -->
-<view wx:if="{{compact}}" class="bee-error bee-error--bar" role="alert" aria-label="{{message}}">
+<view wx:if="{{compact}}" class="bee-error bee-error--bar {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="alert" aria-label="{{message}}">
   <view class="bee-error__bar-icon" aria-hidden="true">!</view>
   <view class="bee-error__bar-copy">
     <text class="bee-error__bar-text">{{message}}</text>
@@ -10,7 +10,7 @@
   <text class="bee-error__retry-inline" wx:if="{{retryText}}" bindtap="onRetry" role="button">{{retryText}}</text>
 </view>
 
-<view wx:else class="bee-error bee-error--page" role="alert" aria-label="{{message}}">
+<view wx:else class="bee-error bee-error--page {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="alert" aria-label="{{message}}">
   <view class="bee-error__art" aria-hidden="true">!</view>
   <text class="bee-error__title">{{message}}</text>
   <text class="bee-error__desc" wx:if="{{desc}}">{{desc}}</text>

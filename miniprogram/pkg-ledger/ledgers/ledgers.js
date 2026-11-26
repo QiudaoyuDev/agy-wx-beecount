@@ -114,10 +114,6 @@ Page({
 
   onLoad() {
     this._skipNextOnShow = true;
-    this._themeChangeListener = () => this.applyTheme();
-    this.applyTheme();
-    if (wx.onThemeChange) wx.onThemeChange(this._themeChangeListener);
-    this._unsubscribeAppearance = appearance.subscribe((resolved) => this.applyTheme(resolved));
     app.whenLoginReady(() => {
       this.loadLedgers(true, { allowCache: true });
     });
@@ -125,7 +121,6 @@ Page({
 
   onShow() {
     this.setData({ appearanceVisible: true });
-    this.applyTheme();
     if (this._skipNextOnShow) {
       this._skipNextOnShow = false;
       return;
@@ -143,18 +138,6 @@ Page({
     this._pageUnloaded = true;
     if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
     if (this._createSuccessTimer) { clearTimeout(this._createSuccessTimer); this._createSuccessTimer = null; }
-    if (wx.offThemeChange && this._themeChangeListener) wx.offThemeChange(this._themeChangeListener);
-    if (this._unsubscribeAppearance) this._unsubscribeAppearance();
-  },
-
-  applyTheme(resolved) {
-    const current = resolved || appearance.getResolvedAppearance();
-    let darkMode = false;
-    try { darkMode = appearance.isDarkMode(); } catch (_) {}
-    this.setData({ appearance: current, darkMode });
-    appearance.applyThemeBackgrounds(current, undefined, true);
-    const color = darkMode ? '#24292E' : (current.primaryColor || '#F8C91C');
-    if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: darkMode ? '#FFFFFF' : '#000000', backgroundColor: color, animation: { duration: 180, timingFunc: 'easeIn' } });
   },
 
 

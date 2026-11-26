@@ -75,7 +75,8 @@ function luminance(hex) {
   });
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
-function computeOpInk(hex) {
+function computeOpInk(hex, dark = false) {
+  if (dark) return hex;
   if (hex === '#F8C91C') return '#854D0E';
   const [r, g, b] = [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.42));
   return `rgb(${r},${g},${b})`;
@@ -86,7 +87,7 @@ function getResolvedAppearance() {
   const primaryColor = BOUND[state.skinId] || state.userChosenPrimary;
   const light = luminance(primaryColor);
   const onPrimary = (light + 0.05) / (luminance('#111827') + 0.05) >= 1.05 / (light + 0.05) ? '#111827' : '#FFFFFF';
-  const opInk = computeOpInk(primaryColor);
+  const opInk = computeOpInk(primaryColor, dark);
   const incomeColor = state.incomeIsRed ? '#EF4444' : '#22C55E';
   const expenseColor = state.incomeIsRed ? '#22C55E' : '#EF4444';
   const surface = dark
@@ -95,8 +96,8 @@ function getResolvedAppearance() {
   const canvas = state.skinId === 'none' ? (dark ? '#0E1116' : '#f5f6f7') : 'transparent';
   const blur = state.skinId === 'none' ? 0 : state.materialBlur;
   const darkVars = dark
-    ? '--bee-soft:#222732;--bee-divider:#2A313D;--bee-border:#2A313D;--bee-text-primary:#F3F4F6;--bee-text-secondary:#94A3B8;--bee-overlay-bg:rgba(0,0,0,0.68);--bee-shadow-subtle:0 4rpx 20rpx rgba(0,0,0,0.32);--bee-shadow-card:0 6rpx 24rpx rgba(0,0,0,0.38);'
-    : '';
+    ? `--bee-surface-elevated:#202632;--bee-soft:#222732;--bee-soft-hover:#2D3544;--bee-input-bg:#222732;--bee-input-focus-bg:#262D3B;--bee-divider:#2A313D;--bee-border:#2A313D;--bee-border-strong:#3B4455;--bee-text-primary:#F3F4F6;--bee-text-secondary:#94A3B8;--bee-text-muted:#64748B;--bee-placeholder:#64748B;--bee-chip-active-bg:${primaryColor};--bee-chip-active-ink:${onPrimary};--bee-accent-ink:${primaryColor};--bee-skeleton-base:#222732;--bee-skeleton-shimmer:rgba(255,255,255,0.08);--bee-danger:#F87171;--bee-danger-soft:rgba(248,113,113,0.16);--bee-liability:#FBBF24;--bee-liability-soft:rgba(251,191,36,0.16);--bee-transfer:#60A5FA;--bee-transfer-soft:rgba(96,165,250,0.16);--bee-overlay-bg:rgba(0,0,0,0.68);--bee-shadow-subtle:0 4rpx 20rpx rgba(0,0,0,0.32);--bee-shadow-card:0 6rpx 24rpx rgba(0,0,0,0.38);--bee-shadow-floating:0 8rpx 32rpx rgba(0,0,0,0.45);`
+    : `--bee-accent-ink:${opInk};`;
   const primaryTones = [12, 14, 16, 20, 22, 25, 28, 30, 35, 40, 45, 60, 80].map(alpha => `--bee-primary-soft-${alpha}:${rgba(primaryColor, alpha / 100)};`).join('');
   const style = `--bee-on-primary:${onPrimary};--bee-key-op-ink:${opInk};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);${darkVars}`;
   return { ...state, darkMode: dark, primaryColor, onPrimary, opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
@@ -267,10 +268,10 @@ function getThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = tr
   const onPrimaryWhite = resolved && resolved.onPrimary ? resolved.onPrimary.toUpperCase() === '#FFFFFF' : (light + 0.05) / (luminance('#111827') + 0.05) < 1.05 / (light + 0.05);
 
   return {
-    backgroundColor: usePrimaryBackground ? primary : (dark ? '#1D1D1D' : '#F7F8FA'),
-    backgroundColorTop: isCustomHeader !== false ? primary : (dark ? '#1D1D1D' : '#F7F8FA'),
-    backgroundColorBottom: dark ? '#1D1D1D' : '#F5F6F7',
-    textStyle: onPrimaryWhite ? 'light' : 'dark'
+    backgroundColor: usePrimaryBackground && !dark ? primary : (dark ? '#0E1116' : '#F7F8FA'),
+    backgroundColorTop: isCustomHeader !== false && !dark ? primary : (dark ? '#181C23' : '#F7F8FA'),
+    backgroundColorBottom: dark ? '#0E1116' : '#F5F6F7',
+    textStyle: dark ? 'light' : (isCustomHeader !== false ? (onPrimaryWhite ? 'light' : 'dark') : 'dark')
   };
 }
 

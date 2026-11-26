@@ -23,10 +23,14 @@ function applyPageAppearance(page, value) {
   const color = value.primaryColor;
   const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
   const white = value.onPrimary ? value.onPrimary.toUpperCase() === '#FFFFFF' : (r * 299 + g * 587 + b * 114) / 1000 < 150;
-  const useDarkNav = value.darkMode === true && typeof page.applyTheme !== 'function';
+  const isHome = page.route === 'pages/index/index';
+  if (typeof page.applyTheme === 'function') {
+    page.applyTheme(value);
+    return;
+  }
+  const useDarkNav = value.darkMode === true;
   const frontColor = useDarkNav ? '#ffffff' : (white ? '#ffffff' : '#000000');
   const navBgColor = useDarkNav ? '#181C23' : color;
-  const isHome = page.route === 'pages/index/index';
   const navigationColors = `${frontColor}:${navBgColor}`;
   if (wx.setNavigationBarColor && (!isHome || page._navigationColors !== navigationColors)) {
     page._navigationColors = navigationColors;
@@ -38,9 +42,7 @@ function applyPageAppearance(page, value) {
       },
     });
   }
-  if (typeof page.applyTheme === 'function') {
-    page.applyTheme(value);
-  } else if (appearance.applyThemeBackgrounds) {
+  if (appearance.applyThemeBackgrounds) {
     appearance.applyThemeBackgrounds(value, value.darkMode, isHome);
   }
 }

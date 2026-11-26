@@ -98,7 +98,7 @@
 
 .brand-version-pill {
   background: var(--bee-soft, #F3F4F5);
-  color: #4B5563;
+  color: var(--bee-text-secondary, #6B7280);
   font-size: 22rpx;
   font-weight: 600;
   padding: 4rpx 14rpx;
@@ -167,7 +167,7 @@
   display: block;
   font-size: 25rpx;
   font-weight: 500;
-  color: #4B5563;
+  color: var(--bee-text-secondary, #6B7280);
   letter-spacing: 0.6rpx;
   line-height: 1.4;
 }
@@ -229,7 +229,7 @@
 .intro-paragraph {
   font-size: 29rpx;
   line-height: 1.75;
-  color: #374151;
+  color: var(--bee-text-secondary, #6B7280);
   display: block;
   text-align: left;
   letter-spacing: 0.3rpx;
@@ -290,7 +290,7 @@
 
 .feature-desc {
   font-size: 24rpx;
-  color: #4B5563;
+  color: var(--bee-text-secondary, #6B7280);
   line-height: 1.45;
 }
 
@@ -360,4 +360,15 @@
 
 .appearance-skinned .feature-item {
   background: rgba(17, 24, 39, 0.045);
+}
+
+.theme-dark .about-container::before {
+  background: var(--bee-surface, #181C23);
+}
+.theme-dark .story-icon-svg,
+.theme-dark .feature-icon-svg {
+  filter: brightness(0) invert(0.88);
+}
+.theme-dark .story-arrow-svg {
+  filter: brightness(0) invert(0.62);
 }

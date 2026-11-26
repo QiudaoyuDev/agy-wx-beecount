@@ -47,7 +47,7 @@
 
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block"
-               appearance-style="{{appearance.style}}"
+               appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <!-- 2. 可锁滚列表区域（拖拽时 scroll-y 立即关闭，彻底防止页面滚动） -->
@@ -157,7 +157,7 @@
           <view class="input-wrap">
             <input
               type="text"
-              class="name-input"
+              class="name-input" placeholder-class="bee-placeholder"
               maxlength="6"
               placeholder="请输入分类名称，如餐饮、打车"
               value="{{inputName}}"
@@ -223,10 +223,11 @@
     variant="danger"
     busy="{{deleteBusy}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onConfirmDeleteCategory"
     bind:cancel="onCancelDeleteConfirm"
   ></bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

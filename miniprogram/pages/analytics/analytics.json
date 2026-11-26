@@ -1,9 +1,6 @@
 {
   "navigationBarTitleText": "洞察",
-  "navigationBarBackgroundColor": "#F8C91C",
-  "navigationBarTextStyle": "black",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#F7F8FA",
   "usingComponents": {
     "appearance": "/components/appearance/appearance"
   }

@@ -338,7 +338,7 @@ button.ledger-entry-btn,
 .badge-text {
   font-size: 20rpx;
   font-weight: 700;
-  color: #8C6B00;
+  color: var(--bee-accent-ink, #854D0E);
 }
 
 .ledger-card-desc {
@@ -1222,7 +1222,7 @@ button.ledger-entry-btn,
 .card-action-btn, .current-indicator { min-height: 88rpx; }
 
 /* Theme-aware ledger module refinement & modal high-readability frosted surface */
-.theme-dark.ledgers-page { color: #eef0f2; background-color: var(--bee-canvas, #171a1d); --text-primary: #f1f2f3; --text-secondary: #a9afb5; --border-color: #3b4147; --bee-surface: #24292e; --bee-soft: #30363c; --bee-divider: #3b4147; --bee-border: #3b4147; }
+.theme-dark.ledgers-page { color: var(--bee-text-primary, #F3F4F6); background-color: var(--bee-canvas, #0E1116); --text-primary: var(--bee-text-primary, #F3F4F6); --text-secondary: var(--bee-text-secondary, #94A3B8); --border-color: var(--bee-divider, #2A313D); --bee-surface: #181C23; --bee-soft: #222732; --bee-divider: #2A313D; --bee-border: #2A313D; }
 .theme-dark .ledger-card { background: var(--bee-surface, #24292e); border-color: var(--bee-divider, #3b4147); }
 .theme-dark .modal-sheet { background-color: #181B20; border-color: rgba(255, 255, 255, 0.09); }
 .theme-dark .ledger-card.active-card { border-color: var(--bee-primary, #f8c91c); background: linear-gradient(110deg, rgba(248,201,28,.14), var(--bee-surface, #24292e) 58%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }
@@ -1271,3 +1271,11 @@ button.ledger-entry-btn,
 .overlay-exit .report-sheet-panel,
 .overlay-exit .ledger-sheet-panel { animation: beeSheetSlideDown 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
 .overlay-exit .bee-modal-card { animation: beeCardShrink 0.22s ease both; }
+
+.theme-dark .ledger-type-svg,
+.theme-dark .current-check-svg,
+.theme-dark .sheet-close-svg,
+.theme-dark .type-segment-svg,
+.theme-dark .input-clear-svg {
+  filter: brightness(0) invert(0.88);
+}

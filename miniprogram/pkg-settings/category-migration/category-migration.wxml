@@ -168,6 +168,7 @@
               size="sm"
               active="{{item.selected}}"
               appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
             />
             <view class="picker-item-text">
               <text class="picker-item-name">{{item.name}}</text>
@@ -192,6 +193,7 @@
     cancel-text="取消"
     busy="{{busy}}"
     appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onExecuteMigration"
     bind:cancel="onCancelMigration"
   />

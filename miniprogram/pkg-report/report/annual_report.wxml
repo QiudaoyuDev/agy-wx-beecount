@@ -25,10 +25,10 @@
     <!-- 正在加载状态（统一组件） -->
     <bee-loading wx:if="{{loading}}" variant="brand" title="正在盘点 {{selectedYear}} 年度账单"
                  subtitle="汇总全年收支与消费足迹，请稍候…"
-                 appearance-style="{{appearance.style}}"
+                 appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
-    <bee-error wx:elif="{{annualLoadError}}" message="{{annualLoadError}}"
+    <bee-error wx:elif="{{annualLoadError}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="{{annualLoadError}}"
                retry-text="重试" bind:retry="loadAnnualData" />
     <block wx:else>
       <!-- 00. 年度总览高规格卡片 -->
@@ -420,7 +420,7 @@
             <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="aspectFit" show-menu-by-longpress></image>
           </movable-view>
         </movable-area>
-        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
+        <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
         <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button bindtap="retryPoster">重试</button></view>
       </view>
 
@@ -496,6 +496,7 @@
     subtitle="所有操作均在当前界面内完成"
     items="{{shareSheetItems}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:select="onShareSheetSelect"
     bind:cancel="closeShareSheet"
   ></bee-action-sheet>
@@ -507,9 +508,10 @@
     confirmText="{{shareGuideConfirmText}}"
     showCancel="{{shareGuideShowCancel}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onShareGuideConfirm"
     bind:cancel="closeShareGuide"
   ></bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

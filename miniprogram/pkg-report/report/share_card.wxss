@@ -121,10 +121,10 @@
 
 .poster-card {
   width: 100%;
-  background: #FFFEFA;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: 28rpx;
-  border: 1rpx solid #E8E7DD;
-  box-shadow: 0 16rpx 48rpx rgba(41, 45, 49, 0.06);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-shadow: var(--bee-shadow-card, 0 16rpx 48rpx rgba(41, 45, 49, 0.06));
   padding: 40rpx 36rpx;
   box-sizing: border-box;
   margin-bottom: 24rpx;
@@ -133,7 +133,7 @@
 /* 分割线 */
 .poster-rule {
   height: 1rpx;
-  background: #E8E7DD;
+  background: var(--bee-divider, #ECEEEF);
   margin: 28rpx 0;
   width: 100%;
 }
@@ -164,7 +164,7 @@
 .brand-title {
   font-size: 28rpx;
   font-weight: 800;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
   letter-spacing: 1rpx;
   line-height: 1.2;
 }
@@ -172,7 +172,7 @@
 .brand-subtitle {
   font-size: 16rpx;
   font-weight: 600;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   letter-spacing: 2rpx;
 }
 
@@ -183,9 +183,9 @@
 
 .ledger-tag {
   font-size: 22rpx;
-  color: #8C8D88;
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
+  color: var(--bee-text-secondary, #6B7280);
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
   padding: 6rpx 16rpx;
   border-radius: 999rpx;
 }
@@ -200,14 +200,14 @@
 .period-title {
   font-size: 48rpx;
   font-weight: 800;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
   letter-spacing: -1rpx;
   line-height: 1.2;
 }
 
 .period-subtitle {
   font-size: 22rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 8rpx;
 }
 
@@ -218,7 +218,7 @@
 
 .hero-label {
   font-size: 22rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   letter-spacing: 1.5rpx;
   text-transform: uppercase;
 }
@@ -248,7 +248,7 @@
 .poster-metric-pair {
   display: flex;
   align-items: center;
-  background: #F7F7F2;
+  background: var(--bee-soft, #F3F4F5);
   border-radius: 20rpx;
   padding: 24rpx 28rpx;
   margin-bottom: 24rpx;
@@ -262,14 +262,14 @@
 
 .metric-label {
   font-size: 22rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   margin-bottom: 8rpx;
 }
 
 .metric-amount {
   font-size: 32rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
   line-height: 1.2;
 }
 
@@ -282,14 +282,14 @@
 
 .metric-rate {
   font-size: 20rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 6rpx;
 }
 
 .metric-divider {
   width: 1rpx;
   height: 56rpx;
-  background: #E8E7DD;
+  background: var(--bee-divider, #ECEEEF);
   margin: 0 24rpx;
 }
 
@@ -298,7 +298,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #F7F7F2;
+  background: var(--bee-soft, #F3F4F5);
   border-radius: 14rpx;
   padding: 16rpx 20rpx;
   margin-bottom: 36rpx;
@@ -312,18 +312,18 @@
 
 .fact-label {
   font-size: 20rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .fact-value {
   font-size: 22rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
 }
 
 .fact-dot {
   font-size: 20rpx;
-  color: #C2C2BB;
+  color: var(--bee-text-muted, #9CA3AF);
 }
 
 /* 支出分类排行 TOP 5 */
@@ -341,12 +341,12 @@
 .ranking-title {
   font-size: 26rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
 }
 
 .ranking-subtitle {
   font-size: 20rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .ranking-list {
@@ -376,14 +376,14 @@
 .ranking-index {
   font-size: 22rpx;
   font-weight: 700;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   width: 24rpx;
 }
 
 .ranking-name {
   font-size: 24rpx;
   font-weight: 600;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
 }
 
 .ranking-right {
@@ -395,18 +395,18 @@
 .ranking-amount {
   font-size: 24rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
 }
 
 .ranking-percent {
   font-size: 20rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .ranking-bar-track {
   width: 100%;
   height: 8rpx;
-  background: #E8E7DD;
+  background: var(--bee-divider, #ECEEEF);
   border-radius: 999rpx;
   overflow: hidden;
 }
@@ -420,15 +420,15 @@
 
 .ranking-empty {
   font-size: 22rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   text-align: center;
   padding: 24rpx 0;
 }
 
 /* 单笔最大支出高光卡片 */
 .poster-max-expense {
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
   border-radius: 16rpx;
   padding: 18rpx 22rpx;
   margin-bottom: 12rpx;
@@ -444,12 +444,12 @@
 .max-badge-label {
   font-size: 20rpx;
   font-weight: 600;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .max-date {
   font-size: 18rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .max-body {
@@ -469,12 +469,12 @@
 .max-name {
   font-size: 24rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
 }
 
 .max-note {
   font-size: 20rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -505,13 +505,13 @@
 .slogan-title {
   font-size: 24rpx;
   font-weight: 700;
-  color: #292D31;
+  color: var(--bee-text-primary, #111827);
   line-height: 1.3;
 }
 
 .slogan-desc {
   font-size: 18rpx;
-  color: #8C8D88;
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 4rpx;
   line-height: 1.4;
 }
@@ -525,8 +525,8 @@
   width: 56rpx;
   height: 56rpx;
   border-radius: 14rpx;
-  background: #F7F7F2;
-  border: 1rpx solid #E8E7DD;
+  background: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1030,10 +1030,10 @@
 }
 .privacy-status-tag.tag-masked {
   background: var(--bee-primary-soft-30, rgba(248, 201, 28, 0.25));
-  color: var(--bee-primary-dark, #8A6200);
+  color: var(--bee-accent-ink, #854D0E);
 }
 .privacy-status-tag.tag-plain {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-secondary, #6B7280);
 }
 .privacy-bar-desc {
@@ -1184,4 +1184,12 @@
   background: var(--bee-soft, #F7F7F2);
   color: var(--bee-text-primary, #111827);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
+}
+
+.theme-dark .month-pill-arrow-svg,
+.theme-dark .close-icon-svg,
+.theme-dark .privacy-bar-icon,
+.theme-dark .save-btn .btn-icon-svg,
+.theme-dark .more-btn .btn-icon-svg {
+  filter: brightness(0) invert(0.88);
 }

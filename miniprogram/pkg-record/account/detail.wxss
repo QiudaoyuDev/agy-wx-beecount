@@ -82,7 +82,7 @@
 .account-name {
   font-size: 32rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-bottom: 4rpx;
 }
 
@@ -92,7 +92,7 @@
 }
 
 .liability-tag {
-  color: #F5222D;
+  color: var(--bee-danger, #DC2626);
 }
 
 .hero-balance-wrap {
@@ -114,14 +114,14 @@
 .balance-currency {
   font-size: 36rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-right: 6rpx;
 }
 
 .balance-number {
   font-size: 56rpx;
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   letter-spacing: -1rpx;
 }
@@ -149,7 +149,7 @@
 }
 
 .hero-action-transfer {
-  background: #F3F4F6;
+  background: var(--bee-soft, #F3F4F5);
 }
 
 .hero-action-transfer .action-icon-svg {
@@ -160,7 +160,7 @@
 }
 
 .hero-action-transfer .quick-text {
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .quick-record-bar {
@@ -179,7 +179,7 @@
 
 .quick-plus {
   font-size: 30rpx;
-  color: #8C5300;
+  color: var(--bee-accent-ink, #854D0E);
   font-weight: 700;
   margin-right: 8rpx;
 }
@@ -194,7 +194,7 @@
 .quick-text {
   font-size: 26rpx;
   font-weight: 700;
-  color: #8C5300;
+  color: var(--bee-accent-ink, #854D0E);
 }
 
 /* 统计摘要卡片 */
@@ -217,7 +217,7 @@
 .stat-divider {
   width: 1rpx;
   height: 48rpx;
-  background: #E8ECEF;
+  background: var(--bee-divider, #ECEEEF);
 }
 
 .stat-label {
@@ -257,7 +257,7 @@
 .section-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
 }
 
 .section-count {
@@ -284,7 +284,7 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 16rpx;
-  border-bottom: 1rpx solid #F5F7FA;
+  border-bottom: 1rpx solid var(--bee-soft, #F3F4F5);
   margin-bottom: 16rpx;
 }
 
@@ -302,7 +302,7 @@
 .relative-tag {
   font-size: 20rpx;
   background: var(--honey-gold-light);
-  color: #8C5300;
+  color: var(--bee-accent-ink, #854D0E);
   padding: 2rpx 10rpx;
   border-radius: 8rpx;
   margin-left: 10rpx;
@@ -334,7 +334,7 @@
   display: flex;
   align-items: center;
   padding: 16rpx 0;
-  border-bottom: 1rpx solid #FAFBFD;
+  border-bottom: 1rpx solid var(--bee-surface, #FFFFFF);
 }
 
 .record-item:last-child {
@@ -372,7 +372,7 @@
   display: block;
   font-size: 26rpx;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-bottom: 2rpx;
 }
 
@@ -427,7 +427,7 @@
   display: block;
   font-size: 28rpx;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   margin-bottom: 8rpx;
 }
 
@@ -593,4 +593,15 @@
   font-size: 24rpx;
   font-weight: 500;
   color: var(--bee-text-primary, #111827);
+}
+
+.theme-dark .account-settings-btn image,
+.theme-dark .quick-plus-svg,
+.theme-dark .refresh-banner-icon,
+.theme-dark .empty-svg-icon {
+  filter: brightness(0) invert(0.88);
+}
+
+.theme-dark .item-arrow-svg {
+  filter: brightness(0) invert(0.62);
 }

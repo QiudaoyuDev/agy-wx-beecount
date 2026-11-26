@@ -13,6 +13,8 @@ Component({
     compact: { type: Boolean, value: false },
     // 是否启用动效
     animationEnabled: { type: Boolean, value: true },
+    appearanceStyle: { type: String, value: '' },
+    dark: { type: Boolean, value: false },
   },
   methods: {
     onAction() {

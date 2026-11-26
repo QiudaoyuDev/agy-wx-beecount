@@ -6,7 +6,7 @@
 
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block"
-               appearance-style="{{appearance.style}}"
+               appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
@@ -84,10 +84,10 @@
 
       <!-- 账户已迁移或删除 / 首屏加载失败 -->
       <view wx:if="{{accountGone}}" class="transactions-error-wrap">
-        <bee-error message="该账户已迁移或删除" desc="请返回资产列表查看最新归属" retry-text="返回资产列表" bind:retry="onBackToAssetList" />
+        <bee-error appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="该账户已迁移或删除" desc="请返回资产列表查看最新归属" retry-text="返回资产列表" bind:retry="onBackToAssetList" />
       </view>
       <view wx:elif="{{loadError && groupedRecords.length === 0}}" class="transactions-error-wrap">
-        <bee-error message="流水暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="onRetryInitialLoad" />
+        <bee-error appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="流水暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="onRetryInitialLoad" />
       </view>
 
       <!-- 有记录 -->
@@ -145,7 +145,7 @@
 
         <!-- 四态分页尾部（固定 96rpx 防抖动） -->
         <view wx:if="{{loadingMore}}" class="list-footer list-footer--loading" role="status" aria-live="polite" aria-label="正在加载更多流水">
-          <bee-loading class="bee-loading-inline-host" variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <bee-loading class="bee-loading-inline-host" variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
           <text class="list-footer-text">正在加载更多…</text>
         </view>
         <view wx:elif="{{loadMoreError}}" class="list-footer list-footer--error" role="alert">

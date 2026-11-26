@@ -15,7 +15,7 @@
 .skeleton-section-title {
   position: relative;
   overflow: hidden;
-  background: var(--bee-soft, #F3F4F5);
+  background: var(--bee-skeleton-base, var(--bee-soft, #F3F4F5));
 }
 
 .skeleton-line::after,
@@ -28,7 +28,7 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+  background: linear-gradient(90deg, transparent, var(--bee-skeleton-shimmer, rgba(255, 255, 255, .75)), transparent);
   animation: dashboard-skeleton-shimmer 1.3s ease-in-out infinite;
 }
 
@@ -67,8 +67,20 @@
 
 @keyframes dashboard-skeleton-shimmer { to { transform: translateX(100%); } }
 
+.dashboard-skeleton.theme-dark {
+  --bee-surface: #181C23;
+  --bee-soft: #222732;
+  --bee-divider: #2A313D;
+  --bee-skeleton-base: #222732;
+  --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
+}
+
 @media (prefers-color-scheme: dark) {
-  .skeleton-shimmer::after {
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  .dashboard-skeleton {
+    --bee-surface: #181C23;
+    --bee-soft: #222732;
+    --bee-divider: #2A313D;
+    --bee-skeleton-base: #222732;
+    --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
   }
 }

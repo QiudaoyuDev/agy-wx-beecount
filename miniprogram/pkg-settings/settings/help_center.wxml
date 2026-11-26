@@ -10,7 +10,7 @@
       <image class="search-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
       <input
         type="text"
-        class="search-input"
+        class="search-input" placeholder-class="bee-placeholder"
         placeholder="搜索使用疑问、记账指南..."
         value="{{searchKeyword}}"
         bindinput="onSearchInput"

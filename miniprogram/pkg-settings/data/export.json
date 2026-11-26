@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "导出账单数据",
-  "navigationBarBackgroundColor": "#F8C91C",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#F7F8FA",
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
     "bee-action-sheet": "/components/bee-action-sheet/index",

@@ -5,9 +5,12 @@
 .form-label { width: 132rpx; color: var(--bee-text-primary, #25272b); font-size: 30rpx; font-weight: 600; }
 .avatar-field { flex: 1; min-width: 0; height: 100rpx; padding: 0; margin: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; line-height: 1; }
 .avatar-field::after, .save-button::after { border: none; }
-.edit-avatar { width: 78rpx; height: 78rpx; border-radius: 16rpx; background: #fff8d9; }
+.edit-avatar { width: 78rpx; height: 78rpx; border-radius: 16rpx; background: var(--bee-primary-soft-16, rgba(248, 201, 28, 0.16)); }
 .arrow { width: 32rpx; height: 32rpx; }
 .profile-input { flex: 1; min-width: 0; height: 78rpx; color: var(--bee-text-primary, #25272b); font-size: 30rpx; font-weight: 600; }
 .save-button { width: 100%; height: 92rpx; margin: 40rpx 0 0; padding: 0 24rpx; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: var(--bee-radius-button, 30rpx); background: var(--bee-primary, #facb16); color: var(--bee-on-primary, #25272b); font-size: 30rpx; font-weight: 600; line-height: 1; white-space: nowrap; }
 .save-button[disabled] { opacity: .6; }
 .appearance-skinned .edit-card { background: var(--bee-surface, #fff); -webkit-backdrop-filter: var(--bee-card-blur, blur(0px)); backdrop-filter: var(--bee-card-blur, blur(0px)); }
+.theme-dark .arrow {
+  filter: brightness(0) invert(0.62);
+}

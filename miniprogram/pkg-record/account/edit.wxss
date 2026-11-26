@@ -5,7 +5,7 @@
 .loading-spinner { width: 56rpx; height: 56rpx; border: 4rpx solid var(--bee-primary-soft-20, #fff2b3); border-top-color: var(--bee-primary, #facb16); border-radius: 50%; animation: edit-spin .8s linear infinite; margin-bottom: 24rpx; }
 @keyframes edit-spin { to { transform: rotate(360deg); } }
 .state-text { font-size: 26rpx; line-height: 1.6; text-align: center; }
-.retry-button { margin-top: 28rpx; width: 240rpx; border-radius: var(--bee-button-radius, 24rpx); background: var(--bee-primary, #facb16); color: #111827; font-size: 26rpx; }
+.retry-button { margin-top: 28rpx; width: 240rpx; border-radius: var(--bee-button-radius, 24rpx); background: var(--bee-primary, #facb16); color: var(--bee-on-primary, #111827); font-size: 26rpx; }
 
 /* 内联提示：远端更新、冲突与类型变更 */
 .inline-hint { display: block; margin-bottom: 18rpx; padding: 16rpx 22rpx; border-radius: var(--bee-card-radius-compact, 32rpx); font-size: 23rpx; line-height: 1.55; }
@@ -16,11 +16,11 @@
 .form-item + .form-item { margin-top: 30rpx; }
 .form-label { display: block; margin-bottom: 12rpx; color: var(--bee-text-secondary, #6b7280); font-size: 24rpx; font-weight: 600; }
 .form-input { height: 86rpx; padding: 0 24rpx; box-sizing: border-box; background: var(--bee-soft, #f3f4f5); border-radius: var(--bee-button-radius, 24rpx); color: var(--bee-text-primary, #111827); font-size: 28rpx; }
-.input-placeholder { color: var(--bee-text-tertiary, #9ca3af); }
+.input-placeholder { color: var(--bee-text-muted, #9ca3af); }
 .amount-field { display: flex; align-items: center; min-height: 100rpx; padding: 0 24rpx; box-sizing: border-box; background: var(--bee-soft, #f3f4f5); border-radius: var(--bee-button-radius, 24rpx); }
 .currency { margin-right: 12rpx; color: var(--bee-text-primary, #111827); font-size: 34rpx; font-weight: 700; }
 .amount-input { flex: 1; min-width: 0; height: 100rpx; color: var(--bee-text-primary, #111827); font-size: 42rpx; font-weight: 700; }
-.amount-mask { display: flex; align-items: center; letter-spacing: 6rpx; color: var(--bee-text-tertiary, #9ca3af); }
+.amount-mask { display: flex; align-items: center; letter-spacing: 6rpx; color: var(--bee-text-muted, #9ca3af); }
 .form-hint { display: block; margin-top: 12rpx; color: var(--bee-text-secondary, #6b7280); font-size: 22rpx; line-height: 1.5; }
 /* 负债/透支用独立警示色，不再复用支出语义色 */
 .text-expense-hint { color: var(--bee-liability, #D97706) !important; }
@@ -105,7 +105,7 @@
 
 .ownership-option.selected {
   border-color: var(--bee-text-primary, #111827);
-  background-color: #FAFAFB;
+  background-color: var(--bee-soft, #F3F4F5);
 }
 
 .ownership-opt-head {
@@ -124,7 +124,7 @@
   width: 30rpx;
   height: 30rpx;
   border-radius: 50%;
-  border: 2rpx solid #D1D5DB;
+  border: 2rpx solid var(--bee-border-strong, #D1D5DB);
   box-sizing: border-box;
   position: relative;
 }
@@ -205,8 +205,8 @@
 }
 
 .scope-mini-opt.active {
-  background-color: var(--bee-text-primary, #111827);
-  color: #FFFFFF;
+  background-color: var(--bee-chip-active-bg, #111827);
+  color: var(--bee-chip-active-ink, #FFFFFF);
   font-weight: 600;
 }
 
@@ -242,7 +242,7 @@
   width: 32rpx;
   height: 32rpx;
   border-radius: 10rpx;
-  border: 2rpx solid #D1D5DB;
+  border: 2rpx solid var(--bee-border-strong, #D1D5DB);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -337,4 +337,19 @@
 .scope-migrate-arrow {
   width: 24rpx;
   height: 24rpx;
+}
+
+.theme-dark .scope-ledger-tag.shared,
+.theme-dark .scope-migrate-text {
+  color: #2DD4BF;
+}
+
+.theme-dark .help-icon-svg,
+.theme-dark .category-tab-icon,
+.theme-dark .secondary-danger .action-btn-icon {
+  filter: brightness(0) invert(0.88);
+}
+
+.theme-dark .scope-migrate-arrow {
+  filter: brightness(0) saturate(100%) invert(76%) sepia(42%) saturate(560%) hue-rotate(122deg) brightness(95%) contrast(92%);
 }

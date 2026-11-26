@@ -20,15 +20,10 @@ Page({
   data: { loading: true, error: false, noLedger: false, overlayClosing: "", ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, copiedInviteId: '', confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
-    this._themeListener = () => this.applyTheme();
-    this.applyTheme();
-    if (wx.onThemeChange) wx.onThemeChange(this._themeListener);
-    this._unsubscribeAppearance = appearance.subscribe((value) => this.applyTheme(value));
     app.whenLoginReady(() => { if (!this._unloaded) { this._ready = true; this.loadLedgers(); this.loadMembers(); } });
   },
   onShow() {
     this.setData({ appearanceVisible: true });
-    this.applyTheme();
     // 首页打开抽屉时会置 tabbar.modalHidden，跨 Tab 返回需复位，避免底栏残留隐藏态。
     try {
       const tabBar = this.getTabBar && this.getTabBar();
@@ -37,7 +32,7 @@ Page({
     if (this._ready && this._wasHidden) { this._wasHidden = false; this.refreshMembersOnShow(); }
   },
   onHide() { this._wasHidden = true; this.setData({ appearanceVisible: false }); },
-  onUnload() { this._unloaded = true; if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; } if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; } if (wx.offThemeChange && this._themeListener) wx.offThemeChange(this._themeListener); if (this._unsubscribeAppearance) this._unsubscribeAppearance(); },
+  onUnload() { this._unloaded = true; if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; } if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; } },
   /** 统一弹层退出：保留节点播放退出动画后再卸载。 */
   scheduleOverlayExit(name, skipSetData = false) {
     if (!skipSetData) this.setData({ overlayClosing: name });
@@ -47,14 +42,6 @@ Page({
       if (this._unloaded) return;
       this.setData({ overlayClosing: "" });
     }, 240);
-  },
-  applyTheme(value) {
-    const current = value || appearance.getResolvedAppearance();
-    let darkMode = false;
-    try { darkMode = appearance.isDarkMode(); } catch (_) {}
-    this.setData({ appearance: current, darkMode });
-    appearance.applyThemeBackgrounds(current, undefined, true);
-    if (wx.setNavigationBarColor) wx.setNavigationBarColor({ frontColor: darkMode ? '#FFFFFF' : '#000000', backgroundColor: darkMode ? '#24292E' : (current.primaryColor || '#F8C91C') });
   },
   async loadLedgers() {
     const sequence = this._ledgerListSequence = (this._ledgerListSequence || 0) + 1;

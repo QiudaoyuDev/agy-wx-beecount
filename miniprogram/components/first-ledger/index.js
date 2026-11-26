@@ -44,6 +44,7 @@ function buildCodeState(raw) {
 Component({
   properties: {
     appearanceStyle: { type: String, value: '' },
+    dark: { type: Boolean, value: false },
     topInset: { type: Number, value: 20 },
     initialCode: { type: String, value: '' },
     visible: { type: Boolean, value: true },

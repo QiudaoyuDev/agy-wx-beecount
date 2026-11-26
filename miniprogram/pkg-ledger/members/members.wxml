@@ -6,12 +6,12 @@
 
   <!-- 全局加载与异常状态（统一组件：数据未就绪前不渲染占位账本卡） -->
   <bee-loading wx:if="{{loading}}" variant="block"
-               appearance-style="{{appearance.style}}"
+               appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-  <bee-error wx:elif="{{error}}" message="成员信息加载失败" desc="请检查网络后重试"
+  <bee-error wx:elif="{{error}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="成员信息加载失败" desc="请检查网络后重试"
              retry-text="重新加载" bind:retry="loadMembers" />
   <!-- 无账本属于空态而非网络错误：给出可执行的下一步，不误报「请检查网络」 -->
-  <bee-empty wx:elif="{{noLedger}}" title="还没有可管理的账本" desc="请先创建或加入一个账本，再管理成员与邀请"
+  <bee-empty wx:elif="{{noLedger}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" title="还没有可管理的账本" desc="请先创建或加入一个账本，再管理成员与邀请"
              cta-text="去账本管理" bind:action="goToLedgerManagement" />
 
   <!-- 正常内容视图（全部数据加载完成后整体呈现） -->
@@ -106,10 +106,10 @@
 
       <view class="card invites-card">
         <view wx:if="{{invitesLoading}}" class="state-box invites-state-box">
-          <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+          <bee-loading variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
         <view wx:elif="{{invitesError}}" class="state-box invites-state-box">
-          <bee-error compact message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
+          <bee-error compact appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="邀请列表加载失败" retry-text="重新加载" bind:retry="loadInvites" />
         </view>
         <view
           wx:elif="{{!invites.length}}"
@@ -314,13 +314,13 @@
       </view>
 
       <view wx:if="{{ledgerListLoading}}" class="state-box">
-        <bee-loading variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
       <view wx:elif="{{ledgerListError}}" class="state-box">
-        <bee-error compact message="账本列表加载失败" retry-text="重新加载" bind:retry="loadLedgers" />
+        <bee-error compact appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="账本列表加载失败" retry-text="重新加载" bind:retry="loadLedgers" />
       </view>
       <view wx:elif="{{!ledgerOptions.length}}" class="state-box empty-state">
-        <bee-empty compact title="暂无可切换的账本" />
+        <bee-empty compact appearance-style="{{appearance.style}}" dark="{{darkMode}}" title="暂无可切换的账本" />
       </view>
       <scroll-view wx:else scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" class="picker-list">
         <view class="ledger-choice-card {{item._id === ledgerId ? 'choice-active' : ''}}"
@@ -363,6 +363,7 @@
     variant="{{confirmModal.variant}}"
     busy="{{busy}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onConfirmModalAction"
     bind:cancel="onCancelModalAction"
   ></bee-confirm>

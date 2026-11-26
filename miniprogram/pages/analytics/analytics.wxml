@@ -27,9 +27,12 @@
     <!-- 统一骨架屏（bee-skeleton，替代原先页内重复的内联骨架） -->
     <bee-skeleton wx:if="{{loading}}" variant="analytics"
                   appearance-style="{{appearance.style}}"
+                  dark="{{darkMode}}"
                   animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
                   aria-label="正在加载统计数据" />
     <bee-error wx:elif="{{loadError}}" message="统计数据加载失败" desc="请检查网络后重试"
+               appearance-style="{{appearance.style}}"
+               dark="{{darkMode}}"
                retry-text="重新加载" bind:retry="retryAnalysis" />
     <block wx:else>
     <!-- 4. 统计总览大卡片 (内嵌账期选择器 + 支出/收入/结余紧凑分段器) -->

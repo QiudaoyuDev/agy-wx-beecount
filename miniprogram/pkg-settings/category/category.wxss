@@ -93,7 +93,7 @@
 
 .context-right {
   font-size: 24rpx;
-  color: var(--text-muted, #9CA3AF);
+  color: var(--bee-text-muted, #9CA3AF);
   flex-shrink: 0;
 }
 
@@ -150,7 +150,7 @@
 .u-tab-count {
   font-size: 24rpx;
   font-weight: 400;
-  color: var(--text-muted, #9CA3AF);
+  color: var(--bee-text-muted, #9CA3AF);
 }
 
 .u-tab-item.active .u-tab-count {
@@ -229,7 +229,7 @@
   padding: 0 12rpx 0 24rpx;
   background: var(--bee-surface, #FFFFFF);
   border-radius: 24rpx;
-  border: 1rpx solid var(--bee-border-subtle, rgba(0, 0, 0, 0.04));
+  border: 1rpx solid var(--bee-border-strong, rgba(0, 0, 0, 0.04));
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.02);
   position: relative;
   will-change: transform;
@@ -312,7 +312,7 @@
   height: 104rpx;
   box-sizing: border-box;
   border-radius: 24rpx;
-  border: 2rpx dashed var(--bee-border-subtle, #D1D5DB);
+  border: 2rpx dashed var(--bee-border-strong, #D1D5DB);
   background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
@@ -360,7 +360,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--bee-mask, rgba(0, 0, 0, 0.45));
+  background: var(--bee-overlay-bg, rgba(0, 0, 0, 0.45));
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -628,4 +628,12 @@
 
 .safe-bottom-holder {
   height: calc(env(safe-area-inset-bottom) + 40rpx);
+}
+
+.theme-dark .context-icon,
+.theme-dark .drag-handle-icon,
+.theme-dark .add-plus-icon-svg,
+.theme-dark .modal-close-icon,
+.theme-dark .category-icon-image {
+  filter: brightness(0) invert(0.88);
 }

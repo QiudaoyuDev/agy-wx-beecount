@@ -5,7 +5,7 @@
      analytics —— 统计分析（环形图卡 + 分类排行）
      assets    —— 资产总览（净资产汇总卡 + 分组账户）
      calendar  —— 日历账单（月份栏 + 7×4 日历网格 + 日流水卡） -->
-<view class="bee-skeleton {{animationEnabled ? '' : 'bee-skeleton--still'}}" style="{{appearanceStyle}}" role="status" aria-label="{{ariaLabel}}">
+<view class="bee-skeleton {{animationEnabled ? '' : 'bee-skeleton--still'}} {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}" role="status" aria-label="{{ariaLabel}}">
 
   <!-- 首页明细骨架 -->
   <block wx:if="{{variant === 'dashboard'}}">

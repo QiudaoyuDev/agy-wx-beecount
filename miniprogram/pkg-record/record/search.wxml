@@ -120,7 +120,7 @@
   >
     <!-- 正在加载状态（统一 bee-loading） -->
     <bee-loading wx:if="{{isLoading}}" variant="block"
-                 appearance-style="{{appearance.style}}"
+                 appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
     <!-- 搜索结果列表 -->
@@ -195,7 +195,7 @@
     </view>
 
     <!-- 空状态 (未找到结果) -->
-    <bee-empty wx:elif="{{hasSearched}}" icon="/icons/ui/Search.svg" compact
+    <bee-empty wx:elif="{{hasSearched}}" icon="/icons/ui/Search.svg" appearance-style="{{appearance.style}}" dark="{{darkMode}}" compact
                title="{{isFiltered ? '未找到匹配的账单' : '暂无账单记录'}}"
                desc="{{isFiltered ? '当前筛选条件下暂无记录，试试调整关键词或筛选范围' : '当前账本还没有任何收支记录'}}"
                cta-text="{{isFiltered ? '清除筛选条件' : ''}}"
@@ -213,6 +213,7 @@
     variant="danger"
     busy="{{deleteBusy}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="confirmDeleteRecord"
     bind:cancel="cancelDeleteRecord"
   >

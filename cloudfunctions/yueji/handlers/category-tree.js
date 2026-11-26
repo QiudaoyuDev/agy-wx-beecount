@@ -107,13 +107,29 @@ function missingFlatDefaults(existing = []) {
   return flatLedgerDefaults().filter((item) => !keys.has(JSON.stringify([item.type, item.name])));
 }
 
-async function createDefaultCategories(ledgerId, openid, transaction = db) {
+async function createDefaultCategories(ledgerId, openid, runner = db) {
   const defaults = flatLedgerDefaults();
-  for (let i = 0; i < defaults.length; i += 10) {
-    const chunk = defaults.slice(i, i + 10);
+  const isTransaction = runner && runner !== db && typeof runner.commit === "function";
+  if (isTransaction) {
+    for (const category of defaults) {
+      await runner.collection("categories").add({
+        data: {
+          ...category,
+          ledgerId,
+          source: "system",
+          createdBy: openid,
+          createdAt: now(),
+          updatedAt: now(),
+        },
+      });
+    }
+    return;
+  }
+  for (let i = 0; i < defaults.length; i += 8) {
+    const chunk = defaults.slice(i, i + 8);
     await Promise.all(
       chunk.map((category) =>
-        transaction.collection("categories").add({
+        runner.collection("categories").add({
           data: {
             ...category,
             ledgerId,

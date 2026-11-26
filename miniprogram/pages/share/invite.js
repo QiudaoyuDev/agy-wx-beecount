@@ -151,10 +151,6 @@ Page({
     const code = extracted.code || normalizeCode(options.inviteCode).slice(0, 8);
     const isDeepLink = Boolean(code);
     this._requestedLedgerId = options.ledgerId ? String(options.ledgerId) : "";
-    this._themeChangeListener = () => this.applyTheme();
-    this.applyTheme();
-    if (wx.onThemeChange) wx.onThemeChange(this._themeChangeListener);
-    this._unsubscribeAppearance = appearance.subscribe((resolved) => this.applyTheme(resolved));
     this.setData({
       safeBottom: sys.bottom || 0,
       activeTab: isDeepLink || options.tab === "join" ? "join" : "invite",
@@ -195,7 +191,6 @@ Page({
 
   onShow() {
     this.setData({ appearanceVisible: true });
-    this.applyTheme();
     if (this.data.expiresAt && Date.now() >= Number(this.data.expiresAt) && !this.data.isExpired) {
       this.setData({ isExpired: true });
     }
@@ -222,27 +217,6 @@ Page({
     if (typeof this._unsubscribeLogin === "function") {
       this._unsubscribeLogin();
       this._unsubscribeLogin = null;
-    }
-    if (wx.offThemeChange && this._themeChangeListener) wx.offThemeChange(this._themeChangeListener);
-    if (this._unsubscribeAppearance) this._unsubscribeAppearance();
-  },
-
-  applyTheme(resolved) {
-    const current = resolved || appearance.getResolvedAppearance();
-    let darkMode = false;
-    try {
-      darkMode = appearance.isDarkMode();
-    } catch (_) {}
-    this.setData({ appearance: current, darkMode });
-    appearance.applyThemeBackgrounds(current, undefined, true);
-    const color = darkMode ? "#24292E" : (current.primaryColor || "#F8C91C");
-    const frontColor = darkMode || current.onPrimary === "#FFFFFF" ? "#ffffff" : "#000000";
-    if (wx.setNavigationBarColor) {
-      wx.setNavigationBarColor({
-        frontColor,
-        backgroundColor: color,
-        animation: { duration: 180, timingFunc: "easeIn" },
-      });
     }
   },
 

@@ -1,13 +1,13 @@
 <!-- 蜜记 - 明细首页 (pages/index/index.wxml) -->
 <wxs src="../../utils/swipe-delete.wxs" module="swipe" />
-<page-meta page-style="background-color: {{appearance.primaryColor}};" />
+<page-meta page-style="background-color: {{darkMode ? '#0E1116' : appearance.primaryColor}};" />
 <view class="page-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{0}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
   <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
-    <auth-restore-state animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <auth-restore-state appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
 
   <view wx:elif="{{loginRequired}}" class="login-gate">
@@ -24,7 +24,7 @@
     </button>
   </view>
 
-  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" top-inset="{{0}}" initial-code="{{pendingInviteCode}}" />
+  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" top-inset="{{0}}" initial-code="{{pendingInviteCode}}" />
 
   <block wx:else>
 
@@ -48,7 +48,7 @@
   <view class="home-error-stage"
         wx:elif="{{dashboardError && !hasDashboardSnapshot}}"
         style="top: 0;">
-    <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" bind:retry="retryDashboardLoad" />
+    <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" appearance-style="{{appearance.style}}" dark="{{darkMode}}" bind:retry="retryDashboardLoad" />
   </view>
 
   <!-- 页面主体滚动内容 -->
@@ -150,11 +150,11 @@
 
       <!-- 切月未命中缓存时的轻量局部过渡态（保留顶栏、月份选择器与汇总卡片框架） -->
       <view wx:if="{{monthSwitching && !hasDashboardSnapshot && !dashboardError}}" class="month-switch-loading-card" role="status" aria-live="polite" aria-label="正在加载所选月份账单">
-        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
       <!-- 空数据状态：统一 bee-empty，CTA 走 slot 以保留页面级记账入口契约 -->
-      <bee-empty class="fade-in" wx:elif="{{!hasRecords && hasDashboardSnapshot}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
+      <bee-empty class="fade-in" wx:elif="{{!hasRecords && hasDashboardSnapshot}}" title="本月还没有账单" desc="记下第一笔收支，即可查看月度统计" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}">
         <view class="empty-action-btn" hover-class="touch-active" bindtap="goToAddRecord" role="button" aria-label="随手记一笔，进入记账页">
           <text class="btn-text">随手记一笔</text>
         </view>
@@ -255,7 +255,7 @@
         <view class="list-footer-slot">
           <!-- 态 1：上拉加载更多中 -->
           <view wx:if="{{loadingMore}}" class="list-footer-loading" role="status" aria-live="polite" aria-label="正在加载更多账单">
-            <bee-loading class="bee-loading-inline-host" variant="inline" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+            <bee-loading class="bee-loading-inline-host" variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
             <text class="list-footer-text">正在加载更多…</text>
           </view>
 

@@ -129,7 +129,7 @@
 
 .menu-divider {
   height: 1rpx;
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--bee-divider, #ECEEEF);
   margin-left: 132rpx;
 }
 
@@ -138,4 +138,11 @@
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
+}
+
+.theme-dark .row-icon {
+  filter: brightness(0) invert(0.88);
+}
+.theme-dark .row-arrow {
+  filter: brightness(0) invert(0.62);
 }

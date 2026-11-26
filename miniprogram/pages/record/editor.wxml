@@ -9,6 +9,7 @@
     <bee-loading
       variant="block"
       appearance-style="{{appearance.style}}"
+      dark="{{darkMode}}"
       animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
     />
   </view>
@@ -17,6 +18,8 @@
     <bee-error
       message="{{editLoadError}}"
       desc="请检查网络后重试，或返回上一页"
+      appearance-style="{{appearance.style}}"
+      dark="{{darkMode}}"
       retry-text="重新加载"
       bind:retry="retryLoadEditRecord"
     />
@@ -427,5 +430,5 @@
     </view>
   </bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

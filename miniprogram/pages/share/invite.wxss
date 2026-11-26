@@ -1322,13 +1322,13 @@ button.pass-copy-icon-btn::after {
    ======================================================= */
 
 .theme-dark.invite-page {
-  --invite-ink: #F1F2F3;
-  --invite-muted: #9DA5B4;
-  --invite-light-muted: #656C7A;
-  --invite-line: #262B35;
-  --invite-surface: #181B20;
-  --invite-soft: #21252D;
-  background: var(--bee-canvas, #171A1D);
+  --invite-ink: var(--bee-text-primary, #F3F4F6);
+  --invite-muted: var(--bee-text-secondary, #94A3B8);
+  --invite-light-muted: var(--bee-text-muted, #64748B);
+  --invite-line: var(--bee-divider, #2A313D);
+  --invite-surface: var(--bee-surface, #181C23);
+  --invite-soft: var(--bee-soft, #222732);
+  background: var(--bee-canvas, #0E1116);
 }
 
 /* 修复深色+皮肤模式下页面硬编码实底覆盖 <appearance> 皮肤层的问题 */
@@ -1349,8 +1349,8 @@ button.pass-copy-icon-btn::after {
 .theme-dark .invite-pass-card,
 .theme-dark .join-input-card,
 .theme-dark .envelope-card {
-  background: #181B20;
-  border-color: #262B35;
+  background: var(--bee-surface, #181C23);
+  border-color: var(--bee-divider, #2A313D);
   box-shadow: none;
 }
 
@@ -1391,4 +1391,17 @@ button.pass-copy-icon-btn::after {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.1);
   color: var(--invite-ink);
+}
+
+.theme-dark .perm-icon-svg,
+.theme-dark .lock-icon-svg,
+.theme-dark .rule-clock-svg,
+.theme-dark .badge-icon-svg,
+.theme-dark .pass-copy-icon-svg,
+.theme-dark .foot-check-svg,
+.theme-dark .reset-icon-svg,
+.theme-dark .action-mini-svg,
+.theme-dark .inviter-mail-svg,
+.theme-dark .cap-icon-svg {
+  filter: brightness(0) invert(0.88);
 }

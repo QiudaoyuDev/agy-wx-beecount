@@ -157,6 +157,7 @@
     subtitle="CSV 账单已成功保存至手机沙箱目录"
     items="{{exportSheetItems}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:select="onExportSheetSelect"
     bind:cancel="onCloseExportSheet"
   ></bee-action-sheet>
@@ -169,6 +170,7 @@
     confirmText="知道了"
     showCancel="{{false}}"
     appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
     bind:confirm="onCloseCopyModal"
     bind:cancel="onCloseCopyModal"
   ></bee-confirm>

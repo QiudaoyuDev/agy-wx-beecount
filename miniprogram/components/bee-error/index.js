@@ -11,6 +11,8 @@ Component({
     desc: { type: String, value: '' },
     // 重试按钮文案；为空则不展示
     retryText: { type: String, value: '重试' },
+    appearanceStyle: { type: String, value: '' },
+    dark: { type: Boolean, value: false },
   },
   methods: {
     onRetry() {

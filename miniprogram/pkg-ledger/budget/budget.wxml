@@ -6,7 +6,7 @@
 
   <!-- 加载状态 -->
   <bee-loading wx:if="{{loading}}" variant="block"
-               appearance-style="{{appearance.style}}"
+               appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
   <block wx:else>
@@ -346,7 +346,7 @@
     subtitle="选择需要设置预算的支出分类"
     items="{{categorySheetItems}}"
     selectedId="{{availableCategories[selectedCategoryIndex]._id || availableCategories[selectedCategoryIndex].id || availableCategories[selectedCategoryIndex].name}}"
-    appearanceStyle="{{appearance.style}}"
+    appearanceStyle="{{appearance.style}}" dark="{{darkMode}}"
     bind:select="onCategorySheetSelect"
     bind:cancel="onCloseCategorySheet"
   ></bee-action-sheet>
@@ -360,11 +360,11 @@
     cancelText="取消"
     variant="danger"
     busy="{{deleteBusy}}"
-    appearanceStyle="{{appearance.style}}"
+    appearanceStyle="{{appearance.style}}" dark="{{darkMode}}"
     bind:confirm="onConfirmDeleteBudget"
     bind:cancel="onCancelDeleteBudget"
   ></bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
 </view>

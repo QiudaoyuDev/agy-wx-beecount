@@ -82,8 +82,18 @@
 @media (prefers-reduced-motion: reduce) { .bee-empty { animation: none; } }
 @keyframes bee-empty-in { from { opacity: 0; transform: translateY(12rpx); } to { opacity: 1; transform: none; } }
 
+.bee-empty.theme-dark .bee-empty__art {
+  background: var(--bee-soft, #222732);
+}
+.bee-empty.theme-dark .bee-empty__title {
+  color: var(--bee-text-primary, #F3F4F6);
+}
+.bee-empty.theme-dark .bee-empty__desc {
+  color: var(--bee-text-secondary, #94A3B8);
+}
+
 @media (prefers-color-scheme: dark) {
-  .bee-empty__icon-wrap {
+  .bee-empty__art {
     background: var(--bee-soft, #222732);
   }
   .bee-empty__title {
