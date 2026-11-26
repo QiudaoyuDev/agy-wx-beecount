@@ -273,7 +273,10 @@ function onTouchMove(e, ownerInstance) {
     }
 
     if (!state.dragging) {
-      if (preDx > MOVE_SLOP || preDy > MOVE_SLOP) {
+      if (preDx > MOVE_SLOP && preDx > preDy * 1.2) {
+        state.movedBeforeHold = true;
+        state.pendingIndex = -1;
+      } else if (preDx > MOVE_SLOP || preDy > MOVE_SLOP) {
         state.movedBeforeHold = true;
       }
       return;

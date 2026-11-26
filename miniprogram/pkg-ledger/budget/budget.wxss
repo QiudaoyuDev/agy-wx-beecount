@@ -11,6 +11,11 @@
   box-sizing: border-box;
 }
 
+.tab-swipe-viewport {
+  overflow-x: hidden;
+  min-height: calc(100vh - 88rpx);
+}
+
 .budget-body {
   padding: 20rpx var(--bee-page-inset, 32rpx) 0;
   box-sizing: border-box;

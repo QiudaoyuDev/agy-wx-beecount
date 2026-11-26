@@ -392,6 +392,11 @@
 
 .content-scroll {
   flex: 1;
+  overflow-x: hidden;
+}
+
+.tab-swipe-track {
+  min-height: 100%;
 }
 
 .analytics-card-wrapper {

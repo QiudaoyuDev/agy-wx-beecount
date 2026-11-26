@@ -11,6 +11,12 @@ const {
 } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const { getPeriodStaleTimeMs } = require("../../utils/data-cache");
+const {
+  computeTabSwipeThreshold,
+  triggerTabSwipeThresholdHaptic,
+  runTabSwipeTransition,
+  clearTabSwipeTimers,
+} = require("../../utils/tab-swipe-helper");
 
 const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
 const MAX_PIE_SLICES = 6;
@@ -84,6 +90,8 @@ Page({
     backToCurrentLabel: "本月",
     allRangeLabel: "全部历史",
     modeIndex: 0,
+    tabSwipeThreshold: computeTabSwipeThreshold(),
+    tabSwipeSignal: "",
     loading: true,
     refreshing: false,
     loadError: false,
@@ -326,12 +334,14 @@ Page({
   onHide() {
     this._hidden = true;
     this.cancelPrevMonthPrefetch();
+    clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
   },
 
   onUnload() {
     this._unloaded = true;
     this.cancelPrevMonthPrefetch();
+    clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
     if (this._cancelLoginWait) this._cancelLoginWait();
     if (this._unsubscribeChartAppearance) {
@@ -509,6 +519,49 @@ Page({
       currentMonth: nextMonth,
       pieSelectedIndex: 0,
     });
+  },
+
+  onTabSwipeThresholdReach() {
+    triggerTabSwipeThresholdHaptic();
+  },
+
+  onTabSwipeSwitch(payload = {}) {
+    const MODES = ["month", "year", "all"];
+    const nextMode = MODES[Number(payload.toIndex)];
+    if (!nextMode || nextMode === this.data.mode) return;
+    const animated = Boolean(
+      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
+    );
+    runTabSwipeTransition(this, {
+      direction: payload.direction,
+      animated,
+      applySwitch: () => {
+        this.onModeChange({ currentTarget: { dataset: { mode: nextMode } } });
+      },
+      onSettled: () => {
+        this.refreshTrendCanvasRect();
+      },
+    });
+  },
+
+  refreshTrendCanvasRect() {
+    if (this._unloaded || this._hidden || this.data.loading) return;
+    const bars = this.data.trendBars || [];
+    if (bars.length === 0) return;
+    if (typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") return;
+    const query = typeof this.createSelectorQuery === "function"
+      ? this.createSelectorQuery()
+      : wx.createSelectorQuery().in(this);
+    if (!query || typeof query.select !== "function") return;
+    query
+      .select("#trendWaveCanvas")
+      .fields({ rect: true })
+      .exec((res) => {
+        const target = res && res[0];
+        if (target && typeof target.left === "number") {
+          this._trendCanvasLeft = target.left;
+        }
+      });
   },
 
   /**

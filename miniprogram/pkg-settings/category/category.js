@@ -5,6 +5,12 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, BEE_LINE_ICONS, CATEGORY_FAMILY_LIST, getCategoryMeta } = require("../../utils/icons");
+const {
+  computeTabSwipeThreshold,
+  triggerTabSwipeThresholdHaptic,
+  runTabSwipeTransition,
+  clearTabSwipeTimers,
+} = require("../../utils/tab-swipe-helper");
 
 const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
 
@@ -97,6 +103,9 @@ Page({
     dragActivateToken: "",
     dragResetSignal: 0,
     refresherTriggered: false,
+    tabSwipeThreshold: computeTabSwipeThreshold(),
+    tabSwipeSignal: "",
+    tabSwipeLocked: false,
   },
 
   onLoad(options = {}) {
@@ -119,11 +128,19 @@ Page({
   },
 
   onHide() {
+    clearTabSwipeTimers(this);
+    this._tabSwipeLocked = false;
+    if (this.data.tabSwipeLocked) {
+      this.setData({ tabSwipeLocked: false });
+    }
     this.flushPendingDragCommit();
     this.flushPendingReorderSync();
   },
 
   onUnload() {
+    this._unloaded = true;
+    clearTabSwipeTimers(this);
+    this._tabSwipeLocked = false;
     if (this._justDraggedTimer) {
       clearTimeout(this._justDraggedTimer);
       this._justDraggedTimer = null;
@@ -147,7 +164,7 @@ Page({
   },
 
   onRefresherRefresh() {
-    if (this._isDragging || this._isSnapping) {
+    if (this._isDragging || this._isSnapping || this._tabSwipeLocked) {
       this.setData({ refresherTriggered: false });
       return;
     }
@@ -373,6 +390,45 @@ Page({
     this.measureSlotHeight();
   },
 
+  onTabSwipeThresholdReach() {
+    triggerTabSwipeThresholdHaptic();
+  },
+
+  onTabSwipeLockChange(payload = {}) {
+    const locked = Boolean(payload && payload.locked);
+    this._tabSwipeLocked = locked;
+    if (this.data.tabSwipeLocked !== locked) {
+      this.setData({ tabSwipeLocked: locked });
+    }
+  },
+
+  onTabSwipeSwitch(payload = {}) {
+    if (
+      this._isDragging ||
+      this._isSnapping ||
+      this.data.isDragging ||
+      this.data.loading ||
+      this.data.showModal ||
+      this.data.showDeleteConfirm ||
+      (this.data.globalLoading && this.data.globalLoading.show)
+    ) {
+      return;
+    }
+    const TABS = ["expense", "income"];
+    const nextTab = TABS[Number(payload.toIndex)];
+    if (!nextTab || nextTab === this.data.activeTab) return;
+    const animated = Boolean(
+      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
+    );
+    runTabSwipeTransition(this, {
+      direction: payload.direction,
+      animated,
+      applySwitch: () => {
+        this.onSwitchTab({ currentTarget: { dataset: { tab: nextTab } } });
+      },
+    });
+  },
+
   // 打开新建弹窗
   onOpenAddModal() {
     if (this._isDragging || this._isSnapping) return;
@@ -407,6 +463,7 @@ Page({
 
   // WXS 手柄触摸开始或 350ms 兜底激活回调
   onDragStart(payload = {}) {
+    if (this._tabSwipeLocked) return;
     const index = Number(payload.index);
     if (!this.data.isOwner || index < 0 || index >= this.data.sortableCount) return;
 
@@ -425,7 +482,7 @@ Page({
 
   // 原生 view 整行长按（JS 层稳定响应并通过 kebab-case change:drag-activate 通知 WXS）
   onCategoryLongPress(e) {
-    if (!this.data.isOwner || this._isDragging || this._isSnapping) return;
+    if (!this.data.isOwner || this._isDragging || this._isSnapping || this._tabSwipeLocked) return;
     const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const index = Number(dataset.index);
     const sortableCount = Number(this.data.sortableCount || 0);

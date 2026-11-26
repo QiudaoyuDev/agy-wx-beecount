@@ -8,6 +8,12 @@ const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const { dataCache, getPeriodStaleTimeMs } = require("../../utils/data-cache");
+const {
+  computeTabSwipeThreshold,
+  triggerTabSwipeThresholdHaptic,
+  runTabSwipeTransition,
+  clearTabSwipeTimers,
+} = require("../../utils/tab-swipe-helper");
 
 function getCurrentBeijingYM() {
   const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -146,6 +152,8 @@ Page({
     // 安全区域
     navHeight: 64,
     safeBottom: 0,
+    tabSwipeThreshold: computeTabSwipeThreshold(),
+    tabSwipeSignal: "",
   },
 
   onLoad() {
@@ -182,7 +190,13 @@ Page({
     }
   },
 
+  onHide() {
+    clearTabSwipeTimers(this);
+  },
+
   onUnload() {
+    this._unloaded = true;
+    clearTabSwipeTimers(this);
     if (typeof this._unsubLoginReady === "function") {
       this._unsubLoginReady();
       this._unsubLoginReady = null;
@@ -245,6 +259,35 @@ Page({
     if (!nextPeriod || nextPeriod === this.data.period) return;
     this.setData({ period: nextPeriod }, () => {
       this.recomputePresentation();
+    });
+  },
+
+  onTabSwipeThresholdReach() {
+    triggerTabSwipeThresholdHaptic();
+  },
+
+  onTabSwipeSwitch(payload = {}) {
+    if (
+      this.data.loading ||
+      this.data.showEditModal ||
+      this.data.showCategorySheet ||
+      this.data.showDeleteConfirm ||
+      (this.data.globalLoading && this.data.globalLoading.show)
+    ) {
+      return;
+    }
+    const PERIODS = ["month", "year"];
+    const nextPeriod = PERIODS[Number(payload.toIndex)];
+    if (!nextPeriod || nextPeriod === this.data.period) return;
+    const animated = Boolean(
+      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
+    );
+    runTabSwipeTransition(this, {
+      direction: payload.direction,
+      animated,
+      applySwitch: () => {
+        this.onSwitchPeriod({ currentTarget: { dataset: { period: nextPeriod } } });
+      },
     });
   },
 

@@ -1,4 +1,5 @@
 <!-- 蜜记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
+<wxs src="../../utils/tab-swipe.wxs" module="tabSwipe" />
 <view class="analytics-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -22,7 +23,28 @@
     </view>
   </view>
 
-  <scroll-view class="content-scroll" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
+  <scroll-view
+    class="content-scroll"
+    scroll-y
+    enable-passive
+    enhanced="{{true}}"
+    show-scrollbar="{{false}}"
+    bind:touchstart="{{tabSwipe.onTouchStart}}"
+    bind:touchmove="{{tabSwipe.onTouchMove}}"
+    bind:touchend="{{tabSwipe.onTouchEnd}}"
+    bind:touchcancel="{{tabSwipe.onTouchCancel}}"
+    data-tab-index="{{modeIndex}}"
+    data-tab-count="3"
+    data-disabled="0"
+    data-animate="{{appearance.animationEnabled ? '1' : '0'}}"
+    data-threshold="{{tabSwipeThreshold}}"
+  >
+    <view
+      id="tabSwipeTrack"
+      class="tab-swipe-track"
+      swipesignal="{{tabSwipeSignal}}"
+      change:swipesignal="{{tabSwipe.onSwipeSignalChange}}"
+    >
 
     <!-- 统一骨架屏（bee-skeleton，替代原先页内重复的内联骨架） -->
     <bee-skeleton wx:if="{{loading}}" variant="analytics"
@@ -288,6 +310,7 @@
     <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
     <view class="bottom-padding"></view>
 
+    </view>
   </scroll-view>
 
 </view>

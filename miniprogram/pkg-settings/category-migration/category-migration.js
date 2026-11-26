@@ -1,6 +1,12 @@
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const { getCategoryIconPath } = require('../../utils/icons');
+const {
+  computeTabSwipeThreshold,
+  triggerTabSwipeThresholdHaptic,
+  runTabSwipeTransition,
+  clearTabSwipeTimers,
+} = require('../../utils/tab-swipe-helper');
 
 Page({
   data: {
@@ -26,6 +32,8 @@ Page({
     confirmContent: '',
 
     busy: false,
+    tabSwipeThreshold: computeTabSwipeThreshold(),
+    tabSwipeSignal: '',
   },
 
   onLoad() {
@@ -44,6 +52,15 @@ Page({
         this.setData({ ledgerId, ledgerName, isOwner }, () => this.loadCategories());
       }
     });
+  },
+
+  onHide() {
+    clearTabSwipeTimers(this);
+  },
+
+  onUnload() {
+    this._unloaded = true;
+    clearTabSwipeTimers(this);
   },
 
   async loadCategories() {
@@ -92,6 +109,29 @@ Page({
       },
       () => this.loadCategories()
     );
+  },
+
+  onTabSwipeThresholdReach() {
+    triggerTabSwipeThresholdHaptic();
+  },
+
+  onTabSwipeSwitch(payload = {}) {
+    if (this.data.showPicker || this.data.confirmVisible || this.data.busy) {
+      return;
+    }
+    const TYPES = ['expense', 'income'];
+    const nextType = TYPES[Number(payload.toIndex)];
+    if (!nextType || nextType === this.data.type) return;
+    const animated = Boolean(
+      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
+    );
+    runTabSwipeTransition(this, {
+      direction: payload.direction,
+      animated,
+      applySwitch: () => {
+        this.changeType({ currentTarget: { dataset: { type: nextType } } });
+      },
+    });
   },
 
   openPicker(e) {

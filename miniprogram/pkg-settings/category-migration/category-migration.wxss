@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+.tab-swipe-viewport {
+  overflow-x: hidden;
+  min-height: calc(100vh - 300rpx);
+}
+
 .migration-top-shell {
   background-color: var(--bee-surface, #FFFFFF);
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
@@ -14,7 +19,12 @@
   z-index: 8;
 }
 
-.appearance-skinned .migration-top-shell {
+.appearance-skinned .tab-swipe-viewport {
+  overflow-x: hidden;
+  min-height: calc(100vh - 300rpx);
+}
+
+.migration-top-shell {
   background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
   -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
   backdrop-filter: var(--bee-card-blur, blur(12px));

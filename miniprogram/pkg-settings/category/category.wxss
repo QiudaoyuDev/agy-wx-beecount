@@ -37,9 +37,11 @@
   height: 0;
   min-height: 0;
   width: 100%;
+  overflow-x: hidden;
 }
 
 .category-scroll-inner {
+  min-height: 100%;
   padding: 20rpx 24rpx calc(env(safe-area-inset-bottom) + 40rpx);
   box-sizing: border-box;
 }
