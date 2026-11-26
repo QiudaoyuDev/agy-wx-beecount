@@ -9,20 +9,30 @@ const { dataCache } = require("./utils/data-cache");
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
   const current = page.data.appearance;
+  const nextDark = typeof value.darkMode === 'boolean' ? value.darkMode : Boolean(page.data.darkMode);
+  const patch = {};
   if (!current || Object.keys(value).some(key => current[key] !== value[key])) {
-    page.setData({ appearance: value });
+    patch.appearance = value;
+  }
+  if (typeof value.darkMode === 'boolean' && page.data.darkMode !== nextDark) {
+    patch.darkMode = nextDark;
+  }
+  if (Object.keys(patch).length > 0) {
+    page.setData(patch);
   }
   const color = value.primaryColor;
   const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
   const white = value.onPrimary ? value.onPrimary.toUpperCase() === '#FFFFFF' : (r * 299 + g * 587 + b * 114) / 1000 < 150;
-  const frontColor = white ? '#ffffff' : '#000000';
+  const useDarkNav = value.darkMode === true && typeof page.applyTheme !== 'function';
+  const frontColor = useDarkNav ? '#ffffff' : (white ? '#ffffff' : '#000000');
+  const navBgColor = useDarkNav ? '#181C23' : color;
   const isHome = page.route === 'pages/index/index';
-  const navigationColors = `${frontColor}:${color}`;
+  const navigationColors = `${frontColor}:${navBgColor}`;
   if (wx.setNavigationBarColor && (!isHome || page._navigationColors !== navigationColors)) {
     page._navigationColors = navigationColors;
     wx.setNavigationBarColor({
       frontColor,
-      backgroundColor: color,
+      backgroundColor: navBgColor,
       fail() {
         if (page._navigationColors === navigationColors) page._navigationColors = '';
       },
@@ -31,7 +41,7 @@ function applyPageAppearance(page, value) {
   if (typeof page.applyTheme === 'function') {
     page.applyTheme(value);
   } else if (appearance.applyThemeBackgrounds) {
-    appearance.applyThemeBackgrounds(value, undefined, isHome);
+    appearance.applyThemeBackgrounds(value, value.darkMode, isHome);
   }
 }
 const registerPage = Page;
@@ -43,6 +53,7 @@ Page = function (options) {
   options.data = {
     ...(options.data || {}),
     appearance: appearance.getResolvedAppearance(),
+    darkMode: typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false,
     appearanceVisible: false,
     globalLoading: { show: false, text: '', subText: '' },
   };
@@ -154,6 +165,15 @@ App({
       if (this.globalData.isLoggedIn) appearance.refreshAppearance();
     });
     if (wx.onThemeChange) wx.onThemeChange(() => {
+      if (typeof appearance.notifyThemeChange === 'function') {
+        appearance.notifyThemeChange();
+      }
+      try {
+        const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+        const page = pages[pages.length - 1];
+        const tabBar = page && typeof page.getTabBar === 'function' ? page.getTabBar() : null;
+        if (tabBar && typeof tabBar.syncAppearance === 'function') tabBar.syncAppearance();
+      } catch (_) {}
       if (this.globalData.isLoggedIn) appearance.refreshAppearance();
     });
     let canRestore = false;

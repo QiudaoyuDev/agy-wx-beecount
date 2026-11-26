@@ -15,20 +15,20 @@ const { assertOpenid, assertProfileInput } = require("../validators/schemas");
 // --- 用户辅助函数 ---
 
 function isPlaceholderName(name) {
-  return !name || name === "微信用户" || name === "小家成员" || /^小家成员#\d{4}$/.test(name);
+  return !name || name === "微信用户" || name === "小家成员" || /^小家成员#\d{4,6}$/.test(name);
 }
 
 function makeUserName(userNo) {
-  return `小家成员#${String(userNo).padStart(4, "0")}`;
+  return `小家成员#${String(userNo).padStart(6, "0")}`;
 }
 
 async function generateUniqueUserNo() {
-  for (let index = 0; index < 20; index += 1) {
-    const userNo = Math.floor(1000 + Math.random() * 9000);
+  for (let index = 0; index < 10; index += 1) {
+    const userNo = Math.floor(100000 + Math.random() * 900000);
     const found = await db.collection("users").where({ userNo }).limit(1).get();
     if (!found.data.length) return userNo;
   }
-  return Math.floor(1000 + Math.random() * 9000);
+  return 100000 + (Date.now() % 900000);
 }
 
 // --- 用户 Profile ---
@@ -186,8 +186,26 @@ async function updateProfile(openid, data = {}) {
   return ok({ user: nextUser });
 }
 
+async function getUserStatsProfile(openid) {
+  assertOpenid(openid);
+  const user = await getUser(openid);
+  if (!user) {
+    const error = new Error("请先登录");
+    error.code = "LOGIN_REQUIRED";
+    throw error;
+  }
+  let currentLedger = await getLedgerById(user.currentLedgerId);
+  if (!currentLedger || currentLedger.deletionState === "deleting" || getLedgerRole(openid, currentLedger) === "none") {
+    const ledgers = (await listLedgersForUser(openid)).filter((ledger) => ledger.deletionState !== "deleting");
+    currentLedger = ledgers[0] || null;
+  }
+  const stats = await getUserStats(openid);
+  return ok({ openid, user, currentLedger, stats });
+}
+
 module.exports = {
   login,
+  getUserStatsProfile,
   updateProfile,
   normalizeUserProfile,
   getUserStats,

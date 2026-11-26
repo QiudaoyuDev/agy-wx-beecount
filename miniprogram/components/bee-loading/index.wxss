@@ -342,3 +342,19 @@
     transform: translateX(360%);
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  .bee-loading__card {
+    background: var(--bee-surface, #181C23);
+    color: var(--bee-text-primary, #F3F4F6);
+    box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.45);
+  }
+  .bee-loading__text,
+  .bee-loading__title {
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+  .bee-loading__subtext,
+  .bee-loading__subtitle {
+    color: var(--bee-text-secondary, #94A3B8);
+  }
+}

@@ -34,31 +34,52 @@ async function listCategories(openid, data = {}) {
 
 async function reorderCategories(openid, data = {}) {
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertLedgerActive(ledger);
   const role = getLedgerRole(openid, ledger);
   if (role !== "owner") throw new Error("ONLY_OWNER_CAN_REORDER_CATEGORY");
+  if (ledger.categoryDeletionId || ledger.categoryRepairState) throw new Error("CATEGORY_DELETION_IN_PROGRESS");
+  if (data.expectedRevision !== undefined && Number(data.expectedRevision) !== Number(ledger.syncRevision || 0))
+    throw new Error("CATEGORY_CHANGED_RETRY");
   const items = Array.isArray(data.items) ? data.items : [];
   if (!items.length || items.length > 200) throw new Error("INVALID_CATEGORY_ORDER");
   const ids = items.map((item) => item && item.categoryId).filter(Boolean);
-  if (new Set(ids).size !== ids.length) throw new Error("INVALID_CATEGORY_ORDER");
-  await db.runTransaction(async (transaction) => {
-    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
-    const currentLedger = (await ledgerRef.get()).data;
-    assertLedgerActive(currentLedger);
-    if (getLedgerRole(openid, currentLedger) !== "owner") throw new Error("ONLY_OWNER_CAN_REORDER_CATEGORY");
-    if (data.expectedRevision !== undefined && Number(data.expectedRevision) !== Number(currentLedger.syncRevision || 0))
-      throw new Error("CATEGORY_CHANGED_RETRY");
-    const rows = (await transaction.collection("categories").where({ _id: _.in(ids), ledgerId: ledger._id }).limit(200).get()).data || [];
-    if (rows.length !== ids.length) throw new Error("CATEGORY_NOT_FOUND");
-    const type = rows[0].type;
-    if (rows.some((row) => row.type !== type || row.isOther)) throw new Error("INVALID_CATEGORY_ORDER");
-    for (const item of items) {
-      const sort = Number(item.sortOrder);
-      if (!Number.isInteger(sort) || sort < 0) throw new Error("INVALID_CATEGORY_ORDER");
-      await transaction.collection("categories").doc(item.categoryId).update({ data: { sort, updatedAt: now() } });
-    }
-    await ledgerRef.update({ data: { syncRevision: _.inc(1), updatedAt: now() } });
+  if (ids.length !== items.length || new Set(ids).size !== ids.length) throw new Error("INVALID_CATEGORY_ORDER");
+  for (const item of items) {
+    const sort = Number(item.sortOrder);
+    if (!Number.isInteger(sort) || sort < 0) throw new Error("INVALID_CATEGORY_ORDER");
+  }
+  const rows = (await db.collection("categories").where({ _id: _.in(ids), ledgerId: ledger._id }).limit(200).get()).data || [];
+  if (rows.length !== ids.length) throw new Error("CATEGORY_NOT_FOUND");
+  const type = rows[0].type;
+  if (rows.some((row) => row.type !== type || row.isOther)) throw new Error("INVALID_CATEGORY_ORDER");
+
+  const rowById = new Map(rows.map((row) => [row._id, row]));
+  const changedItems = items
+    .map((item) => ({ categoryId: item.categoryId, sort: Number(item.sortOrder) }))
+    .filter((item) => {
+      const existing = rowById.get(item.categoryId);
+      return !existing || Number(existing.sort) !== item.sort;
+    });
+
+  if (!changedItems.length) {
+    return ok({ ledgerId: ledger._id, updated: 0 });
+  }
+
+  // 分批（每批 5 条）直接更新发生排序变化的分类，避免单事务锁定全部分类触发 -201001 资源/锁超限
+  for (let i = 0; i < changedItems.length; i += 5) {
+    const chunk = changedItems.slice(i, i + 5);
+    await Promise.all(
+      chunk.map((item) =>
+        db.collection("categories").doc(item.categoryId).update({
+          data: { sort: item.sort, updatedAt: now() },
+        })
+      )
+    );
+  }
+  await db.collection("ledgers").doc(ledger._id).update({
+    data: { syncRevision: _.inc(1), updatedAt: now() },
   });
-  return ok({ ledgerId: ledger._id });
+  return ok({ ledgerId: ledger._id, updated: changedItems.length });
 }
 
 async function migrateCategory(openid, data = {}) {

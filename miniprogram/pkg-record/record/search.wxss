@@ -14,9 +14,9 @@
    ======================================================= */
 
 .search-header-sticky {
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   padding: 16rpx 24rpx 20rpx;
-  border-bottom: 1rpx solid #F0F0F0;
+  border-bottom: 1rpx solid var(--bee-divider, #F0F0F0);
   box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
   flex-shrink: 0;
   z-index: 10;
@@ -41,7 +41,7 @@
 }
 
 .search-input-box:focus-within {
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-color: var(--bee-primary);
   box-shadow: 0 0 0 4rpx var(--bee-primary-soft-20);
 }
@@ -342,7 +342,7 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: 24rpx;
   padding: 24rpx 28rpx;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
@@ -380,7 +380,7 @@
 }
 
 .card-hover {
-  background-color: #FAFBFD;
+  background-color: var(--bee-soft, #FAFBFD);
 }
 
 /* 左侧分类图标 */
@@ -839,7 +839,7 @@
   width: 60rpx;
   height: 60rpx;
   border-radius: 16rpx;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -978,8 +978,8 @@
 }
 
 .picker-btn-inner {
-  background: #FFFFFF;
-  border: 2rpx solid #E2E8F0;
+  background: var(--bee-surface, #FFFFFF);
+  border: 2rpx solid var(--bee-divider, #E2E8F0);
   border-radius: 18rpx;
   padding: 16rpx 20rpx;
   display: flex;

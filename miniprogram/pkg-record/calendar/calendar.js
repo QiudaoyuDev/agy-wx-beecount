@@ -1,6 +1,7 @@
 // miniprogram/pkg-record/calendar/calendar.js
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
+const { fetchAllRecords } = require('../../utils/record-pager');
 const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { dataCache, getPeriodStaleTimeMs, createDeferredLoading } = require('../../utils/data-cache');
@@ -217,7 +218,10 @@ Page({
       const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
 
       dataCache.dedupe(`calendar:${openid}:${ledgerId}:${prevMonth}:${domainRevision}`, () =>
-        callCloud('record/list', { ledgerId, start, end, pageSize: 200 }, { showError: false })
+        fetchAllRecords(
+          { ledgerId, start, end, pageSize: 50, metadataMode: 'none' },
+          { showError: false, callCloud }
+        )
       ).then((res) => {
         if (this._unloaded) return;
         const latestRev = typeof app.getDomainRevision === 'function'
@@ -316,15 +320,15 @@ Page({
 
     try {
       const res = await dataCache.dedupe(`calendar:${openid}:${ledgerId}:${selectedMonth}:${domainRevision}`, () =>
-        callCloud(
-          'record/list',
+        fetchAllRecords(
           {
             ledgerId,
             start,
             end,
-            pageSize: 200,
+            pageSize: 50,
+            metadataMode: 'none',
           },
-          { showError: false }
+          { showError: false, callCloud }
         )
       );
 
@@ -684,8 +688,9 @@ Page({
       returnUrl: `/pkg-record/calendar/calendar?ledgerId=${encodeURIComponent(this.data.ledgerId)}&date=${encodeURIComponent(date)}&hideAmount=${this.data.hideAmount}`,
     };
 
-    wx.switchTab({
-      url: '/pages/record/editor',
+    wx.navigateTo({
+      url: '/pkg-record/record/editor',
+      fail: () => wx.switchTab({ url: '/pages/record/editor' }),
     });
   },
 });

@@ -82,20 +82,27 @@ function computeOpInk(hex) {
 }
 function getResolvedAppearance() {
   init();
+  const dark = isDarkMode();
   const primaryColor = BOUND[state.skinId] || state.userChosenPrimary;
   const light = luminance(primaryColor);
   const onPrimary = (light + 0.05) / (luminance('#111827') + 0.05) >= 1.05 / (light + 0.05) ? '#111827' : '#FFFFFF';
   const opInk = computeOpInk(primaryColor);
   const incomeColor = state.incomeIsRed ? '#EF4444' : '#22C55E';
   const expenseColor = state.incomeIsRed ? '#22C55E' : '#EF4444';
-  const surface = state.skinId === 'none' ? '#fff' : `rgba(255,255,255,${state.materialOpacity})`;
-  const canvas = state.skinId === 'none' ? '#f5f6f7' : 'transparent';
+  const surface = dark
+    ? (state.skinId === 'none' ? '#181C23' : `rgba(24,28,35,${state.materialOpacity})`)
+    : (state.skinId === 'none' ? '#fff' : `rgba(255,255,255,${state.materialOpacity})`);
+  const canvas = state.skinId === 'none' ? (dark ? '#0E1116' : '#f5f6f7') : 'transparent';
   const blur = state.skinId === 'none' ? 0 : state.materialBlur;
+  const darkVars = dark
+    ? '--bee-soft:#222732;--bee-divider:#2A313D;--bee-border:#2A313D;--bee-text-primary:#F3F4F6;--bee-text-secondary:#94A3B8;--bee-overlay-bg:rgba(0,0,0,0.68);--bee-shadow-subtle:0 4rpx 20rpx rgba(0,0,0,0.32);--bee-shadow-card:0 6rpx 24rpx rgba(0,0,0,0.38);'
+    : '';
   const primaryTones = [12, 14, 16, 20, 22, 25, 28, 30, 35, 40, 45, 60, 80].map(alpha => `--bee-primary-soft-${alpha}:${rgba(primaryColor, alpha / 100)};`).join('');
-  const style = `--bee-on-primary:${onPrimary};--bee-key-op-ink:${opInk};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);`;
-  return { ...state, primaryColor, onPrimary, opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
+  const style = `--bee-on-primary:${onPrimary};--bee-key-op-ink:${opInk};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);${darkVars}`;
+  return { ...state, darkMode: dark, primaryColor, onPrimary, opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
 }
 function notify() { const value = getResolvedAppearance(); listeners.slice().forEach(fn => { try { fn(value); } catch (e) { console.warn('[appearance] listener failed', e); } }); }
+function notifyThemeChange() { notify(); }
 function subscribe(fn) { listeners.push(fn); return () => { listeners = listeners.filter(item => item !== fn); }; }
 function updateAppearance(patch) {
   init();
@@ -288,4 +295,4 @@ function applyThemeBackgrounds(customAppearance, customIsDark, isCustomHeader = 
   return bg;
 }
 
-module.exports = { DEFAULTS, getAppearance, getResolvedAppearance, updateAppearance, subscribe, bindUser, syncAppearance, refreshAppearance, isDarkMode, getThemeBackgrounds, applyThemeBackgrounds };
+module.exports = { DEFAULTS, getAppearance, getResolvedAppearance, updateAppearance, subscribe, bindUser, syncAppearance, refreshAppearance, notifyThemeChange, isDarkMode, getThemeBackgrounds, applyThemeBackgrounds };

@@ -26,8 +26,8 @@
   align-items: center;
   gap: 20rpx;
   padding: 16rpx 32rpx;
-  background: #FFFFFF;
-  border-bottom: 1rpx solid #ECECEC;
+  background: var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECECEC);
   flex-shrink: 0;
   z-index: 10;
 }
@@ -110,11 +110,11 @@
 /* 00. 年度总览高规格卡片 */
 .annual-hero-card {
   background: #FFFEFA;
-  border-radius: 32rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
   padding: 36rpx 32rpx 30rpx;
   margin-bottom: 24rpx;
-  border: 1rpx solid #E8E7DD;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.03);
+  border: 1rpx solid var(--bee-divider, #E8E7DD);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .hero-top-row {
@@ -271,7 +271,7 @@
    ======================================================= */
 
 .bee-card {
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: 28rpx;
   padding: 30rpx 28rpx;
   margin-bottom: 24rpx;
@@ -502,8 +502,21 @@
   gap: 10rpx;
 }
 
-.cat-emoji-tag {
-  font-size: 26rpx;
+.cat-svg-icon {
+  flex-shrink: 0;
+}
+
+.moment-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.moment-cat-icon {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  opacity: 0.78;
 }
 
 .cat-name {
@@ -667,8 +680,8 @@
 }
 
 .achievement-card.ach-locked {
-  background: #FFFFFF;
-  border: 1rpx solid #E5E7EB;
+  background: var(--bee-surface, #FFFFFF);
+  border: 1rpx solid var(--bee-divider, #E5E7EB);
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
 }
 
@@ -897,7 +910,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   padding: 18rpx 32rpx calc(env(safe-area-inset-bottom) + 18rpx);
   display: flex;
   align-items: center;
@@ -1005,7 +1018,7 @@
   max-width: 660rpx;
   height: 85vh;
   max-height: 85vh;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   border-radius: 36rpx;
   display: flex;
   flex-direction: column;
@@ -1074,7 +1087,7 @@
   min-height: 0;
   height: 0;
   max-height: none;
-  background: #F7F8FA;
+  background: var(--bee-canvas, #F7F8FA);
   padding: 20rpx;
   box-sizing: border-box;
 }
@@ -1120,8 +1133,8 @@
 .modal-footer {
   flex: none;
   padding: 20rpx 28rpx calc(env(safe-area-inset-bottom) + 20rpx);
-  background: #FFFFFF;
-  border-top: 1rpx solid #F0F2F5;
+  background: var(--bee-surface, #FFFFFF);
+  border-top: 1rpx solid var(--bee-divider, #F0F2F5);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -1341,7 +1354,7 @@
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
   justify-content: center;

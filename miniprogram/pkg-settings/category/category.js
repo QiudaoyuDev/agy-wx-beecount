@@ -120,6 +120,7 @@ Page({
 
   onHide() {
     this.flushPendingDragCommit();
+    this.flushPendingReorderSync();
   },
 
   onUnload() {
@@ -128,6 +129,7 @@ Page({
       this._justDraggedTimer = null;
     }
     this.flushPendingDragCommit();
+    this.flushPendingReorderSync();
   },
 
   onPullDownRefresh() {
@@ -356,6 +358,7 @@ Page({
     if (this._isDragging || this._isSnapping) return;
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.activeTab) return;
+    this.flushPendingReorderSync();
 
     const displayList = tab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
     const sortableCount = calcSortableCount(displayList, this.data.isOwner);
@@ -549,35 +552,68 @@ Page({
     this.saveReorder();
   },
 
-  // 持久化当前排序到云端（静默无黑框弹窗）
-  async saveReorder() {
-    const list = this.data.activeTab === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
+  // 持久化当前排序到云端（400ms 防抖 + 单飞串行队列，避免连续移动触发云函数并发事务冲突 -201001）
+  saveReorder() {
+    const type = this.data.activeTab;
+    const list = type === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
     const ids = list.filter((item) => item._id && !String(item._id).startsWith("def_") && !item.isOther);
     if (!ids.length) return;
+
+    const mappedList = list.map((c, idx) => {
+      const meta = getCategoryMeta(c.icon || c.name, c.colorFamily);
+      return {
+        id: c._id,
+        name: c.name,
+        icon: c.icon || meta.icon,
+        iconPath: meta.iconPath || '/icons/category/category-other.svg',
+        color: meta.color || '#FACB16',
+        colorFamily: c.colorFamily || meta.family,
+        type: c.type || type,
+        sort: idx,
+      };
+    });
+    try {
+      if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
+        wx.setStorageSync(`beecount_categories_${this.data.ledgerId}_${type}`, mappedList);
+      }
+    } catch (_) {}
+
+    if (this._reorderTimer) {
+      clearTimeout(this._reorderTimer);
+      this._reorderTimer = null;
+    }
+    this._reorderPendingType = type;
+    this._reorderTimer = setTimeout(() => {
+      this._reorderTimer = null;
+      this.flushReorder(this._reorderPendingType || type);
+    }, 400);
+  },
+
+  flushPendingReorderSync() {
+    if (this._reorderTimer) {
+      clearTimeout(this._reorderTimer);
+      this._reorderTimer = null;
+      this.flushReorder(this._reorderPendingType || this.data.activeTab);
+    }
+  },
+
+  async flushReorder(type) {
+    if (this._reorderInFlight) {
+      this._reorderPendingType = type;
+      return;
+    }
+    const targetType = type || this.data.activeTab;
+    this._reorderPendingType = null;
+    const list = targetType === "expense" ? this.data.expenseCategories : this.data.incomeCategories;
+    const ids = list.filter((item) => item._id && !String(item._id).startsWith("def_") && !item.isOther);
+    if (!ids.length) return;
+
+    this._reorderInFlight = true;
     try {
       await callCloud("category/reorder", {
         ledgerId: this.data.ledgerId,
         items: ids.map((item, index) => ({ categoryId: item._id, sortOrder: index })),
       });
-      const type = this.data.activeTab;
-      const mappedList = list.map((c, idx) => {
-        const meta = getCategoryMeta(c.icon || c.name, c.colorFamily);
-        return {
-          id: c._id,
-          name: c.name,
-          icon: c.icon || meta.icon,
-          iconPath: meta.iconPath || '/icons/category/category-other.svg',
-          color: meta.color || '#FACB16',
-          colorFamily: c.colorFamily || meta.family,
-          type: c.type || type,
-          sort: idx,
-        };
-      });
-      try {
-        if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
-          wx.setStorageSync(`beecount_categories_${this.data.ledgerId}_${type}`, mappedList);
-        }
-      } catch (_) {}
       const openid = (app.globalData && app.globalData.openid) || "";
       if (openid && typeof dataCache.remove === "function") {
         dataCache.remove("meta", `categories:${this.data.ledgerId}`, openid);
@@ -588,6 +624,13 @@ Page({
     } catch (err) {
       console.warn("[CategoryPage] saveReorder sync error:", err);
       this.loadCategories(false);
+    } finally {
+      this._reorderInFlight = false;
+      if (this._reorderPendingType) {
+        const nextType = this._reorderPendingType;
+        this._reorderPendingType = null;
+        this.flushReorder(nextType);
+      }
     }
   },
 

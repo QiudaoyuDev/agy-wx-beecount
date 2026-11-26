@@ -1,7 +1,7 @@
 <!-- miniprogram/pages/record/editor.wxml -->
-<view class="editor-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{entryStep === 'category' ? 'category-step' : 'form-step'}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="editor-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{entryStep === 'category' ? 'category-step' : 'form-step'}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
-    <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
   <!-- 编辑账单数据加载中：统一品牌 loading -->
@@ -24,11 +24,12 @@
   </view>
 
   <block wx:else>
-    <!-- 1. 顶部操作栏：纯白沉浸顶栏 + 紧凑分段胶囊（支出 / 收入 / 转账） -->
-    <view class="editor-top-bar">
-      <view class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
+    <!-- 1. 顶部操作栏：新建态展示「支出 / 收入 / 转账」切换；栈页编辑态已有原生「编辑账单」导航栏，隐藏冗余白条 -->
+    <view class="editor-top-bar" wx:if="{{!isEdit || isTabPage}}">
+      <view wx:if="{{isTabPage && (isEdit || entryStep === 'form' || categoryReturnToForm)}}" class="nav-back-btn" bindtap="handleBack" aria-role="button" aria-label="返回" hover-class="nav-back-btn-hover">
         <image class="nav-back-icon" src="/icons/ui/ChevronLeft.svg" mode="aspectFit"></image>
       </view>
+      <view wx:else class="nav-more-spacer" aria-hidden="true"></view>
 
       <view class="segment-pill" wx:if="{{!isEdit}}" role="tablist" aria-label="记账类型">
         <view
@@ -63,14 +64,15 @@
         </view>
       </view>
       <view wx:else class="edit-mode-badge">
-        <text>编辑{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}}</text>
+        <view class="segment-dot {{recordType === 'income' ? 'segment-dot-income' : (recordType === 'transfer' ? 'segment-dot-transfer' : 'segment-dot-expense')}}" aria-hidden="true"></view>
+        <text>{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}} · 编辑中</text>
       </view>
 
       <view class="nav-more-spacer" aria-hidden="true"></view>
     </view>
 
     <!-- 2. 金额展示卡（选定分类后 / 编辑模式 / 转账模式下展示） -->
-    <view class="amount-card bee-card" wx:if="{{entryStep === 'form'}}">
+    <view class="amount-card bee-card {{isEdit && !isTabPage ? 'amount-card--edit-top' : ''}}" wx:if="{{entryStep === 'form'}}">
       <view class="amount-card-top">
         <view class="amount-cat-pill" wx:if="{{recordType !== 'transfer'}}">
           <bee-category-icon
@@ -88,7 +90,13 @@
           <text class="pill-name">转账</text>
         </view>
 
-        <text class="amount-ledger-name" wx:if="{{currentLedgerName}}">{{currentLedgerName}}</text>
+        <view class="amount-card-meta">
+          <view wx:if="{{isEdit}}" class="edit-type-tag">
+            <view class="segment-dot {{recordType === 'income' ? 'segment-dot-income' : (recordType === 'transfer' ? 'segment-dot-transfer' : 'segment-dot-expense')}}" aria-hidden="true"></view>
+            <text>{{recordType === 'income' ? '收入' : (recordType === 'transfer' ? '转账' : '支出')}}</text>
+          </view>
+          <text class="amount-ledger-name" wx:if="{{currentLedgerName}}">{{currentLedgerName}}</text>
+        </view>
       </view>
 
       <view class="amount-main-row tabular-nums">
@@ -381,55 +389,43 @@
     </view>
   </view>
 
-  <!-- 统一放弃记录确认弹窗 -->
-  <view class="bee-modal-overlay {{showAbandonModal ? 'modal-show' : ''}}"
-        wx:if="{{showAbandonModal}}"
-        catchtouchmove="stopPropagation"
-        bindtap="onCancelAbandon">
-    <view class="bee-modal-card" catchtap="stopPropagation">
-      <view class="modal-badge-wrapper">
-        <view class="modal-badge-outer">
-          <view class="modal-badge-inner">
-            <image class="modal-warn-svg" src="/icons/ui/TriangleAlert.svg" mode="aspectFit"></image>
+  <!-- 统一放弃记录确认弹窗 (<bee-confirm>) -->
+  <bee-confirm
+    visible="{{showAbandonModal}}"
+    dark="{{darkMode}}"
+    variant="normal"
+    title="放弃这笔记录？"
+    content="当前填写的内容尚未保存，离开后将丢失。"
+    confirmText="放弃"
+    cancelText="继续记账"
+    appearanceStyle="{{appearance.style}}"
+    bind:confirm="onConfirmAbandon"
+    bind:cancel="onCancelAbandon"
+  >
+    <view class="modal-record-card">
+      <view class="modal-record-left">
+        <bee-category-icon
+          class="modal-cat-icon"
+          icon="{{selectedCategory.icon || selectedCategory.name}}"
+          src="{{selectedCategory.iconPath}}"
+          family="{{selectedCategory.colorFamily}}"
+          size="sm"
+          appearance-style="{{appearance.style}}"
+        />
+        <view class="modal-record-info">
+          <view class="modal-record-title">
+            <text class="modal-cat-name">{{selectedCategory.name || (recordType === 'transfer' ? '账户间转账' : '日常记账')}}</text>
+            <text class="modal-acc-tag" wx:if="{{recordType !== 'transfer'}}">{{selectedAccount || '不选账户'}}</text>
+            <text class="modal-acc-tag" wx:else>{{fromAccount || '转出'}} → {{toAccount || '转入'}}</text>
           </view>
+          <text class="modal-record-sub">{{displayDate || '今天'}}{{note ? ' · ' + note : ''}}</text>
         </view>
       </view>
-
-      <view class="modal-text-content">
-        <text class="modal-title">放弃这笔记录？</text>
-        <text class="modal-desc">当前填写的内容尚未保存，离开后将丢失。</text>
-      </view>
-
-      <view class="modal-record-card">
-        <view class="modal-record-left">
-          <bee-category-icon
-            class="modal-cat-icon"
-            icon="{{selectedCategory.icon || selectedCategory.name}}"
-            src="{{selectedCategory.iconPath}}"
-            family="{{selectedCategory.colorFamily}}"
-            size="sm"
-            appearance-style="{{appearance.style}}"
-          />
-          <view class="modal-record-info">
-            <view class="modal-record-title">
-              <text class="modal-cat-name">{{selectedCategory.name || (recordType === 'transfer' ? '账户间转账' : '日常记账')}}</text>
-              <text class="modal-acc-tag" wx:if="{{recordType !== 'transfer'}}">{{selectedAccount || '不选账户'}}</text>
-              <text class="modal-acc-tag" wx:else>{{fromAccount || '转出'}} → {{toAccount || '转入'}}</text>
-            </view>
-            <text class="modal-record-sub">{{displayDate || '今天'}}{{note ? ' · ' + note : ''}}</text>
-          </view>
-        </view>
-        <view class="modal-record-amount tabular-nums {{recordType === 'income' ? 'color-income' : 'color-expense'}}">
-          {{recordType === 'income' ? '+' : '-'}}¥{{amountStr}}
-        </view>
-      </view>
-
-      <view class="modal-btn-row">
-        <button class="modal-btn btn-abandon" bindtap="onConfirmAbandon" hover-class="btn-abandon-hover">放弃</button>
-        <button class="modal-btn btn-continue" bindtap="onCancelAbandon" hover-class="btn-continue-hover">继续记账</button>
+      <view class="modal-record-amount tabular-nums {{recordType === 'income' ? 'color-income' : 'color-expense'}}">
+        {{recordType === 'income' ? '+' : '-'}}¥{{amountStr}}
       </view>
     </view>
-  </view>
+  </bee-confirm>
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

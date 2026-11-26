@@ -664,15 +664,8 @@ Page({
     this._dashboardInFlightRevision = cacheRevision;
     const request = (async () => {
       try {
-      // 1. 调用聚合仪表盘
-      const dashboardPromise = callCloud(
-        "ledger/dashboard/get",
-        { ledgerId },
-        { showError: false, timeoutMs: 10000 }
-      );
-
-      // 2. 调用当前月份第 1 页记录与区间完整汇总（metadataMode: "range"）
-      const recordsPromise = callCloud(
+      // 调用当前月份第 1 页记录与区间完整汇总（metadataMode: "range"），同时复用其返回的 ledger 预算信息
+      const recordsRes = await callCloud(
         "record/list",
         {
           ledgerId,
@@ -683,8 +676,6 @@ Page({
         },
         { showError: false, timeoutMs: 10000 }
       );
-
-      const [dashRes, recordsRes] = await Promise.all([dashboardPromise, recordsPromise]);
       if (requestId !== this._dashboardRequestId || cacheRevision !== app.getDashboardCacheRevision(ledgerId)) return;
 
       // 处理第 1 页明细列表并按日期分组（消费边界日完整小计，避免跨页同日小计跳变）
@@ -737,11 +728,12 @@ Page({
         ? Math.min(100, Math.max(0, Math.round((now.getDate() / totalDaysInMonth) * 100)))
         : 0;
 
-      // 预算处理
-      const budget = (dashRes && dashRes.budget) || 0;
+      // 预算处理（直接消费 record/list 返回的 ledger 预算配置，避免首屏双发云函数）
+      const ledgerMeta = (recordsRes && recordsRes.ledger) || currentLedger || {};
+      const budget = Number(ledgerMeta.monthlyBudget || 0);
       const localShowBudget = wx.getStorageSync(`bee_show_budget_home_${currentLedger._id}`);
-      const showBudgetOnHome = !(dashRes && dashRes.showBudgetOnHome === false) && localShowBudget !== false;
-      const budgetEnabled = !!(dashRes && dashRes.budgetEnabled && budget > 0 && showBudgetOnHome);
+      const showBudgetOnHome = !(ledgerMeta.showBudgetOnHome === false) && localShowBudget !== false;
+      const budgetEnabled = !!(ledgerMeta.budgetEnabled && budget > 0 && showBudgetOnHome);
       const rawBudgetRate = budgetEnabled ? Math.round((totalExpense / budget) * 100) : 0;
       const budgetRate = budgetEnabled ? Math.min(100, Math.max(0, rawBudgetRate)) : 0;
       const budgetDisplayRate = budgetEnabled ? Math.max(0, rawBudgetRate) : 0;
@@ -1513,7 +1505,7 @@ Page({
     this.setData({ deletingLoading: true });
 
     try {
-      await callCloud("record/delete", { recordId: record.id }, { showError: false });
+      await callCloud("record/delete", { recordId: record.id, syncVersion: record.syncVersion }, { showError: false });
       app.invalidateDashboardCache(this.data.currentLedger && this.data.currentLedger._id);
 
       // 重置弹窗状态
@@ -1568,8 +1560,10 @@ Page({
    */
   goToAddRecord() {
     app.globalData.pendingRecordContext = { type: 'expense' };
-    // editor 是 TabBar 页面，必须通过 switchTab 打开。
-    wx.switchTab({ url: "/pages/record/editor" });
+    wx.navigateTo({
+      url: "/pkg-record/record/editor",
+      fail: () => wx.switchTab({ url: "/pages/record/editor" }),
+    });
   },
 
   /**

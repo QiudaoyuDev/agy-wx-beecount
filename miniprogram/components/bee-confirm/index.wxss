@@ -12,7 +12,7 @@
   backdrop-filter: var(--bee-overlay-blur, blur(8px));
   -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
   /* 二次确认层需高于操作面板（1200）与页面海报弹层（999）。 */
-  z-index: 1300;
+  z-index: var(--bee-z-confirm, 1300);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,6 +162,14 @@
 .btn-hover {
   opacity: 0.85;
 }
+
+.bee-confirm-overlay.theme-dark .bee-confirm-card {
+  background: #181B20;
+  box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.4);
+}
+.bee-confirm-overlay.theme-dark .confirm-title { color: #F1F3F5; }
+.bee-confirm-overlay.theme-dark .confirm-desc { color: #A0A8B4; }
+.bee-confirm-overlay.theme-dark .btn-cancel { background-color: #242932; color: #E2E6EB; }
 
 @media (prefers-color-scheme: dark) {
   .bee-confirm-card {

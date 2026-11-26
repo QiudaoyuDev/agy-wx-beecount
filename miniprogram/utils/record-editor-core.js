@@ -121,6 +121,7 @@ function createRecordEditorPage({
 return {
   data: {
     // 页面模式与 ID
+    isTabPage: Boolean(isTabPage),
     isEdit: false,
     recordId: '',
     syncVersion: 1,
@@ -599,9 +600,15 @@ return {
       selectedTags,
     });
     this._draftDirty = true;
+    this.syncNativeBackGuard();
+  },
+
+  onHide() {
+    this.disableNativeBackGuard();
   },
 
   onUnload() {
+    this.disableNativeBackGuard();
     if (this._cancelLoginReady) this._cancelLoginReady();
     this.invalidateEntryRequests();
   },
@@ -886,6 +893,7 @@ return {
         editLoadError: '',
       });
       this.syncTabBarForStep();
+      this.syncNativeBackGuard();
       wx.setNavigationBarTitle({ title: '编辑账单' });
     } catch (err) {
       if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
@@ -949,6 +957,7 @@ return {
       categoryReturnToForm: false,
     });
     this.syncTabBarForStep();
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -957,6 +966,7 @@ return {
   navigateAfterExit(targetTab) {
     if (this._leaving) return;
     this._leaving = true;
+    this.disableNativeBackGuard();
     const pending = app.globalData.pendingRecordContext;
     const returnUrl = targetTab || this._recordReturnUrl || (pending && pending.returnUrl);
     const returnTab = !targetTab && (this._recordReturnTab || (pending && pending.returnTab));
@@ -1156,10 +1166,31 @@ return {
   },
 
   syncTabBarForStep() {
-    if (!isTabPage) return;
+    if (!isTabPage) {
+      this.syncNativeBackGuard();
+      return;
+    }
     if (typeof this.getTabBar !== 'function') return;
     const tabBar = this.getTabBar();
     if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' || this.data.isEdit || this.data.categoryReturnToForm });
+  },
+
+  disableNativeBackGuard() {
+    if (this._alertBeforeUnloadEnabled && typeof wx !== 'undefined' && typeof wx.disableAlertBeforeUnload === 'function') {
+      wx.disableAlertBeforeUnload({});
+    }
+    this._alertBeforeUnloadEnabled = false;
+  },
+
+  syncNativeBackGuard() {
+    if (isTabPage || typeof wx === 'undefined') return;
+    const shouldAlert = !this._leaving && !this.data.isSaving && this.hasUnsavedDraft();
+    if (shouldAlert && !this._alertBeforeUnloadEnabled && typeof wx.enableAlertBeforeUnload === 'function') {
+      wx.enableAlertBeforeUnload({ message: '当前填写的内容尚未保存，离开后将丢失。' });
+      this._alertBeforeUnloadEnabled = true;
+    } else if (!shouldAlert && this._alertBeforeUnloadEnabled) {
+      this.disableNativeBackGuard();
+    }
   },
 
   normalizeAmountCents(amountStr) {
@@ -1274,6 +1305,7 @@ return {
       if (current.includes('.')) return;
       current = current + '.';
       this.setData({ amountStr: current });
+      this.syncNativeBackGuard();
       return;
     }
 
@@ -1295,6 +1327,7 @@ return {
 
     this.setData({ amountStr: current });
     this.updateFormulaResult(current);
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1411,6 +1444,7 @@ return {
     }
     this.setData({ amountStr: current });
     this.updateFormulaResult(current);
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1427,6 +1461,7 @@ return {
       formulaPreview: '',
       formulaResult: '',
     });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1465,6 +1500,7 @@ return {
       displayDate: rel,
       dateKeyLabel: rel.length > 3 ? date.slice(5) : rel,
     });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1475,6 +1511,7 @@ return {
     this.setData({
       note: e.detail.value,
     });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1483,6 +1520,7 @@ return {
   clearNote() {
     this._draftDirty = true;
     this.setData({ note: '' });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1494,6 +1532,7 @@ return {
     const current = this.data.note.trim();
     const newNote = current ? `${current} ${tag}` : tag;
     this.setData({ note: newNote });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1511,6 +1550,7 @@ return {
         this.setData({
           receiptImage: tempPath,
         });
+        this.syncNativeBackGuard();
       },
     });
   },
@@ -1548,6 +1588,7 @@ return {
   removeReceipt() {
     this._draftDirty = true;
     this.setData({ receiptImage: '', showReceiptModal: false });
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1615,6 +1656,7 @@ return {
         showAccountModal: false,
       });
     }
+    this.syncNativeBackGuard();
   },
 
   /**
@@ -1823,6 +1865,7 @@ return {
           tagOptions,
           isSaving: false,
         });
+        this.syncNativeBackGuard();
       } else {
         wx.showToast({ title: '保存成功', icon: 'success' });
         this._savedForExit = true;
@@ -1831,6 +1874,7 @@ return {
     } catch (err) {
       hideOverlay(this, loadingToken);
       this.setData({ isSaving: false });
+      this.syncNativeBackGuard();
       console.error('[Editor] saveRecord error:', err);
       wx.showToast({
         title: err.message || '保存失败，请重试',

@@ -986,7 +986,7 @@
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -211,15 +211,25 @@ function assertNoCategoryMigration(ledger) {
   throw error;
 }
 
-async function resolveRecordTags(ledgerId, tagIds, read = (id) => db.collection("tags").doc(id).get()) {
+async function resolveRecordTags(ledgerId, tagIds, read) {
   const ids = [...new Set(Array.isArray(tagIds) ? tagIds.filter((id) => typeof id === "string" && id).slice(0, 8) : [])];
   if (!ids.length) return { tagIds: [], tags: [] };
-  const rows = [];
-  for (const id of ids) {
-    const row = (await read(id)).data;
-    if (!row || row.ledgerId !== ledgerId || row.status !== "active") throw new Error("INVALID_RECORD_TAG");
-    rows.push(row);
+  if (typeof read === "function") {
+    const snapshots = await Promise.all(ids.map((id) => read(id)));
+    const rows = snapshots.map((snap) => (snap && snap.data) || null);
+    for (const row of rows) {
+      if (!row || row.ledgerId !== ledgerId || row.status !== "active") throw new Error("INVALID_RECORD_TAG");
+    }
+    return { tagIds: ids, tags: rows.map((row) => row.name) };
   }
+  const res = await db
+    .collection("tags")
+    .where({ _id: _.in(ids), ledgerId, status: "active" })
+    .limit(ids.length)
+    .get();
+  const byId = new Map((res.data || []).map((row) => [row._id, row]));
+  const rows = ids.map((id) => byId.get(id)).filter(Boolean);
+  if (rows.length !== ids.length) throw new Error("INVALID_RECORD_TAG");
   return { tagIds: ids, tags: rows.map((row) => row.name) };
 }
 
@@ -251,14 +261,12 @@ async function createRecord(openid, data = {}) {
     ? [openid, ledger.type === "shared" ? ledger.ownerOpenid : ""]
     : [];
   const userDocMap = await resolveUserDocMap(candidateOwners);
-  const category = await resolveRecordCategory(ledger._id, data.type, data.categoryId);
   const familyAttribution = normalizeFamilyAttribution({
     ledger,
     openid,
     input: data.familyAttribution,
   });
 
-  const recordTags = await resolveRecordTags(ledger._id, data.tagIds);
   const record = {
     ledgerId: ledger._id,
     ownerOpenid: openid,
@@ -276,10 +284,9 @@ async function createRecord(openid, data = {}) {
     categoryIcon: data.categoryIcon || "price-tag-3-line",
     parentCategory: data.parentCategory || "",
     parentIcon: data.parentIcon || "",
-    ...(category || {}),
     note: data.note || "",
-    tags: recordTags.tags,
-    tagIds: recordTags.tagIds,
+    tags: [],
+    tagIds: Array.isArray(data.tagIds) ? data.tagIds : [],
     account: data.account || "",
     accountId: data.accountId || "",
     accountScope: "",
@@ -288,7 +295,7 @@ async function createRecord(openid, data = {}) {
     toAccountId: data.toAccountId || "",
     toAccountScope: "",
     toAccountOwnerOpenid: "",
-    date: data.date || new Date().toISOString().slice(0, 10),
+    date: data.date || getCurrentMonthRange().today || makeDateText(new Date(Date.now() + 8 * 3600000).getUTCFullYear(), new Date(Date.now() + 8 * 3600000).getUTCMonth() + 1, new Date(Date.now() + 8 * 3600000).getUTCDate()),
     time: data.time || "",
     attachmentUrl: data.attachmentUrl || "",
     syncVersion: 1,
@@ -395,10 +402,19 @@ function applyCategoryFilter(query, filter) {
 }
 
 function applyAccountFilter(query, filter) {
-  if (!filter) return;
+  if (!filter) return null;
   if (filter.kind === "missing") {
     query.account = _.in(["", null]);
-    return;
+    return null;
+  }
+  if (
+    filter.kind === "id" &&
+    typeof filter.id === "string" &&
+    filter.id.trim().length > 0 &&
+    filter.id.trim().length <= 128
+  ) {
+    const id = filter.id.trim();
+    return _.or([{ accountId: id }, { toAccountId: id }]);
   }
   if (
     filter.kind === "name" &&
@@ -407,7 +423,7 @@ function applyAccountFilter(query, filter) {
     filter.name.length <= 100
   ) {
     query.account = filter.name;
-    return;
+    return null;
   }
   throw new Error("INVALID_ACCOUNT_FILTER");
 }
@@ -463,19 +479,35 @@ async function listRecords(openid, data = {}) {
   const snapshotRevision = ledger.syncRevision;
   if (data.expectedRevision !== undefined && Number(data.expectedRevision) !== snapshotRevision)
     throw recordSnapshotChangedError();
+  if (data.type !== undefined && data.type !== null && data.type !== "") {
+    if (!["all", "income", "expense", "transfer"].includes(data.type)) {
+      const error = new Error("INVALID_RECORD_TYPE");
+      error.code = "INVALID_RECORD_TYPE";
+      throw error;
+    }
+  }
+  const validRangeBoundary = (val) =>
+    typeof val === "string" && /^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}:\d{2})?$/.test(val);
+  if ((data.start !== undefined && data.start !== "" && !validRangeBoundary(data.start)) ||
+      (data.end !== undefined && data.end !== "" && !validRangeBoundary(data.end))) {
+    const error = new Error("INVALID_RECORD_DATE");
+    error.code = "INVALID_RECORD_DATE";
+    throw error;
+  }
   const baseQuery = { ledgerId: ledger._id };
   if (data.type && data.type !== "all") baseQuery.type = data.type;
   if (data.start && data.end) baseQuery.date = _.gte(data.start).and(_.lt(data.end));
   if (data.categoryFilter && !["income", "expense"].includes(data.type))
     throw new Error("INVALID_CATEGORY_FILTER");
   applyCategoryFilter(baseQuery, data.categoryFilter);
-  if (data.accountFilter && !["income", "expense"].includes(data.type))
+  if (data.accountFilter && data.accountFilter.kind !== "id" && !["income", "expense"].includes(data.type))
     throw new Error("INVALID_ACCOUNT_FILTER");
-  applyAccountFilter(baseQuery, data.accountFilter);
+  const accountIdClause = applyAccountFilter(baseQuery, data.accountFilter);
   if (data.familyFilter && data.type !== "expense") throw new Error("INVALID_FAMILY_FILTER");
   const familyClause = makeFamilyFilter(data.familyFilter, ledger);
+  const extraClauses = [accountIdClause, familyClause].filter(Boolean);
   const cursor = data.cursor && data.cursor.date && data.cursor.id ? data.cursor : null;
-  let query = familyClause ? _.and([baseQuery, familyClause]) : baseQuery;
+  let query = extraClauses.length ? _.and([baseQuery, ...extraClauses]) : baseQuery;
   if (cursor) {
     const cursorRecord = await getRecordById(cursor.id);
     if (
@@ -487,7 +519,7 @@ async function listRecords(openid, data = {}) {
       throw new Error("INVALID_RECORD_CURSOR");
     query = _.and([
       baseQuery,
-      ...(familyClause ? [familyClause] : []),
+      ...extraClauses,
       _.or([
         { date: _.lt(cursor.date) },
         { date: cursor.date, createdAt: _.lt(cursorRecord.createdAt) },
@@ -509,8 +541,9 @@ async function listRecords(openid, data = {}) {
     rangeQuery.type = data.type;
   }
   if (data.categoryFilter) applyCategoryFilter(rangeQuery, data.categoryFilter);
-  if (data.accountFilter) applyAccountFilter(rangeQuery, data.accountFilter);
-  if (familyClause) rangeQuery = _.and([rangeQuery, familyClause]);
+  const rangeAccountIdClause = applyAccountFilter(rangeQuery, data.accountFilter);
+  const rangeExtra = [rangeAccountIdClause, familyClause].filter(Boolean);
+  if (rangeExtra.length) rangeQuery = _.and([rangeQuery, ...rangeExtra]);
   const metadataRequests = [];
   if (metadataMode === "full") {
     metadataRequests.push(db.collection("records").where(historyQuery).count());
@@ -618,6 +651,7 @@ async function listRecords(openid, data = {}) {
       type: ledger.type || "personal",
       budgetEnabled: Boolean(ledger.budgetEnabled),
       monthlyBudget: Number(ledger.monthlyBudget || 0),
+      showBudgetOnHome: ledger.showBudgetOnHome !== false,
     },
     role: finalRole,
     roleText: getRoleText(finalRole),
@@ -719,7 +753,6 @@ async function updateRecord(openid, data = {}) {
 
   const categoryId =
     typeof data.categoryId === "string" ? data.categoryId : record.categoryId || "";
-  const category = await resolveRecordCategory(ledger._id, data.type, categoryId);
   const familyAttribution = normalizeFamilyAttribution({
     ledger,
     openid,
@@ -736,7 +769,6 @@ async function updateRecord(openid, data = {}) {
     throw error;
   }
 
-  const nextTags = await resolveRecordTags(ledger._id, data.tagIds !== undefined ? data.tagIds : record.tagIds || []);
   const patch = {
     amount: Number(data.amount),
     type: data.type,
@@ -754,10 +786,9 @@ async function updateRecord(openid, data = {}) {
     categoryIcon: data.categoryIcon || record.categoryIcon || "price-tag-3-line",
     parentCategory: data.parentCategory || record.parentCategory || "",
     parentIcon: data.parentIcon || record.parentIcon || "",
-    ...(category || {}),
     note: data.note || "",
-    tags: nextTags.tags,
-    tagIds: nextTags.tagIds,
+    tags: Array.isArray(record.tags) ? record.tags : [],
+    tagIds: data.tagIds !== undefined ? data.tagIds : record.tagIds || [],
     account: data.account !== undefined ? data.account : record.account || "",
     accountId: data.accountId !== undefined ? data.accountId : record.accountId || "",
     toAccount: data.toAccount !== undefined ? data.toAccount : record.toAccount || "",

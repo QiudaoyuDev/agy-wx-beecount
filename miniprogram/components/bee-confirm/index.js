@@ -62,6 +62,10 @@ Component({
       type: Boolean,
       value: true,
     },
+    dark: {
+      type: Boolean,
+      value: false,
+    },
   },
   data: {
     innerShow: false,

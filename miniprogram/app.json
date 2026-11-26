@@ -60,28 +60,34 @@
       "network": "all",
       "packages": ["pkg-record"]
     },
+    "pages/analytics/analytics": {
+      "network": "all",
+      "packages": ["pkg-record"]
+    },
     "pages/account/account": {
       "network": "all",
       "packages": ["pkg-record"]
     },
     "pages/mine/mine": {
-      "network": "wifi",
-      "packages": ["pkg-ledger", "pkg-report", "pkg-settings"]
+      "network": "all",
+      "packages": ["pkg-record", "pkg-ledger", "pkg-report", "pkg-settings"]
     }
   },
+  "darkmode": true,
+  "themeLocation": "theme.json",
   "window": {
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F8C91C",
+    "backgroundTextStyle": "@bgTxtStyle",
+    "navigationBarBackgroundColor": "@navBgColor",
     "navigationBarTitleText": "蜜记账本",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#F7F8FA"
+    "navigationBarTextStyle": "@navTxtStyle",
+    "backgroundColor": "@bgColor"
   },
   "tabBar": {
     "custom": true,
-    "color": "#6B7280",
-    "selectedColor": "#FACB16",
-    "backgroundColor": "#FFFFFF",
-    "borderStyle": "white",
+    "color": "@tabColor",
+    "selectedColor": "@tabSelectedColor",
+    "backgroundColor": "@tabBgColor",
+    "borderStyle": "@tabBorderStyle",
     "list": [
       {
         "pagePath": "pages/index/index",

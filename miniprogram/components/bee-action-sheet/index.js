@@ -57,6 +57,18 @@ Component({
       type: Boolean,
       value: true,
     },
+    dark: {
+      type: Boolean,
+      value: false,
+    },
+    useSlot: {
+      type: Boolean,
+      value: false,
+    },
+    keyboardHeight: {
+      type: Number,
+      value: 0,
+    },
   },
   data: {
     innerShow: false,

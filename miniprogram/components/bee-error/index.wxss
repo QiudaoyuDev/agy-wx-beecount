@@ -77,3 +77,16 @@
 .bee-error__bar-text { font-size: 26rpx; color: #B91C1C; font-weight: 600; line-height: 1.4; }
 .bee-error__bar-extra { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); margin-top: 2rpx; }
 .bee-error__retry-inline { font-size: 26rpx; color: var(--bee-primary, #F8C91C); font-weight: 700; padding: 8rpx 12rpx; }
+
+@media (prefers-color-scheme: dark) {
+  .bee-error__title {
+    color: var(--bee-text-primary, #F3F4F6);
+  }
+  .bee-error__desc,
+  .bee-error__bar-extra {
+    color: var(--bee-text-secondary, #94A3B8);
+  }
+  .bee-error__bar-text {
+    color: #FCA5A5;
+  }
+}

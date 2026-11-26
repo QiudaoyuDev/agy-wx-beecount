@@ -336,7 +336,7 @@
   left: 6rpx;
   width: calc((100% - 12rpx) / 3);
   border-radius: 14rpx;
-  background-color: #FFFFFF;
+  background-color: var(--bee-surface, #FFFFFF);
   box-shadow: 0 2rpx 10rpx rgba(17, 24, 39, 0.08);
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: none;

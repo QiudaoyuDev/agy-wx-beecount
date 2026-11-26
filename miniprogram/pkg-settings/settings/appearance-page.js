@@ -64,7 +64,7 @@ module.exports = {
   refresh(settings) {
     const resolved = appearance.getResolvedAppearance();
     // The host currently uses a light page palette; previews must match the page scene.
-    const dark = false;
+    const dark = typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false;
     const skin = ALL_SKINS.find(item => item.id === settings.skinId);
     this.setData({ settings, resolved, dark, locked: resolved.primaryLocked, skinName:skin ? skin.name : '无', transparency:Math.round((1 - settings.materialOpacity) * 100) });
   },

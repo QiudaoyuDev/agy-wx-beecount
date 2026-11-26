@@ -11,7 +11,7 @@
 .account-container {
   min-height: 100vh;
   background-color: var(--bee-canvas, #F5F6F7);
-  padding: 20rpx var(--bee-page-inset, 34rpx) 40rpx;
+  padding: 20rpx var(--bee-page-inset, 34rpx) var(--bee-tabbar-clearance, calc(156rpx + env(safe-area-inset-bottom)));
   box-sizing: border-box;
 }
 
@@ -813,174 +813,6 @@
   height: calc(140rpx + env(safe-area-inset-bottom));
 }
 
-/* =======================================================
-   3. 账户新增 / 编辑模态弹窗 (Sheet)
-   ======================================================= */
-
-.modal-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: flex-end;
-  z-index: 10000;
-}
-
-.modal-sheet {
-  width: 100%;
-  background-color: #FFFFFF;
-  border-radius: var(--bee-radius-sheet, 50rpx) var(--bee-radius-sheet, 50rpx) 0 0;
-  padding: 34rpx var(--bee-page-inset, 34rpx) calc(34rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  animation: slideUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@keyframes slideUp {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-.modal-header {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30rpx;
-  padding-bottom: 16rpx;
-  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
-}
-
-.modal-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary, #111827);
-}
-
-.modal-close {
-  width: 64rpx;
-  height: 64rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30rpx;
-  color: var(--bee-text-secondary, #6B7280);
-}
-
-.modal-close-svg {
-  width: 32rpx;
-  height: 32rpx;
-  display: block;
-}
-
-.modal-body {
-  min-height: 0;
-  flex: 1 1 auto;
-  margin-bottom: 34rpx;
-}
-
-.form-item {
-  margin-bottom: 24rpx;
-}
-
-.form-label {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--bee-text-secondary, #6B7280);
-  margin-bottom: 12rpx;
-  display: block;
-}
-
-.type-category-segments {
-  display: flex;
-  background: var(--bee-soft, #F3F4F5);
-  border-radius: var(--bee-radius-control, 26rpx);
-  padding: 6rpx;
-  gap: 8rpx;
-}
-
-.type-category-pill {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 64rpx;
-  border-radius: calc(var(--bee-radius-control, 26rpx) - 4rpx);
-  transition: all 0.2s ease;
-}
-
-.type-category-pill.active {
-  background: #FFFFFF;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-}
-
-.segment-text {
-  font-size: 24rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary, #6B7280);
-}
-
-.type-category-pill.active .segment-text {
-  color: var(--bee-text-primary, #111827);
-  font-weight: 700;
-}
-
-.form-input {
-  background-color: var(--bee-soft, #F3F4F5);
-  border-radius: var(--bee-radius-control, 26rpx);
-  padding: 20rpx 24rpx;
-  height: 88rpx;
-  font-size: 28rpx;
-  color: var(--bee-text-primary, #111827);
-  box-sizing: border-box;
-}
-
-.modal-footer {
-  display: flex;
-  flex-shrink: 0;
-  gap: 20rpx;
-}
-
-.btn-delete {
-  flex: 1;
-  height: 88rpx;
-  min-height: 88rpx;
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #EF4444;
-  font-size: 28rpx;
-  font-weight: 600;
-  border-radius: var(--bee-radius-button, 30rpx);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-}
-
-.btn-save {
-  flex: 2;
-  height: 88rpx;
-  min-height: 88rpx;
-  background-color: var(--bee-primary);
-  color: var(--bee-on-primary, #111827);
-  font-size: 28rpx;
-  font-weight: 700;
-  border-radius: var(--bee-radius-button, 30rpx);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35);
-}
-
 .text-income {
   color: var(--bee-income, #22C55E);
 }
@@ -1008,7 +840,6 @@
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
-
 
 .account-remove-button {
   flex: 1;
@@ -1082,94 +913,23 @@
   color: var(--bee-expense, #EF4444);
 }
 
+.type-account-amount.text-liability-warn {
+  color: var(--bee-danger, #DC2626);
+}
+
+.theme-dark .type-account-amount.text-liability-warn {
+  color: #F87171;
+}
+
+@media (prefers-color-scheme: dark) {
+  .type-account-amount.text-liability-warn {
+    color: #F87171;
+  }
+}
+
 .account-balance-wrap.text-expense .balance-symbol,
 .account-balance-wrap.text-expense .balance-num {
   color: var(--bee-expense, #EF4444);
-}
-
-/* 全屏账户编辑视图 */
-.modal-mask {
-  background: var(--bee-canvas, #F5F6F7);
-  align-items: stretch;
-}
-
-.modal-sheet {
-  height: 100%;
-  max-height: none;
-  border-radius: 0;
-  background: var(--bee-canvas, #F5F6F7);
-  animation: none;
-}
-
-.modal-header {
-  margin-bottom: 20rpx;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.account-type-card,
-.account-form-card {
-  padding: 32rpx;
-  margin-bottom: 24rpx;
-  border-radius: var(--bee-radius-card, 44rpx);
-  background: var(--bee-surface, #FFFFFF);
-}
-
-.account-form-card .form-item:last-child {
-  margin-bottom: 0;
-}
-
-.account-type-grid {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 22rpx -6rpx -6rpx;
-}
-
-.account-type-choice {
-  width: calc(100% / 3);
-  min-width: 0;
-  min-height: 148rpx;
-  padding: 12rpx 6rpx;
-  border: 2rpx solid transparent;
-  border-radius: 26rpx;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.account-type-selected {
-  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
-  border-color: var(--bee-primary, #F8C91C);
-}
-
-.account-type-icon {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.account-type-icon image {
-  width: 44rpx;
-  height: 44rpx;
-}
-
-.account-type-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 22rpx;
-  color: var(--bee-text-primary, #111827);
-}
-
-.type-category-pill.active {
-  background: var(--bee-surface, #FFFFFF);
 }
 
 /* 已删除账户使用与账户类型一致的可折叠分组。 */
@@ -1256,50 +1016,6 @@
 .purge-action .deleted-action-icon { filter: invert(36%) sepia(85%) saturate(3000%) hue-rotate(340deg) brightness(96%) contrast(96%); }
 
 /* 账户编辑：信息优先，类型选项与底部操作独立分区。 */
-.modal-sheet { padding-top: 20rpx; }
-.modal-header { min-height: 88rpx; gap: 16rpx; }
-.modal-back-btn {
-  width: 64rpx;
-  height: 64rpx;
-  min-width: 64rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--bee-surface, #FFFFFF);
-  margin-right: 8rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
-}
-.modal-back-svg {
-  width: 36rpx;
-  height: 36rpx;
-  display: block;
-}
-.account-editor-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
-.account-editor-subtitle { color: var(--bee-text-secondary, #6B7280); font-size: 26rpx; line-height: 1.4; font-weight: 500; }
-.modal-close { flex: none; width: 88rpx; height: 88rpx; }
-.account-form-card, .account-type-card { padding: 28rpx; }
-.account-form-card .form-item + .form-item { margin-top: 30rpx; }
-.account-amount-field { display: flex; align-items: center; min-height: 100rpx; padding: 0 24rpx; background: var(--bee-soft, #F3F4F5); border-radius: var(--bee-radius-control, 26rpx); box-sizing: border-box; }
-.account-amount-currency { color: var(--bee-text-primary, #111827); font-size: 34rpx; font-weight: 700; margin-right: 12rpx; }
-.account-amount-currency.currency-negative { color: var(--bee-expense, #EF4444); }
-.account-amount-input { flex: 1; min-width: 0; height: 100rpx; color: var(--bee-text-primary, #111827); font-size: 42rpx; font-weight: 700; }
-.account-amount-input.amount-negative { color: var(--bee-expense, #EF4444); }
-.account-amount-hint { display: block; margin-top: 12rpx; color: var(--bee-text-secondary, #6B7280); font-size: 22rpx; line-height: 1.5; }
-.text-expense-hint { color: var(--bee-expense, #EF4444) !important; }
-.sign-toggle-wrap { display: flex; align-items: center; margin-right: 14rpx; flex-shrink: 0; }
-.sign-toggle-pill { display: flex; align-items: center; background: rgba(0, 0, 0, 0.05); border-radius: 9999rpx; padding: 4rpx; box-sizing: border-box; }
-.sign-toggle-opt { display: flex; align-items: center; justify-content: center; width: 48rpx; height: 48rpx; border-radius: 9999rpx; font-size: 28rpx; font-weight: 700; color: var(--bee-text-tertiary, #9CA3AF); transition: all 0.2s ease; }
-.sign-toggle-opt.active-plus { background: #FFFFFF; color: var(--bee-text-primary, #111827); box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.1); }
-.sign-toggle-opt.active-minus { background: rgba(239, 68, 68, 0.12); color: var(--bee-expense, #EF4444); box-shadow: 0 2rpx 6rpx rgba(239, 68, 68, 0.15); }
-.account-type-heading { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-bottom: 14rpx; }
-.account-type-heading .form-label { margin: 0; }
-.account-type-current { color: var(--bee-text-primary, #111827); font-size: 23rpx; font-weight: 600; }
-.modal-footer { padding-top: 4rpx; }
-.modal-footer button { width: 100%; height: 92rpx; border-radius: var(--bee-radius-button, 30rpx); font-size: 30rpx; font-weight: 700; }
-.modal-danger-actions { display: flex; gap: 16rpx; margin-top: 18rpx; }
-.modal-danger-btn { flex: 1; height: 76rpx; min-height: 76rpx; border-radius: 20rpx; font-size: 24rpx; font-weight: 600; }
-
 /* 已隐藏账户可折叠分组与快捷取消隐藏图标按钮 */
 .hidden-account-item { gap: 0; }
 .hidden-account-right { max-width: none; margin-left: 12rpx; }

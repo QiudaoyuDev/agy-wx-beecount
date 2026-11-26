@@ -108,17 +108,23 @@ function missingFlatDefaults(existing = []) {
 }
 
 async function createDefaultCategories(ledgerId, openid, transaction = db) {
-  for (const category of flatLedgerDefaults()) {
-    await transaction.collection("categories").add({
-      data: {
-        ...category,
-        ledgerId,
-        source: "system",
-        createdBy: openid,
-        createdAt: now(),
-        updatedAt: now(),
-      },
-    });
+  const defaults = flatLedgerDefaults();
+  for (let i = 0; i < defaults.length; i += 10) {
+    const chunk = defaults.slice(i, i + 10);
+    await Promise.all(
+      chunk.map((category) =>
+        transaction.collection("categories").add({
+          data: {
+            ...category,
+            ledgerId,
+            source: "system",
+            createdBy: openid,
+            createdAt: now(),
+            updatedAt: now(),
+          },
+        })
+      )
+    );
   }
 }
 

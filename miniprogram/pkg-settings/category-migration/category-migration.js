@@ -197,6 +197,9 @@ Page({
       try {
         wx.vibrateShort({ type: 'medium' });
       } catch (_) {}
+      if (typeof app.invalidateDashboardCache === 'function') {
+        app.invalidateDashboardCache(ledgerId);
+      }
       wx.showToast({ title: `已成功迁移 ${total} 笔账单`, icon: 'none', duration: 1800 });
       this.setData({
         confirmVisible: false,

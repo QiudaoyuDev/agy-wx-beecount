@@ -139,7 +139,7 @@ Page({
 
     const userAtRequest = app.globalData && app.globalData.user;
     try {
-      const data = await callCloud("auth/login", {}, { showError: false });
+      const data = await callCloud("user/stats/get", {}, { showError: false });
       if (seq !== this._loadSeq) return;
       if (data && app.globalData && userAtRequest !== app.globalData.user) {
         data.user = app.globalData.user;

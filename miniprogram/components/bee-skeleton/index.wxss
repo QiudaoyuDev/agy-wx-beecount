@@ -136,3 +136,12 @@
   .bs-stat::after, .bs-menu-line::after, .bs-donut::after, .bs-cal-cell::after { animation: none; }
 }
 @keyframes bee-skeleton-shimmer { to { transform: translateX(100%); } }
+
+@media (prefers-color-scheme: dark) {
+  .bs-line, .bs-circle, .bs-pill {
+    background: var(--bee-soft, #222732);
+  }
+  .bs-shimmer::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 45%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 52%, rgba(255, 255, 255, 0.08) 59%, transparent 100%);
+  }
+}

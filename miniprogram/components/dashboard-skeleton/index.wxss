@@ -66,3 +66,9 @@
 .reduced-motion .skeleton-section-title::after { animation: none; }
 
 @keyframes dashboard-skeleton-shimmer { to { transform: translateX(100%); } }
+
+@media (prefers-color-scheme: dark) {
+  .skeleton-shimmer::after {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  }
+}

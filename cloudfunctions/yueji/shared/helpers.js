@@ -1,5 +1,6 @@
 const cloud = require("wx-server-sdk");
 const { assertLedgerActive } = require("./ledger-state");
+const { canRead, canWrite, isOwner } = require("../policies/ledger-access");
 
 // --- 云数据库 singleton（cloud.init 全局只执行一次） ---
 let _db;
@@ -55,17 +56,21 @@ const REQUIRED_COLLECTIONS = [
 ];
 
 let _collectionsEnsured = false;
+let _collectionsPromise = null;
 async function ensureCollections() {
   if (_collectionsEnsured) return;
+  if (_collectionsPromise) return _collectionsPromise;
   const { db } = getDb();
-  for (const name of REQUIRED_COLLECTIONS) {
-    try {
-      await db.createCollection(name);
-    } catch (_err) {
-      // 集合已存在或平台静默处理
-    }
-  }
-  _collectionsEnsured = true;
+  _collectionsPromise = Promise.allSettled(
+    REQUIRED_COLLECTIONS.map((name) => db.createCollection(name))
+  )
+    .then(() => {
+      _collectionsEnsured = true;
+    })
+    .finally(() => {
+      _collectionsPromise = null;
+    });
+  return _collectionsPromise;
 }
 
 // --- 响应工具 ---
@@ -403,11 +408,15 @@ function getRoleText(role) {
 }
 
 function assertReadable(role) {
-  if (!["owner", "member", "readonly"].includes(role)) throw new Error("NO_LEDGER_ACCESS");
+  if (!canRead(role)) throw new Error("NO_LEDGER_ACCESS");
 }
 
 function assertWritable(role) {
-  if (!["owner", "member"].includes(role)) throw new Error("READONLY_LEDGER");
+  if (!canWrite(role)) throw new Error("READONLY_LEDGER");
+}
+
+function assertOwner(role, code = "ONLY_OWNER_ALLOWED") {
+  if (!isOwner(role)) throw new Error(code);
 }
 
 function assertLedgerId(ledgerId) {
@@ -459,5 +468,6 @@ Object.assign(module.exports, {
   getRoleText,
   assertReadable,
   assertWritable,
+  assertOwner,
   assertLedgerId,
 });

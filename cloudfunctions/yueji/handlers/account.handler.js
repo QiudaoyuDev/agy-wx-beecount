@@ -18,6 +18,12 @@ function dateValue(value) {
   return date.toISOString().slice(0, 10);
 }
 
+function beijingDateValue(value = new Date()) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 function shiftDate(date, days) {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
@@ -39,16 +45,42 @@ function ownerLedgers(ledgers, ownerOpenid) {
 async function readRecords(ledgerIds, { endDate, accountIds } = {}) {
   if (!ledgerIds.length || (accountIds && !accountIds.length)) return [];
   const rows = [];
+  const canCursor = Boolean(_ && typeof _.gt === "function");
   for (const ledgerId of ledgerIds) {
+    let lastId = "";
     for (let offset = 0; ; offset += 100) {
       const query = { ledgerId };
       if (endDate) query.date = _.lte(endDate);
-      const page = await db.collection("records").where(query)
-        .orderBy("date", "asc").orderBy("createdAt", "asc").skip(offset).limit(100).get();
-      rows.push(...(page.data || []));
-      if (!page.data || page.data.length < 100) break;
+      if (canCursor && lastId) query._id = _.gt(lastId);
+      let builder = db.collection("records").where(query);
+      if (typeof builder.field === "function") {
+        builder = builder.field({
+          _id: true, ledgerId: true, date: true, createdAt: true, type: true, amount: true,
+          accountId: true, accountScope: true, accountOwnerOpenid: true,
+          toAccountId: true, toAccountScope: true, toAccountOwnerOpenid: true, ownerOpenid: true,
+        });
+      }
+      if (canCursor) {
+        builder = builder.orderBy("_id", "asc");
+      } else {
+        builder = builder.orderBy("date", "asc").orderBy("createdAt", "asc").skip(offset);
+      }
+      const page = await builder.limit(100).get();
+      const list = (page && page.data) || [];
+      rows.push(...list);
+      if (list.length < 100) break;
+      if (canCursor) {
+        const nextId = list[list.length - 1] && list[list.length - 1]._id;
+        if (!nextId || nextId === lastId) break;
+        lastId = nextId;
+      }
     }
   }
+  rows.sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || "")) ||
+    Number(a.createdAt || 0) - Number(b.createdAt || 0) ||
+    String(a._id || "").localeCompare(String(b._id || ""))
+  );
   if (!accountIds) return rows;
   const requested = new Set(accountIds);
   return rows.filter((record) => requested.has(record.accountId) || requested.has(record.toAccountId));
@@ -150,6 +182,40 @@ function normalizeInputAccount(item) {
     throw new Error("INVALID_ASSET_ACCOUNT");
   }
   if (!/^[A-Z]{3}$/.test(currency) || currency !== "CNY") throw new Error("UNSUPPORTED_ACCOUNT_CURRENCY");
+  const creditLimit = item.creditLimit == null ? null : Number(item.creditLimit);
+  if (creditLimit !== null && (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > 999999999)) {
+    const err = new Error("INVALID_ASSET_ACCOUNT");
+    err.code = "INVALID_ASSET_ACCOUNT";
+    throw err;
+  }
+  const billingDay = item.billingDay == null ? null : Number(item.billingDay);
+  if (billingDay !== null && (!Number.isInteger(billingDay) || billingDay < 1 || billingDay > 31)) {
+    const err = new Error("INVALID_ASSET_ACCOUNT");
+    err.code = "INVALID_ASSET_ACCOUNT";
+    throw err;
+  }
+  const paymentDueDay = item.paymentDueDay == null ? null : Number(item.paymentDueDay);
+  if (paymentDueDay !== null && (!Number.isInteger(paymentDueDay) || paymentDueDay < 1 || paymentDueDay > 31)) {
+    const err = new Error("INVALID_ASSET_ACCOUNT");
+    err.code = "INVALID_ASSET_ACCOUNT";
+    throw err;
+  }
+  const bankName = item.bankName == null ? null : String(item.bankName);
+  const cardLastFour = item.cardLastFour == null ? null : String(item.cardLastFour);
+  const note = item.note == null ? null : String(item.note);
+  const icon = String(item.icon || "");
+  const color = String(item.color || "");
+  if (
+    (bankName !== null && bankName.length > 60) ||
+    (cardLastFour !== null && cardLastFour.length > 8) ||
+    (note !== null && note.length > 200) ||
+    icon.length > 120 ||
+    color.length > 32
+  ) {
+    const err = new Error("INVALID_ASSET_ACCOUNT");
+    err.code = "INVALID_ASSET_ACCOUNT";
+    throw err;
+  }
   return {
     id, syncId: String(item.syncId || id), name, type, typeKey: String(item.typeKey || type),
     typeName: String(item.typeName || name), group: String(item.group || ""),
@@ -157,13 +223,13 @@ function normalizeInputAccount(item) {
     balance: roundToCents(balance), balanceAdjusted: item.balanceAdjusted === true,
     hidden: item.hidden === true, archived: item.archived === true,
     sortOrder: Number.isInteger(item.sortOrder) ? item.sortOrder : 0,
-    creditLimit: item.creditLimit == null ? null : Number(item.creditLimit),
-    billingDay: item.billingDay == null ? null : Number(item.billingDay),
-    paymentDueDay: item.paymentDueDay == null ? null : Number(item.paymentDueDay),
-    bankName: item.bankName == null ? null : String(item.bankName),
-    cardLastFour: item.cardLastFour == null ? null : String(item.cardLastFour),
-    note: item.note == null ? null : String(item.note),
-    icon: String(item.icon || ""), color: String(item.color || ""),
+    creditLimit,
+    billingDay,
+    paymentDueDay,
+    bankName,
+    cardLastFour,
+    note,
+    icon, color,
     ...(allowedLedgerIds !== undefined ? { allowedLedgerIds } : {}),
   };
 }
@@ -443,13 +509,14 @@ async function updateAccounts(openid, data = {}) {
   const ledgers = await userAccessibleLedgers(openid);
   const adjustedIds = incoming.filter((account) => account.balanceAdjusted).map((account) => account.id);
   const records = needsBalanceRead ? await readRecords(ledgers.map((ledger) => ledger._id), { accountIds: adjustedIds }) : [];
+  const ledgerOwnerMap = buildLedgerOwnerMap(ledgers);
   const effectCentsById = new Map();
   for (const account of incoming) {
     if (!account.balanceAdjusted) continue;
     const signedAccount = { ...account, scope: "personal", ownerOpenid: openid, initialBalance: 0 };
     effectCentsById.set(
       account.id,
-      records.reduce((sum, record) => sum + toCents(accountBalanceEffect(signedAccount, record)), 0),
+      records.reduce((sum, record) => sum + toCents(accountBalanceEffect(signedAccount, record, ledgerOwnerMap)), 0),
     );
   }
 
@@ -737,9 +804,22 @@ function projectRecordsForTrendCombined(rawAccounts, rawRecords, ledgerOwnerById
 }
 
 async function getNetWorthTrend(openid, data = {}) {
-  const endDate = data.endDate || dateValue(new Date());
+  const endDate = data.endDate || beijingDateValue(new Date());
   const startDate = data.startDate || shiftDate(endDate, -179);
   assertDateRange(startDate, endDate);
+
+  const earliestDateByAccount = (projectedRecords = []) => {
+    const map = new Map();
+    for (const rec of projectedRecords) {
+      if (!rec || !rec.date) continue;
+      for (const id of [rec.accountId, rec.toAccountId]) {
+        if (!id) continue;
+        const prev = map.get(id);
+        if (!prev || rec.date < prev) map.set(id, rec.date);
+      }
+    }
+    return map;
+  };
 
   if (data.scope === "combined" && data.ledgerId) {
     const ledger = await getLedgerForUser(openid, data.ledgerId);
@@ -754,14 +834,6 @@ async function getNetWorthTrend(openid, data = {}) {
     ];
     if (!rawAccounts.length) return ok({ startDate, endDate, points: [] });
 
-    const accounts = rawAccounts.map((account) => ({
-      id: trendAccountKey(account),
-      kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
-      initialCents: Math.round(Number(account.initialBalance || 0) * 100),
-      valuationOnly: isValuationOnly(account.type),
-      createdDate: account.createdAt ? dateValue(account.createdAt) : startDate,
-      statusChanges: account.statusChanges || [],
-    }));
     const accessible = await userAccessibleLedgers(openid);
     const ledgerIds = Array.from(new Set([
       ...accessible.map((l) => l._id),
@@ -773,6 +845,20 @@ async function getNetWorthTrend(openid, data = {}) {
     });
     const ledgerOwnerMap = buildLedgerOwnerMap([...accessible, ledger]);
     const records = projectRecordsForTrendCombined(rawAccounts, rawRecords, ledgerOwnerMap);
+    const earliestMap = earliestDateByAccount(records);
+    const accounts = rawAccounts.map((account) => {
+      const id = trendAccountKey(account);
+      const createdAtDate = account.createdAt ? (beijingDateValue(account.createdAt) || startDate) : startDate;
+      const earliestRec = earliestMap.get(id);
+      return {
+        id,
+        kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
+        initialCents: Math.round(Number(account.initialBalance || 0) * 100),
+        valuationOnly: isValuationOnly(account.type),
+        createdDate: earliestRec && earliestRec < createdAtDate ? earliestRec : createdAtDate,
+        statusChanges: account.statusChanges || [],
+      };
+    });
     const points = dailyNetWorth(accounts, records, startDate, endDate);
     return ok({ startDate, endDate, points });
   }
@@ -782,20 +868,25 @@ async function getNetWorthTrend(openid, data = {}) {
     ? await readLedgerAccounts(ctx.ledger._id)
     : await readOwnerAccounts(openid);
   const rawAccounts = accountResult.filter((account) => !account.archived);
-  const accounts = rawAccounts.map((account) => ({
-    id: account.id,
-    kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
-    initialCents: Math.round(Number(account.initialBalance || 0) * 100),
-    valuationOnly: isValuationOnly(account.type),
-    createdDate: account.createdAt ? dateValue(account.createdAt) : startDate,
-    statusChanges: account.statusChanges || [],
-  }));
-  if (!accounts.length) return ok({ startDate, endDate, points: [] });
+  if (!rawAccounts.length) return ok({ startDate, endDate, points: [] });
   const rawRecords = await readRecords(ctx.ledgers.map((ledger) => ledger._id), {
     endDate,
-    accountIds: accounts.map((account) => account.id),
+    accountIds: rawAccounts.map((account) => account.id),
   });
   const records = projectRecordsForTrend(rawAccounts, rawRecords, buildLedgerOwnerMap(ctx.ledgers));
+  const earliestMap = earliestDateByAccount(records);
+  const accounts = rawAccounts.map((account) => {
+    const createdAtDate = account.createdAt ? (beijingDateValue(account.createdAt) || startDate) : startDate;
+    const earliestRec = earliestMap.get(account.id);
+    return {
+      id: account.id,
+      kind: account.type === "credit_card" ? "credit" : (isLiability(account.type) ? "liability" : "asset"),
+      initialCents: Math.round(Number(account.initialBalance || 0) * 100),
+      valuationOnly: isValuationOnly(account.type),
+      createdDate: earliestRec && earliestRec < createdAtDate ? earliestRec : createdAtDate,
+      statusChanges: account.statusChanges || [],
+    };
+  });
   const points = dailyNetWorth(accounts, records, startDate, endDate);
   return ok({ startDate, endDate, points });
 }
