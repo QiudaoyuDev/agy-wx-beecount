@@ -235,8 +235,73 @@
           <text class="action-btn-text">编辑账单</text>
         </view>
 
-        <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">当前权限仅可查看，无法编辑或删除这笔账单</view>
+        <view
+          class="action-btn-share"
+          bindtap="onShareTap"
+          hover-class="btn-danger-hover"
+          role="button"
+          aria-label="分享账单海报"
+        >
+          <image class="action-share-svg" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
+          <text class="action-btn-text">分享</text>
+        </view>
+
+        <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">仅可查看与分享</view>
       </block>
+    </view>
+
+    <!-- 离屏 Canvas：单笔账单票据海报 -->
+    <canvas type="2d" id="recordPosterCanvas" class="hidden-poster-canvas" style="width: 750px; height: {{posterCanvasHeight}}px;"></canvas>
+
+    <!-- 单笔账单分享预览弹窗 -->
+    <view class="poster-modal-mask" wx:if="{{showShareModal}}" bindtap="closeShareModal" catchtouchmove="preventTouchMove">
+      <view class="poster-modal-dialog" catchtap="preventBubble">
+        <view class="modal-header">
+          <view class="modal-header-side left">
+            <image class="modal-brand-logo" src="/images/logo_216.png" mode="aspectFit" />
+          </view>
+          <view class="modal-heading">
+            <text class="modal-title">账单凭证海报</text>
+            <text class="modal-subtitle">{{ledgerName || '日常账本'}} · 长按可直接转发图片</text>
+          </view>
+          <view class="modal-header-side right">
+            <view class="modal-close-btn" bindtap="closeShareModal" hover-class="btn-danger-hover" role="button" aria-label="关闭分享弹窗">
+              <image class="close-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view class="modal-preview-body">
+          <scroll-view wx:if="{{!generatingPoster && posterPreviewUrl}}" scroll-y class="poster-scroll-box">
+            <image class="poster-preview-image" src="{{posterPreviewUrl}}" mode="widthFix" show-menu-by-longpress></image>
+          </scroll-view>
+          <view wx:else class="poster-preview-placeholder">
+            <text>{{generatingPoster ? '正在绘制票据海报…' : '海报生成失败'}}</text>
+            <button wx:if="{{!generatingPoster}}" class="retry-poster-btn" bindtap="generateRecordPoster">重试</button>
+          </view>
+        </view>
+
+        <view class="modal-footer">
+          <view class="poster-privacy-bar">
+            <view class="privacy-bar-left" bindtap="onTogglePosterPrivacy" role="button" aria-label="隐藏海报金额">
+              <text class="privacy-bar-title">隐藏海报金额</text>
+              <text class="privacy-bar-desc">{{hideAmounts ? '已随全局金额隐藏锁定脱敏' : (hidePosterAmount ? '已隐藏海报金额，仅展示分类与时间' : '海报展示完整金额明细')}}</text>
+            </view>
+            <switch class="privacy-bar-switch" checked="{{hideAmounts || hidePosterAmount}}" disabled="{{hideAmounts || generatingPoster}}" bindchange="onTogglePosterPrivacy" color="{{appearance.primaryColor || '#F8C91C'}}" />
+          </view>
+          <view class="modal-btn-row">
+            <button class="modal-btn save-btn" bindtap="savePosterImage" disabled="{{generatingPoster || !posterPreviewUrl}}" hover-class="btn-hover">
+              <image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" />
+              <text class="btn-text">保存到相册</text>
+            </button>
+            <button class="modal-btn share-btn" open-type="share" hover-class="btn-hover">
+              <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" />
+              <text class="btn-text">分享给好友</text>
+            </button>
+          </view>
+          <text class="modal-action-hint">保存为高清长图 · 分享给好友发送简约微信卡片（不含金额）</text>
+        </view>
+      </view>
     </view>
   </block>
 
@@ -248,6 +313,18 @@
     <button class="empty-back-btn" bindtap="onRetryLoad">重新加载</button>
     <button class="empty-back-btn empty-secondary" bindtap="goBack">返回上一页</button>
   </view>
+
+  <bee-confirm
+    visible="{{showShareGuide}}"
+    title="{{shareGuideTitle}}"
+    content="{{shareGuideContent}}"
+    confirmText="{{shareGuideConfirmText}}"
+    showCancel="{{shareGuideShowCancel}}"
+    appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
+    bind:confirm="onShareGuideConfirm"
+    bind:cancel="closeShareGuide"
+  ></bee-confirm>
 
   <!-- 删除二次确认：统一使用 bee-confirm，保留待删除账单摘要插槽 -->
   <bee-confirm

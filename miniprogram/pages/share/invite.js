@@ -3,6 +3,13 @@
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const appearance = require("../../utils/appearance");
+const {
+  buildAppShareConfig,
+  buildInviteShareConfig,
+  buildInviteCopyText,
+  describeInviteError,
+  formatInviteExpiry,
+} = require("../../utils/share");
 
 const SMART_CODE_REGEX = /([2-9A-HJ-NP-Z]{4})[\s\-]*([2-9A-HJ-NP-Z]{4})/i;
 const VALID_CHAR_REGEX = /[2-9A-HJ-NP-Z]/g;
@@ -54,19 +61,6 @@ function formatGroupedCode(value) {
 
 function formatSpacedAria(value) {
   return normalizeCode(value).slice(0, 8).split("").join(" ");
-}
-
-/** 把后端返回的错误映射成「出了什么问题 + 下一步怎么做 + 是否允许重试」。 */
-function describeInviteError(err) {
-  const message = String((err && err.message) || "网络异常，请稍后重试");
-  if (/过期|EXPIRED/i.test(message)) return { title: "邀请码已过期", hint: "请让账本所有者重新生成一枚邀请码", canRetry: false };
-  if (/已使用|已被使用|已领取|INVITE_ALREADY_CLAIMED/i.test(message)) return { title: "邀请码已被使用", hint: "一枚邀请码仅供一位新成员使用，请重新获取", canRetry: false };
-  if (/撤销|失效|INVITE_REVOKED/i.test(message)) return { title: "邀请码已撤销或失效", hint: "所有者已作废该邀请，请重新获取", canRetry: false };
-  if (/删除|LEDGER_DELETION_IN_PROGRESS/i.test(message)) return { title: "账本正在删除中", hint: "该账本暂不可加入，请联系账本创建者确认", canRetry: false };
-  if (/次数过多|稍后|RATE_LIMIT/i.test(message)) return { title: "尝试次数过多", hint: "请稍等一分钟后再试，不要连续重复提交", canRetry: false };
-  if (/格式|无效|不正确|不存在|INVITE_NOT_FOUND|LEDGER_NOT_FOUND/i.test(message)) return { title: "邀请码无效", hint: "请核对 8 位邀请码，或让所有者重新发送", canRetry: false };
-  if (/连接|超时|timeout|网络/i.test(message)) return { title: "网络连接失败", hint: "请检查网络后点击「重试验证」", canRetry: true };
-  return { title: "验证失败", hint: "请稍后重试，或联系账本所有者重新发送邀请", canRetry: false };
 }
 
 function formatActionError(err, fallback) {
@@ -171,14 +165,23 @@ Page({
         }
         if (this._unloaded) return;
         const openid = loginData.openid || app.globalData.openid;
+        const ownerName = (loginData.user && loginData.user.nickName) || (app.globalData.user && app.globalData.user.nickName) || "";
+        const isShared = !!(ledger && ledger.type === "shared");
+        const previewCfg = buildInviteShareConfig({
+          token: "PREVIEW0",
+          ledgerName: (ledger && ledger.name) || "",
+          ownerName,
+          mode: isShared ? this.data.selectedMode : "visitor",
+          isShared,
+        });
         this.setData({
           loading: false,
           ledgerId: (ledger && ledger._id) || "",
           ledgerName: (ledger && ledger.name) || "",
           isOwner: !!(ledger && openid && ledger.ownerOpenid === openid),
-          isShared: !!(ledger && ledger.type === "shared"),
+          isShared,
           ledgerUnavailable: !ledger || !ledger._id,
-          sharePreviewTitle: `邀请你加入账本「${(ledger && ledger.name) || "共享账本"}」`,
+          sharePreviewTitle: previewCfg.title,
         });
       } catch (err) {
         if (this._unloaded) return;
@@ -262,6 +265,14 @@ Page({
       if (!validCode(res.token)) throw new Error("邀请码生成结果无效");
       if (app && app.globalData) app.globalData.membersDirtyLedgerId = ledgerId;
       const grouped = formatGroupedCode(res.token);
+      const ownerName = (app && app.globalData && app.globalData.user && app.globalData.user.nickName) || "";
+      const shareCfg = buildInviteShareConfig({
+        token: res.token,
+        ledgerName: this.data.ledgerName,
+        ownerName,
+        mode: res.mode,
+        isShared: this.data.isShared,
+      });
       this.setData({
         generatedToken: res.token,
         generatedInviteId: res.inviteId || "",
@@ -273,7 +284,7 @@ Page({
         isExpired: false,
         codeCopied: false,
         generatedMode: res.mode,
-        sharePreviewTitle: `邀请你加入账本「${this.data.ledgerName || "共享账本"}」`,
+        sharePreviewTitle: shareCfg.title,
       });
     } catch (err) {
       if (!this._unloaded) safeToast(formatActionError(err, "生成邀请码失败"));
@@ -284,8 +295,14 @@ Page({
 
   onCopyCode() {
     if (!this.data.generatedToken || this.data.isExpired || !wx.setClipboardData) return;
+    const copyText = buildInviteCopyText({
+      token: this.data.generatedToken,
+      ledgerName: this.data.ledgerName,
+      mode: this.data.generatedMode || (this.data.isShared ? this.data.selectedMode : "visitor"),
+      isShared: this.data.isShared,
+    });
     wx.setClipboardData({
-      data: this.data.generatedToken,
+      data: copyText || this.data.generatedToken,
       success: () => {
         if (this._unloaded) return;
         if (this._copyResetTimer) clearTimeout(this._copyResetTimer);
@@ -438,14 +455,23 @@ Page({
         ? ledgers.find((item) => item._id === requestedId) || null
         : ledgers[0] || null;
       const openid = app.globalData.openid;
+      const isShared = !!(current && current.type === "shared");
+      const ownerName = (app && app.globalData && app.globalData.user && app.globalData.user.nickName) || "";
+      const previewCfg = buildInviteShareConfig({
+        token: "PREVIEW0",
+        ledgerName: (current && current.name) || "",
+        ownerName,
+        mode: isShared ? this.data.selectedMode : "visitor",
+        isShared,
+      });
       this.setData({
         loading: false,
         ledgerId: (current && current._id) || "",
         ledgerName: (current && current.name) || "",
         isOwner: !!(current && openid && current.ownerOpenid === openid),
-        isShared: !!(current && current.type === "shared"),
+        isShared,
         ledgerUnavailable: !current || !current._id,
-        sharePreviewTitle: `邀请你加入账本「${(current && current.name) || "共享账本"}」`,
+        sharePreviewTitle: previewCfg.title,
       });
       if ((!current || !current._id) && !this._unloaded) safeToast("仍无法获取账本，请返回后重试");
     } catch (err) {
@@ -642,8 +668,16 @@ Page({
             isInvalidCodeLocked: false,
           });
         } else {
+          const previewExpiresText = formatInviteExpiry(preview && preview.expiresAt);
+          const previewLedgerTypeLabel = preview && preview.ledgerType === "shared"
+            ? "共享账本"
+            : (preview && preview.ledgerType === "personal" ? "个人账本" : "");
           this.setData({
-            previewData: preview,
+            previewData: {
+              ...preview,
+              previewExpiresText,
+              previewLedgerTypeLabel,
+            },
             alreadyJoinedNotice: null,
             isInvalidCodeLocked: false,
           });
@@ -805,11 +839,22 @@ Page({
   },
 
   onShareAppMessage() {
-    const { generatedToken, sharePreviewTitle } = this.data;
-    return {
-      title: generatedToken ? (sharePreviewTitle || "邀请你加入共享账本") : "蜜记账本",
-      path: generatedToken ? `/pages/share/invite?inviteCode=${encodeURIComponent(generatedToken)}` : "/pages/index/index",
-      imageUrl: "/images/launcher_legacy.png",
-    };
+    const { generatedToken, ledgerName, generatedMode, selectedMode, isShared, expiresAt, isExpired } = this.data;
+    const expiredNow = isExpired || (expiresAt && Date.now() >= Number(expiresAt));
+    if (expiredNow && !isExpired) {
+      this.setData({ isExpired: true });
+    }
+    if (!generatedToken || expiredNow) {
+      return buildAppShareConfig();
+    }
+    const ownerName = (app && app.globalData && app.globalData.user && app.globalData.user.nickName) || "";
+    return buildInviteShareConfig({
+      token: generatedToken,
+      ledgerName,
+      ownerName,
+      mode: generatedMode || (isShared ? selectedMode : "visitor"),
+      isShared,
+      isExpired: expiredNow,
+    });
   },
 });

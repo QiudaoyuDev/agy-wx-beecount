@@ -147,7 +147,7 @@
             <view class="pass-expiry-foot ticket-footer {{codeCopied ? 'is-copied' : ''}}" role="{{codeCopied ? 'status' : 'note'}}" aria-live="polite">
               <block wx:if="{{codeCopied}}">
                 <image class="foot-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" />
-                <text>邀请码已复制到剪贴板</text>
+                <text>邀请口令已复制到剪贴板</text>
               </block>
               <text wx:elif="{{isExpired}}">该邀请码已过期失效，请重新生成</text>
               <text wx:else>{{expiresAtText}}</text>
@@ -360,7 +360,7 @@
           </view>
 
           <view class="envelope-footer-mark">
-            <text class="envelope-code-meta tabular-nums">邀请码 {{inputCodeDisplay}}</text>
+            <text class="envelope-code-meta tabular-nums">邀请码 {{inputCodeDisplay}}{{previewData.previewLedgerTypeLabel ? (' · ' + previewData.previewLedgerTypeLabel) : ''}}{{previewData.previewExpiresText ? (' · ' + previewData.previewExpiresText) : ''}}</text>
             <view class="envelope-watermark-brand">
               <image class="bee-logo-transparent envelope-watermark-bee" src="/images/logo_216.png" mode="aspectFit" aria-hidden="true" />
               <text class="envelope-slogan">点滴采蜜，见账心悦</text>

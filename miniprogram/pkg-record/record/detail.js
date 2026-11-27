@@ -6,6 +6,16 @@ const { getCategoryMeta } = require('../../utils/icons');
 const { ACCOUNT_TYPES, accountTypeKey } = require('../../utils/account-types');
 const { readMigratedStorage } = require('../../utils/storage-migration');
 const { consumeRecordDetailPrefill } = require('../../utils/record-detail-nav');
+const appearance = require('../../utils/appearance');
+const {
+  RECORD_POSTER_W,
+  computeRecordPosterHeight,
+  drawRecordPoster,
+  loadRecordPosterLogo,
+  buildRecordShareConfig,
+  buildRecordTimelineConfig,
+} = require('../utils/record-poster');
+const { isShareAccessDeniedError } = require('../../utils/share');
 
 const FATAL_DETAIL_ERROR_CODES = new Set([
   'RECORD_NOT_FOUND',
@@ -163,11 +173,23 @@ Page({
     noteExpanded: false,
     showDeleteModal: false,
     deletingLoading: false,
+    showShareModal: false,
+    generatingPoster: false,
+    posterPreviewUrl: '',
+    posterCanvasHeight: 920,
+    hidePosterAmount: false,
+    showShareGuide: false,
+    shareGuideTitle: '',
+    shareGuideContent: '',
+    shareGuideConfirmText: '知道了',
+    shareGuideShowCancel: false,
+    shareGuideAction: '',
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     this._unloaded = false;
     this._requestSeq = 0;
+    this._fromShare = options.fromShare === '1';
     this.captureAccountDetailReturnHandoff();
     const recordId = options.id || options.recordId || '';
     const ledgerId = options.ledgerId || '';
@@ -227,6 +249,7 @@ Page({
 
   onUnload() {
     this._unloaded = true;
+    this._posterGenSeq = (this._posterGenSeq || 0) + 1;
     this.releaseAccountDetailReturnTransition();
   },
 
@@ -248,12 +271,19 @@ Page({
   },
 
   onShow() {
+    if (this.data.showShareGuide) this.setData({ showShareGuide: false });
     // 隐私开关可能在资产页被改动；本页允许临时显示，不反向写全局设置。
-    if (!this._amountRevealedLocally) {
-      const hideAmounts = readPrivacySetting();
-      if (hideAmounts !== this.data.hideAmounts) {
-        this.setData({ hideAmounts, amountMasked: hideAmounts && !this.data.amountRevealed });
-      }
+    const globalHide = readPrivacySetting();
+    if (globalHide !== this.data.hideAmounts) {
+      this._posterGenSeq = (this._posterGenSeq || 0) + 1;
+      this.setData({
+        hideAmounts: globalHide,
+        amountMasked: this._amountRevealedLocally ? false : globalHide,
+        hidePosterAmount: globalHide ? true : this.data.hidePosterAmount,
+        posterPreviewUrl: '',
+        showShareModal: false,
+        generatingPoster: false,
+      });
     }
     // 紧随 onLoad 触发的首次 onShow 不重复发起 record/get（预填充与非预填充均已在 onLoad 启动请求）。
     if (this._skipNextOnShowRefresh) {
@@ -283,6 +313,10 @@ Page({
       const record = res && res.record;
 
       if (!record) {
+        if (this._fromShare && typeof wx.switchTab === 'function') {
+          wx.switchTab({ url: '/pages/index/index' });
+          return;
+        }
         this.setData({
           record: null,
           loading: false,
@@ -321,6 +355,7 @@ Page({
         ledgerName,
         noteExpanded,
         record: view,
+        posterPreviewUrl: '',
       });
 
       if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
@@ -329,6 +364,10 @@ Page({
     } catch (err) {
       if (this._unloaded || seq !== this._requestSeq) return;
       console.error('[Detail] fetchRecordDetail error:', err);
+      if (this._fromShare && (isFatalDetailError(err) || isShareAccessDeniedError(err)) && typeof wx.switchTab === 'function') {
+        wx.switchTab({ url: '/pages/index/index' });
+        return;
+      }
       if (isFatalDetailError(err)) {
         this.setData({
           record: null,
@@ -492,5 +531,158 @@ Page({
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     if (pages.length > 1) wx.navigateBack();
     else if (wx.switchTab) wx.switchTab({ url: '/pages/index/index' });
+  },
+
+  isExportAmountHidden() {
+    return readPrivacySetting() || !!this.data.hideAmounts || !!this.data.hidePosterAmount;
+  },
+
+  buildPosterSpec() {
+    const record = this.data.record || {};
+    const palette = appearance.getResolvedAppearance();
+    return {
+      categoryName: record.categoryName || '日常记账',
+      type: record.type || 'expense',
+      isTransfer: !!record.isTransfer,
+      amountFormatted: record.amountFormatted || '0.00',
+      datePrimary: record.datePrimary || record.date || '',
+      displayAccount: record.displayAccount || '',
+      displayToAccount: record.displayToAccount || '',
+      ledgerName: this.data.ledgerName || '日常账本',
+      memberName: record.memberName || '我',
+      tags: Array.isArray(record.tags) ? record.tags : [],
+      noteDisplay: record.noteDisplay || '',
+      hidden: this.isExportAmountHidden(),
+      primaryColor: palette.primaryColor,
+      incomeColor: palette.incomeColor,
+      expenseColor: palette.expenseColor,
+    };
+  },
+
+  onShareTap() {
+    if (!this.data.record || this.data.loading) return;
+    const globalHide = readPrivacySetting() || !!this.data.hideAmounts;
+    this.setData({
+      hidePosterAmount: globalHide ? true : this.data.hidePosterAmount,
+      showShareModal: true,
+    });
+    this.generateRecordPoster();
+  },
+
+  closeShareModal() {
+    this._posterGenSeq = (this._posterGenSeq || 0) + 1;
+    this.setData({ showShareModal: false, generatingPoster: false, showShareGuide: false });
+  },
+
+  onTogglePosterPrivacy(e) {
+    if (readPrivacySetting() || this.data.hideAmounts) {
+      if (typeof wx.showToast === 'function') {
+        wx.showToast({ title: '全局金额隐藏已开启，海报已同步脱敏', icon: 'none' });
+      }
+      return;
+    }
+    const next = (e && e.detail && typeof e.detail.value === 'boolean')
+      ? e.detail.value
+      : !this.data.hidePosterAmount;
+    if (next === this.data.hidePosterAmount) return;
+    this._posterGenSeq = (this._posterGenSeq || 0) + 1;
+    this.setData({ hidePosterAmount: next, posterPreviewUrl: '' }, () => {
+      this.generateRecordPoster();
+    });
+  },
+
+  generateRecordPoster() {
+    if (!this.data.record || typeof wx.createSelectorQuery !== 'function' || typeof wx.canvasToTempFilePath !== 'function') return;
+    const seq = this._posterGenSeq = (this._posterGenSeq || 0) + 1;
+    const spec = this.buildPosterSpec();
+    const canvasH = computeRecordPosterHeight(spec);
+    const isCurrent = () => !this._unloaded && seq === this._posterGenSeq;
+    this.setData({ generatingPoster: true, posterCanvasHeight: canvasH, posterPreviewUrl: '' }, () => {
+      wx.createSelectorQuery()
+        .select('#recordPosterCanvas')
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          if (!isCurrent()) return;
+          const canvas = res && res[0] && res[0].node;
+          if (!canvas || typeof canvas.getContext !== 'function') {
+            this.setData({ generatingPoster: false });
+            return;
+          }
+          const ctx = canvas.getContext('2d');
+          const dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || 2;
+          canvas.width = RECORD_POSTER_W * dpr;
+          canvas.height = canvasH * dpr;
+          ctx.scale(dpr, dpr);
+          loadRecordPosterLogo(canvas, (logoImg) => {
+            if (!isCurrent()) return;
+            drawRecordPoster(ctx, spec, logoImg);
+            wx.canvasToTempFilePath({
+              canvas,
+              x: 0, y: 0,
+              width: RECORD_POSTER_W, height: canvasH,
+              destWidth: RECORD_POSTER_W * 2, destHeight: canvasH * 2,
+              success: (fileRes) => {
+                if (!isCurrent()) return;
+                this.setData({ generatingPoster: false, posterPreviewUrl: (fileRes && fileRes.tempFilePath) || '' });
+              },
+              fail: () => {
+                if (!isCurrent()) return;
+                this.setData({ generatingPoster: false });
+                if (typeof wx.showToast === 'function') wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+              },
+            });
+          });
+        });
+    });
+  },
+
+  savePosterImage() {
+    const filePath = this.data.posterPreviewUrl;
+    if (!filePath || this.data.generatingPoster) return;
+    if (typeof wx.saveImageToPhotosAlbum !== 'function') {
+      wx.showToast({ title: '当前版本暂不支持保存图片', icon: 'none' });
+      return;
+    }
+    wx.saveImageToPhotosAlbum({
+      filePath,
+      success: () => {
+        this.setData({
+          showShareGuide: true,
+          shareGuideTitle: '票据海报已保存到相册',
+          shareGuideContent: '打开微信聊天选择刚保存的海报图片即可发送给好友。',
+          shareGuideConfirmText: '知道了',
+          shareGuideShowCancel: false,
+          shareGuideAction: '',
+        });
+      },
+      fail: () => {
+        this.setData({
+          showShareGuide: true,
+          shareGuideTitle: '需要相册权限',
+          shareGuideContent: '请开启相册权限后，再保存票据海报图片。',
+          shareGuideConfirmText: '去设置',
+          shareGuideShowCancel: true,
+          shareGuideAction: 'openSetting',
+        });
+      },
+    });
+  },
+
+  closeShareGuide() { this.setData({ showShareGuide: false }); },
+  onShareGuideConfirm() {
+    const action = this.data.shareGuideAction;
+    this.setData({ showShareGuide: false });
+    if (action === 'openSetting' && typeof wx.openSetting === 'function') wx.openSetting();
+  },
+
+  onShareAppMessage() {
+    return buildRecordShareConfig({
+      recordId: this.data.recordId,
+      ledgerId: (this.data.record && this.data.record.ledgerId) || this.data.ledgerId,
+    });
+  },
+
+  onShareTimeline() {
+    return buildRecordTimelineConfig();
   },
 });

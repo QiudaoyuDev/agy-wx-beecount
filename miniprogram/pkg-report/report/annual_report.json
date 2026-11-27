@@ -2,7 +2,6 @@
   "navigationBarTitleText": "年度账单报告",
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
-    "bee-action-sheet": "/components/bee-action-sheet/index",
     "bee-confirm": "/components/bee-confirm/index"
   }
 }

@@ -5,6 +5,7 @@ const { callCloud } = require("./utils/cloud");
 const appearance = require("./utils/appearance");
 const { createPageLoadingController } = require("./utils/loading");
 const { dataCache } = require("./utils/data-cache");
+const { buildAppShareConfig } = require("./utils/share");
 
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
@@ -119,6 +120,11 @@ Page = function (options) {
     }
     if (originalUnload) return originalUnload.apply(this, args);
   };
+  if (typeof options.onShareAppMessage !== 'function') {
+    options.onShareAppMessage = function () {
+      return buildAppShareConfig();
+    };
+  }
   return registerPage(options);
 };
 

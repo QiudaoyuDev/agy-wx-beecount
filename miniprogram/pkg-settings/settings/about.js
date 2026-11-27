@@ -2,6 +2,7 @@
  * 蜜记 - 关于我们 (about.js)
  */
 const app = getApp();
+const { buildAppShareConfig, buildAppTimelineConfig } = require("../../utils/share");
 
 Page({
   data: {
@@ -37,5 +38,13 @@ Page({
 
   onCloseStoryModal() {
     this.setData({ showStoryModal: false });
+  },
+
+  onShareAppMessage() {
+    return buildAppShareConfig();
+  },
+
+  onShareTimeline() {
+    return buildAppTimelineConfig();
   },
 });

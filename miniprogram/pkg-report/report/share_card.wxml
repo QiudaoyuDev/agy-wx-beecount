@@ -25,7 +25,7 @@
       <!-- 海报头部：品牌与账本属性 -->
       <view class="poster-header">
         <view class="brand-left">
-          <image class="brand-logo" src="/images/logo2.png" mode="aspectFit"></image>
+          <image class="brand-logo" src="/images/logo_216.png" mode="aspectFit"></image>
           <view class="brand-text-col">
             <text class="brand-title">蜜记</text>
             <text class="brand-subtitle">MONTH IN REVIEW</text>
@@ -41,7 +41,7 @@
       <!-- 月度标题与副标 -->
       <view class="poster-title-section">
         <text class="period-title">{{displayYearMonth}}</text>
-        <text class="period-subtitle">月度财务报告 · 精打细算 理性消费</text>
+        <text class="period-subtitle">月度财务报告 · 点滴采蜜，见账心悦</text>
       </view>
 
       <!-- 核心重点：当月总支出 -->
@@ -117,12 +117,12 @@
         <view class="poster-rule"></view>
         <view class="footer-body">
           <view class="footer-left">
-            <text class="slogan-title">蜜记 · 每一笔都清晰</text>
-            <text class="slogan-desc">点滴积累，酿造甜蜜生活</text>
+            <text class="slogan-title">蜜记账本 · 每一笔都清晰</text>
+            <text class="slogan-desc">点滴采蜜，见账心悦</text>
           </view>
           <view class="footer-right">
             <view class="footer-badge">
-              <image class="badge-logo" src="/images/logo2.png" mode="aspectFit"></image>
+              <image class="badge-logo" src="/images/logo_216.png" mode="aspectFit"></image>
             </view>
           </view>
         </view>
@@ -136,8 +136,7 @@
 
   <!-- 隐藏的 2D Canvas 用于导出标准海报图片 (750x1334) -->
   <canvas type="2d" id="posterCanvas" class="hidden-poster-canvas" style="width: 750px; height: 1334px;"></canvas>
-  <!-- 离屏 Canvas：预生成 5:4 小程序分享卡片图（账单概览，金额按隐私开关遮蔽） -->
-  <canvas type="2d" id="shareCardCanvas" class="hidden-share-canvas" style="width: 500px; height: 400px;"></canvas>
+
 
   <!-- 底部固定操作栏 -->
   <view class="bottom-action-bar">
@@ -153,13 +152,9 @@
         <view class="modal-header-side left">
           <image class="modal-brand-logo" src="/images/logo_216.png" mode="aspectFit" />
         </view>
-        <view class="modal-tab-segment" role="tablist">
-          <view class="modal-tab-item {{activeShareTab === 'poster' ? 'active' : ''}}" bindtap="onSwitchShareTab" data-tab="poster" role="tab" aria-selected="{{activeShareTab === 'poster'}}">
-            <text class="modal-tab-text">长图海报</text>
-          </view>
-          <view class="modal-tab-item {{activeShareTab === 'card' ? 'active' : ''}}" bindtap="onSwitchShareTab" data-tab="card" role="tab" aria-selected="{{activeShareTab === 'card'}}">
-            <text class="modal-tab-text">微信卡片</text>
-          </view>
+        <view class="modal-heading">
+          <text class="modal-title">{{displayYearMonth}}账单海报</text>
+          <text class="modal-subtitle">{{ledgerName || '日常账本'}} · 长按可转发图片或双指缩放</text>
         </view>
         <view class="modal-header-side right">
           <view class="modal-close-btn" bindtap="closePosterModal" hover-class="btn-hover" role="button" aria-label="关闭海报弹窗">
@@ -168,8 +163,8 @@
         </view>
       </view>
 
-      <!-- Tab 1: 朋友圈长图海报全幅预览与保存 -->
-      <view class="modal-preview-body" wx:if="{{activeShareTab === 'poster'}}">
+      <!-- 长图海报全幅预览 -->
+      <view class="modal-preview-body">
         <movable-area wx:if="{{!generatingPoster && posterPreviewUrl}}" class="poster-zoom-area" scale-area>
           <movable-view class="poster-zoom-view" direction="all" scale="{{true}}" scale-min="1" scale-max="5">
             <image wx:for="{{[posterPreviewUrl]}}" wx:key="*this" class="poster-preview-image" src="{{item}}" data-url="{{item}}" binderror="onPosterImageError" mode="aspectFit" show-menu-by-longpress></image>
@@ -181,7 +176,7 @@
         </view>
       </view>
 
-      <view class="modal-footer modal-footer-poster" wx:if="{{activeShareTab === 'poster'}}">
+      <view class="modal-footer">
         <view class="poster-privacy-bar">
           <view class="privacy-bar-left" bindtap="togglePrivacy" hover-class="privacy-label-hover" role="button" aria-label="切换金额隐私">
             <view class="privacy-icon-circle {{hideIncome ? 'is-masked' : ''}}">
@@ -192,7 +187,7 @@
                 <text class="privacy-bar-title">隐藏收入金额</text>
                 <text class="privacy-status-tag {{hideIncome ? 'tag-masked' : 'tag-plain'}}">{{hideIncome ? '已脱敏' : '公开'}}</text>
               </view>
-              <text class="privacy-bar-desc">{{hideIncome ? '仅展示支出明细，隐藏收入与结余' : '完整公开当月收支流水与结余'}}</text>
+              <text class="privacy-bar-desc">{{hideIncome ? '仅隐藏海报中的收入与结余' : '海报完整展示当月收支与结余'}}</text>
             </view>
           </view>
           <switch class="privacy-bar-switch" checked="{{hideIncome}}" disabled="{{generatingPoster}}" bindchange="onTogglePrivacySwitch" color="{{appearance.primaryColor || '#F8C91C'}}" />
@@ -203,59 +198,15 @@
             <image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" />
             <text class="btn-text">保存到相册</text>
           </button>
-          <button class="copy-summary-btn" bindtap="sharePosterImage" disabled="{{generatingPoster || !posterPreviewUrl}}" hover-class="btn-hover">
-            <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" />
-            <text class="btn-text">分享海报</text>
-          </button>
-        </view>
-      </view>
-
-      <!-- Tab 2: 微信聊天卡片转发预览与控制 -->
-      <view class="modal-card-body" wx:if="{{activeShareTab === 'card'}}">
-        <view class="share-card-preview">
-          <view class="share-card-preview-head">
-            <text class="share-card-preview-title">小程序卡片效果</text>
-            <view class="share-card-switch-wrap">
-              <text class="share-card-switch-label">包含账单概览</text>
-              <switch class="share-card-switch" checked="{{shareCardWithBill}}" bindchange="onToggleShareCardWithBill" color="{{appearance.primaryColor || '#F8C91C'}}" />
-            </view>
-          </view>
-          <view class="share-card-preview-body">
-            <image wx:if="{{shareCardPreviewUrl && shareCardWithBill}}" class="share-card-preview-image" src="{{shareCardPreviewUrl}}" mode="aspectFit" />
-            <view wx:else class="share-card-preview-fallback">
-              <image class="share-card-preview-cover" src="/images/launcher_legacy.png" mode="aspectFit" />
-              <text class="share-card-preview-fallback-text">{{shareCardWithBill ? '正在生成账单概览…' : '已关闭账单概览，仅展示品牌封面'}}</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="modal-footer modal-footer-card" wx:if="{{activeShareTab === 'card'}}">
-        <view class="modal-btn-row">
-          <button class="modal-btn more-btn" bindtap="openShareSheet" hover-class="btn-hover">
-            <image class="btn-icon-svg" src="/icons/ui/Download.svg" mode="aspectFit" />
-            <text class="btn-text">保存与更多</text>
-          </button>
           <button class="modal-btn share-btn" open-type="share" hover-class="btn-hover">
             <image class="btn-icon-svg" src="/icons/ui/Share2.svg" mode="aspectFit" />
-            <text class="btn-text">分享账单卡片</text>
+            <text class="btn-text">分享给好友</text>
           </button>
         </view>
+        <text class="modal-action-hint">保存为高清长图 · 分享给好友发送简约微信卡片（不含金额）</text>
       </view>
     </view>
   </view>
-
-  <!-- 统一自绘分享中心：替代微信原生图片菜单与 wx.showModal，风格与全站一致 -->
-  <bee-action-sheet
-    visible="{{showShareSheet}}"
-    title="分享与保存"
-    subtitle="所有操作均在当前界面内完成"
-    items="{{shareSheetItems}}"
-    appearanceStyle="{{appearance.style}}"
-    dark="{{darkMode}}"
-    bind:select="onShareSheetSelect"
-    bind:cancel="closeShareSheet"
-  ></bee-action-sheet>
 
   <bee-confirm
     visible="{{showShareGuide}}"

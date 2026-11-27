@@ -1,4 +1,5 @@
 const { callCloud } = require('../../utils/cloud');
+const { describeInviteError } = require('../../utils/share');
 const app = getApp();
 
 const MAX_NAME_POINTS = 8;
@@ -71,7 +72,12 @@ Component({
     initialCode(value) {
       if (value) {
         const next = buildCodeState(value);
-        this.setData({ ...next, stage: 'join', error: '' });
+        this.setData({ ...next, stage: 'join', error: '' }, () => {
+          if (/^[A-HJ-NP-Z2-9]{8}$/.test(next.code) && this._autoPreviewedCode !== next.code) {
+            this._autoPreviewedCode = next.code;
+            this.previewInvite();
+          }
+        });
       }
     },
     errorMessage(value) {
@@ -191,7 +197,8 @@ Component({
         const preview = await callCloud('invite/preview', { inviteCode: code }, { showError: false });
         this.setData({ preview, stage: 'preview' });
       } catch (error) {
-        this.setData({ error: error.message || '验证失败，请重试' });
+        const described = describeInviteError(error);
+        this.setData({ error: `${described.title}：${described.hint}` });
       } finally {
         this.setData({ busy: false });
       }
