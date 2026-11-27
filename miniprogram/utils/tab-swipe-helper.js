@@ -2,16 +2,19 @@
  * 顶部 Tab 跟手横滑切换公共配置、决策工具与过渡调度器
  */
 
-const TAB_SWIPE_THRESHOLD_PX = 120;
-const TAB_SWIPE_THRESHOLD_RATIO = 0.30;
-const TAB_SWIPE_MIN_THRESHOLD_PX = 110;
-const TAB_SWIPE_MAX_THRESHOLD_PX = 150;
-const TAB_SWIPE_LOCK_MIN_DX_PX = 16;
-const TAB_SWIPE_LOCK_AXIS_RATIO = 1.5;
+const TAB_SWIPE_THRESHOLD_PX = 96;
+const TAB_SWIPE_THRESHOLD_RATIO = 0.24;
+const TAB_SWIPE_MIN_THRESHOLD_PX = 84;
+const TAB_SWIPE_MAX_THRESHOLD_PX = 112;
+const TAB_SWIPE_LOCK_MIN_DX_PX = 10;
+const TAB_SWIPE_LOCK_AXIS_RATIO = 1.25;
+const TAB_SWIPE_FLICK_MIN_DX_PX = 32;
+const TAB_SWIPE_FLICK_MIN_VELOCITY = 0.28;
+const TAB_SWIPE_FLICK_MAX_DURATION_MS = 320;
 const TAB_SWIPE_EDGE_DAMPING = 0.25;
 const TAB_SWIPE_MAX_EDGE_OFFSET_PX = 48;
-const TAB_SWIPE_EXIT_MS = 130;
-const TAB_SWIPE_ENTER_MS = 180;
+const TAB_SWIPE_EXIT_MS = 140;
+const TAB_SWIPE_ENTER_MS = 240;
 
 function clamp(val, min, max) {
   if (val < min) return min;
@@ -20,7 +23,7 @@ function clamp(val, min, max) {
 }
 
 /**
- * 按视口宽度计算跟手横滑切换阈值（约 30% 屏宽，钳位在 110px ~ 150px）
+ * 按视口宽度计算跟手横滑切换阈值（约 24% 屏宽，钳位在 84px ~ 112px）
  */
 function computeTabSwipeThreshold(windowWidth) {
   let width = Number(windowWidth);
@@ -58,17 +61,21 @@ function triggerTabSwipeThresholdHaptic() {
 }
 
 /**
- * 纯函数：根据位移与当前 Tab 索引判定锁定方向、阻尼偏移与是否触发切换
- * 锁定死区后的有效位移（effectiveDx）才计入阈值判断，避免起手死区吞噬提交距离。
+ * 纯函数：根据位移、耗时与当前 Tab 索引判定锁定方向、阻尼偏移与是否触发切换
+ * 支持“距离阈值 + 快速轻扫（flick）”双触发机制。
  */
 function resolveTabSwipeDecision({
   dx = 0,
   dy = 0,
+  durationMs = 0,
   currentIndex = 0,
   tabCount = 2,
   threshold = TAB_SWIPE_THRESHOLD_PX,
   lockMinDx = TAB_SWIPE_LOCK_MIN_DX_PX,
   lockAxisRatio = TAB_SWIPE_LOCK_AXIS_RATIO,
+  flickMinDx = TAB_SWIPE_FLICK_MIN_DX_PX,
+  flickMinVelocity = TAB_SWIPE_FLICK_MIN_VELOCITY,
+  flickMaxDurationMs = TAB_SWIPE_FLICK_MAX_DURATION_MS,
   edgeDamping = TAB_SWIPE_EDGE_DAMPING,
   maxEdgeOffset = TAB_SWIPE_MAX_EDGE_OFFSET_PX,
   disabled = false,
@@ -79,6 +86,7 @@ function resolveTabSwipeDecision({
   const safeThreshold = Math.max(1, Number(threshold) || TAB_SWIPE_THRESHOLD_PX);
   const numDx = Number(dx) || 0;
   const numDy = Number(dy) || 0;
+  const safeDurationMs = Math.max(0, Number(durationMs) || 0);
   const absDx = Math.abs(numDx);
   const absDy = Math.abs(numDy);
 
@@ -91,6 +99,8 @@ function resolveTabSwipeDecision({
       isBoundary: false,
       visualOffsetX: 0,
       effectiveDx: 0,
+      isFlick: false,
+      velocity: 0,
     };
   }
 
@@ -110,6 +120,8 @@ function resolveTabSwipeDecision({
       isBoundary: false,
       visualOffsetX: 0,
       effectiveDx: 0,
+      isFlick: false,
+      velocity: 0,
     };
   }
 
@@ -123,9 +135,23 @@ function resolveTabSwipeDecision({
     ? clamp(effectiveDx * edgeDamping, -maxEdgeOffset, maxEdgeOffset)
     : effectiveDx;
 
+  const absEffective = Math.abs(effectiveDx);
+  const velocity = safeDurationMs > 0 ? absEffective / safeDurationMs : 0;
+  const isFlick =
+    safeDurationMs > 0 &&
+    safeDurationMs <= flickMaxDurationMs &&
+    absEffective >= flickMinDx &&
+    velocity >= flickMinVelocity;
+  const isDistanceMet = absEffective >= safeThreshold;
+
   const direction = effectiveDx < 0 ? 1 : -1;
   const targetIndex = safeIndex + direction;
-  const canSwitch = !cancelled && !isBoundary && Math.abs(effectiveDx) >= safeThreshold && targetIndex >= 0 && targetIndex < safeCount;
+  const canSwitch =
+    !cancelled &&
+    !isBoundary &&
+    (isDistanceMet || isFlick) &&
+    targetIndex >= 0 &&
+    targetIndex < safeCount;
 
   return {
     lockedAxis,
@@ -135,6 +161,8 @@ function resolveTabSwipeDecision({
     isBoundary,
     visualOffsetX,
     effectiveDx,
+    isFlick,
+    velocity,
   };
 }
 
@@ -190,7 +218,7 @@ function runTabSwipeTransition(page, { direction = 1, animated = true, applySwit
       if (typeof onSettled === "function") {
         onSettled();
       }
-    }, TAB_SWIPE_ENTER_MS + 20);
+    }, TAB_SWIPE_ENTER_MS + 30);
   }, TAB_SWIPE_EXIT_MS);
 }
 
@@ -201,6 +229,9 @@ module.exports = {
   TAB_SWIPE_MAX_THRESHOLD_PX,
   TAB_SWIPE_LOCK_MIN_DX_PX,
   TAB_SWIPE_LOCK_AXIS_RATIO,
+  TAB_SWIPE_FLICK_MIN_DX_PX,
+  TAB_SWIPE_FLICK_MIN_VELOCITY,
+  TAB_SWIPE_FLICK_MAX_DURATION_MS,
   TAB_SWIPE_EDGE_DAMPING,
   TAB_SWIPE_MAX_EDGE_OFFSET_PX,
   TAB_SWIPE_EXIT_MS,

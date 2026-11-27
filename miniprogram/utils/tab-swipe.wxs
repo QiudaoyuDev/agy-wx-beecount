@@ -1,14 +1,19 @@
-var DEFAULT_THRESHOLD = 120;
-var LOCK_MIN_DX = 16;
-var LOCK_AXIS_RATIO = 1.5;
+var DEFAULT_THRESHOLD = 96;
+var LOCK_MIN_DX = 10;
+var LOCK_AXIS_RATIO = 1.25;
+var FLICK_MIN_DX = 32;
+var FLICK_MIN_VELOCITY = 0.28;
+var FLICK_MAX_DURATION = 320;
 var EDGE_DAMPING = 0.25;
 var MAX_EDGE_OFFSET = 48;
 var MAX_DRAG_OFFSET = 320;
-var EXIT_OFFSET = 96;
-var ENTER_OFFSET = 36;
-var REBOUND_TRANSITION = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out';
-var EXIT_TRANSITION = 'transform 130ms ease-out, opacity 130ms ease-out';
-var ENTER_TRANSITION = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out';
+var EXIT_EXTRA_OFFSET = 84;
+var EXIT_MIN_OFFSET = 120;
+var EXIT_MAX_OFFSET = 240;
+var ENTER_OFFSET = 56;
+var REBOUND_TRANSITION = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out';
+var EXIT_TRANSITION = 'transform 140ms cubic-bezier(0.32, 0.72, 0, 1), opacity 140ms ease-out';
+var ENTER_TRANSITION = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out';
 
 function toNumber(val, fallback) {
   if (val === null || val === undefined || val === '') {
@@ -41,6 +46,16 @@ function getTouchY(touch) {
     return touch.clientY;
   }
   return toNumber(touch.pageY, 0);
+}
+
+function getEventTime(e) {
+  if (e && typeof e.timeStamp === 'number' && !isNaN(e.timeStamp) && e.timeStamp > 0) {
+    return e.timeStamp;
+  }
+  if (typeof getDate === 'function') {
+    return getDate().getTime();
+  }
+  return 0;
 }
 
 function getTrack(ownerInstance, e) {
@@ -83,6 +98,8 @@ function onTouchStart(e, ownerInstance) {
   state.offsetX = 0;
   state.isBoundary = false;
   state.passedThreshold = false;
+  state.lockTime = 0;
+  state.lastTime = getEventTime(e);
 
   if ('' + dataset.disabled === '1') {
     return;
@@ -134,6 +151,11 @@ function onTouchMove(e, ownerInstance) {
     return;
   }
 
+  var now = getEventTime(e);
+  if (now > 0) {
+    state.lastTime = now;
+  }
+
   var touch = touches[0];
   var currentX = getTouchX(touch);
   var currentY = getTouchY(touch);
@@ -146,6 +168,7 @@ function onTouchMove(e, ownerInstance) {
     if (absDx > LOCK_MIN_DX && absDx > absDy * LOCK_AXIS_RATIO) {
       state.lockedAxis = 'horizontal';
       state.lockOriginX = currentX;
+      state.lockTime = now;
       state.passedThreshold = false;
       emitLockChange(ownerInstance, state, true);
     } else if (absDy > LOCK_MIN_DX && absDy >= absDx) {
@@ -165,6 +188,7 @@ function onTouchMove(e, ownerInstance) {
   var atLeftEdge = dragDx > 0 && state.tabIndex <= 0;
   var atRightEdge = dragDx < 0 && state.tabIndex >= state.tabCount - 1;
   var offsetX;
+  var dragOpacity = '1';
 
   if (atLeftEdge || atRightEdge) {
     state.isBoundary = true;
@@ -173,7 +197,10 @@ function onTouchMove(e, ownerInstance) {
   } else {
     state.isBoundary = false;
     offsetX = clamp(dragDx, -MAX_DRAG_OFFSET, MAX_DRAG_OFFSET);
-    var isReached = Math.abs(dragDx) >= state.threshold;
+    var absDrag = Math.abs(dragDx);
+    var progress = clamp(absDrag / state.threshold, 0, 1);
+    dragOpacity = (1 - progress * 0.08).toFixed(3);
+    var isReached = absDrag >= state.threshold;
     if (isReached && !state.passedThreshold) {
       state.passedThreshold = true;
       ownerInstance.callMethod('onTabSwipeThresholdReach', {
@@ -188,6 +215,7 @@ function onTouchMove(e, ownerInstance) {
   if (track) {
     track.setStyle({
       transform: 'translate3d(' + offsetX + 'px, 0, 0)',
+      opacity: dragOpacity,
       transition: 'none'
     });
   }
@@ -200,11 +228,14 @@ function finishTouch(e, ownerInstance, cancelled) {
   var wasActive = !!state.active;
   var lockedAxis = state.lockedAxis;
   var dragDx = state.dragDx || 0;
+  var offsetX = state.offsetX || 0;
   var isBoundary = !!state.isBoundary;
   var tabIndex = state.tabIndex || 0;
   var tabCount = state.tabCount || 0;
   var threshold = state.threshold || DEFAULT_THRESHOLD;
   var animate = !!state.animate;
+  var lockTime = state.lockTime || 0;
+  var endTime = getEventTime(e) || state.lastTime || 0;
 
   state.active = false;
   state.lockedAxis = '';
@@ -213,6 +244,8 @@ function finishTouch(e, ownerInstance, cancelled) {
   state.offsetX = 0;
   state.isBoundary = false;
   state.passedThreshold = false;
+  state.lockTime = 0;
+  state.lastTime = 0;
 
   if (!wasActive) {
     return;
@@ -234,17 +267,24 @@ function finishTouch(e, ownerInstance, cancelled) {
     return;
   }
 
+  var duration = lockTime > 0 && endTime >= lockTime ? (endTime - lockTime) : 0;
+  var absDrag = Math.abs(dragDx);
+  var velocity = duration > 0 ? (absDrag / duration) : 0;
+  var isFlick = duration > 0 && duration <= FLICK_MAX_DURATION && absDrag >= FLICK_MIN_DX && velocity >= FLICK_MIN_VELOCITY;
+
   var direction = dragDx < 0 ? 1 : -1;
   var toIndex = tabIndex + direction;
-  var shouldSwitch = !cancelled && !isBoundary && Math.abs(dragDx) >= threshold && toIndex >= 0 && toIndex < tabCount;
+  var shouldSwitch = !cancelled && !isBoundary && (absDrag >= threshold || isFlick) && toIndex >= 0 && toIndex < tabCount;
 
   if (shouldSwitch) {
     if (animate) {
       if (track) {
-        var exitX = direction > 0 ? -EXIT_OFFSET : EXIT_OFFSET;
+        var exitX = direction > 0
+          ? clamp(Math.min(offsetX - EXIT_EXTRA_OFFSET, -EXIT_MIN_OFFSET), -EXIT_MAX_OFFSET, -EXIT_MIN_OFFSET)
+          : clamp(Math.max(offsetX + EXIT_EXTRA_OFFSET, EXIT_MIN_OFFSET), EXIT_MIN_OFFSET, EXIT_MAX_OFFSET);
         track.setStyle({
           transform: 'translate3d(' + exitX + 'px, 0, 0)',
-          opacity: '0.78',
+          opacity: '0.28',
           transition: EXIT_TRANSITION
         });
       }
@@ -298,15 +338,17 @@ function onSwipeSignalChange(newVal, oldVal, ownerInstance, instance) {
     var enterX = dir > 0 ? ENTER_OFFSET : -ENTER_OFFSET;
     track.setStyle({
       transform: 'translate3d(' + enterX + 'px, 0, 0)',
-      opacity: '0.78',
+      opacity: '0.45',
       transition: 'none'
     });
     if (typeof ownerInstance.requestAnimationFrame === 'function') {
       ownerInstance.requestAnimationFrame(function () {
-        track.setStyle({
-          transform: 'translate3d(0, 0, 0)',
-          opacity: '1',
-          transition: ENTER_TRANSITION
+        ownerInstance.requestAnimationFrame(function () {
+          track.setStyle({
+            transform: 'translate3d(0, 0, 0)',
+            opacity: '1',
+            transition: ENTER_TRANSITION
+          });
         });
       });
     } else {

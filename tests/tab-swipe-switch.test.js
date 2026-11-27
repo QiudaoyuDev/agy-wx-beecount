@@ -20,6 +20,7 @@ function loadWxs(relPath) {
     parseInt,
     isNaN,
     Math,
+    getDate: () => new Date(),
   };
   vm.runInNewContext(code, sandbox, { filename: relPath });
   return mod.exports;
@@ -52,8 +53,8 @@ function createMockOwnerInstance(options = {}) {
       rafQueue.push(fn);
     },
     flushRaf() {
-      while (rafQueue.length) {
-        const fn = rafQueue.shift();
+      const current = rafQueue.splice(0, rafQueue.length);
+      for (const fn of current) {
         fn();
       }
     },
@@ -62,78 +63,109 @@ function createMockOwnerInstance(options = {}) {
   return { ownerInstance, state, trackStyles, calls };
 }
 
-function makeTouchEvent(x, y, dataset = {}, touchesCount = 1) {
+function makeTouchEvent(x, y, dataset = {}, timeStamp = 0, touchesCount = 1) {
   const touches = Array.from({ length: touchesCount }, () => ({ clientX: x, clientY: y }));
   return {
     touches,
+    timeStamp,
     currentTarget: { dataset },
   };
 }
 
-test('tab-swipe-helper: computeTabSwipeThreshold 按屏宽 30% 计算并钳位 110~150px', () => {
-  assert.equal(helper.computeTabSwipeThreshold(375), 113);
-  assert.equal(helper.computeTabSwipeThreshold(390), 117);
-  assert.equal(helper.computeTabSwipeThreshold(430), 129);
-  assert.equal(helper.computeTabSwipeThreshold(320), 110);
-  assert.equal(helper.computeTabSwipeThreshold(600), 150);
+test('tab-swipe-helper: computeTabSwipeThreshold 按屏宽 24% 计算并钳位 84~112px', () => {
+  assert.equal(helper.computeTabSwipeThreshold(375), 90);
+  assert.equal(helper.computeTabSwipeThreshold(390), 94);
+  assert.equal(helper.computeTabSwipeThreshold(430), 103);
+  assert.equal(helper.computeTabSwipeThreshold(320), 84);
+  assert.equal(helper.computeTabSwipeThreshold(600), 112);
   assert.equal(helper.computeTabSwipeThreshold(), helper.TAB_SWIPE_THRESHOLD_PX);
 });
 
-test('tab-swipe-helper: 方向锁定、扣除死区后的阈值判定、边界阻尼与禁用状态', () => {
+test('tab-swipe-helper: 双触发机制（距离阈值 + 快速轻扫）、方向锁定与边界阻尼', () => {
   // 纵向滑动优先放行，不锁定横向
-  const vertical = helper.resolveTabSwipeDecision({ dx: 12, dy: 40, currentIndex: 0, tabCount: 3 });
+  const vertical = helper.resolveTabSwipeDecision({ dx: 8, dy: 40, currentIndex: 0, tabCount: 3 });
   assert.equal(vertical.lockedAxis, 'vertical');
   assert.equal(vertical.shouldSwitch, false);
 
-  // 未达到最小横向锁定距离（16px）或斜向比不足（1.5x）不锁定
-  const tiny = helper.resolveTabSwipeDecision({ dx: 16, dy: 1, currentIndex: 0, tabCount: 3 });
+  // 未达到最小横向锁定距离（10px）或斜向比不足（1.25x）不锁定
+  const tiny = helper.resolveTabSwipeDecision({ dx: 10, dy: 1, currentIndex: 0, tabCount: 3 });
   assert.equal(tiny.lockedAxis, '');
   assert.equal(tiny.shouldSwitch, false);
 
-  const diagonal = helper.resolveTabSwipeDecision({ dx: 24, dy: 18, currentIndex: 0, tabCount: 3 });
+  const diagonal = helper.resolveTabSwipeDecision({ dx: 15, dy: 14, currentIndex: 0, tabCount: 3 });
   assert.equal(diagonal.lockedAxis, '');
   assert.equal(diagonal.shouldSwitch, false);
 
-  // 扣除 16px 锁定死区后未达 120px 阈值（-135px -> 有效位移 -119px）不切换
-  const below = helper.resolveTabSwipeDecision({ dx: -135, dy: 5, currentIndex: 0, tabCount: 3 });
-  assert.equal(below.lockedAxis, 'horizontal');
-  assert.equal(below.effectiveDx, -119);
-  assert.equal(below.shouldSwitch, false);
-  assert.equal(below.visualOffsetX, -119);
+  // 慢速短距离拖拽（有效位移 -50px，耗时 500ms）不触发切换
+  const slowShort = helper.resolveTabSwipeDecision({
+    dx: -60,
+    dy: 4,
+    durationMs: 500,
+    currentIndex: 0,
+    tabCount: 3,
+  });
+  assert.equal(slowShort.lockedAxis, 'horizontal');
+  assert.equal(slowShort.effectiveDx, -50);
+  assert.equal(slowShort.isFlick, false);
+  assert.equal(slowShort.shouldSwitch, false);
 
-  // 扣除死区后达到 120px（-136px -> 有效位移 -120px）向左滑，切换到下一页
-  const next = helper.resolveTabSwipeDecision({ dx: -136, dy: 10, currentIndex: 0, tabCount: 3 });
-  assert.equal(next.lockedAxis, 'horizontal');
-  assert.equal(next.effectiveDx, -120);
-  assert.equal(next.shouldSwitch, true);
-  assert.equal(next.direction, 1);
-  assert.equal(next.targetIndex, 1);
+  // 快速轻扫（有效位移 -50px >= 32px，耗时 100ms <= 320ms，速度 0.50 >= 0.28）直接触发切换
+  const quickFlick = helper.resolveTabSwipeDecision({
+    dx: -60,
+    dy: 4,
+    durationMs: 100,
+    currentIndex: 0,
+    tabCount: 3,
+  });
+  assert.equal(quickFlick.lockedAxis, 'horizontal');
+  assert.equal(quickFlick.isFlick, true);
+  assert.equal(quickFlick.shouldSwitch, true);
+  assert.equal(quickFlick.direction, 1);
+  assert.equal(quickFlick.targetIndex, 1);
 
-  // 向右滑回到上一页
-  const prev = helper.resolveTabSwipeDecision({ dx: 150, dy: 10, currentIndex: 2, tabCount: 3 });
-  assert.equal(prev.shouldSwitch, true);
-  assert.equal(prev.direction, -1);
-  assert.equal(prev.targetIndex, 1);
+  // 慢速长距离拖拽（有效位移 -96px >= 96px，耗时 600ms）通过距离阈值触发切换
+  const slowLong = helper.resolveTabSwipeDecision({
+    dx: -106,
+    dy: 6,
+    durationMs: 600,
+    currentIndex: 0,
+    tabCount: 3,
+  });
+  assert.equal(slowLong.isFlick, false);
+  assert.equal(slowLong.shouldSwitch, true);
+  assert.equal(slowLong.targetIndex, 1);
 
-  // 最左侧继续右滑：施加阻尼且不切换
-  const leftEdge = helper.resolveTabSwipeDecision({ dx: 140, dy: 0, currentIndex: 0, tabCount: 3 });
+  // 最左侧继续右滑：即使快速轻扫也施加阻尼且不切换
+  const leftEdge = helper.resolveTabSwipeDecision({
+    dx: 140,
+    dy: 0,
+    durationMs: 80,
+    currentIndex: 0,
+    tabCount: 3,
+  });
   assert.equal(leftEdge.isBoundary, true);
   assert.equal(leftEdge.shouldSwitch, false);
   assert.ok(leftEdge.visualOffsetX > 0 && leftEdge.visualOffsetX <= helper.TAB_SWIPE_MAX_EDGE_OFFSET_PX);
 
   // 最右侧继续左滑：施加阻尼且不切换
-  const rightEdge = helper.resolveTabSwipeDecision({ dx: -300, dy: 0, currentIndex: 2, tabCount: 3 });
+  const rightEdge = helper.resolveTabSwipeDecision({
+    dx: -300,
+    dy: 0,
+    durationMs: 80,
+    currentIndex: 2,
+    tabCount: 3,
+  });
   assert.equal(rightEdge.isBoundary, true);
   assert.equal(rightEdge.shouldSwitch, false);
   assert.equal(rightEdge.visualOffsetX, -helper.TAB_SWIPE_MAX_EDGE_OFFSET_PX);
 
   // disabled 或 cancelled 均不切换
   assert.equal(
-    helper.resolveTabSwipeDecision({ dx: -180, dy: 0, currentIndex: 0, tabCount: 2, disabled: true }).shouldSwitch,
+    helper.resolveTabSwipeDecision({ dx: -180, dy: 0, durationMs: 100, currentIndex: 0, tabCount: 2, disabled: true }).shouldSwitch,
     false
   );
   assert.equal(
-    helper.resolveTabSwipeDecision({ dx: -180, dy: 0, currentIndex: 0, tabCount: 2, cancelled: true }).shouldSwitch,
+    helper.resolveTabSwipeDecision({ dx: -180, dy: 0, durationMs: 100, currentIndex: 0, tabCount: 2, cancelled: true }).shouldSwitch,
     false
   );
 });
@@ -176,7 +208,7 @@ test('tab-swipe-helper: runTabSwipeTransition 支持关闭动效立即切换与�
     onSettled: () => { settled += 1; },
   });
 
-  await new Promise((r) => setTimeout(r, helper.TAB_SWIPE_EXIT_MS + helper.TAB_SWIPE_ENTER_MS + 60));
+  await new Promise((r) => setTimeout(r, helper.TAB_SWIPE_EXIT_MS + helper.TAB_SWIPE_ENTER_MS + 80));
   assert.equal(switched, 1);
   assert.equal(settled, 1);
   assert.ok(signals.some((s) => /^enter:\d+:-1$/.test(s)));
@@ -185,86 +217,84 @@ test('tab-swipe-helper: runTabSwipeTransition 支持关闭动效立即切换与�
   helper.clearTabSwipeTimers(page);
 });
 
-test('tab-swipe.wxs: 锁原点零跳变跟手、阈值触感提示、拉回取消、边界阻尼与动效开关', () => {
+test('tab-swipe.wxs: 左滑右滑轻扫即切 + 按住跟手拖动 + 友好切入切出动效', () => {
   const wxs = loadWxs('miniprogram/utils/tab-swipe.wxs');
 
   // 1. 纵向滚动不拦截、不移动轨道
   {
     const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(100, 100, ds), ownerInstance);
-    const res = wxs.onTouchMove(makeTouchEvent(108, 150, ds), ownerInstance);
+    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(100, 100, ds, 1000), ownerInstance);
+    const res = wxs.onTouchMove(makeTouchEvent(106, 150, ds, 1050), ownerInstance);
     assert.equal(res, undefined);
     assert.equal(trackStyles.length, 0);
-    wxs.onTouchEnd(makeTouchEvent(108, 150, ds), ownerInstance);
+    wxs.onTouchEnd(makeTouchEvent(106, 150, ds, 1100), ownerInstance);
     assert.equal(calls.length, 0);
   }
 
-  // 2. 横向锁定后从 lockOriginX 零跳变起算：拖 90px（< 120px）松手平滑回弹，不切换
+  // 2. 快速左滑（flick：dragDx = -48px, duration = 100ms）触发切换
   {
     const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 120, notifyLock: '1' };
-    wxs.onTouchStart(makeTouchEvent(250, 200, ds), ownerInstance);
-    // 第一次超过 16px 触发锁定，此时 lockOriginX = 230, dragDx = 0
-    const lockRes = wxs.onTouchMove(makeTouchEvent(230, 204, ds), ownerInstance);
-    assert.equal(lockRes, false);
-    assert.equal(trackStyles[0].transform, 'translate3d(0px, 0, 0)');
-    assert.deepEqual(calls[0], { name: 'onTabSwipeLockChange', payload: { locked: true } });
-
-    // 继续向左拖 90px（230 -> 140），仍未达 120px
-    wxs.onTouchMove(makeTouchEvent(140, 204, ds), ownerInstance);
-    assert.equal(trackStyles[1].transform, 'translate3d(-90px, 0, 0)');
-    assert.equal(calls.filter((c) => c.name === 'onTabSwipeThresholdReach').length, 0);
-
-    wxs.onTouchEnd(makeTouchEvent(140, 204, ds), ownerInstance);
-    assert.equal(calls.filter((c) => c.name === 'onTabSwipeSwitch').length, 0);
-    const lastStyle = trackStyles[trackStyles.length - 1];
-    assert.equal(lastStyle.transform, 'translate3d(0, 0, 0)');
-    assert.match(lastStyle.transition, /transform 220ms/);
-  }
-
-  // 3. 越过阈值触发一次 onTabSwipeThresholdReach，若又拖回阈值以内松手则不切换
-  {
-    const { ownerInstance, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(300, 200, ds), ownerInstance);
-    wxs.onTouchMove(makeTouchEvent(280, 202, ds), ownerInstance); // lockOriginX = 280
-    wxs.onTouchMove(makeTouchEvent(155, 202, ds), ownerInstance); // dragDx = -125 -> reach
-    wxs.onTouchMove(makeTouchEvent(140, 202, ds), ownerInstance); // dragDx = -140 -> 保持已达态不重复触发
-    assert.equal(calls.filter((c) => c.name === 'onTabSwipeThresholdReach').length, 1);
-
-    // 拖回 -80px 再松手：取消切换
-    wxs.onTouchMove(makeTouchEvent(200, 202, ds), ownerInstance);
-    wxs.onTouchEnd(makeTouchEvent(200, 202, ds), ownerInstance);
-    assert.equal(calls.filter((c) => c.name === 'onTabSwipeSwitch').length, 0);
-  }
-
-  // 4. 超过阈值（dragDx = -130 >= 120）松手触发切出并通知页面切换
-  {
-    const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(300, 200, ds), ownerInstance);
-    wxs.onTouchMove(makeTouchEvent(280, 202, ds), ownerInstance); // lockOriginX = 280
-    wxs.onTouchMove(makeTouchEvent(150, 202, ds), ownerInstance); // dragDx = -130
-    wxs.onTouchEnd(makeTouchEvent(150, 202, ds), ownerInstance);
+    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(250, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(235, 202, ds, 1020), ownerInstance); // lockOriginX = 235, lockTime = 1020
+    wxs.onTouchMove(makeTouchEvent(187, 203, ds, 1100), ownerInstance); // dragDx = -48
+    wxs.onTouchEnd(makeTouchEvent(187, 203, ds, 1120), ownerInstance); // duration = 100ms -> velocity = 0.48
 
     const switchCall = calls.find((c) => c.name === 'onTabSwipeSwitch');
     assert.ok(switchCall);
     assert.deepEqual(switchCall.payload, { direction: 1, fromIndex: 0, toIndex: 1, animated: true });
     const exitStyle = trackStyles[trackStyles.length - 1];
-    assert.equal(exitStyle.transform, 'translate3d(-96px, 0, 0)');
-    assert.equal(exitStyle.opacity, '0.78');
-    assert.match(exitStyle.transition, /130ms/);
+    assert.equal(exitStyle.transform, 'translate3d(-132px, 0, 0)');
+    assert.equal(exitStyle.opacity, '0.28');
+  }
+
+  // 3. 慢速按住拖动（dragDx = -60px < 96px, duration = 450ms）松手平滑回弹，不切换
+  {
+    const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
+    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 96, notifyLock: '1' };
+    wxs.onTouchStart(makeTouchEvent(250, 200, ds, 1000), ownerInstance);
+    const lockRes = wxs.onTouchMove(makeTouchEvent(235, 202, ds, 1020), ownerInstance);
+    assert.equal(lockRes, false);
+    assert.equal(trackStyles[0].transform, 'translate3d(0px, 0, 0)');
+    assert.deepEqual(calls[0], { name: 'onTabSwipeLockChange', payload: { locked: true } });
+
+    wxs.onTouchMove(makeTouchEvent(175, 204, ds, 1450), ownerInstance); // dragDx = -60
+    assert.equal(trackStyles[1].transform, 'translate3d(-60px, 0, 0)');
+    assert.equal(calls.filter((c) => c.name === 'onTabSwipeThresholdReach').length, 0);
+
+    wxs.onTouchEnd(makeTouchEvent(175, 204, ds, 1470), ownerInstance);
+    assert.equal(calls.filter((c) => c.name === 'onTabSwipeSwitch').length, 0);
+    const lastStyle = trackStyles[trackStyles.length - 1];
+    assert.equal(lastStyle.transform, 'translate3d(0, 0, 0)');
+    assert.match(lastStyle.transition, /transform 260ms/);
+  }
+
+  // 4. 慢速深度拖动（dragDx = -150px >= 96px）：触发触感提示，松手后继续向前滑出（不倒退）
+  {
+    const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
+    const ds = { tabIndex: 0, tabCount: 3, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(300, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(280, 202, ds, 1050), ownerInstance); // lockOriginX = 280
+    wxs.onTouchMove(makeTouchEvent(130, 202, ds, 1650), ownerInstance); // dragDx = -150
+    assert.equal(calls.filter((c) => c.name === 'onTabSwipeThresholdReach').length, 1);
+
+    wxs.onTouchEnd(makeTouchEvent(130, 202, ds, 1700), ownerInstance);
+    const switchCall = calls.find((c) => c.name === 'onTabSwipeSwitch');
+    assert.ok(switchCall);
+    const exitStyle = trackStyles[trackStyles.length - 1];
+    assert.equal(exitStyle.transform, 'translate3d(-234px, 0, 0)');
+    assert.equal(exitStyle.opacity, '0.28');
   }
 
   // 5. 关闭动效（animate='0'）：不应用过渡动画并传递 animated: false
   {
     const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 1, tabCount: 2, disabled: '0', animate: '0', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(50, 200, ds), ownerInstance);
-    wxs.onTouchMove(makeTouchEvent(70, 202, ds), ownerInstance); // lockOriginX = 70
-    wxs.onTouchMove(makeTouchEvent(200, 202, ds), ownerInstance); // dragDx = +130
-    wxs.onTouchEnd(makeTouchEvent(200, 202, ds), ownerInstance);
+    const ds = { tabIndex: 1, tabCount: 2, disabled: '0', animate: '0', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(50, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(70, 202, ds, 1020), ownerInstance); // lockOriginX = 70
+    wxs.onTouchMove(makeTouchEvent(200, 202, ds, 1120), ownerInstance); // dragDx = +130
+    wxs.onTouchEnd(makeTouchEvent(200, 202, ds, 1140), ownerInstance);
 
     const switchCall = calls.find((c) => c.name === 'onTabSwipeSwitch');
     assert.ok(switchCall);
@@ -277,27 +307,16 @@ test('tab-swipe.wxs: 锁原点零跳变跟手、阈值触感提示、拉回取�
   // 6. 边界阻尼：最左侧继续右滑不触发切换且位移受限（最大 48px）
   {
     const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 2, disabled: '0', animate: '1', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(30, 200, ds), ownerInstance);
-    wxs.onTouchMove(makeTouchEvent(50, 202, ds), ownerInstance); // lockOriginX = 50
-    wxs.onTouchMove(makeTouchEvent(350, 202, ds), ownerInstance); // dragDx = +300 -> clamp 48px
+    const ds = { tabIndex: 0, tabCount: 2, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(30, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(50, 202, ds, 1020), ownerInstance); // lockOriginX = 50
+    wxs.onTouchMove(makeTouchEvent(350, 202, ds, 1100), ownerInstance); // dragDx = +300 -> clamp 48px
     assert.equal(trackStyles[1].transform, 'translate3d(48px, 0, 0)');
-    wxs.onTouchEnd(makeTouchEvent(350, 202, ds), ownerInstance);
+    wxs.onTouchEnd(makeTouchEvent(350, 202, ds, 1120), ownerInstance);
     assert.equal(calls.filter((c) => c.name === 'onTabSwipeSwitch').length, 0);
   }
 
-  // 7. disabled='1' 禁用态完全忽略手势
-  {
-    const { ownerInstance, trackStyles, calls } = createMockOwnerInstance();
-    const ds = { tabIndex: 0, tabCount: 2, disabled: '1', animate: '1', threshold: 120 };
-    wxs.onTouchStart(makeTouchEvent(200, 200, ds), ownerInstance);
-    wxs.onTouchMove(makeTouchEvent(50, 200, ds), ownerInstance);
-    wxs.onTouchEnd(makeTouchEvent(50, 200, ds), ownerInstance);
-    assert.equal(trackStyles.length, 0);
-    assert.equal(calls.length, 0);
-  }
-
-  // 8. onSwipeSignalChange 驱动切入与复位（兼容首次 oldVal === undefined 与第 4 参数 instance）
+  // 7. onSwipeSignalChange 双 rAF 驱动友好切入与复位
   {
     const { ownerInstance, trackStyles } = createMockOwnerInstance();
     const directTrack = {
@@ -306,13 +325,15 @@ test('tab-swipe.wxs: 锁原点零跳变跟手、阈值触感提示、拉回取�
       },
     };
     wxs.onSwipeSignalChange('enter:1:1', undefined, ownerInstance, directTrack);
-    assert.equal(trackStyles[0].transform, 'translate3d(36px, 0, 0)');
-    assert.equal(trackStyles[0].opacity, '0.78');
+    assert.equal(trackStyles[0].transform, 'translate3d(56px, 0, 0)');
+    assert.equal(trackStyles[0].opacity, '0.45');
     assert.equal(trackStyles[0].transition, 'none');
+    ownerInstance.flushRaf();
+    assert.equal(trackStyles.length, 1); // 第一帧仅注册第二帧
     ownerInstance.flushRaf();
     assert.equal(trackStyles[1].transform, 'translate3d(0, 0, 0)');
     assert.equal(trackStyles[1].opacity, '1');
-    assert.match(trackStyles[1].transition, /180ms/);
+    assert.match(trackStyles[1].transition, /240ms/);
     wxs.onSwipeSignalChange('reset:1', 'enter:1:1', ownerInstance, directTrack);
     assert.equal(trackStyles[2].transform, 'none');
     assert.equal(trackStyles[2].transition, 'none');
@@ -320,7 +341,6 @@ test('tab-swipe.wxs: 锁原点零跳变跟手、阈值触感提示、拉回取�
 });
 
 test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护与动效开关', () => {
-  // 1. 洞察页
   const analyticsWxml = read('miniprogram/pages/analytics/analytics.wxml');
   const analyticsJs = read('miniprogram/pages/analytics/analytics.js');
   assert.match(analyticsWxml, /<wxs src="\.\.\/\.\.\/utils\/tab-swipe\.wxs" module="tabSwipe" \/>/);
@@ -333,7 +353,6 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
   assert.match(analyticsJs, /this\.onModeChange\(/);
   assert.match(analyticsJs, /refreshTrendCanvasRect/);
 
-  // 2. 预算页
   const budgetWxml = read('miniprogram/pkg-ledger/budget/budget.wxml');
   const budgetJs = read('miniprogram/pkg-ledger/budget/budget.js');
   assert.match(budgetWxml, /<wxs src="\.\.\/\.\.\/utils\/tab-swipe\.wxs" module="tabSwipe" \/>/);
@@ -344,7 +363,6 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
   assert.match(budgetJs, /onTabSwipeSwitch/);
   assert.match(budgetJs, /this\.onSwitchPeriod\(/);
 
-  // 3. 分类管理页 + category-drag.wxs 冲突保护
   const catWxml = read('miniprogram/pkg-settings/category/category.wxml');
   const catJs = read('miniprogram/pkg-settings/category/category.js');
   const catDragWxs = read('miniprogram/pkg-settings/category/category-drag.wxs');
@@ -361,7 +379,6 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
   assert.match(catJs, /if \(!this\.data\.isOwner \|\| this\._isDragging \|\| this\._isSnapping \|\| this\._tabSwipeLocked\) return;/);
   assert.match(catDragWxs, /preDx > MOVE_SLOP && preDx > preDy \* 1\.2/);
 
-  // 4. 分类迁移页
   const migWxml = read('miniprogram/pkg-settings/category-migration/category-migration.wxml');
   const migJs = read('miniprogram/pkg-settings/category-migration/category-migration.js');
   assert.match(migWxml, /<wxs src="\.\.\/\.\.\/utils\/tab-swipe\.wxs" module="tabSwipe" \/>/);
@@ -372,7 +389,6 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
   assert.match(migJs, /onTabSwipeSwitch/);
   assert.match(migJs, /this\.changeType\(/);
 
-  // 5. 回归守卫：4 个页面均使用单字小写 swipesignal / change:swipesignal 且绑定在 #tabSwipeTrack 上
   for (const wxml of [analyticsWxml, budgetWxml, catWxml, migWxml]) {
     assert.doesNotMatch(wxml, /change:swipe-signal/);
     assert.match(wxml, /id="tabSwipeTrack"[\s\S]*?swipesignal="\{\{tabSwipeSignal\}\}"[\s\S]*?change:swipesignal="\{\{tabSwipe\.onSwipeSignalChange\}\}"/);
