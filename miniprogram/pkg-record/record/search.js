@@ -52,6 +52,8 @@ Page({
 
     // 搜索与过滤
     keyword: '',
+    appliedKeyword: '',
+    isSearchFocused: false,
     selectedType: 'all', // 'all' | 'expense' | 'income'
     accountOptions: ACCOUNT_OPTIONS,
     accountIndex: 0,
@@ -60,6 +62,7 @@ Page({
     dateRangeIndex: 0,
     selectedDateRange: '全部时间',
     isFiltered: false,
+    activeFilterTags: [],
     showResetBtn: false,
     todayDate: getTodayString(),
 
@@ -107,7 +110,7 @@ Page({
     inputFocus: false,
   },
 
-  searchTimer: null,
+  _blurTimer: null,
 
   onLoad(options = {}) {
     console.log('[Search] onLoad options:', options);
@@ -120,12 +123,21 @@ Page({
 
       const shouldFocus = options.autoFocus === 'true' || options.autoFocus === '1' || options.autoFocus === true;
 
-      const initialData = { ledgerId, inputFocus: shouldFocus, ...(returnState || {}) };
+      const initialData = {
+        ledgerId,
+        inputFocus: shouldFocus,
+        isSearchFocused: shouldFocus,
+        ...(returnState || {}),
+      };
+      if (returnState && returnState.appliedKeyword === undefined && returnState.keyword) {
+        initialData.appliedKeyword = returnState.keyword;
+      }
 
       if (options.categoryName) {
         const cat = decodeURIComponent(options.categoryName);
         initialData.categoryName = cat;
         initialData.keyword = cat;
+        initialData.appliedKeyword = cat;
       }
       if (options.type && ['all', 'expense', 'income'].includes(options.type)) {
         initialData.selectedType = options.type;
@@ -329,8 +341,9 @@ Page({
    * 客户端组合多条件过滤（关键词、类型、账户）
    */
   applyFilterAndSearch(extraPatch = null) {
-    const { rawRecords, keyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
-    const kw = (keyword || '').trim().toLowerCase();
+    const { rawRecords, appliedKeyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
+    const rawAppliedKw = (appliedKeyword || '').trim();
+    const kw = rawAppliedKw.toLowerCase();
 
     let filtered = rawRecords.filter((item) => {
       // 1. 类型过滤
@@ -395,6 +408,20 @@ Page({
       selectedAccount !== '全部账户' ||
       this.data.selectedDateRange !== '全部时间';
 
+    const activeFilterTags = [];
+    if (categoryName) {
+      activeFilterTags.push({ key: 'category', label: `分类: ${categoryName}` });
+    }
+    if (selectedType !== 'all') {
+      activeFilterTags.push({ key: 'type', label: selectedType === 'expense' ? '支出' : '收入' });
+    }
+    if (selectedAccount !== '全部账户') {
+      activeFilterTags.push({ key: 'account', label: selectedAccount });
+    }
+    if (this.data.selectedDateRange !== '全部时间') {
+      activeFilterTags.push({ key: 'date', label: this.data.selectedDateRange });
+    }
+
     const showResetBtn = checkResetBtnVisible(selectedType, selectedAccount, this.data.selectedDateRange);
 
     this.setData({
@@ -405,34 +432,88 @@ Page({
       totalExpenseFormatted: formatAmount(expenseSum),
       totalIncomeFormatted: formatAmount(incomeSum),
       isFiltered,
+      activeFilterTags,
       showResetBtn,
     });
   },
 
   /**
-   * 搜索框输入防抖
+   * 搜索框输入（仅更新草稿，不触发实时搜索，需用户确认后执行）
    */
   onKeywordInput(e) {
-    const val = e.detail.value;
-    this.setData({ keyword: val, categoryName: '' });
+    this.setData({ keyword: e.detail.value });
+  },
 
-    if (this.searchTimer) {
-      clearTimeout(this.searchTimer);
+  onKeywordFocus() {
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
     }
+    if (!this.data.isSearchFocused) {
+      this.setData({ isSearchFocused: true });
+    }
+  },
 
-    this.searchTimer = setTimeout(() => {
-      this.applyFilterAndSearch();
-    }, 280);
+  onKeywordBlur() {
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+    }
+    this._blurTimer = setTimeout(() => {
+      this._blurTimer = null;
+      if (!this._pageUnloaded && (this.data.isSearchFocused || this.data.inputFocus)) {
+        this.setData({ isSearchFocused: false, inputFocus: false });
+      }
+    }, 120);
+  },
+
+  onResultsScroll() {
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+    }
+    if (this.data.isSearchFocused || this.data.inputFocus) {
+      this.setData({ isSearchFocused: false, inputFocus: false });
+    }
   },
 
   onKeywordConfirm() {
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.applyFilterAndSearch();
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+    }
+    const nextKw = (this.data.keyword || '').trim();
+    const nextCategory = (this.data.categoryName && nextKw === this.data.categoryName)
+      ? this.data.categoryName
+      : '';
+    this.setData({
+      appliedKeyword: nextKw,
+      categoryName: nextCategory,
+      isSearchFocused: false,
+      inputFocus: false,
+    });
+    if (!this.data.hasSearched) {
+      this.fetchRecords();
+    } else {
+      this.applyFilterAndSearch();
+    }
   },
 
   clearKeyword() {
-    this.setData({ keyword: '', categoryName: '' });
-    this.applyFilterAndSearch();
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+    }
+    const hadApplied = Boolean(this.data.appliedKeyword || this.data.categoryName);
+    this.setData({
+      keyword: '',
+      appliedKeyword: '',
+      categoryName: '',
+      inputFocus: true,
+      isSearchFocused: true,
+    });
+    if (hadApplied) {
+      this.applyFilterAndSearch();
+    }
   },
 
   /**
@@ -622,11 +703,42 @@ Page({
   },
 
   /**
+   * 点击空态中的单个筛选标签将其移除
+   */
+  onRemoveFilterTag(e) {
+    const key = e.currentTarget.dataset.key;
+    if (!key) return;
+    if (key === 'keyword' || key === 'category') {
+      this.setData({ keyword: '', appliedKeyword: '', categoryName: '' });
+      this.applyFilterAndSearch();
+      return;
+    }
+    if (key === 'type') {
+      const showResetBtn = checkResetBtnVisible('all', this.data.selectedAccount, this.data.selectedDateRange);
+      this.setData({ selectedType: 'all', showResetBtn });
+      this.fetchRecords();
+      return;
+    }
+    if (key === 'account') {
+      this.clearAccountFilter();
+      return;
+    }
+    if (key === 'date') {
+      this.clearDateFilter();
+    }
+  },
+
+  /**
    * 重置全部筛选条件
    */
   resetFilters() {
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+    }
     this.setData({
       keyword: '',
+      appliedKeyword: '',
       categoryName: '',
       customStart: '',
       customEnd: '',
@@ -637,8 +749,11 @@ Page({
       dateRangeIndex: 0,
       selectedDateRange: '全部时间',
       isFiltered: false,
+      activeFilterTags: [],
       showResetBtn: false,
       openedRecordId: '',
+      isSearchFocused: false,
+      inputFocus: false,
     });
     this.fetchRecords();
   },
@@ -653,7 +768,7 @@ Page({
 
   onUnload() {
     this._pageUnloaded = true;
-    if (this.searchTimer) { clearTimeout(this.searchTimer); this.searchTimer = null; }
+    if (this._blurTimer) { clearTimeout(this._blurTimer); this._blurTimer = null; }
     if (this._removeLockTimer) { clearTimeout(this._removeLockTimer); this._removeLockTimer = null; }
     if (this._removeAnimTimer) { clearTimeout(this._removeAnimTimer); this._removeAnimTimer = null; }
   },
@@ -750,6 +865,13 @@ Page({
    */
   onPageTap() {
     this.closeActiveSwipe();
+    if (this._blurTimer) {
+      clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+    }
+    if (this.data.isSearchFocused || this.data.inputFocus) {
+      this.setData({ isSearchFocused: false, inputFocus: false });
+    }
   },
 
   /**

@@ -6,22 +6,27 @@
   </view>
   <!-- 顶部固定搜索区域 -->
   <view class="search-header-sticky">
-    <!-- 搜索输入框 -->
-    <view class="search-input-box">
-      <image class="search-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
-      <input
-        class="search-input"
-        placeholder="搜索备注、分类、金额..."
-        placeholder-class="search-placeholder"
-        value="{{keyword}}"
-        bindinput="onKeywordInput"
-        bindconfirm="onKeywordConfirm"
-        confirm-type="search"
-        focus="{{inputFocus}}"
-      />
-      <view class="search-clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword">
-        <image class="search-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+    <!-- 搜索输入框与确认按钮 -->
+    <view class="search-bar-row">
+      <view class="search-input-box">
+        <image class="search-svg" src="/icons/ui/Search.svg" mode="aspectFit"></image>
+        <input
+          class="search-input"
+          placeholder="搜索备注、分类、金额..."
+          placeholder-class="search-placeholder"
+          value="{{keyword}}"
+          bindinput="onKeywordInput"
+          bindfocus="onKeywordFocus"
+          bindblur="onKeywordBlur"
+          bindconfirm="onKeywordConfirm"
+          confirm-type="search"
+          focus="{{inputFocus}}"
+        />
+        <view class="search-clear-btn" wx:if="{{keyword && isSearchFocused}}" catchtap="clearKeyword" role="button" aria-label="清空搜索词">
+          <image class="search-clear-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
       </view>
+      <view class="search-submit-btn" bindtap="onKeywordConfirm" hover-class="search-submit-btn--hover" role="button" aria-label="搜索">搜索</view>
     </view>
 
     <!-- 筛选工具栏（支付宝/微信账单风单行通栏） -->
@@ -113,6 +118,7 @@
     refresher-enabled
     refresher-triggered="{{isRefreshing}}"
     bindrefresherrefresh="onRefresh"
+    bindscroll="onResultsScroll"
     bindtap="onPageTap"
     enable-passive
     enhanced="{{true}}"
@@ -189,18 +195,53 @@
         </view>
       </view>
       <view class="list-end-hint" aria-hidden="true">
-        <image class="list-end-bee" src="/images/logo_216.png" mode="aspectFit"></image>
-        <text class="list-end-text">共 {{records.length}} 笔账单 · 见账心悦，点滴微甜存进蜜罐</text>
+        <view class="list-end-line"></view>
+        <view class="list-end-center">
+          <image class="list-end-logo" src="/images/logo_216.png" mode="aspectFit"></image>
+          <text class="list-end-text">我是有底线的~</text>
+        </view>
+        <view class="list-end-line"></view>
       </view>
     </view>
 
-    <!-- 空状态 (未找到结果) -->
-    <bee-empty wx:elif="{{hasSearched}}" icon="/icons/ui/Search.svg" appearance-style="{{appearance.style}}" dark="{{darkMode}}" compact
-               title="{{isFiltered ? '未找到匹配的账单' : '暂无账单记录'}}"
-               desc="{{isFiltered ? '当前筛选条件下暂无记录，试试调整关键词或筛选范围' : '当前账本还没有任何收支记录'}}"
-               cta-text="{{isFiltered ? '清除筛选条件' : ''}}"
-               bind:action="resetFilters"
-               animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <!-- 空状态 (未找到结果 / 无记录) -->
+    <view
+      class="search-empty-state {{!appearance.animationEnabled || !appearanceVisible ? 'search-empty-state--still' : ''}}"
+      wx:elif="{{hasSearched}}"
+      role="status"
+      aria-label="{{isFiltered ? '抱歉，没有找到匹配的账单' : '暂无账单记录'}}"
+    >
+      <image class="search-empty-illustration" src="/pkg-record/assets/search-empty.svg" mode="aspectFit" aria-hidden="true"></image>
+      <text class="search-empty-desc search-empty-desc--primary">{{isFiltered ? (appliedKeyword ? '抱歉，没有找到匹配的账单，换个词试试~' : '当前筛选条件下暂无账单，换个条件试试~') : '当前账本还没有账单记录，快去记一笔吧~'}}</text>
+
+      <!-- 当前生效的筛选条件标签（支持点按单项移除） -->
+      <view class="search-empty-tags" wx:if="{{isFiltered && activeFilterTags.length > 0}}">
+        <view
+          wx:for="{{activeFilterTags}}"
+          wx:key="key"
+          class="search-empty-tag"
+          bindtap="onRemoveFilterTag"
+          data-key="{{item.key}}"
+          hover-class="search-empty-tag--hover"
+          role="button"
+          aria-label="移除筛选条件 {{item.label}}"
+        >
+          <text class="search-empty-tag-text">{{item.label}}</text>
+          <text class="search-empty-tag-x">×</text>
+        </view>
+      </view>
+
+      <view
+        class="search-empty-cta"
+        wx:if="{{isFiltered}}"
+        bindtap="resetFilters"
+        hover-class="search-empty-cta--hover"
+        role="button"
+        aria-label="重置全部筛选"
+      >
+        <text>重置全部筛选</text>
+      </view>
+    </view>
   </scroll-view>
 
   <!-- 自定义删除确认弹窗 (bee-confirm) -->
