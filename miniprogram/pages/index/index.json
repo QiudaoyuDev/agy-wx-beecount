@@ -1,7 +1,7 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "蜜记账本",
-  "enablePullDownRefresh": true,
+  "disableScroll": true,
   "usingComponents": {
     "appearance": "/components/appearance/appearance",
     "auth-restore-state": "/components/auth-restore-state/index",

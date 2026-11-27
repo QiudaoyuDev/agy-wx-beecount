@@ -90,6 +90,7 @@
 - 记账入口（TabBar `+`、首页、资产快捷转账、日历记账）优先通过 `wx.navigateTo` 入栈打开分包栈页 `/pkg-record/record/editor`（避免 Tab 栈深为 1 时侧滑直接退出小程序），`pages/record/editor` 保留作为降级兜底页。跨页使用一次性 `globalData.pendingRecordContext`，首次打开在 `onLoad` 消费，之后在 `onShow` 消费，并在使用前清空。退出记账保留原表单直到路由成功，下次进入再初始化；失败时保留未保存草稿。
 - 记账页采用单屏统一交互：顶栏为居中紧凑分段胶囊（「支出 / 收入 / 转账」配语义圆点），新增收支先展示分类网格（分类管理入口位于分类网格底部），选中分类后底部展开录入面板（备注、凭证、账户、日期、标签与支持 `+ − × ÷` 的计算器键盘），上方保持分类网格可滚动并支持一键切换；编辑时直接展开底部录入面板且分类只允许在当前收支类型中切换；所有修改保留草稿并在真正退出时触发草稿离开保护。分类步骤底部留白通过滚动内容末尾的 `.scroll-bottom-spacer` 占位块实现，栈页（`safe + 24rpx`）与 Tab 页（`safe + 152rpx`）高度不同，避免在 `scroll-view` 上设置 `padding-bottom` 形成灰色死区。
 - 首页使用自定义导航栏（`navigationStyle: custom`），标题居中、搜索为微信胶囊左侧圆形按钮（复用 `initLayoutMetrics()` 测量胶囊位置并通过 `navFrontLight` 与 `.theme-dark` 适配深浅主色前景与暗色模式）；加载/错误遮罩与 `first-ledger` 均需避让 `navTotalHeight`。
+- 明细首页使用导航栏下方的固定高度 `scroll-view`。接近底部时通过 `bindscrolltolower` 按游标追加，每页 25 条。列表顶部下拉通过容器的 `bindrefresherrefresh` 强制刷新首屏。
 
 ### 统一云调用
 

@@ -39,6 +39,7 @@ Page({
     loading: true,
     monthSwitching: false,
     refreshing: false,
+    refresherTriggered: false,
     loginRequired: true,
     ledgerRequired: false,
     pendingInviteCode: '',
@@ -881,7 +882,13 @@ Page({
    * 上拉触底加载更多本月明细（游标分页 + expectedRevision 校验 + 同日无缝合并）
    */
   async onLoadMoreRecords() {
-    if (!this.data.hasMore || this.data.loadingMore || this.data.loading || this._loadMoreInFlight) return;
+    if (
+      !this.data.hasMore ||
+      this.data.loadingMore ||
+      this.data.loading ||
+      this.data.refresherTriggered ||
+      this._loadMoreInFlight
+    ) return;
     const cursor = this._nextCursor;
     const bounds = this._loadedMonthBounds;
     const ledgerId = this.data.currentLedger && this.data.currentLedger._id;
@@ -1586,17 +1593,22 @@ Page({
   /**
    * 下拉刷新
    */
-  async onPullDownRefresh() {
+  async onRefreshRecords() {
+    if (this.data.refresherTriggered) return;
     this._paginationEpoch = (this._paginationEpoch || 0) + 1;
     this._loadMoreInFlight = false;
     this.setData({
       refreshing: true,
+      refresherTriggered: true,
       loadingMore: false,
       loadMoreError: false,
       openedRecordId: "",
       swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
     });
-    await this.loadDashboardData(false, { forceResetPagination: true, force: true });
-    wx.stopPullDownRefresh();
+    try {
+      await this.loadDashboardData(false, { forceResetPagination: true, force: true });
+    } finally {
+      this.setData({ refresherTriggered: false });
+    }
   },
 });

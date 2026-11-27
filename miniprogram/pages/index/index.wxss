@@ -161,7 +161,7 @@ page {
 }
 
 .main-content {
-  flex: 1;
+  flex: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }

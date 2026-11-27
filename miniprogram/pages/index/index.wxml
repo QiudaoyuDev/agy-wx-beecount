@@ -62,7 +62,14 @@
   </view>
 
   <!-- 页面主体滚动内容 -->
-  <scroll-view class="main-content" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}" lower-threshold="160" scroll-top="{{scrollTop}}" bindscrolltolower="onLoadMoreRecords" bindtap="onPageTap">
+  <scroll-view class="main-content"
+               style="height: calc(100vh - {{navTotalHeight}}px);"
+               scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}"
+               lower-threshold="160" scroll-top="{{scrollTop}}"
+               bindscrolltolower="onLoadMoreRecords"
+               refresher-enabled refresher-triggered="{{refresherTriggered}}"
+               bindrefresherrefresh="onRefreshRecords"
+               bindtap="onPageTap">
 
     <!-- 2. BeeSummaryCard -->
     <view class="summary-card-wrapper">
@@ -279,7 +286,7 @@
           <!-- 态 4：全部加载完毕 -->
           <view wx:else class="list-bottom-tips" aria-hidden="true">
             <image class="bottom-tip-bee" src="/images/logo_216.png" mode="aspectFit"></image>
-            <text class="bottom-tip-text">已显示本月全部 {{recordCount}} 笔账单</text>
+            <text class="bottom-tip-text">我是有底线的～</text>
           </view>
         </view>
       </view>
