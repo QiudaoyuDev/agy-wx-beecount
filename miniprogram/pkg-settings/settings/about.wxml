@@ -65,6 +65,18 @@
     </view>
   </view>
 
+  <!-- 3. 推荐好友卡片 -->
+  <view class="share-recommend-card bee-card">
+    <view class="share-recommend-info">
+      <text class="share-recommend-title">觉得蜜记好用？</text>
+      <text class="share-recommend-desc">分享给家人或朋友，一起开启轻快记账</text>
+    </view>
+    <button class="share-recommend-btn" open-type="share" hover-class="brand-title-hover" aria-label="推荐蜜记账本给好友">
+      <image class="share-recommend-icon" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true" />
+      <text>推荐给好友</text>
+    </button>
+  </view>
+
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
 

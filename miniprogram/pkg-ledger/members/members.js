@@ -1,6 +1,7 @@
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
+const { buildAppShareConfig, buildInviteShareConfig, buildInviteCopyText } = require('../../utils/share');
 
 const MEMBERS_CACHE_TTL_MS = 30000;
 const _membersCache = new Map();
@@ -232,11 +233,17 @@ Page({
     const code = String(rawCode).replace(/\s+/g, '');
     const inviteId = String(dataset.id || invite.id || '');
     if (!code || !wx.setClipboardData) return;
+    const copyText = buildInviteCopyText({
+      token: code,
+      ledgerName: (this.data.ledger && this.data.ledger.name) || '',
+      mode: dataset.mode || invite.mode || 'visitor',
+      isShared: !!(this.data.ledger && this.data.ledger.type === 'shared'),
+    });
     if (wx.vibrateShort) {
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
     }
     wx.setClipboardData({
-      data: code,
+      data: copyText || code,
       success: () => {
         if (this._unloaded) return;
         if (this._copyFeedbackTimer) clearTimeout(this._copyFeedbackTimer);
@@ -271,19 +278,19 @@ Page({
       const rawToken = dataset.token || invite.token || dataset.code || invite.displayToken || '';
       const token = String(rawToken).toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
       if (token) {
-        const ledgerName = (this.data.ledger && this.data.ledger.name) || '共享账本';
-        return {
-          title: `邀请你加入账本「${ledgerName}」`,
-          path: `/pages/share/invite?inviteCode=${encodeURIComponent(token)}`,
-          imageUrl: '/images/launcher_legacy.png',
-        };
+        const ledger = this.data.ledger || {};
+        const isShared = ledger.type === 'shared';
+        const ownerName = (app && app.globalData && app.globalData.user && app.globalData.user.nickName) || '';
+        return buildInviteShareConfig({
+          token,
+          ledgerName: ledger.name || '',
+          ownerName,
+          mode: dataset.mode || invite.mode || 'visitor',
+          isShared,
+        });
       }
     }
-    return {
-      title: '蜜记账本',
-      path: '/pages/index/index',
-      imageUrl: '/images/launcher_legacy.png',
-    };
+    return buildAppShareConfig();
   },
   preventBubble() {},
   preventTouchMove() {},

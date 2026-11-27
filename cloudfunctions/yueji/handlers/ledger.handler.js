@@ -648,6 +648,7 @@ async function previewLedgerInvite(openid, data = {}) {
   const role = getLedgerRole(openid, ledger);
   return ok({
     ledgerName: ledger.name,
+    ledgerType: ledger.type === "shared" ? "shared" : "personal",
     ownerName: (owner && owner.nickName) || "账本拥有者",
     currentRole: role,
     mode:
@@ -660,6 +661,7 @@ async function previewLedgerInvite(openid, data = {}) {
             : "visitor",
     already: role !== "none",
     claimedBySelf: status === "claimed-by-self",
+    expiresAt: Number(invite.expiresAt) || 0,
   });
 }
 

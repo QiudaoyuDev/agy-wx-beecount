@@ -62,7 +62,7 @@
 | 资产账户、净资产 | [资产页](<miniprogram/pages/account/account.js>)、[account.handler.js](<cloudfunctions/yueji/handlers/account.handler.js>)、[asset-accounts.js](<cloudfunctions/yueji/shared/asset-accounts.js>)、[net-worth.js](<cloudfunctions/yueji/shared/net-worth.js>) | 用户级归属、负债符号、历史记录、估值型账户 |
 | 账本、成员、邀请 | [账本页](<miniprogram/pkg-ledger/ledgers/ledgers.js>)、[成员页](<miniprogram/pkg-ledger/members/members.js>)、[邀请页](<miniprogram/pages/share/invite.js>)、[ledger.handler.js](<cloudfunctions/yueji/handlers/ledger.handler.js>) | owner/member/readonly、ownerEpoch、当前账本、可恢复删除 |
 | 分类、预算、洞察 | [category.handler.js](<cloudfunctions/yueji/handlers/category.handler.js>)、[budget.handler.js](<cloudfunctions/yueji/handlers/budget.handler.js>)、[analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>)、[analysis.helpers.js](<cloudfunctions/yueji/analysis.helpers.js>) | 分类迁移、转账过滤、金额单位、统计分页 |
-| 月报、年报、金额隐私 | [share_card.js](<miniprogram/pkg-report/report/share_card.js>)、[annual_report.js](<miniprogram/pkg-report/report/annual_report.js>)、[日历页](<miniprogram/pkg-record/calendar/calendar.js>) | 账本/月上下文、完整分页、Canvas 导出、旧图片失效 |
+| 月报、年报、金额隐私 | [share_card.js](<miniprogram/pkg-report/report/share_card.js>)、[annual_report.js](<miniprogram/pkg-report/report/annual_report.js>)、[share.js](<miniprogram/utils/share.js>)、[record-poster.js](<miniprogram/pkg-record/utils/record-poster.js>)、[日历页](<miniprogram/pkg-record/calendar/calendar.js>) | 账本/月上下文、完整分页、Canvas 导出、旧图片失效、单屏海报弹窗（左键保存长图、右键 `open-type="share"` 转发极简微信卡片） |
 | 主题、皮肤、动效 | [appearance.js](<miniprogram/utils/appearance.js>)、[app.wxss](<miniprogram/app.wxss>)、[appearance.handler.js](<cloudfunctions/yueji/handlers/appearance.handler.js>) | 账号隔离、云同步白名单、收支语义色、组件样式隔离 |
 | 导入、导出 | [record.handler.js](<cloudfunctions/yueji/handlers/record.handler.js>)、[import-source.js](<cloudfunctions/yueji/import-source.js>)、[export.js](<miniprogram/pkg-settings/data/export.js>) | 后端有导入路由，但当前页面配置未注册导入页；不要宣称端到端可用 |
 | 云调用、响应与日志 | [cloud.js](<miniprogram/utils/cloud.js>)、[云函数入口](<cloudfunctions/yueji/index.js>)、[helpers.js](<cloudfunctions/yueji/shared/helpers.js>) | 错误码、响应层次、OPENID、超时不等于取消 |
@@ -165,7 +165,8 @@
 - 全局金额隐藏要覆盖页面、复制文本、Canvas、导出图片、预览、保存和分享。海报“隐藏收入”不能解除全局隐藏，入口缺省/伪造参数不能绕过本地隐私设置。
 - 账本、月份、数据、主题、隐私变化后立即失效不匹配的预览和异步导出；只有当前快照生成的图片可以保存/分享。不能只遮住页面数字却保留旧明文图片或复制内容。
 - [storage-migration.js](<miniprogram/utils/storage-migration.js>) 迁移设置时以 key 是否存在判断，`false` 是有效值；新值写成功后才删旧值，失败保留旧数据。
-- 品牌 Logo 与图标资源契约：应用内所有 UI 组件（首页导航栏 `bee-logo`、登录门禁 `login-logo`、空状态插图、关于页面 `brand-logo` 以及月报/年报 Canvas 海报绘制）统一使用**透明背景**的小蜜蜂主体（`miniprogram/images/logo_216.png`、`logo2.png`、`logo.svg`、`bee.svg`），禁止添加方形纯色底板破坏透明度与海报融合；微信后台应用图标、头像与启动台使用带暖蜜金渐变圆角底板的 `logo_512.png` 与 `launcher_legacy.png`。
+- 品牌 Logo 与图标资源契约：应用内所有 UI 组件（首页导航栏 `bee-logo`、登录门禁 `login-logo`、空状态插图、关于页面 `brand-logo` 以及月报/年报/单笔账单 Canvas 海报绘制）统一使用**透明背景**的小蜜蜂主体（`miniprogram/images/logo_216.png`、`logo2.png`、`logo.svg`、`bee.svg`），禁止添加方形纯色底板破坏透明度与海报融合；Canvas 海报与 5:4 卡片通过 [share.js](<miniprogram/utils/share.js>) 的 `drawTightLogo` 裁剪透明边距绘制；微信后台应用图标使用满版无圆角暖蜜金底 + 中心 70% 安全圆的 [mp_avatar_512.png](<brand-assets/mp_avatar_512.png>)（`logo_512.png` 与 `launcher_legacy.png` 为历史遗留）。
+- 分享契约：全站分享配置统一由 [share.js](<miniprogram/utils/share.js>) 与 [app.js](<miniprogram/app.js>) 全局默认兜底管理；所有 5:4 微信聊天卡片采用方向 2（蜜光撞色）极简静态品牌封面（`miniprogram/images/share/share-{brand,invite,monthly,annual,record}-5x4.png`，封面不展示账单明细），朋友圈使用 1:1 封面（`share-brand-1x1.png`）且不传 `path`；月报、年报与单笔账单卡片携带 `fromShare=1` 与目标 ID，同账本成员点开直达对应账期/详情，非账本成员自动 `wx.switchTab` 回落首页；月报（`share_card`）、年报（`annual_report`）与单笔账单（`detail`）三处海报分享弹窗已统一收敛为**单屏聚焦布局**（移除独立「微信卡片」Tab 与 `bee-action-sheet` 中转），左键「保存到相册」保存高清长图海报，右键「分享给好友」使用 `open-type="share"` 直接转发极简 5:4 微信卡片；长图海报仍严格遵循全局金额隐藏与局部隐私开关；`ledger/invite/preview` 返回只读字段 `expiresAt` 与 `ledgerType`（前端邀请页展示有效期与账本类型，不改变既有 24 小时有效期与权限模型）。
 
 ## 9. 验证方法与交付标准
 
@@ -181,6 +182,7 @@ node --test tests/appearance.test.js tests/appearance-static.test.js tests/theme
 node --test tests/net-worth-domain.test.js tests/account-overview.test.js
 node --test tests/monthly-race.test.js tests/monthly-poster.test.js tests/annual-privacy.test.js tests/poster.test.js
 node --test tests/members-page.test.js tests/invite-ui.test.js
+node --test tests/share-experience.test.js
 
 # 仅语法/局部模板检查，不能代替运行与微信编译
 node --check miniprogram/pages/record/editor.js

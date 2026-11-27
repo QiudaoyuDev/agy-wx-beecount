@@ -6,7 +6,11 @@ const { getCategoryMeta } = require('../../utils/icons');
 const appearance = require('../../utils/appearance');
 const { readMigratedStorage } = require('../../utils/storage-migration');
 const { dataCache, getPeriodStaleTimeMs } = require('../../utils/data-cache');
-const { SHARE_W, SHARE_H, drawShareCard, persistShareCard, buildShareConfig } = require('../utils/share-card-image');
+const {
+  buildTimelineConfig,
+  buildAnnualReportShareConfig,
+} = require('../utils/share-card-image');
+const { drawTightLogo, isShareAccessDeniedError } = require('../../utils/share');
 
 function showOverlay(page, opts) {
   if (page && typeof page.$showLoading === 'function') {
@@ -133,36 +137,53 @@ Page({
     // 海报生成与弹窗预览
     generatingPoster: false,
     showPosterModal: false,
-    activeShareTab: 'poster', // 'poster' (海报预览) | 'card' (卡片分享)
     posterPreviewUrl: '',
     hidePosterAmount: false,
     hidePosterIncome: false,
     posterCanvasHeight: 2065,
-    // 统一分享中心：自绘 bee-action-sheet + bee-confirm，全程不拉起微信原生面板。
-    showShareSheet: false,
-    shareSheetItems: [],
     showShareGuide: false,
     shareGuideTitle: '',
     shareGuideContent: '',
     shareGuideConfirmText: '知道了',
     shareGuideShowCancel: false,
     shareGuideAction: '',
-    // 小程序分享卡片：转发前可在预览区查看并关闭账单概览，避免「直接分享账单」。
-    shareCardWithBill: true,
-    shareCardPreviewUrl: '',
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     this._skipNextOnShow = true;
+    this._fromShare = options.fromShare === '1';
     const curYear = String(new Date().getFullYear());
     const year = options.year || curYear;
 
-    this.setData({ selectedYear: year, hidePosterAmount: readPosterAmountPrivacy() });
+    this.setData({
+      selectedYear: year,
+      hidePosterAmount: readPosterAmountPrivacy(),
+    });
 
-    app.whenLoginReady((loginData) => {
+    app.whenLoginReady(async () => {
+      if (this._unloaded) return;
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
-      const ledgerName = (current && current.name) || '日常账本';
+      let ledgerName = (current && current._id === ledgerId && current.name) || '日常账本';
+
+      if (this._fromShare && ledgerId && (!current || current._id !== ledgerId)) {
+        try {
+          const listRes = await callCloud('ledger/list', {}, { showError: false });
+          if (this._unloaded) return;
+          const found = (listRes && listRes.ledgers || []).find((item) => item._id === ledgerId);
+          if (!found) {
+            if (typeof wx.switchTab === 'function') wx.switchTab({ url: '/pages/index/index' });
+            return;
+          }
+          ledgerName = found.name || ledgerName;
+        } catch (err) {
+          if (this._unloaded) return;
+          if (isShareAccessDeniedError(err) && typeof wx.switchTab === 'function') {
+            wx.switchTab({ url: '/pages/index/index' });
+            return;
+          }
+        }
+      }
 
       this.setData({
         ledgerId,
@@ -174,8 +195,8 @@ Page({
   },
 
   onShow() {
-    // 返回页面时收起自绘分享面板与引导层，避免遮罩残留。
-    if (this.data.showShareSheet || this.data.showShareGuide) this.setData({ showShareSheet: false, showShareGuide: false });
+    // 返回页面时收起引导层，避免遮罩残留。
+    if (this.data.showShareGuide) this.setData({ showShareGuide: false });
     const hidePosterAmount = readPosterAmountPrivacy();
     if (hidePosterAmount !== this.data.hidePosterAmount) {
       this._posterGenerationId = (this._posterGenerationId || 0) + 1;
@@ -184,7 +205,12 @@ Page({
         this._posterLoadingToken = null;
       }
       this._posterPrivacyBeforeToggle = undefined;
-      this.setData({ hidePosterAmount, posterPreviewUrl: '', showPosterModal: false, generatingPoster: false });
+      this.setData({
+        hidePosterAmount,
+        posterPreviewUrl: '',
+        showPosterModal: false,
+        generatingPoster: false,
+      });
     }
     if (this._skipNextOnShow) {
       this._skipNextOnShow = false;
@@ -215,17 +241,26 @@ Page({
     });
   },
 
-  prevYear() {
+  onUnload() {
+    this._unloaded = true;
+    this._posterGenerationId = (this._posterGenerationId || 0) + 1;
+    if (this._posterLoadingToken) {
+      hideOverlay(this, this._posterLoadingToken);
+      this._posterLoadingToken = null;
+    }
+  },
 
+  prevYear() {
     const cur = Number(this.data.selectedYear) || 2026;
-    this.setData({ selectedYear: String(cur - 1) });
+    const nextYear = String(cur - 1);
+    this.setData({ selectedYear: nextYear });
     this.loadAnnualData({ allowCache: true });
   },
 
   nextYear() {
-
     const cur = Number(this.data.selectedYear) || 2026;
-    this.setData({ selectedYear: String(cur + 1) });
+    const nextYear = String(cur + 1);
+    this.setData({ selectedYear: nextYear });
     this.loadAnnualData({ allowCache: true });
   },
 
@@ -251,9 +286,6 @@ Page({
       : 0;
 
     // 立即撤销旧预览和未完成的绘制，silent 刷新与切年缓存命中也不能例外。
-    // 同时作废旧分享卡片图，避免切换年份后分享出上一年的账单概览。
-    this._shareCardImage = '';
-    this.setData({ shareCardPreviewUrl: '' });
     this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     if (this.data.generatingPoster) {
       hideOverlay(this, this._posterLoadingToken);
@@ -284,7 +316,6 @@ Page({
           expandedAchievementId: '',
           ...cached.data,
         });
-        this.prepareShareCard();
         return;
       }
     }
@@ -628,66 +659,16 @@ Page({
         expandedAchievementId: '',
         ...annualSnapshot,
       });
-      // 账单数据就绪后预生成分享卡片图，避免用户立刻分享时卡片没有账单信息。
-      this.prepareShareCard();
     } catch (err) {
       if (!isCurrent()) return;
       this._annualRequestPending = false;
       console.warn('[AnnualReport] loadAnnualData failed:', err);
+      if (this._fromShare && isShareAccessDeniedError(err) && typeof wx.switchTab === 'function') {
+        wx.switchTab({ url: '/pages/index/index' });
+        return;
+      }
       this.setData({ loading: false, annualLoadError: '年度账单加载失败，请重试' });
     }
-  },
-
-  /**
-   * 组装小程序分享卡片所需的年度账单概览。金额遮蔽只跟随全局金额隐私开关。
-   */
-  buildShareCardSpec() {
-    return {
-      period: `${this.data.selectedYear} 年`,
-      ledgerName: this.data.ledgerName,
-      kind: 'year',
-      expenseFormatted: this.data.annualExpenseFormatted,
-      incomeFormatted: this.data.annualIncomeFormatted,
-      recordDays: this.data.recordedDaysCount,
-      recordCount: this.data.totalRecordsCount,
-      categories: this.data.annualCategories || [],
-      hidden: readPosterAmountPrivacy() || this.data.hidePosterAmount,
-      primaryColor: appearance.getResolvedAppearance().primaryColor,
-    };
-  },
-
-  /**
-   * 预生成 5:4 分享卡片图。onShareAppMessage 是同步返回，必须提前就绪；
-   * 生成失败或基础库缺能力时保留空值，由分享配置回退到项目已有品牌图。
-   */
-  prepareShareCard() {
-    if (typeof wx.createSelectorQuery !== 'function' || typeof wx.canvasToTempFilePath !== 'function') return;
-    wx.createSelectorQuery()
-      .select('#shareCardCanvas')
-      .fields({ node: true, size: true })
-      .exec((res) => {
-        const node = res && res[0] && res[0].node;
-        if (!node || typeof node.getContext !== 'function') return;
-        const ctx = node.getContext('2d');
-        const dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || 2;
-        node.width = SHARE_W * dpr;
-        node.height = SHARE_H * dpr;
-        ctx.scale(dpr, dpr);
-        drawShareCard(ctx, this.buildShareCardSpec());
-        wx.canvasToTempFilePath({
-          canvas: node,
-          x: 0, y: 0,
-          width: SHARE_W, height: SHARE_H,
-          destWidth: SHARE_W * 2, destHeight: SHARE_H * 2,
-          success: (result) => {
-            const temp = (result && result.tempFilePath) || '';
-            // wxfile:// 临时路径在真机分享卡片上可能被回收，优先持久化到用户目录。
-            this._shareCardImage = persistShareCard(temp) || temp;
-            this.setData({ shareCardPreviewUrl: this._shareCardImage });
-          },
-          fail: () => { this._shareCardImage = ''; this.setData({ shareCardPreviewUrl: '' }); },
-        });
-      });
   },
 
   /**
@@ -695,8 +676,8 @@ Page({
    */
   generatePoster({ isRegen = false } = {}) {
     if (this.data.generatingPoster || this.data.loading || this.data.annualLoadError || this._annualRequestPending) return;
-    // 重新生成/预览时收起分享面板与引导层，避免状态残留。
-    if (this.data.showShareSheet || this.data.showShareGuide) this.setData({ showShareSheet: false, showShareGuide: false });
+    // 重新生成/预览时收起引导层，避免状态残留。
+    if (this.data.showShareGuide) this.setData({ showShareGuide: false });
 
     const generationId = this._posterGenerationId = (this._posterGenerationId || 0) + 1;
     const requestId = this._annualRequestId;
@@ -787,10 +768,7 @@ Page({
                   posterPreviewUrl: fileRes.tempFilePath,
                   showPosterModal: true,
                   generatingPoster: false,
-                  activeShareTab: 'poster',
                 });
-                // 用户即将分享，补一次生成机会，降低异步未就绪导致的回退概率。
-                this.prepareShareCard();
               },
               fail: (err) => {
                 if (!isCurrent()) return;
@@ -809,14 +787,6 @@ Page({
           wx.showToast({ title: '海报绘制异常', icon: 'none' });
         }
       });
-  },
-
-  onSwitchShareTab(e) {
-    const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
-    if (tab && (tab === 'poster' || tab === 'card') && tab !== this.data.activeShareTab) {
-      if (typeof wx.vibrateShort === 'function') wx.vibrateShort({ type: 'light' });
-      this.setData({ activeShareTab: tab });
-    }
   },
 
   /**
@@ -845,7 +815,7 @@ Page({
       hideOverlay(this, this._posterLoadingToken);
       this._posterLoadingToken = null;
     }
-    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareSheet: false, showShareGuide: false, activeShareTab: 'poster' });
+    this.setData({ showPosterModal: false, generatingPoster: false, posterPreviewUrl: '', showShareGuide: false });
   },
 
   /**
@@ -864,38 +834,7 @@ Page({
     return `${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}` === this._posterPaletteKey;
   },
 
-  /**
-   * 发送海报图片：微信不提供「自绘 UI 把本地图片直接发给好友」的能力，
-   * 因此统一为「保存到相册 + 自绘 bee-confirm 引导」，不再调用 wx.showShareImageMenu。
-   */
-  sharePosterImage() {
-    if (!this.isPosterCurrent()) {
-      wx.showToast({ title: '海报已失效，请重新生成', icon: 'none' });
-      return;
-    }
-    this.saveImageToAlbum(this.data.posterPreviewUrl, { guideAfterSave: true });
-  },
 
-  /** 统一分享入口：所有分享/保存动作收敛到项目自绘操作面板。 */
-  openShareSheet() {
-    const hidden = this.data.hidePosterIncome;
-    this.setData({
-      showShareSheet: true,
-      shareSheetItems: [
-        { id: 'save-image', label: '保存海报到相册', description: '把当前预览的海报图片保存到手机相册', icon: '/icons/ui/Download.svg' },
-        { id: 'send-image', label: '发送海报图片给好友', description: '先保存到相册并给出引导，再从微信聊天中选择图片发送', icon: '/icons/ui/Share2.svg' },
-        { id: 'toggle-privacy', label: hidden ? '显示收入金额' : '隐藏收入金额', description: '仅影响海报与文本，不改变账本数据', icon: '/icons/ui/Eye.svg' },
-      ],
-    });
-  },
-  closeShareSheet() { this.setData({ showShareSheet: false }); },
-  onShareSheetSelect(e) {
-    const id = e && e.detail && e.detail.id;
-    this.setData({ showShareSheet: false });
-    if (id === 'save-image') this.savePosterImage();
-    else if (id === 'send-image') this.sharePosterImage();
-    else if (id === 'toggle-privacy') this.togglePosterPrivacy();
-  },
 
   /** 海报金额隐私开关：仅展示支出明细，隐藏年度收入与结余。 */
   onTogglePrivacySwitch(e) {
@@ -905,10 +844,7 @@ Page({
     }
   },
 
-  /** 所见即所得：转发前控制小程序卡片是否携带账单概览。 */
-  onToggleShareCardWithBill(e) {
-    this.setData({ shareCardWithBill: !!(e && e.detail && e.detail.value) });
-  },
+
 
   /** 统一自绘反馈层（替代 wx.showModal）。 */
   closeShareGuide() { this.setData({ showShareGuide: false }); },
@@ -1003,10 +939,8 @@ Page({
       ].forEach((y) => drawRoundRect(ctx, 52, y - 21, 5, 26, 2.5, palette.primaryColor, null));
       // 2. 头部品牌徽标与账本
       drawRoundRect(ctx, 44, 44, 52, 52, 14, tint(palette.primaryColor, 0.12), null);
-      if (logoImg) {
-        ctx.drawImage(logoImg, 48, 48, 44, 44);
-      } else {
-        drawRoundRect(ctx, 48, 48, 44, 44, 10, palette.primaryColor, null);
+      if (!drawTightLogo(ctx, logoImg, 51, 51, 38, 38)) {
+        drawRoundRect(ctx, 54, 54, 32, 32, 10, palette.primaryColor, null);
       }
 
       ctx.textAlign = 'left';
@@ -1341,16 +1275,16 @@ Page({
 
       ctx.font = 'bold 24px -apple-system, sans-serif';
       ctx.fillStyle = '#292D31';
-      ctx.fillText('蜜记 · 每一笔都清晰', LEFT, 1687 + achievementOffset);
+      ctx.fillText('蜜记账本 · 每一笔都清晰', LEFT, 1687 + achievementOffset);
 
       ctx.font = '18px -apple-system, sans-serif';
       ctx.fillStyle = '#8C8D88';
-      ctx.fillText('记录每一笔，看清每一天', LEFT, 1717 + achievementOffset);
+      ctx.fillText('点滴采蜜，见账心悦', LEFT, 1717 + achievementOffset);
 
       // 右下角小徽章
       drawRoundRect(ctx, 646, 1670 + achievementOffset, 56, 56, 14, tint(palette.primaryColor, 0.08), tint(palette.primaryColor, 0.16));
-      if (logoImg) {
-        ctx.drawImage(logoImg, 658, 1682 + achievementOffset, 32, 32);
+      if (!drawTightLogo(ctx, logoImg, 654, 1678 + achievementOffset, 40, 40)) {
+        drawRoundRect(ctx, 660, 1684 + achievementOffset, 28, 28, 8, palette.primaryColor, null);
       }
 
       if (callback) callback();
@@ -1377,7 +1311,7 @@ Page({
    * bee-confirm 反馈，权限引导走 wx.openSetting，保证与小程序整体 UI 一致。
    * 低版本基础库缺少能力时静默降级为 toast，不抛异常。
    */
-  saveImageToAlbum(filePath, { guideAfterSave = false } = {}) {
+  saveImageToAlbum(filePath) {
     if (!filePath || typeof wx.saveImageToPhotosAlbum !== 'function') {
       wx.showToast({ title: '当前版本暂不支持保存图片', icon: 'none' });
       return;
@@ -1395,17 +1329,7 @@ Page({
     wx.saveImageToPhotosAlbum({
       filePath,
       success: () => {
-        if (guideAfterSave) {
-          showGuide(
-            '海报已保存到相册',
-            '打开微信聊天，点「+」→「相册」选择刚保存的海报即可发送；也可点右上角「···」转发账单卡片。',
-            '知道了',
-            false,
-            '',
-          );
-        } else {
-          wx.showToast({ title: '海报已保存到相册', icon: 'success', duration: 2500 });
-        }
+        wx.showToast({ title: '海报已保存到相册', icon: 'success', duration: 2500 });
       },
       fail: (err) => {
         console.warn('[AnnualReport] saveImageToPhotosAlbum fail:', err);
@@ -1415,23 +1339,19 @@ Page({
   },
 
   /**
-   * 小程序卡片分享：内容由预览区「包含账单概览」开关决定，统一走 buildShareConfig。
-   * 关闭开关或概览图未就绪时使用项目已有品牌封面，不把账单直接发给好友。
+   * 小程序卡片分享：使用方向 2 极简 5:4 品牌封面，不展示账单明细；同账本成员点开看对应年报，非成员落首页。
    */
   onShareAppMessage() {
-    return buildShareConfig({
-      title: `蜜记 · ${this.data.selectedYear} 年度账单报告`,
-      shareCardImage: this._shareCardImage,
-      shareCardWithBill: this.data.shareCardWithBill,
+    return buildAnnualReportShareConfig({
+      year: this.data.selectedYear,
+      ledgerId: this.data.ledgerId,
     });
   },
 
-  // 朋友圈分享复用同一配置，保证两个入口内容一致。
+  // 朋友圈分享使用专用 1:1 隐私安全品牌封面 + query 参数。
   onShareTimeline() {
-    return buildShareConfig({
-      title: `蜜记 · ${this.data.selectedYear} 年度账单报告`,
-      shareCardImage: this._shareCardImage,
-      shareCardWithBill: this.data.shareCardWithBill,
+    return buildTimelineConfig({
+      title: buildAnnualReportShareConfig({ year: this.data.selectedYear }).title,
     });
   },
 });

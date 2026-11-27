@@ -779,28 +779,6 @@
 .ranking-column .ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-column .ranking-meta-row { gap: 6rpx; }
 .ranking-column .ranking-amount { font-size: 21rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-btn-row .copy-summary-btn {
-  flex: 1;
-  height: 88rpx;
-  min-height: 88rpx;
-  border-radius: var(--bee-radius-button, 30rpx);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  font-size: 26rpx;
-  font-weight: 700;
-  border: none;
-  margin: 0;
-  padding: 0;
-  background: var(--bee-primary);
-  color: var(--bee-on-primary, #111827);
-  box-shadow: 0 4rpx 14rpx var(--bee-primary-soft-30);
-}
-.modal-btn-row .copy-summary-btn::after {
-  border: none;
-}
-
 .poster-preview-hint { text-align: center; color: var(--bee-text-secondary, #8c8d88); font-size: 22rpx; padding: 0 16rpx 12rpx; }
 /* 对齐单模板分享弹窗，预览区始终居中。 */
 .poster-modal-mask { padding: 32rpx; background: rgba(0,0,0,.45); }
@@ -870,9 +848,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16rpx 24rpx;
+  padding: 18rpx 24rpx;
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
-  height: 96rpx;
+  min-height: 108rpx;
+  height: auto;
   box-sizing: border-box;
 }
 .modal-header-side {
@@ -893,46 +872,23 @@
   flex: none;
   border-radius: 10rpx;
 }
-.modal-tab-segment {
-  width: 360rpx;
-  height: 68rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bee-soft, #F3F4F5);
-  padding: 6rpx;
-  border-radius: var(--bee-button-radius, 24rpx);
-  box-sizing: border-box;
-}
-.modal-tab-item {
-  flex: 1;
-  height: 56rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: calc(var(--bee-button-radius, 24rpx) - 6rpx);
-  font-size: 24rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary, #6B7280);
-  transition: all 0.2s ease;
-}
-.modal-tab-item.active {
-  background: var(--bee-surface, #FFFFFF);
-  color: var(--bee-text-primary, #111827);
-  font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-}
-.modal-tab-text {
-  line-height: 1;
-}
 .modal-heading {
   flex: 1;
   min-width: 0;
+  padding: 0 20rpx;
   display: flex;
   flex-direction: column;
   gap: 4rpx;
 }
-.modal-title { color: var(--bee-text-primary, #292D31); }
+.modal-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--bee-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .modal-subtitle {
   font-size: 21rpx;
   color: var(--bee-text-secondary, #6B7280);
@@ -1049,16 +1005,6 @@
 .privacy-label-hover {
   opacity: 0.75;
 }
-.modal-card-body {
-  flex: 1;
-  min-height: 0;
-  padding: 36rpx 28rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: var(--bee-soft, #F3F4F5);
-}
 .modal-footer {
   flex: none;
   background: var(--bee-surface, #FFFFFF);
@@ -1094,102 +1040,28 @@
 .modal-btn::after {
   border: 0;
 }
-.save-btn,
-.more-btn {
+.save-btn {
   background: var(--bee-soft, #F7F7F2);
   color: var(--bee-text-primary, #111827);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   box-shadow: none;
 }
-.share-btn,
-.poster-share-btn {
+.share-btn {
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   box-shadow: none;
 }
-
-/* 离屏分享卡片画布：不参与布局，仅用于预生成 5:4 账单概览图。 */
-.hidden-share-canvas {
-  position: fixed;
-  left: -9999px;
-  top: -9999px;
-  width: 500px;
-  height: 400px;
-  opacity: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* =======================================================
-   统一分享中心：卡片预览、账单概览开关、更多操作按钮。
-   月报/年报共用同一套 bee-* 令牌，避免两页视觉分叉。
-   ======================================================= */
-.share-card-preview {
-  width: 100%;
-  max-width: 580rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 24rpx;
-  border-radius: var(--bee-card-radius-compact, 32rpx);
-  background: var(--bee-surface, #FFFFFF);
-  border: 1rpx solid var(--bee-divider, #ECEEEF);
-  box-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.06);
-  box-sizing: border-box;
-}
-.share-card-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-}
-.share-card-preview-title {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--bee-text-primary, #111827);
-}
-.share-card-switch-wrap { display: flex; align-items: center; gap: 8rpx; }
-.share-card-switch-label { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); }
-.share-card-switch { transform: scale(0.75); transform-origin: right center; }
-.share-card-preview-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 420rpx;
-  border-radius: 20rpx;
-  background: var(--bee-soft, #F3F4F5);
-  overflow: hidden;
-}
-.share-card-preview-image { width: 100%; height: 100%; display: block; }
-.share-card-preview-fallback {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14rpx;
-  padding: 24rpx;
-}
-.share-card-preview-cover { width: 120rpx; height: 120rpx; border-radius: 24rpx; opacity: 0.9; }
-.share-card-preview-fallback-text {
-  font-size: 22rpx;
-  color: var(--bee-text-secondary, #6B7280);
+.modal-action-hint {
+  margin-top: 14rpx;
   text-align: center;
-}
-.share-card-preview-hint {
-  font-size: 19rpx;
-  line-height: 1.5;
-  color: var(--bee-text-secondary, #6B7280);
-}
-.more-btn {
-  background: var(--bee-soft, #F7F7F2);
-  color: var(--bee-text-primary, #111827);
-  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: var(--bee-text-muted, #9CA3AF);
 }
 
 .theme-dark .month-pill-arrow-svg,
 .theme-dark .close-icon-svg,
 .theme-dark .privacy-bar-icon,
-.theme-dark .save-btn .btn-icon-svg,
-.theme-dark .more-btn .btn-icon-svg {
+.theme-dark .save-btn .btn-icon-svg {
   filter: brightness(0) invert(0.88);
 }

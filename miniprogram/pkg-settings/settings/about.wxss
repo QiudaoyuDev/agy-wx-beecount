@@ -372,3 +372,59 @@
 .theme-dark .story-arrow-svg {
   filter: brightness(0) invert(0.62);
 }
+
+.share-recommend-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 26rpx 28rpx;
+  margin-top: 24rpx;
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: 32rpx;
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+}
+.share-recommend-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.share-recommend-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+}
+.share-recommend-desc {
+  font-size: 23rpx;
+  color: var(--bee-text-secondary, #6B7280);
+  line-height: 1.4;
+}
+.share-recommend-btn {
+  height: var(--bee-button-height, 88rpx);
+  min-height: var(--bee-button-height, 88rpx);
+  padding: 0 28rpx;
+  margin: 0;
+  border-radius: var(--bee-radius-button, 30rpx);
+  background: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  font-size: 26rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border: none;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.share-recommend-btn::after {
+  border: none;
+}
+.share-recommend-icon {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+}
