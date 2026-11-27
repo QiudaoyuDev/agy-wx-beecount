@@ -340,7 +340,6 @@
               <text class="choice-ledger-name">{{item.name}}</text>
               <text class="choice-type-pill {{item.type === 'shared' ? 'pill-shared' : 'pill-personal'}}">{{item.type === 'shared' ? '共享账本' : '个人账本'}}</text>
             </view>
-            <text class="choice-sub-desc">{{item.remark || (item.type === 'shared' ? '小家与伙伴收支共同记录' : '仅自己可见与记账')}}</text>
           </view>
 
           <!-- 醒目的单选状态反馈指示器 -->

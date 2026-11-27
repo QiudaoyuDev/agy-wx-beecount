@@ -7,6 +7,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 .font-tabular {
@@ -142,6 +143,17 @@
   font-weight: 500;
   color: var(--bee-text-muted, #9CA3AF);
   padding: 6rpx 0;
+}
+
+.calendar-grid-viewport {
+  overflow: hidden;
+  /* 预留上下微小外扩内补，防止选中日 .day-badge 的 box-shadow 在首/末行被裁切 */
+  padding: 4rpx 0 8rpx;
+  margin: -4rpx 0 -8rpx;
+}
+
+.calendar-swipe-track {
+  will-change: transform, opacity;
 }
 
 .calendar-grid {
@@ -440,96 +452,3 @@
   color: var(--bee-text-secondary, #6B7280);
 }
 
-/* =======================================================
-   4. 自定义底部年月滚轮选择面板
-   ======================================================= */
-
-.month-picker-mask {
-  position: fixed;
-  inset: 0;
-  z-index: var(--bee-z-sheet, 200);
-  background: var(--bee-overlay-bg, rgba(15, 23, 42, 0.45));
-  display: flex;
-  align-items: flex-end;
-}
-
-.month-picker-sheet {
-  width: 100%;
-  background: var(--bee-surface, #FFFFFF);
-  border-radius: var(--bee-radius-sheet, 48rpx) var(--bee-radius-sheet, 48rpx) 0 0;
-  padding: 20rpx 34rpx calc(env(safe-area-inset-bottom) + 34rpx);
-  box-sizing: border-box;
-}
-
-.sheet-handle-bar {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: 999rpx;
-  background: var(--bee-divider, #E5E7EB);
-  margin: 0 auto 20rpx;
-}
-
-.sheet-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
-}
-
-.sheet-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: var(--bee-text-primary, #111827);
-}
-
-.sheet-close-btn {
-  width: 88rpx;
-  height: 88rpx;
-  margin-right: -20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sheet-close-svg {
-  width: 36rpx;
-  height: 36rpx;
-  opacity: 0.7;
-}
-
-.month-picker-view {
-  width: 100%;
-  height: 360rpx;
-  margin-bottom: 24rpx;
-}
-
-/* 注意：微信小程序 picker-view 的 indicator-class 盖在列内容上方，必须使用透明/极低透明度背景，绝不可用实色遮挡文字 */
-.month-picker-indicator {
-  height: 88rpx;
-  background-color: rgba(17, 24, 39, 0.04);
-  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
-  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
-}
-
-.picker-col-item {
-  height: 88rpx;
-  line-height: 88rpx;
-  text-align: center;
-  font-size: 34rpx;
-  font-weight: 600;
-  color: var(--bee-text-primary, #111827);
-}
-
-.sheet-confirm-btn {
-  width: 100%;
-  height: 92rpx;
-  border-radius: 999rpx;
-  background: var(--bee-primary, #F8C91C);
-  color: var(--bee-on-primary, #111827);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30rpx;
-  font-weight: 700;
-  box-shadow: 0 6rpx 20rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
-}

@@ -394,3 +394,57 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
     assert.match(wxml, /id="tabSwipeTrack"[\s\S]*?swipesignal="\{\{tabSwipeSignal\}\}"[\s\S]*?change:swipesignal="\{\{tabSwipe\.onSwipeSignalChange\}\}"/);
   }
 });
+
+test('日历页接入 tab-swipe 月份左右滑动切换与相邻月双向静默预取', () => {
+  const wxs = loadWxs('miniprogram/utils/tab-swipe.wxs');
+  const calendarWxml = read('miniprogram/pkg-record/calendar/calendar.wxml');
+  const calendarWxss = read('miniprogram/pkg-record/calendar/calendar.wxss');
+  const calendarJs = read('miniprogram/pkg-record/calendar/calendar.js');
+
+  // 1. WXML / WXSS 接入与防裁切、全小写 swipesignal 校验
+  assert.match(calendarWxml, /<wxs src="\.\.\/\.\.\/utils\/tab-swipe\.wxs" module="tabSwipe" \/>/);
+  assert.match(calendarWxml, /class="calendar-card bee-card"[\s\S]*?data-tab-index="1"[\s\S]*?data-tab-count="3"/);
+  assert.match(calendarWxml, /data-disabled="0"/);
+  assert.match(calendarWxml, /<picker mode="date" fields="month" value="\{\{selectedMonth\}\}" bindchange="onMonthChange">/);
+  assert.match(calendarWxml, /data-animate="\{\{appearance\.animationEnabled \? '1' : '0'\}\}"/);
+  assert.doesNotMatch(calendarWxml, /change:swipe-signal/);
+  assert.match(calendarWxml, /class="calendar-grid-viewport"[\s\S]*?id="tabSwipeTrack"[\s\S]*?swipesignal="\{\{tabSwipeSignal\}\}"[\s\S]*?change:swipesignal="\{\{tabSwipe\.onSwipeSignalChange\}\}"/);
+  assert.match(calendarWxss, /\.calendar-grid-viewport\s*\{[\s\S]*?overflow:\s*hidden;/);
+
+  // 2. 虚拟三槽位（tabIndex=1, tabCount=3）下左滑下一月、右滑上一月均无边界阻尼且正常切换
+  {
+    const { ownerInstance, calls } = createMockOwnerInstance();
+    const ds = { tabIndex: 1, tabCount: 3, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(260, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(244, 201, ds, 1020), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(180, 202, ds, 1100), ownerInstance);
+    wxs.onTouchEnd(makeTouchEvent(180, 202, ds, 1120), ownerInstance);
+    const call = calls.find((c) => c.name === 'onTabSwipeSwitch');
+    assert.ok(call);
+    assert.equal(call.payload.direction, 1);
+  }
+  {
+    const { ownerInstance, calls } = createMockOwnerInstance();
+    const ds = { tabIndex: 1, tabCount: 3, disabled: '0', animate: '1', threshold: 96 };
+    wxs.onTouchStart(makeTouchEvent(80, 200, ds, 1000), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(96, 201, ds, 1020), ownerInstance);
+    wxs.onTouchMove(makeTouchEvent(160, 202, ds, 1100), ownerInstance);
+    wxs.onTouchEnd(makeTouchEvent(160, 202, ds, 1120), ownerInstance);
+    const call = calls.find((c) => c.name === 'onTabSwipeSwitch');
+    assert.ok(call);
+    assert.equal(call.payload.direction, -1);
+  }
+
+  // 3. JS 接入：手势切换、手动切月取消在途过渡、生命周期清理、双向静默预取
+  assert.match(calendarJs, /computeTabSwipeThreshold/);
+  assert.match(calendarJs, /onTabSwipeThresholdReach/);
+  assert.match(calendarJs, /onTabSwipeSwitch/);
+  assert.match(calendarJs, /this\.nextMonth\(\{\s*fromSwipe:\s*true\s*\}\)/);
+  assert.match(calendarJs, /this\.prevMonth\(\{\s*fromSwipe:\s*true\s*\}\)/);
+  assert.match(calendarJs, /cancelMonthSwipeTransition/);
+  assert.match(calendarJs, /onHide\(\)/);
+  assert.match(calendarJs, /clearTabSwipeTimers\(this\)/);
+  assert.match(calendarJs, /getNextMonthStr/);
+  assert.match(calendarJs, /scheduleAdjacentMonthPrefetch/);
+  assert.match(calendarJs, /nextMonth && nextMonth <= curMonthStr/);
+});

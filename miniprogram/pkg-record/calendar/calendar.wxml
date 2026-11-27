@@ -1,4 +1,5 @@
 <!-- miniprogram/pkg-record/calendar/calendar.wxml -->
+<wxs src="../../utils/tab-swipe.wxs" module="tabSwipe" />
 <view class="calendar-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -7,17 +8,30 @@
   <!-- 月历卡片与底部明细常驻，切月 0ms 呈现日历网格，避免全屏骨架闪屏 -->
   <block>
     <!-- 一体化月历卡片：内置月份切换组 + 右侧「今天」按钮 + 周一至周日表头 + 含跨月灰格的完整日历网格 -->
-    <view class="calendar-card bee-card">
+    <view
+      class="calendar-card bee-card"
+      bind:touchstart="{{tabSwipe.onTouchStart}}"
+      bind:touchmove="{{tabSwipe.onTouchMove}}"
+      bind:touchend="{{tabSwipe.onTouchEnd}}"
+      bind:touchcancel="{{tabSwipe.onTouchCancel}}"
+      data-tab-index="1"
+      data-tab-count="3"
+      data-disabled="0"
+      data-animate="{{appearance.animationEnabled ? '1' : '0'}}"
+      data-threshold="{{tabSwipeThreshold}}"
+    >
       <view class="calendar-card-header">
         <view class="month-stepper-group">
           <view class="month-nav-arrow" bindtap="prevMonth" hover-class="arrow-hover" role="button" aria-label="上一月份">
             <image class="month-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
           </view>
 
-          <view class="current-month-trigger" bindtap="openMonthPicker" hover-class="btn-hover" role="button" aria-label="选择年月，当前{{displayYearMonth}}">
-            <text class="month-text font-tabular">{{displayYearMonth}}</text>
-            <image class="month-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
-          </view>
+          <picker mode="date" fields="month" value="{{selectedMonth}}" bindchange="onMonthChange">
+            <view class="current-month-trigger" hover-class="btn-hover" role="button" aria-label="选择年月，当前{{displayYearMonth}}">
+              <text class="month-text font-tabular">{{displayYearMonth}}</text>
+              <image class="month-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" />
+            </view>
+          </picker>
 
           <view class="month-nav-arrow" bindtap="nextMonth" hover-class="arrow-hover" role="button" aria-label="下一月份">
             <image class="month-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
@@ -38,8 +52,15 @@
         <view class="weekday-cell" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
       </view>
 
-      <!-- 日历网格（含跨月前后占位日期，单日可同时显示支出与收入简标） -->
-      <view class="calendar-grid">
+      <!-- 日历网格（含跨月前后占位日期，支持跟手左右滑动切月） -->
+      <view class="calendar-grid-viewport">
+        <view
+          id="tabSwipeTrack"
+          class="calendar-swipe-track"
+          swipesignal="{{tabSwipeSignal}}"
+          change:swipesignal="{{tabSwipe.onSwipeSignalChange}}"
+        >
+          <view class="calendar-grid">
         <view
           wx:for="{{calendarDays}}"
           wx:key="dateStr"
@@ -58,6 +79,8 @@
           <view class="day-amount-stack" wx:if="{{!item.isOutside && (item.hasExpense || item.hasIncome)}}">
             <text wx:if="{{item.hasExpense}}" class="micro-amount expense-micro font-tabular">{{hideAmount ? '••' : '-' + item.expenseShort}}</text>
             <text wx:if="{{item.hasIncome}}" class="micro-amount income-micro font-tabular">{{hideAmount ? '••' : '+' + item.incomeShort}}</text>
+          </view>
+        </view>
           </view>
         </view>
       </view>
@@ -129,36 +152,4 @@
     </view>
   </block>
 
-  <!-- 自定义底部滚轮年月选择面板 -->
-  <view class="month-picker-mask" wx:if="{{showMonthPicker}}" bindtap="closeMonthPicker" catchtouchmove="noop">
-    <view class="month-picker-sheet" catchtap="noop" role="dialog" aria-label="选择日期">
-      <view class="sheet-handle-bar"></view>
-      <view class="sheet-header">
-        <text class="sheet-title">选择日期</text>
-        <view class="sheet-close-btn" bindtap="closeMonthPicker" hover-class="btn-hover" role="button" aria-label="关闭选择日期">
-          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" />
-        </view>
-      </view>
-
-      <picker-view
-        class="month-picker-view"
-        indicator-class="month-picker-indicator"
-        indicator-style="height: 88rpx; background-color: {{darkMode ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 39, 0.04)'}};"
-        mask-style="{{darkMode ? 'background-image: linear-gradient(180deg, rgba(24,28,35,0.92), rgba(24,28,35,0.45)), linear-gradient(0deg, rgba(24,28,35,0.92), rgba(24,28,35,0.45));' : ''}}"
-        value="{{pickerValue}}"
-        bindchange="onMonthPickerViewChange"
-      >
-        <picker-view-column>
-          <view class="picker-col-item font-tabular" wx:for="{{pickerYears}}" wx:key="*this">{{item}}年</view>
-        </picker-view-column>
-        <picker-view-column>
-          <view class="picker-col-item font-tabular" wx:for="{{pickerMonths}}" wx:key="*this">{{item}}月</view>
-        </picker-view-column>
-      </picker-view>
-
-      <view class="sheet-confirm-btn" bindtap="confirmMonthPicker" hover-class="btn-hover" role="button">
-        <text>确定</text>
-      </view>
-    </view>
-  </view>
 </view>

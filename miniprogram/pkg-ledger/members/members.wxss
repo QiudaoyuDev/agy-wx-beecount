@@ -1218,13 +1218,6 @@ button.sheet-btn-cancel::after {
   border: 1rpx solid var(--bee-divider, #E8EAED);
 }
 
-.choice-sub-desc {
-  font-size: 23rpx;
-  color: var(--bee-text-secondary, #5F6672);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 /* 醒目的单选反馈指示器 */
 .choice-radio-indicator {

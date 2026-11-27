@@ -6,6 +6,12 @@ const { formatAmount, formatDate, getDaysInMonth } = require('../../utils/format
 const { getCategoryMeta } = require('../../utils/icons');
 const { dataCache, getPeriodStaleTimeMs, createDeferredLoading } = require('../../utils/data-cache');
 const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
+const {
+  computeTabSwipeThreshold,
+  triggerTabSwipeThresholdHaptic,
+  runTabSwipeTransition,
+  clearTabSwipeTimers,
+} = require('../../utils/tab-swipe-helper');
 
 function validMonth(value) {
   return typeof value === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -19,17 +25,6 @@ function validDate(value) {
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const PICKER_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-
-function buildPickerYears(anchorYear) {
-  const maxYear = Math.max(anchorYear + 2, new Date().getFullYear() + 2);
-  const minYear = Math.min(2015, anchorYear - 5);
-  const years = [];
-  for (let y = minYear; y <= maxYear; y++) {
-    years.push(y);
-  }
-  return years;
-}
 
 function formatCompactAmount(val) {
   const v = Number(val) || 0;
@@ -38,11 +33,19 @@ function formatCompactAmount(val) {
   return String(Math.round(v));
 }
 
-function getPrevMonthStr(monthStr) {
+function getOffsetMonthStr(monthStr, offset) {
   const [y, m] = String(monthStr || '').split('-').map(Number);
   if (!y || !m) return '';
-  const d = new Date(y, m - 2, 1);
+  const d = new Date(y, m - 1 + offset, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getPrevMonthStr(monthStr) {
+  return getOffsetMonthStr(monthStr, -1);
+}
+
+function getNextMonthStr(monthStr) {
+  return getOffsetMonthStr(monthStr, 1);
 }
 
 function formatCalendarRecords(rawList) {
@@ -105,12 +108,6 @@ Page({
     monthExpense: 0,
     monthIncome: 0,
 
-    // 自定义年月滚轮选择面板
-    showMonthPicker: false,
-    pickerYears: [],
-    pickerMonths: PICKER_MONTHS,
-    pickerValue: [0, 0],
-
     // 选中日期的明细
     selectedDayRecords: [],
     selectedDayExpense: 0,
@@ -121,9 +118,9 @@ Page({
     monthRecords: [],
     loading: false,
     monthLoading: false,
+    tabSwipeThreshold: computeTabSwipeThreshold(),
+    tabSwipeSignal: '',
   },
-
-  noop() {},
 
   onLoad(options = {}) {
     this._skipNextOnShow = true;
@@ -134,18 +131,12 @@ Page({
     const initialDate = date && date.slice(0, 7) === initialMonth
       ? date : (todayStr.slice(0, 7) === initialMonth ? todayStr : `${initialMonth}-01`);
     const [initialYear, initialMonthNumber] = initialMonth.split('-');
-    const years = buildPickerYears(Number(initialYear));
 
     this.setData({
       selectedMonth: initialMonth,
       displayYearMonth: `${initialYear}年${Number(initialMonthNumber)}月`,
       selectedDate: initialDate,
       hideAmount: options.hideAmount === 'true' || options.hideAmount === true,
-      pickerYears: years,
-      pickerValue: [
-        Math.max(0, years.indexOf(Number(initialYear))),
-        Math.max(0, Number(initialMonthNumber) - 1),
-      ],
     });
     // 日历日期网格纯前端可算，首帧即刻就位，不等待网络请求
     this.renderCalendarGrid(Number(initialYear), Number(initialMonthNumber), []);
@@ -159,6 +150,7 @@ Page({
   },
 
   onShow() {
+    this._hidden = false;
     if (this._skipNextOnShow) {
       this._skipNextOnShow = false;
       return;
@@ -172,9 +164,16 @@ Page({
     }
   },
 
+  onHide() {
+    this._hidden = true;
+    this.cancelAdjacentMonthPrefetch();
+    this.cancelMonthSwipeTransition();
+  },
+
   onUnload() {
     this._unloaded = true;
-    this.cancelPrevMonthPrefetch();
+    this.cancelAdjacentMonthPrefetch();
+    clearTabSwipeTimers(this);
     if (this._deferredLoading) {
       this._deferredLoading.cancel();
       this._deferredLoading = null;
@@ -185,52 +184,69 @@ Page({
     }
   },
 
-  cancelPrevMonthPrefetch() {
+  cancelAdjacentMonthPrefetch() {
     if (this._prefetchTimer) {
       clearTimeout(this._prefetchTimer);
       this._prefetchTimer = null;
     }
   },
 
-  schedulePrevMonthPrefetch(ledgerId, selectedMonth) {
-    this.cancelPrevMonthPrefetch();
+  prefetchSingleMonth(ledgerId, targetMonth, domainRevision, openid) {
+    if (!ledgerId || !targetMonth || this._unloaded || this._hidden) return;
+    const recheck = this.getCachedMonthRecords(ledgerId, targetMonth);
+    if (recheck.hit && recheck.fresh) return;
+
+    const [yStr, mStr] = targetMonth.split('-');
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const start = `${y}-${String(m).padStart(2, '0')}-01`;
+    const nextY = m === 12 ? y + 1 : y;
+    const nextM = m === 12 ? 1 : m + 1;
+    const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
+
+    dataCache.dedupe(`calendar:${openid}:${ledgerId}:${targetMonth}:${domainRevision}`, () =>
+      fetchAllRecords(
+        { ledgerId, start, end, pageSize: 50, metadataMode: 'none' },
+        { showError: false, callCloud }
+      )
+    ).then((res) => {
+      if (this._unloaded || this._hidden) return;
+      const latestRev = typeof app.getDomainRevision === 'function'
+        ? app.getDomainRevision('ledger', ledgerId)
+        : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
+      if (latestRev !== domainRevision) return;
+      const records = formatCalendarRecords((res && res.records) || []);
+      this.setCachedMonthRecords(ledgerId, targetMonth, records, domainRevision);
+    }).catch(() => {});
+  },
+
+  scheduleAdjacentMonthPrefetch(ledgerId, selectedMonth) {
+    this.cancelAdjacentMonthPrefetch();
+    if (!ledgerId || !selectedMonth || this._unloaded || this._hidden) return;
+
+    const curMonthStr = formatDate(new Date(), 'YYYY-MM');
     const prevMonth = getPrevMonthStr(selectedMonth);
-    if (!ledgerId || !prevMonth || this._unloaded) return;
-    const existing = this.getCachedMonthRecords(ledgerId, prevMonth);
-    if (existing.hit && existing.fresh) return;
+    const nextMonth = getNextMonthStr(selectedMonth);
+    const candidates = [];
+    if (prevMonth) candidates.push(prevMonth);
+    if (nextMonth && nextMonth <= curMonthStr) candidates.push(nextMonth);
+
+    const targets = candidates.filter((m) => {
+      const existing = this.getCachedMonthRecords(ledgerId, m);
+      return !(existing.hit && existing.fresh);
+    });
+    if (targets.length === 0) return;
 
     this._prefetchTimer = setTimeout(() => {
       this._prefetchTimer = null;
-      if (this._unloaded || this.data.ledgerId !== ledgerId || this.data.selectedMonth !== selectedMonth) return;
+      if (this._unloaded || this._hidden || this.data.ledgerId !== ledgerId || this.data.selectedMonth !== selectedMonth) return;
       const openid = (app.globalData && app.globalData.openid) || '';
       const domainRevision = typeof app.getDomainRevision === 'function'
         ? app.getDomainRevision('ledger', ledgerId)
         : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
-      const recheck = this.getCachedMonthRecords(ledgerId, prevMonth);
-      if (recheck.hit && recheck.fresh) return;
-
-      const [yStr, mStr] = prevMonth.split('-');
-      const y = Number(yStr);
-      const m = Number(mStr);
-      const start = `${y}-${String(m).padStart(2, '0')}-01`;
-      const nextY = m === 12 ? y + 1 : y;
-      const nextM = m === 12 ? 1 : m + 1;
-      const end = `${nextY}-${String(nextM).padStart(2, '0')}-01`;
-
-      dataCache.dedupe(`calendar:${openid}:${ledgerId}:${prevMonth}:${domainRevision}`, () =>
-        fetchAllRecords(
-          { ledgerId, start, end, pageSize: 50, metadataMode: 'none' },
-          { showError: false, callCloud }
-        )
-      ).then((res) => {
-        if (this._unloaded) return;
-        const latestRev = typeof app.getDomainRevision === 'function'
-          ? app.getDomainRevision('ledger', ledgerId)
-          : (typeof app.getDashboardCacheRevision === 'function' ? app.getDashboardCacheRevision(ledgerId) : 0);
-        if (latestRev !== domainRevision) return;
-        const records = formatCalendarRecords((res && res.records) || []);
-        this.setCachedMonthRecords(ledgerId, prevMonth, records, domainRevision);
-      }).catch(() => {});
+      targets.forEach((targetMonth) => {
+        this.prefetchSingleMonth(ledgerId, targetMonth, domainRevision, openid);
+      });
     }, 400);
   },
 
@@ -293,7 +309,7 @@ Page({
       });
       this.renderCalendarGrid(year, month, cached.data);
       if (cached.fresh) {
-        this.schedulePrevMonthPrefetch(ledgerId, selectedMonth);
+        this.scheduleAdjacentMonthPrefetch(ledgerId, selectedMonth);
         return;
       }
       // Stale 命中：先渲染旧数据，后台静默 revalidate
@@ -346,7 +362,7 @@ Page({
       });
 
       this.renderCalendarGrid(year, month, records);
-      this.schedulePrevMonthPrefetch(ledgerId, selectedMonth);
+      this.scheduleAdjacentMonthPrefetch(ledgerId, selectedMonth);
     } catch (err) {
       if (!isCurrent()) return;
       this.cancelMonthDeferredLoading();
@@ -508,6 +524,37 @@ Page({
     });
   },
 
+  cancelMonthSwipeTransition() {
+    const hadPending = Boolean(this._tabSwipeExitTimer || this._tabSwipeSettleTimer);
+    clearTabSwipeTimers(this);
+    if (hadPending && typeof this.setData === 'function') {
+      this.setData({ tabSwipeSignal: `reset:${this._tabSwipeSeq || 0}` });
+    }
+  },
+
+  onTabSwipeThresholdReach() {
+    triggerTabSwipeThresholdHaptic();
+  },
+
+  onTabSwipeSwitch(payload = {}) {
+    const direction = Number(payload.direction);
+    if (!direction) return;
+    const animated = Boolean(
+      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
+    );
+    runTabSwipeTransition(this, {
+      direction,
+      animated,
+      applySwitch: () => {
+        if (direction > 0) {
+          this.nextMonth({ fromSwipe: true });
+        } else {
+          this.prevMonth({ fromSwipe: true });
+        }
+      },
+    });
+  },
+
   /**
    * 点击日历单元格选择某天（支持点击跨月灰格直接切换月份）
    */
@@ -517,6 +564,7 @@ Page({
     if (!date) return;
 
     if (isOutside) {
+      this.cancelMonthSwipeTransition();
       const targetMonth = date.slice(0, 7);
       const [y, m] = targetMonth.split('-');
       this.setData({
@@ -546,7 +594,10 @@ Page({
   /**
    * 上一月
    */
-  prevMonth() {
+  prevMonth(options = {}) {
+    if (!options || options.fromSwipe !== true) {
+      this.cancelMonthSwipeTransition();
+    }
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const prevDate = new Date(y, m - 2, 1);
     const newY = prevDate.getFullYear();
@@ -564,7 +615,10 @@ Page({
   /**
    * 下一月
    */
-  nextMonth() {
+  nextMonth(options = {}) {
+    if (!options || options.fromSwipe !== true) {
+      this.cancelMonthSwipeTransition();
+    }
     const [y, m] = this.data.selectedMonth.split('-').map(Number);
     const nextDate = new Date(y, m, 1);
     const newY = nextDate.getFullYear();
@@ -580,53 +634,13 @@ Page({
   },
 
   /**
-   * 打开自定义底部年月选择弹窗
-   */
-  openMonthPicker() {
-    const [y, m] = this.data.selectedMonth.split('-').map(Number);
-    const years = buildPickerYears(y);
-    const yearIdx = Math.max(0, years.indexOf(y));
-    const monthIdx = Math.max(0, m - 1);
-    this._pendingPickerValue = [yearIdx, monthIdx];
-    this.setData({
-      pickerYears: years,
-      pickerValue: [yearIdx, monthIdx],
-      showMonthPicker: true,
-    });
-  },
-
-  closeMonthPicker() {
-    this.setData({ showMonthPicker: false });
-  },
-
-  onMonthPickerViewChange(e) {
-    const val = (e && e.detail && e.detail.value) || [0, 0];
-    this._pendingPickerValue = val;
-    this.setData({ pickerValue: val });
-  },
-
-  confirmMonthPicker() {
-    const [yearIdx, monthIdx] = this._pendingPickerValue || this.data.pickerValue || [0, 0];
-    const year = this.data.pickerYears[yearIdx];
-    const month = PICKER_MONTHS[monthIdx];
-    this.setData({ showMonthPicker: false });
-    if (!year || !month) return;
-    const val = `${year}-${String(month).padStart(2, '0')}`;
-    if (val === this.data.selectedMonth) return;
-    this.setData({
-      selectedMonth: val,
-      displayYearMonth: `${year}年${month}月`,
-    });
-    this.loadMonthData();
-  },
-
-  /**
-   * 兼容直接日期变更回调
+   * 原生日期选择器切换月份（与首页保持一致）
    */
   onMonthChange(e) {
     const val = e && e.detail && e.detail.value;
     if (!validMonth(val) || val === this.data.selectedMonth) return;
 
+    this.cancelMonthSwipeTransition();
     const [y, m] = val.split('-');
     this.setData({
       selectedMonth: val,
@@ -640,6 +654,7 @@ Page({
    * 回到今天
    */
   jumpToToday() {
+    this.cancelMonthSwipeTransition();
     const now = new Date();
     const curYear = now.getFullYear();
     const curMonthNum = now.getMonth() + 1;
