@@ -60,12 +60,11 @@ test('账单搜索页：确认触发搜索、聚焦显隐清除按钮、空态�
   assert.match(searchWxml, /我是有底线的~/);
   assert.doesNotMatch(searchWxml, /已显示全部 \{\{records\.length\}\} 笔账单/);
 
-  // 2. 无结果空态：透明底插画 + 柔和文案 + 可移除筛选标签（不展示关键词标签）
+  // 2. 无结果空态：透明底插画 + 柔和文案 + 不展示筛选标签
   assert.match(searchWxml, /class="search-empty-state/);
   assert.match(searchWxml, /src="\/pkg-record\/assets\/search-empty\.svg"/);
   assert.match(searchWxml, /抱歉，没有找到匹配的账单，换个词试试~/);
-  assert.match(searchWxml, /activeFilterTags/);
-  assert.match(searchWxml, /bindtap="onRemoveFilterTag"/);
+  assert.doesNotMatch(searchWxml, /activeFilterTags|onRemoveFilterTag/);
   assert.match(searchWxml, /重置全部筛选/);
   assert.doesNotMatch(searchJs, /关键词:/);
 

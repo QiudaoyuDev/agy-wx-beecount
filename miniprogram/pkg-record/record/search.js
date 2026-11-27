@@ -1,7 +1,7 @@
 // miniprogram/pkg-record/record/search.js
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
-const { fetchAllRecords, addOneDayYMD } = require('../../utils/record-pager');
+const { addOneDayYMD } = require('../../utils/record-pager');
 const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
@@ -46,6 +46,35 @@ function checkResetBtnVisible(type, account, dateRange) {
   return Boolean(typeChanged && accountChanged && timeChanged);
 }
 
+function validateSearchPage(res, previous) {
+  if (!res || !Array.isArray(res.records) || typeof res.hasMore !== 'boolean' ||
+      !Number.isInteger(res.snapshotRevision) || res.records.length > 50) {
+    throw new Error('INVALID_SEARCH_RESPONSE');
+  }
+  if (previous && res.snapshotRevision !== previous.revision) {
+    const error = new Error('RECORD_SNAPSHOT_CHANGED');
+    error.code = 'RECORD_SNAPSHOT_CHANGED';
+    throw error;
+  }
+  if (!previous && (!Number.isInteger(res.totalCount) || res.totalCount < 0 || !res.summary ||
+      !Number.isFinite(res.summary.income) || !Number.isFinite(res.summary.expense))) {
+    throw new Error('INVALID_SEARCH_RESPONSE');
+  }
+  const oldRecords = previous ? previous.records : [];
+  const ids = oldRecords.concat(res.records).map(item => item && (item._id || item.id));
+  const totalCount = previous ? previous.totalCount : res.totalCount;
+  if (ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length ||
+      ids.length > totalCount || (!res.hasMore && ids.length !== totalCount)) {
+    throw new Error('INVALID_SEARCH_RESPONSE');
+  }
+  if (res.hasMore && (!res.records.length || !res.nextCursor ||
+      typeof res.nextCursor.id !== 'string' || !res.nextCursor.id ||
+      typeof res.nextCursor.date !== 'string' || !res.nextCursor.date ||
+      (previous && res.nextCursor.id === previous.cursor.id && res.nextCursor.date === previous.cursor.date))) {
+    throw new Error('INVALID_SEARCH_RESPONSE');
+  }
+}
+
 Page({
   data: {
     ledgerId: '',
@@ -62,13 +91,17 @@ Page({
     dateRangeIndex: 0,
     selectedDateRange: '全部时间',
     isFiltered: false,
-    activeFilterTags: [],
     showResetBtn: false,
     todayDate: getTodayString(),
 
     // 记录列表与统计
     records: [],
     rawRecords: [],
+    totalCount: 0,
+    hasMore: false,
+    isLoadingMore: false,
+    loadMoreError: false,
+    searchError: false,
     totalExpense: 0,
     totalIncome: 0,
     totalExpenseFormatted: '¥0.00',
@@ -157,10 +190,8 @@ Page({
       }
 
       this.setData({ ...initialData, isLoading: true });
-      await Promise.all([
-        this.fetchAccountOptions(ledgerId),
-        this.fetchRecords(),
-      ]);
+      await this.fetchAccountOptions(ledgerId);
+      if (!this._pageUnloaded && this.data.ledgerId === ledgerId) this.fetchRecords();
     });
   },
 
@@ -271,170 +302,116 @@ Page({
   },
 
   /**
-   * 从服务端拉取记录并根据筛选条件做过滤
+   * 搜索条件与后端分页快照保持一致
    */
+  buildSearchPayload() {
+    let { start, end } = this.getDateRangeBoundaries(this.data.selectedDateRange);
+    if (this.data.customStart && this.data.customEnd) {
+      start = this.data.customStart;
+      end = this.data.customEndInclusive
+        ? (addOneDayYMD(this.data.customEnd) || this.data.customEnd)
+        : this.data.customEnd;
+    }
+    const payload = { ledgerId: this.data.ledgerId, pageSize: 50 };
+    if (this.data.selectedType !== 'all') payload.type = this.data.selectedType;
+    if (start && end) { payload.start = start; payload.end = end; }
+    if (this.data.categoryName) payload.categoryName = this.data.categoryName;
+    else if (this.data.appliedKeyword.trim()) payload.keyword = this.data.appliedKeyword.trim();
+    if (this.data.selectedAccount !== '全部账户') payload.accountName = this.data.selectedAccount;
+    return payload;
+  },
+
   async fetchRecords({ silent = false } = {}) {
     const ledgerId = this.data.ledgerId;
+    const seq = this._fetchSeq = (this._fetchSeq || 0) + 1;
+    this._searchPayload = null;
+    this._searchCursor = null;
+    this._searchRevision = null;
+    this.setData({ isLoading: true, isLoadingMore: false, loadMoreError: false,
+      searchError: false, hasMore: false, hasSearched: false, openedRecordId: '',
+      removingRecordId: '', removingPhase: '', removingRecordHeight: 0 });
     if (!ledgerId) {
-      this.setData({ isLoading: false, isRefreshing: false, hasSearched: true });
+      this.setData({ isLoading: false, isRefreshing: false, searchError: true });
       return;
     }
-
-    const seq = this._fetchSeq = (this._fetchSeq || 0) + 1;
-
-    if (!silent) {
-      this.setData({ isLoading: true });
-    }
-
+    const payload = this.buildSearchPayload();
+    const localRevision = typeof app.getDashboardCacheRevision === 'function'
+      ? app.getDashboardCacheRevision(ledgerId) : 0;
     try {
-      let { start, end } = this.getDateRangeBoundaries(this.data.selectedDateRange);
-      if (this.data.customStart && this.data.customEnd) {
-        start = this.data.customStart;
-        end = this.data.customEndInclusive
-          ? (addOneDayYMD(this.data.customEnd) || this.data.customEnd)
-          : this.data.customEnd;
+      const res = await callCloud('record/search', payload, { showError: false, timeoutMs: 10000 });
+      if (seq !== this._fetchSeq || this._pageUnloaded || ledgerId !== this.data.ledgerId) return;
+      if (typeof app.getDashboardCacheRevision === 'function' && app.getDashboardCacheRevision(ledgerId) !== localRevision) {
+        return this.fetchRecords({ silent });
       }
-      const queryPayload = {
-        ledgerId,
-        pageSize: 50,
-      };
-
-      if (this.data.selectedType !== 'all') {
-        queryPayload.type = this.data.selectedType;
-      }
-      if (start && end) {
-        queryPayload.start = start;
-        queryPayload.end = end;
-      }
-
-      const res = await fetchAllRecords(queryPayload, {
-        showError: false,
-        maxPages: 40,
-        throwOnLimit: false,
-        callCloud,
-      });
-      if (seq !== this._fetchSeq) return;
-      const rawList = res.records || [];
-      this._loadedDashboardRevision = typeof app.getDashboardCacheRevision === 'function'
-        ? app.getDashboardCacheRevision(ledgerId)
-        : 0;
-
-      this.data.rawRecords = rawList;
-      this.applyFilterAndSearch({
-        rawRecords: rawList,
-        hasSearched: true,
-        isLoading: false,
-        isRefreshing: false,
+      validateSearchPage(res, null);
+      this._searchPayload = payload;
+      this._searchCursor = res.nextCursor || null;
+      this._searchRevision = res.snapshotRevision;
+      this._loadedDashboardRevision = localRevision;
+      this.renderSearchRecords(res.records, {
+        totalCount: res.totalCount,
+        totalExpense: res.summary.expense,
+        totalIncome: res.summary.income,
+        totalExpenseFormatted: formatAmount(res.summary.expense),
+        totalIncomeFormatted: formatAmount(res.summary.income),
+        hasMore: res.hasMore, hasSearched: true, isLoading: false, isRefreshing: false,
       });
     } catch (err) {
-      console.warn('[Search] fetchRecords failed:', err);
-      if (seq !== this._fetchSeq) return;
-      this.setData({
-        hasSearched: true,
-        isLoading: false,
-        isRefreshing: false,
-      });
+      console.warn('[Search] search failed:', err);
+      if (seq !== this._fetchSeq || this._pageUnloaded) return;
+      this.setData({ isLoading: false, isRefreshing: false, hasSearched: false, searchError: true, hasMore: false });
     }
   },
 
-  /**
-   * 客户端组合多条件过滤（关键词、类型、账户）
-   */
-  applyFilterAndSearch(extraPatch = null) {
-    const { rawRecords, appliedKeyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
-    const rawAppliedKw = (appliedKeyword || '').trim();
-    const kw = rawAppliedKw.toLowerCase();
-
-    let filtered = rawRecords.filter((item) => {
-      // 1. 类型过滤
-      if (selectedType !== 'all' && item.type !== selectedType) {
-        return false;
+  async loadMoreRecords() {
+    if (this.data.isLoading || this.data.isLoadingMore || this.data.loadMoreError ||
+        !this.data.hasMore || !this._searchCursor || !this._searchPayload) return;
+    const seq = this._fetchSeq;
+    const cursor = this._searchCursor;
+    const payload = { ...this._searchPayload, cursor, expectedRevision: this._searchRevision };
+    this.setData({ isLoadingMore: true, loadMoreError: false });
+    try {
+      const res = await callCloud('record/search', payload, { showError: false, timeoutMs: 10000 });
+      if (seq !== this._fetchSeq || this._pageUnloaded) return;
+      if (typeof app.getDashboardCacheRevision === 'function' &&
+          app.getDashboardCacheRevision(payload.ledgerId) !== this._loadedDashboardRevision) {
+        return this.fetchRecords();
       }
+      validateSearchPage(res, { revision: this._searchRevision, cursor, records: this.data.rawRecords, totalCount: this.data.totalCount });
+      this._searchCursor = res.nextCursor || null;
+      this.renderSearchRecords(this.data.rawRecords.concat(res.records), {
+        hasMore: res.hasMore, isLoadingMore: false, loadMoreError: false,
+      });
+    } catch (err) {
+      console.warn('[Search] load more failed:', err);
+      if (seq !== this._fetchSeq || this._pageUnloaded) return;
+      if (err && err.code === 'RECORD_SNAPSHOT_CHANGED') return this.fetchRecords();
+      this.setData({ isLoadingMore: false, loadMoreError: true });
+    }
+  },
 
-      // 2. 账户过滤
-      if (selectedAccount !== '全部账户' && item.account !== selectedAccount && item.toAccount !== selectedAccount) {
-        return false;
-      }
+  retrySearch() { return this.fetchRecords(); },
 
-      // 3. 分类过滤
-      if (categoryName) {
-        const itemCat = String(item.categoryName || item.parentCategory || '');
-        if (itemCat !== categoryName) {
-          return false;
-        }
-      }
+  retryLoadMore() {
+    if (this.data.isLoadingMore) return;
+    this.setData({ loadMoreError: false });
+    return this.loadMoreRecords();
+  },
 
-      // 4. 关键词过滤 (匹配备注、分类名、金额)
-      if (kw && !categoryName) {
-        const noteMatch = (item.note || '').toLowerCase().includes(kw);
-        const catMatch = (item.categoryName || '').toLowerCase().includes(kw);
-        const amountMatch = String(item.amount || '').includes(kw);
-        if (!noteMatch && !catMatch && !amountMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    // 格式化并计算总支出与总收入
-    let expenseSum = 0;
-    let incomeSum = 0;
-
-    const mappedRecords = filtered.map((item) => {
+  renderSearchRecords(rawRecords, extraPatch = {}) {
+    const { appliedKeyword, categoryName, selectedType, selectedAccount, customStart, customEnd } = this.data;
+    const records = rawRecords.map((item) => {
       const meta = getCategoryMeta(item.categoryIcon || item.categoryName);
-      const num = Number(item.amount) || 0;
-
-      if (item.type === 'income') {
-        incomeSum += num;
-      } else if (item.type === 'expense') {
-        expenseSum += num;
-      }
-
-      return {
-        ...item,
-        id: item._id || item.id,
+      return { ...item, id: item._id || item.id,
         iconPath: meta.iconPath || '/icons/category/category-other.svg',
         categoryColor: meta.color || '#FACB16',
-        amountFormatted: formatAmount(num, { showSymbol: false }),
-      };
+        amountFormatted: formatAmount(Number(item.amount) || 0, { showSymbol: false }) };
     });
-
-    const isFiltered =
-      kw.length > 0 ||
-      Boolean(categoryName) ||
-      Boolean(customStart && customEnd) ||
-      selectedType !== 'all' ||
-      selectedAccount !== '全部账户' ||
-      this.data.selectedDateRange !== '全部时间';
-
-    const activeFilterTags = [];
-    if (categoryName) {
-      activeFilterTags.push({ key: 'category', label: `分类: ${categoryName}` });
-    }
-    if (selectedType !== 'all') {
-      activeFilterTags.push({ key: 'type', label: selectedType === 'expense' ? '支出' : '收入' });
-    }
-    if (selectedAccount !== '全部账户') {
-      activeFilterTags.push({ key: 'account', label: selectedAccount });
-    }
-    if (this.data.selectedDateRange !== '全部时间') {
-      activeFilterTags.push({ key: 'date', label: this.data.selectedDateRange });
-    }
-
-    const showResetBtn = checkResetBtnVisible(selectedType, selectedAccount, this.data.selectedDateRange);
-
-    this.setData({
-      ...(extraPatch || {}),
-      records: mappedRecords,
-      totalExpense: expenseSum,
-      totalIncome: incomeSum,
-      totalExpenseFormatted: formatAmount(expenseSum),
-      totalIncomeFormatted: formatAmount(incomeSum),
-      isFiltered,
-      activeFilterTags,
-      showResetBtn,
-    });
+    const isFiltered = Boolean((appliedKeyword || '').trim() || categoryName ||
+      (customStart && customEnd) || selectedType !== 'all' ||
+      selectedAccount !== '全部账户' || this.data.selectedDateRange !== '全部时间');
+    this.setData({ ...extraPatch, rawRecords, records, isFiltered,
+      showResetBtn: checkResetBtnVisible(selectedType, selectedAccount, this.data.selectedDateRange) });
   },
 
   /**
@@ -491,11 +468,7 @@ Page({
       isSearchFocused: false,
       inputFocus: false,
     });
-    if (!this.data.hasSearched) {
-      this.fetchRecords();
-    } else {
-      this.applyFilterAndSearch();
-    }
+    this.fetchRecords();
   },
 
   clearKeyword() {
@@ -512,7 +485,7 @@ Page({
       isSearchFocused: true,
     });
     if (hadApplied) {
-      this.applyFilterAndSearch();
+      this.fetchRecords();
     }
   },
 
@@ -569,7 +542,7 @@ Page({
       selectedAccount: chosen,
       showResetBtn,
     });
-    this.applyFilterAndSearch();
+    this.fetchRecords();
   },
 
   onAccountChange(e) {
@@ -581,7 +554,7 @@ Page({
       selectedAccount: chosen,
       showResetBtn,
     });
-    this.applyFilterAndSearch();
+    this.fetchRecords();
   },
 
   /**
@@ -703,32 +676,6 @@ Page({
   },
 
   /**
-   * 点击空态中的单个筛选标签将其移除
-   */
-  onRemoveFilterTag(e) {
-    const key = e.currentTarget.dataset.key;
-    if (!key) return;
-    if (key === 'keyword' || key === 'category') {
-      this.setData({ keyword: '', appliedKeyword: '', categoryName: '' });
-      this.applyFilterAndSearch();
-      return;
-    }
-    if (key === 'type') {
-      const showResetBtn = checkResetBtnVisible('all', this.data.selectedAccount, this.data.selectedDateRange);
-      this.setData({ selectedType: 'all', showResetBtn });
-      this.fetchRecords();
-      return;
-    }
-    if (key === 'account') {
-      this.clearAccountFilter();
-      return;
-    }
-    if (key === 'date') {
-      this.clearDateFilter();
-    }
-  },
-
-  /**
    * 重置全部筛选条件
    */
   resetFilters() {
@@ -749,8 +696,7 @@ Page({
       dateRangeIndex: 0,
       selectedDateRange: '全部时间',
       isFiltered: false,
-      activeFilterTags: [],
-      showResetBtn: false,
+        showResetBtn: false,
       openedRecordId: '',
       isSearchFocused: false,
       inputFocus: false,
@@ -768,6 +714,7 @@ Page({
 
   onUnload() {
     this._pageUnloaded = true;
+    this._fetchSeq = (this._fetchSeq || 0) + 1;
     if (this._blurTimer) { clearTimeout(this._blurTimer); this._blurTimer = null; }
     if (this._removeLockTimer) { clearTimeout(this._removeLockTimer); this._removeLockTimer = null; }
     if (this._removeAnimTimer) { clearTimeout(this._removeAnimTimer); this._removeAnimTimer = null; }
@@ -938,7 +885,9 @@ Page({
   animateAndRemoveRecord(recordId) {
     if (!recordId) return Promise.resolve();
     const animEnabled = !(this.data.appearance && this.data.appearance.animationEnabled === false);
+    const removeSeq = this._fetchSeq;
     const applyLocalRemove = () => {
+      if (removeSeq !== this._fetchSeq || this._pageUnloaded) return;
       const updatedRaw = (this.data.rawRecords || []).filter((r) => (r._id || r.id) !== recordId);
       this.setData({
         rawRecords: updatedRaw,
@@ -948,7 +897,7 @@ Page({
         openedRecordId: '',
         swipeCloseSeq: (this.data.swipeCloseSeq || 0) + 1,
       });
-      this.applyFilterAndSearch();
+      this.renderSearchRecords(updatedRaw);
     };
 
     if (!animEnabled) {
@@ -973,7 +922,7 @@ Page({
       });
 
       measureHeight().then((height) => {
-        if (this._pageUnloaded) {
+        if (this._pageUnloaded || removeSeq !== this._fetchSeq) {
           resolve();
           return;
         }
@@ -988,7 +937,7 @@ Page({
 
         this._removeLockTimer = setTimeout(() => {
           this._removeLockTimer = null;
-          if (this._pageUnloaded) {
+          if (this._pageUnloaded || removeSeq !== this._fetchSeq) {
             resolve();
             return;
           }
@@ -1010,6 +959,8 @@ Page({
     const record = this.data.pendingDeleteRecord;
     if (!record || this.data.deleteBusy) return;
 
+    const deleteSeq = this._fetchSeq;
+    const deleteLedgerId = this.data.ledgerId;
     this.setData({ deleteBusy: true });
     try {
       await callCloud('record/delete', {
@@ -1028,7 +979,14 @@ Page({
         deleteBusy: false,
         openedRecordId: '',
       });
-      await this.animateAndRemoveRecord(record.id);
+      if (deleteLedgerId === this.data.ledgerId && !this._pageUnloaded) {
+        const sameSearch = deleteSeq === this._fetchSeq;
+        this._fetchSeq = (this._fetchSeq || 0) + 1;
+        const refreshSeq = this._fetchSeq;
+        this.setData({ hasMore: false, isLoadingMore: false });
+        if (sameSearch) await this.animateAndRemoveRecord(record.id);
+        if (refreshSeq === this._fetchSeq && !this._pageUnloaded) await this.fetchRecords();
+      }
     } catch (err) {
       console.error('[Search] delete record error:', err);
       wx.showToast({

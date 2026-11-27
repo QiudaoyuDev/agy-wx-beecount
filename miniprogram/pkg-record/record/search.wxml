@@ -93,10 +93,10 @@
     </view>
 
     <!-- 统计卡片 (仅当非加载中且有搜索结果时展示，避免切换类型时旧汇总与底部 loading 并存) -->
-    <view class="search-summary-card" wx:if="{{!isLoading && records.length > 0}}">
+    <view class="search-summary-card" wx:if="{{!isLoading && !searchError && records.length > 0}}">
       <view class="summary-item">
         <text class="summary-label">找到账单</text>
-        <text class="summary-val">{{records.length}} 笔</text>
+        <text class="summary-val">{{totalCount}} 笔</text>
       </view>
       <view class="summary-divider"></view>
       <view class="summary-item">
@@ -119,6 +119,8 @@
     refresher-triggered="{{isRefreshing}}"
     bindrefresherrefresh="onRefresh"
     bindscroll="onResultsScroll"
+    bindscrolltolower="loadMoreRecords"
+    lower-threshold="100"
     bindtap="onPageTap"
     enable-passive
     enhanced="{{true}}"
@@ -128,6 +130,11 @@
     <bee-loading wx:if="{{isLoading}}" variant="block"
                  appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                  animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+
+    <view wx:elif="{{searchError}}" class="search-page-error" role="alert">
+      <text>加载失败，请重试</text>
+      <view class="search-retry" bindtap="retrySearch" role="button">重新加载</view>
+    </view>
 
     <!-- 搜索结果列表 -->
     <view class="results-list" wx:elif="{{records.length > 0}}" close-seq="{{swipeCloseSeq}}" change:close-seq="{{swipe.onCloseSignalChange}}">
@@ -194,7 +201,9 @@
           </view>
         </view>
       </view>
-      <view class="list-end-hint" aria-hidden="true">
+      <view wx:if="{{isLoadingMore}}" class="search-page-status" role="status">正在加载…</view>
+      <view wx:elif="{{loadMoreError}}" class="search-page-status" role="alert">加载失败 <text class="search-retry" catchtap="retryLoadMore" role="button">点击重试</text></view>
+      <view wx:elif="{{!hasMore}}" class="list-end-hint" aria-hidden="true">
         <view class="list-end-line"></view>
         <view class="list-end-center">
           <image class="list-end-logo" src="/images/logo_216.png" mode="aspectFit"></image>
@@ -213,23 +222,6 @@
     >
       <image class="search-empty-illustration" src="/pkg-record/assets/search-empty.svg" mode="aspectFit" aria-hidden="true"></image>
       <text class="search-empty-desc search-empty-desc--primary">{{isFiltered ? (appliedKeyword ? '抱歉，没有找到匹配的账单，换个词试试~' : '当前筛选条件下暂无账单，换个条件试试~') : '当前账本还没有账单记录，快去记一笔吧~'}}</text>
-
-      <!-- 当前生效的筛选条件标签（支持点按单项移除） -->
-      <view class="search-empty-tags" wx:if="{{isFiltered && activeFilterTags.length > 0}}">
-        <view
-          wx:for="{{activeFilterTags}}"
-          wx:key="key"
-          class="search-empty-tag"
-          bindtap="onRemoveFilterTag"
-          data-key="{{item.key}}"
-          hover-class="search-empty-tag--hover"
-          role="button"
-          aria-label="移除筛选条件 {{item.label}}"
-        >
-          <text class="search-empty-tag-text">{{item.label}}</text>
-          <text class="search-empty-tag-x">×</text>
-        </view>
-      </view>
 
       <view
         class="search-empty-cta"

@@ -72,7 +72,7 @@ test('export.js & search.js: 全量导出字段映射与搜索 onShow revision �
   const searchSrc = read('miniprogram/pkg-record/record/search.js');
   assert.match(searchSrc, /_loadedDashboardRevision/);
   assert.match(searchSrc, /currentRev !== this\._loadedDashboardRevision/);
-  assert.match(searchSrc, /item\.type === 'expense'/);
+  assert.match(searchSrc, /totalExpense:\s*res\.summary\.expense/);
   assert.match(searchSrc, /addOneDayYMD/);
 });
 

@@ -61,8 +61,8 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1rpx solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.26);
+  border: 1rpx solid rgba(0, 0, 0, 0.05);
   color: #111827;
 }
 
@@ -73,14 +73,14 @@ page {
 }
 
 .home-nav--light-ink .home-nav-search {
-  background: rgba(0, 0, 0, 0.15);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
 }
 
 .theme-dark .home-nav-search {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
   color: #F3F4F6;
 }
 

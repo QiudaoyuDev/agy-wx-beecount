@@ -202,7 +202,7 @@ git diff --check
 
 以下是源码审阅发现的风险入口，不是本指南已修复的问题，也不是要求每次任务顺手修复的清单。
 
-1. **读取条数与完整性**：首页当前请求一页 50 条（直接复用 `record/list` 返回的 `ledger` 预算字段，不再并发调用 `ledger/dashboard/get`）。[日历页](<miniprogram/pkg-record/calendar/calendar.js>)、[CSV 导出](<miniprogram/pkg-settings/data/export.js>) 与 [搜索页](<miniprogram/pkg-record/record/search.js>) 已改为通过 [record-pager.js](<miniprogram/utils/record-pager.js>) 按 `pageSize <= 50` 携带游标与 `expectedRevision` 自动翻页拉取全量（服务端单页上限仍为 50 条）。
+1. **读取条数与完整性**：首页当前请求一页 50 条（直接复用 `record/list` 返回的 `ledger` 预算字段，不再并发调用 `ledger/dashboard/get`）。[日历页](<miniprogram/pkg-record/calendar/calendar.js>) 与 [CSV 导出](<miniprogram/pkg-settings/data/export.js>) 通过 [record-pager.js](<miniprogram/utils/record-pager.js>) 按 `pageSize <= 50` 携带游标与 `expectedRevision` 自动翻页拉取全量。[搜索页](<miniprogram/pkg-record/record/search.js>) 使用 `record/search`，首屏返回筛选后的完整笔数、收支及最多 50 条记录，触底后按游标续页并携带 `expectedRevision`；筛选条件变化、账单更新或版本冲突后重读首屏。搜索相关云端聚合及账户改名并发一致性需按实际部署环境验证。
 2. **搜索与写操作缓存联动**：[搜索页](<miniprogram/pkg-record/record/search.js>)、[分类迁移](<miniprogram/pkg-settings/category-migration/category-migration.js>) 与 [标签管理](<miniprogram/pkg-settings/tag-management/tag-management.js>) 写操作后均已调用 `invalidateDashboardCache` 触发首页缓存与 revision 失效；搜索页 `onShow` 仅在缓存修订号变化时静默刷新。
 3. **未登录邀请回跳**：全局守卫会暂存邀请页的 `inviteCode`，无账本时引导预览加入，有账本时回到邀请页；冷启动、权限失败和真机回跳仍需实际验证。
 4. **转账统计口径**：洞察总额、收支笔数、趋势及 [analysis.handler.js](<cloudfunctions/yueji/handlers/analysis.handler.js>) 日历聚合已排除转账（月/年多周期对比趋势优先走 `aggregate()` 聚合管道，不支持环境自动回退扫描）；[搜索页](<miniprogram/pkg-record/record/search.js>) 总支出汇总亦已排除转账。

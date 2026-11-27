@@ -5,6 +5,7 @@ const { assertObject } = require("./validators/schemas");
 const authHandler = require("./handlers/auth.handler");
 const ledgerHandler = require("./handlers/ledger.handler");
 const recordHandler = require("./handlers/record.handler");
+const recordSearchHandler = require("./handlers/record-search.handler");
 const categoryHandler = require("./handlers/category.handler");
 const tagHandler = require("./handlers/tag.handler");
 const dashboardHandler = require("./handlers/dashboard.handler");
@@ -76,6 +77,7 @@ const routes = {
   "record/create": wrap(recordHandler.createRecord),
   "record/get": wrap(recordHandler.getRecord),
   "record/list": wrap(recordHandler.listRecords),
+  "record/search": wrap(recordSearchHandler.searchRecords),
   "record/update": wrap(recordHandler.updateRecord),
   "record/delete": wrap(recordHandler.deleteRecord),
   "record/import": wrap(recordHandler.importRecords),
