@@ -275,8 +275,16 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.category-step .editor-content-scroll {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 140rpx);
+.scroll-bottom-spacer {
+  height: 0;
+}
+
+.category-step .scroll-bottom-spacer {
+  height: calc(env(safe-area-inset-bottom) + 24rpx);
+}
+
+.category-step .scroll-bottom-spacer--tabbar {
+  height: calc(env(safe-area-inset-bottom) + 152rpx);
 }
 
 .category-grid-section {

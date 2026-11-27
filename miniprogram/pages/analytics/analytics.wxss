@@ -437,6 +437,10 @@
   margin-top: 18rpx;
 }
 
+.summary-big-amount--lead {
+  margin-top: 8rpx;
+}
+
 .amount-symbol {
   font-size: 38rpx;
   font-weight: 700;

@@ -6,6 +6,16 @@
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" top-inset="{{0}}" reduced-motion="{{!appearance.animationEnabled}}" paused="{{!appearanceVisible}}" />
   </view>
 
+  <view class="home-nav {{navFrontLight ? 'home-nav--light-ink' : ''}}" style="padding-top: {{statusBarHeight}}px;">
+    <view class="home-nav-bar" style="height: {{navBarContentHeight}}px;">
+      <text class="home-nav-title">蜜记账本</text>
+      <view wx:if="{{!loginRestoring && !loginRequired && !ledgerRequired}}" class="home-nav-search" style="top: {{capsuleTopInNav}}px; right: {{navSearchRight}}px; width: {{capsuleHeight}}px; height: {{capsuleHeight}}px;" hover-class="home-nav-search--active" bindtap="goToSearch" role="button" aria-label="搜索当前账本">
+        <view class="home-nav-search-glyph" aria-hidden="true"></view>
+      </view>
+    </view>
+  </view>
+  <view class="home-nav-placeholder" style="height: {{navTotalHeight}}px;" aria-hidden="true"></view>
+
   <view wx:if="{{loginRestoring}}" class="login-gate login-restoring">
     <auth-restore-state appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
@@ -24,14 +34,14 @@
     </button>
   </view>
 
-  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" top-inset="{{0}}" initial-code="{{pendingInviteCode}}" />
+  <first-ledger wx:elif="{{ledgerRequired}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" top-inset="{{navTotalHeight}}" initial-code="{{pendingInviteCode}}" />
 
   <block wx:else>
 
   <!-- 1.5 首页整体同步 Loading 浮层：仅首次冷启动无快照或切换账本时覆盖主内容区；同账本切月降级为列表局部过渡 -->
   <view class="home-loading-overlay {{appearance.animationEnabled && appearanceVisible ? '' : 'home-loading-overlay--still'}}"
         wx:if="{{(!hasDashboardSnapshot && !monthSwitching && (loading || refreshing) && !dashboardError) || switchingLedgerId}}"
-        style="top: 0;"
+        style="top: {{navTotalHeight}}px;"
         catchtouchmove="preventTouchMove"
         role="status"
         aria-label="{{switchingLedgerId ? '正在切换账本' : '正在加载本月账单数据'}}"
@@ -47,7 +57,7 @@
   <!-- 首屏无快照且加载失败：整体错误态，避免上方汇总卡片暴露短横线 -->
   <view class="home-error-stage"
         wx:elif="{{dashboardError && !hasDashboardSnapshot}}"
-        style="top: 0;">
+        style="top: {{navTotalHeight}}px;">
     <bee-error message="账单暂时无法加载" desc="请检查网络后重试" retry-text="重新加载" appearance-style="{{appearance.style}}" dark="{{darkMode}}" bind:retry="retryDashboardLoad" />
   </view>
 
@@ -133,10 +143,6 @@
       <view class="records-heading">
         <text class="records-heading-title">本月明细</text>
         <view class="records-heading-actions">
-          <view class="heading-action-btn search-link" hover-class="touch-active" bindtap="goToSearch" role="button" aria-label="搜索当前账本">
-            <image class="heading-action-icon" src="/icons/ui/Search.svg" mode="aspectFit"></image>
-            <text>搜索</text>
-          </view>
           <view class="heading-action-btn calendar-link" hover-class="touch-active" bindtap="goToCalendar" role="button" aria-label="日历查看">
             <image class="heading-action-icon" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
             <text>日历</text>

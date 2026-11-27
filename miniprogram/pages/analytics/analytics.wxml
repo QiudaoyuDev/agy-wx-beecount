@@ -88,9 +88,9 @@
           </view>
         </view>
 
-        <text class="summary-card-title">{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}}{{currentLedger && currentLedger.name ? ' · ' + currentLedger.name : ''}}</text>
+        <text wx:if="{{type === 'balance'}}" class="summary-card-title">当期净结余{{currentLedger && currentLedger.name ? ' · ' + currentLedger.name : ''}}</text>
 
-        <view class="summary-big-amount">
+        <view class="summary-big-amount {{type !== 'balance' ? 'summary-big-amount--lead' : ''}}" aria-label="{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}} {{hideAmounts ? '已隐藏' : ('¥' + balanceSign + totalAmount)}}">
           <text class="amount-symbol" wx:if="{{!hideAmounts}}">¥</text>
           <text class="amount-number amount-font tabular-nums {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}">{{hideAmounts ? '••••' : (balanceSign + totalAmount)}}</text>
         </view>

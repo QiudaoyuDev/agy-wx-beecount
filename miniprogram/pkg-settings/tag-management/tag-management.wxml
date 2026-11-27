@@ -51,7 +51,7 @@
           <text class="btn-label-hide-sm">清理</text>
         </view>
         <view class="primary-compact-btn" bindtap="openAdd" hover-class="btn-hover" role="button" aria-label="新建标签">
-          <image class="btn-icon" src="/icons/ui/Plus.svg" mode="aspectFit" />
+          <view class="btn-plus-glyph" aria-hidden="true"></view>
           <text>新建</text>
         </view>
       </view>

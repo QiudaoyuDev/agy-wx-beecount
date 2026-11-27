@@ -19,6 +19,11 @@ Page({
     statusBarHeight: 20,
     navBarContentHeight: 44,
     capsuleRightOffset: 96,
+    navTotalHeight: 64,
+    capsuleTopInNav: 6,
+    capsuleHeight: 32,
+    navSearchRight: 106,
+    navFrontLight: false,
     selectedMonth: "",
     displayYear: "",
     displayMonth: "",
@@ -273,6 +278,8 @@ Page({
 
     const primaryColor = currentAppearance.primaryColor || '#F8C91C';
     const onPrimary = currentAppearance.onPrimary || '#111827';
+    const navFrontLight = darkMode || onPrimary.toUpperCase() === '#FFFFFF';
+    if (this.data.navFrontLight !== navFrontLight) this.setData({ navFrontLight });
 
     // 检查当前系统深浅色以及 appearance 是否有实际变化，没有变化时严禁重复触发底层 wx 接口
     const lastTheme = this._lastAppliedTheme;
@@ -370,12 +377,20 @@ Page({
 
     const finalNavBarHeight = Math.max(navBarContentHeight, 44);
     const finalCapsuleOffset = Math.max(capsuleRightOffset, 96);
+    const capsuleTopInNav = Math.max(0, capsule.top - statusBarHeight);
+    const capsuleHeight = capsule.height;
+    const navSearchRight = screenWidth - capsule.left + 8;
+    const navTotalHeight = statusBarHeight + finalNavBarHeight;
     const swipeMetrics = computeSwipeMetrics(screenWidth, 68);
 
     const patch = {};
     if (this.data.statusBarHeight !== statusBarHeight) patch.statusBarHeight = statusBarHeight;
     if (this.data.navBarContentHeight !== finalNavBarHeight) patch.navBarContentHeight = finalNavBarHeight;
     if (this.data.capsuleRightOffset !== finalCapsuleOffset) patch.capsuleRightOffset = finalCapsuleOffset;
+    if (this.data.capsuleTopInNav !== capsuleTopInNav) patch.capsuleTopInNav = capsuleTopInNav;
+    if (this.data.capsuleHeight !== capsuleHeight) patch.capsuleHeight = capsuleHeight;
+    if (this.data.navSearchRight !== navSearchRight) patch.navSearchRight = navSearchRight;
+    if (this.data.navTotalHeight !== navTotalHeight) patch.navTotalHeight = navTotalHeight;
     if (this.data.swipeActionWidth !== swipeMetrics.actionWidthPx) patch.swipeActionWidth = swipeMetrics.actionWidthPx;
     if (this.data.swipeRowWidth !== swipeMetrics.rowWidthPx) patch.swipeRowWidth = swipeMetrics.rowWidthPx;
 

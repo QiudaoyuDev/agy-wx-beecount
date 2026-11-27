@@ -17,8 +17,84 @@ page {
 }
 
 /* =======================================================
-   1. 汇总卡右上角账本切换胶囊（顶栏已使用原生居中标题「蜜记账本」）
+   1. 自定义导航栏（居中标题 + 胶囊左侧搜索）与汇总卡账本切换胶囊
    ======================================================= */
+
+.home-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 95;
+  background-color: var(--bee-primary, #F8C91C);
+}
+
+.theme-dark .home-nav {
+  background-color: #181C23;
+}
+
+.home-nav-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-nav-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--bee-on-primary, #111827);
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-dark .home-nav-title {
+  color: var(--bee-text-primary, #F3F4F6);
+}
+
+.home-nav-search {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1rpx solid rgba(0, 0, 0, 0.08);
+  color: #111827;
+}
+
+.home-nav-search::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.home-nav--light-ink .home-nav-search {
+  background: rgba(0, 0, 0, 0.15);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+}
+
+.theme-dark .home-nav-search {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F3F4F6;
+}
+
+.home-nav-search--active {
+  opacity: 0.65;
+}
+
+.home-nav-search-glyph {
+  width: 36rpx;
+  height: 36rpx;
+  background-color: currentColor;
+  -webkit-mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJtMjEgMjEtNC4zNC00LjM0Ii8+PGNpcmNsZSBjeD0iMTEiIGN5PSIxMSIgcj0iOCIvPjwvc3ZnPg==') center / contain no-repeat;
+  mask: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJtMjEgMjEtNC4zNC00LjM0Ii8+PGNpcmNsZSBjeD0iMTEiIGN5PSIxMSIgcj0iOCIvPjwvc3ZnPg==') center / contain no-repeat;
+}
 
 .ledger-pill {
   position: relative;

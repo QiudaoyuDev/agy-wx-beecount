@@ -191,6 +191,7 @@
           <text wx:else>转账只划拨账户资金，不计入收支</text>
         </view>
       </view>
+      <view class="scroll-bottom-spacer {{isTabPage && !isEdit && !categoryReturnToForm ? 'scroll-bottom-spacer--tabbar' : ''}}" aria-hidden="true"></view>
     </scroll-view>
 
     <!-- 4. 底部记账录入面板（选定分类后 / 编辑 / 转账时展开：备注、凭证、账户、日期、标签 + 四则数字键盘） -->
