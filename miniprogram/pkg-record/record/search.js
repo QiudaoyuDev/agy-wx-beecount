@@ -43,7 +43,7 @@ function checkResetBtnVisible(type, account, dateRange) {
   const typeChanged = type !== 'all';
   const accountChanged = account !== '全部账户';
   const timeChanged = dateRange !== '全部时间';
-  return Boolean(typeChanged && accountChanged && timeChanged);
+  return Boolean(typeChanged || accountChanged || timeChanged);
 }
 
 function validateSearchPage(res, previous) {
@@ -106,6 +106,7 @@ Page({
     totalIncome: 0,
     totalExpenseFormatted: '¥0.00',
     totalIncomeFormatted: '¥0.00',
+    hideAmounts: false,
 
     // 交互状态（进入搜索页首帧直接展示 loading，避免先闪现空态文案）
     isLoading: true,
@@ -148,6 +149,8 @@ Page({
   onLoad(options = {}) {
     console.log('[Search] onLoad options:', options);
     this.initSwipeMetrics();
+    const initialHide = typeof app.getHideAmounts === 'function' ? app.getHideAmounts() : false;
+    this.setData({ hideAmounts: initialHide });
     app.whenLoginReady(async (loginData) => {
       const current = app.globalData.currentLedger;
       const ledgerId = options.ledgerId || (current ? current._id : '');
@@ -232,6 +235,12 @@ Page({
   },
 
   onShow() {
+    if (typeof app.getHideAmounts === 'function') {
+      const nextHide = app.getHideAmounts();
+      if (nextHide !== this.data.hideAmounts) {
+        this.setData({ hideAmounts: nextHide });
+      }
+    }
     // 若从编辑页返回且缓存修订号已变化，静默刷新当前数据；未变更则避免盲刷网络
     if (this.data.ledgerId && this.data.hasSearched) {
       const currentRev = typeof app.getDashboardCacheRevision === 'function'
@@ -327,8 +336,8 @@ Page({
     this._searchPayload = null;
     this._searchCursor = null;
     this._searchRevision = null;
-    this.setData({ isLoading: true, isLoadingMore: false, loadMoreError: false,
-      searchError: false, hasMore: false, hasSearched: false, openedRecordId: '',
+    this.setData({ isLoading: !silent, isLoadingMore: false, loadMoreError: false,
+      searchError: false, hasMore: false, ...(silent ? {} : { hasSearched: false }), openedRecordId: '',
       removingRecordId: '', removingPhase: '', removingRecordHeight: 0 });
     if (!ledgerId) {
       this.setData({ isLoading: false, isRefreshing: false, searchError: true });

@@ -191,7 +191,7 @@
             />
             <view class="picker-item-text">
               <text class="picker-item-name">{{item.name}}</text>
-              <text class="picker-item-badge">{{item.transactionCount || 0}} 笔记录</text>
+              <text class="picker-item-badge tabular-nums">{{item.transactionCount || 0}} 笔记录</text>
             </view>
           </view>
           <view class="picker-item-trailing">

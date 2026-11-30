@@ -33,14 +33,14 @@
         </view>
         <view class="ledger-badges-row">
           <text class="hero-chip chip-mode {{ledger.type === 'shared' ? 'mode-shared' : 'mode-personal'}}">{{ledger.type === 'shared' ? '共享账本' : '个人账本'}}</text>
-          <text class="hero-chip chip-role">{{canManage ? '创建者' : '成员'}}</text>
+          <text class="hero-chip chip-role">{{canManage ? '创建者' : (myRole === 'readonly' || myRole === 'visitor' ? '访客' : '成员')}}</text>
         </view>
       </view>
       <view class="ledger-hero-meta">
         <text class="meta-item">共 {{members.length}} 位成员</text>
         <block wx:if="{{canManage ? invites.length > 0 : true}}">
           <text class="meta-dot">·</text>
-          <text class="meta-item">{{canManage ? ('待加入成员 ' + invites.length + ' 位') : '共享账本记账'}}</text>
+          <text class="meta-item">{{canManage ? ('待加入成员 ' + invites.length + ' 位') : (ledger.type === 'shared' ? (myRole === 'readonly' || myRole === 'visitor' ? '只读查看共享账本' : '共享账本记账') : '只读查看账本')}}</text>
         </block>
       </view>
     </view>
@@ -367,4 +367,5 @@
     bind:cancel="onCancelModalAction"
   ></bee-confirm>
 
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

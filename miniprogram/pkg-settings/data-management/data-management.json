@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "分类与标签"
+  "navigationBarTitleText": "分类与标签",
+  "usingComponents": {
+    "appearance": "/components/appearance/appearance"
+  }
 }

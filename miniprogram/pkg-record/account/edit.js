@@ -475,8 +475,9 @@ Page({
     }
   },
   onTogglePrivacy() {
-    this._privacyRevealedLocally = !this.data.privacyHidden;
-    this.setData({ privacyHidden: false });
+    const nextHidden = !this.data.privacyHidden;
+    this._privacyRevealedLocally = !nextHidden;
+    this.setData({ privacyHidden: nextHidden });
   },
 
   onModalCategoryChange(e) {

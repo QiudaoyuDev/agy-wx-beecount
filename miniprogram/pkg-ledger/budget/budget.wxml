@@ -9,6 +9,7 @@
   <bee-loading wx:if="{{loading}}" variant="block"
                appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-error wx:elif="{{loadError}}" message="预算数据加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="loadBudgetData" />
 
   <block wx:else>
     <!-- 顶部周期 Underline Tab（纯白通栏） -->

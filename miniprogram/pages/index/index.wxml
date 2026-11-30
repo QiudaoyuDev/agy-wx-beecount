@@ -128,7 +128,7 @@
           <view class="budget-header-row">
             <view class="budget-title-wrap">
               <image class="budget-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit"></image>
-              <text class="budget-caption">月预算已用 {{budgetDisplayRate || budgetRate}}%</text>
+              <text class="budget-caption tabular-nums">月预算已用 {{budgetDisplayRate || budgetRate}}%</text>
             </view>
             <view class="budget-right-wrap">
               <text class="budget-remaining tabular-nums {{budgetStatus === 'overflow' || budgetRate >= 100 ? 'budget-overflow' : (budgetStatus === 'warning' ? 'budget-warning' : '')}}">
@@ -195,7 +195,7 @@
                 </view>
                 <view class="day-summary-pill day-summary-exp" wx:if="{{item.dayExpense === 0 && item.dayIncome === 0}}">
                   <text class="day-summary-label">支</text>
-                  <text class="day-summary-num">0.00</text>
+                  <text class="day-summary-num">{{hideAmounts ? '••••' : '0.00'}}</text>
                 </view>
               </view>
             </view>
@@ -300,6 +300,7 @@
   <bee-confirm
     visible="{{showDeleteModal}}"
     dark="{{darkMode}}"
+    appearanceStyle="{{appearance.style}}"
     variant="danger"
     title="删除这笔记录？"
     content="删除后无法恢复，将同步更新本月收支统计。"

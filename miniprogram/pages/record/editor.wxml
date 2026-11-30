@@ -222,7 +222,7 @@
         <!-- 第二行：账户 / 日期 / 标签 等宽三列对齐条 -->
         <view class="dock-chips-row {{recordType === 'transfer' ? 'dock-chips-row--2' : ''}}">
           <view class="dock-chip" wx:if="{{recordType !== 'transfer'}}" bindtap="openAccountPicker" data-target="normal" hover-class="btn-hover" role="button">
-            <image class="dock-chip-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
+            <image class="dock-chip-account-svg" src="{{selectedAccountIcon}}" mode="aspectFit"></image>
             <text class="dock-chip-text">{{selectedAccount || '选择账户'}}</text>
             <image class="dock-chip-arrow" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
@@ -372,7 +372,7 @@
         </view>
       </view>
       <view wx:if="{{accountOptions.length === 0}}" class="modal-empty">不选择账户</view>
-      <view class="modal-account-list">
+      <scroll-view scroll-y class="modal-account-list">
         <view
           wx:for="{{accountOptions}}"
           wx:key="name"
@@ -389,7 +389,7 @@
           </view>
           <image class="modal-acc-check-svg" src="/icons/ui/Check.svg" wx:if="{{currentPickedAccountName === item.name}}" mode="aspectFit"></image>
         </view>
-      </view>
+      </scroll-view>
     </view>
   </view>
 
@@ -425,8 +425,8 @@
           <text class="modal-record-sub">{{displayDate || '今天'}}{{note ? ' · ' + note : ''}}</text>
         </view>
       </view>
-      <view class="modal-record-amount tabular-nums {{recordType === 'income' ? 'color-income' : 'color-expense'}}">
-        {{recordType === 'income' ? '+' : '-'}}¥{{amountStr}}
+      <view class="modal-record-amount tabular-nums {{recordType === 'income' ? 'color-income' : (recordType === 'transfer' ? 'color-transfer' : 'color-expense')}}">
+        {{recordType === 'income' ? '+' : (recordType === 'transfer' ? '' : '-')}}¥{{amountStr}}
       </view>
     </view>
   </bee-confirm>

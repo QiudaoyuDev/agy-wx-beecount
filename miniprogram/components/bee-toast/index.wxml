@@ -1,4 +1,4 @@
-<view class="bee-toast-wrap" wx:if="{{show && text}}" style="{{appearanceStyle}}" role="status" aria-live="polite">
+<view class="bee-toast-wrap {{dark ? 'theme-dark' : ''}}" wx:if="{{show && text}}" style="{{appearanceStyle}}" role="status" aria-live="polite">
   <view class="bee-toast bee-toast--{{variant}}">
     <view class="bee-toast__icon-badge" wx:if="{{variant === 'success'}}">
       <image class="bee-toast__icon" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true" />

@@ -193,8 +193,17 @@ function toCSV(headers, rows) {
   return "\uFEFF" + [headerLine, ...dataLines].join("\r\n");
 }
 
+function formatDisplayAmount(amount, options = {}) {
+  const { hidden = false, mask = "••••", showSymbol = true, symbol = "¥", ...rest } = options;
+  if (hidden) {
+    return showSymbol ? `${symbol}${mask}` : mask;
+  }
+  return formatAmount(amount, { showSymbol, symbol, ...rest });
+}
+
 module.exports = {
   formatAmount,
+  formatDisplayAmount,
   splitAmount,
   formatDate,
   formatRelativeDate,

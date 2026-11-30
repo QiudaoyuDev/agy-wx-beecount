@@ -1802,9 +1802,9 @@ return {
             ...payload,
             recordId: this.data.recordId,
             syncVersion: this.data.syncVersion,
-          });
+          }, { showError: false });
         } else {
-          await callCloud('record/create', payload);
+          await callCloud('record/create', payload, { showError: false });
         }
       } else {
         // 普通收入或支出
@@ -1830,9 +1830,9 @@ return {
             ...payload,
             recordId: this.data.recordId,
             syncVersion: this.data.syncVersion,
-          });
+          }, { showError: false });
         } else {
-          await callCloud('record/create', payload);
+          await callCloud('record/create', payload, { showError: false });
         }
       }
 

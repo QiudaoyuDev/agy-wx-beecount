@@ -21,7 +21,7 @@ Page({
   data: { loading: true, error: false, noLedger: false, overlayClosing: "", ledgerId: '', ledgerOptions: [], ledgerPickerVisible: false, ledgerListLoading: false, ledgerListError: false, ledger: {}, members: [], canManage: false, ownerTransfer: null, invites: [], invitesError: false, invitesLoading: false, busy: false, activeMemberSheet: null, copiedInviteId: '', confirmModal: { visible: false, title: '', content: '', variant: 'normal', execute: null }, appearance: {}, appearanceVisible: false, darkMode: false },
   onLoad(options = {}) {
     this._requestedId = options.ledgerId ? String(options.ledgerId) : '';
-    app.whenLoginReady(() => { if (!this._unloaded) { this._ready = true; this.loadLedgers(); this.loadMembers(); } });
+    this._unsubLoginReady = app.whenLoginReady(() => { if (!this._unloaded) { this._ready = true; this.loadLedgers(); this.loadMembers(); } });
   },
   onShow() {
     this.setData({ appearanceVisible: true });
@@ -33,7 +33,8 @@ Page({
     if (this._ready && this._wasHidden) { this._wasHidden = false; this.refreshMembersOnShow(); }
   },
   onHide() { this._wasHidden = true; this.setData({ appearanceVisible: false }); },
-  onUnload() { this._unloaded = true; if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; } if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; } },
+  onUnload() {
+    if (typeof this._unsubLoginReady === "function") { this._unsubLoginReady(); this._unsubLoginReady = null; } this._unloaded = true; if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; } if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; } },
   /** 统一弹层退出：保留节点播放退出动画后再卸载。 */
   scheduleOverlayExit(name, skipSetData = false) {
     if (!skipSetData) this.setData({ overlayClosing: name });
@@ -151,6 +152,7 @@ Page({
     const execute = async () => {
       if (this.data.busy || this._unloaded || this.data.ledgerId !== ledgerId || this._loadSequence !== sequence) return;
       this.setData({ busy: true });
+      const loadingToken = typeof this.$showLoading === "function" ? this.$showLoading({ text: "正在处理…" }) : null;
       try {
         await callCloud(route, { ...payload, ledgerId }, { showError: false });
         if (this._unloaded) return;
@@ -168,7 +170,7 @@ Page({
           await this.loadMembers({ silent: true });
         }
       } catch (error) { if (!this._unloaded) wx.showToast({ title: error.message || '操作失败，请重试', icon: 'none' }); }
-      finally { if (!this._unloaded) this.setData({ busy: false }); }
+      finally { if (typeof this.$hideLoading === "function") this.$hideLoading(loadingToken); if (!this._unloaded) this.setData({ busy: false }); }
     };
 
     // 统一走 bee-confirm：这里曾额外调起微信原生确认框，导致自定义弹层与

@@ -3,7 +3,7 @@
 .bee-skeleton {
   box-sizing: border-box;
   width: 100%;
-  padding: 40rpx 34rpx 120rpx;
+  padding: 40rpx 34rpx calc(120rpx + env(safe-area-inset-bottom));
 }
 
 /* 所有占位块的公共底材 + 扫光 */
@@ -38,7 +38,7 @@
   margin-top: 34rpx;
   padding: 32rpx;
   border-radius: var(--bee-radius-card, 44rpx);
-  background: var(--bee-surface, #FFFFFF);
+  background: var(--bee-surface-solid, #FFFFFF);
 }
 .bs-month { width: 148rpx; height: 24rpx; border-radius: 14rpx; }
 .bs-amount { width: 310rpx; height: 66rpx; margin-top: 30rpx; border-radius: 20rpx; }
@@ -75,7 +75,7 @@
 .bs-chart-card {
   padding: 36rpx 32rpx;
   border-radius: var(--bee-radius-card, 44rpx);
-  background: var(--bee-surface, #FFFFFF);
+  background: var(--bee-surface-solid, #FFFFFF);
 }
 .bs-donut-wrap { display: flex; align-items: center; justify-content: center; }
 .bs-donut {
@@ -92,7 +92,7 @@
   width: 136rpx;
   height: 136rpx;
   border-radius: 50%;
-  background: var(--bee-surface, #FFFFFF);
+  background: var(--bee-surface-solid, #FFFFFF);
 }
 .bs-legend-row { display: flex; align-items: center; justify-content: center; gap: 18rpx; margin-top: 30rpx; }
 .bs-legend-pill { width: 132rpx; height: 34rpx; border-radius: 999rpx; }
@@ -112,7 +112,7 @@
   padding: 24rpx 20rpx;
   margin-bottom: 24rpx;
   border-radius: var(--bee-radius-card, 44rpx);
-  background: var(--bee-surface, #FFFFFF);
+  background: var(--bee-surface-solid, #FFFFFF);
 }
 .bs-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14rpx; margin-bottom: 14rpx; }
 .bs-cal-row:last-child { margin-bottom: 0; }

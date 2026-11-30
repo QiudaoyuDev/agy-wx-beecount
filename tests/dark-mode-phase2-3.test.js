@@ -76,7 +76,7 @@ test('Phase 3.5 真机回归守卫：首页顶弧、搜索选中胶囊与 7 处�
   assert.match(read('miniprogram/pkg-record/record/search.wxss'), /\.theme-dark\s+\.time-pill-chip\.pill-chip-selected/);
   assert.match(read('miniprogram/components/bee-action-sheet/index.wxss'), /\.bee-sheet-mask\.theme-dark\s+\.sheet-item-icon/);
   assert.match(read('miniprogram/pkg-record/record/detail.wxss'), /\.theme-dark\s+\.row-svg-icon/);
-  assert.match(read('miniprogram/pkg-record/record/detail.wxss'), /\.theme-dark\s+\.action-btn-svg/);
+  assert.match(read('miniprogram/pkg-record/record/detail.wxss'), /\.theme-dark\s+\.action-btn-delete\s+\.action-btn-svg/);
   assert.match(read('miniprogram/pages/account/account.wxss'), /\.theme-dark\s+\.add-icon-svg/);
   assert.match(read('miniprogram/pkg-record/account/detail.wxss'), /\.theme-dark\s+\.account-settings-btn image/);
   assert.match(read('miniprogram/pkg-record/account/detail.wxss'), /\.theme-dark\s+\.quick-plus-svg/);

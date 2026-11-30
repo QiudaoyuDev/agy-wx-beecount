@@ -1,5 +1,5 @@
 <!-- pkg-settings/data/export.wxml -->
-<view class="export-container safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="export-container appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
@@ -66,14 +66,14 @@
       <picker mode="date" value="{{startDate}}" bindchange="onStartDateChange">
         <view class="picker-box">
           <text class="picker-label">起始日期</text>
-          <text class="picker-val">{{startDate}}</text>
+          <text class="picker-val tabular-nums">{{startDate}}</text>
         </view>
       </picker>
       <text class="date-sep">至</text>
       <picker mode="date" value="{{endDate}}" bindchange="onEndDateChange">
         <view class="picker-box">
           <text class="picker-label">截止日期</text>
-          <text class="picker-val">{{endDate}}</text>
+          <text class="picker-val tabular-nums">{{endDate}}</text>
         </view>
       </picker>
     </view>
@@ -102,19 +102,19 @@
         <image class="badge-icon-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
         <text>数据生成成功</text>
       </view>
-      <text class="result-count">共 {{exportedCount}} 笔明细</text>
+      <text class="result-count tabular-nums">共 {{exportedCount}} 笔明细</text>
     </view>
 
     <!-- 收支金额总计 -->
     <view class="summary-grid">
       <view class="summary-item">
         <text class="summary-label">区间总支出</text>
-        <text class="summary-val text-expense">¥{{totalExpense}}</text>
+        <text class="summary-val tabular-nums text-expense">¥{{hideAmounts ? '••••' : totalExpense}}</text>
       </view>
       <view class="summary-sep"></view>
       <view class="summary-item">
         <text class="summary-label">区间总收入</text>
-        <text class="summary-val text-income">¥{{totalIncome}}</text>
+        <text class="summary-val tabular-nums text-income">¥{{hideAmounts ? '••••' : totalIncome}}</text>
       </view>
     </view>
 
@@ -147,8 +147,7 @@
     <text class="privacy-text">账单仅在手机本地生成与保存，守护您的数据隐私</text>
   </view>
 
-  <!-- 底部安全留白 -->
-  <view class="safe-bottom-holder"></view>
+  
 
   <!-- 导出后操作菜单 (bee-action-sheet) -->
   <bee-action-sheet

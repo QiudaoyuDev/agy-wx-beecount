@@ -143,6 +143,9 @@
         <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
+      <view class="day-loading-card bee-card" wx:elif="{{loadError}}">
+        <bee-error message="当月账单加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="loadMonthData" />
+      </view>
       <!-- 当天无记录的空状态 -->
       <view class="day-empty-card bee-card" wx:else>
         <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit" />

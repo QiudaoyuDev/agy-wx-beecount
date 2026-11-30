@@ -81,6 +81,7 @@ Page({
 
     // 模态弹窗
     showModal: false,
+    keyboardHeight: 0,
     isEditing: false,
     editingCategory: null,
     inputName: "",
@@ -138,6 +139,7 @@ Page({
   },
 
   onUnload() {
+    if (typeof this._unsubLoginReady === "function") { this._unsubLoginReady(); this._unsubLoginReady = null; }
     this._unloaded = true;
     clearTabSwipeTimers(this);
     this._tabSwipeLocked = false;
@@ -182,7 +184,7 @@ Page({
   },
 
   initLedgerAndLoad() {
-    app.whenLoginReady((loginData) => {
+    this._unsubLoginReady = app.whenLoginReady((loginData) => {
       const currentLedger = (loginData && loginData.currentLedger) || app.globalData.currentLedger;
       if (!currentLedger) {
         this.setData({ loading: false });
@@ -321,6 +323,8 @@ Page({
         );
         if (res && typeof res.role === "string") {
           const nextIsOwner = res.role === "owner";
+          const nextCanCreate = res.role === "owner" || res.role === "member";
+          if (nextCanCreate !== this.data.canCreate) this.setData({ canCreate: nextCanCreate });
           if (nextIsOwner !== this.data.isOwner) {
             this.setData({ isOwner: nextIsOwner });
           }
@@ -338,8 +342,12 @@ Page({
         }
       } catch (err) {
         console.warn("[CategoryPage] category/list warning:", err);
+        if (!this.data.expenseCategories.length && !this.data.incomeCategories.length) {
+          this.setData({ loading: false, loadError: true });
+          return;
+        }
       }
-
+      this.setData({ loadError: false });
       this.applyCloudCategories(cloudCategories);
     } catch (err) {
       console.error("[CategoryPage] loadCategories error:", err);
@@ -431,6 +439,7 @@ Page({
 
   // 打开新建弹窗
   onOpenAddModal() {
+    if (this.data.canCreate === false && !this.data.isOwner) { wx.showToast({ title: "仅账本创建者或成员可新建分类", icon: "none" }); return; }
     if (this._isDragging || this._isSnapping) return;
     this.setData({
       showModal: true,
@@ -445,6 +454,7 @@ Page({
 
   // 点击分类行进行编辑
   onCategoryTap(e) {
+    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可编辑或删除分类", icon: "none" }); return; }
     if (this._isDragging || this._isSnapping || this._justDragged) return;
     const item = e.currentTarget.dataset.item;
     if (!item) return;
@@ -691,6 +701,16 @@ Page({
     }
   },
 
+  onSheetKeyboardHeightChange(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+  onSheetInputBlur() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 });
+  },
   onNameInput(e) {
     this.setData({ inputName: e.detail.value });
   },
@@ -712,6 +732,7 @@ Page({
   },
 
   onCloseModal() {
+    this.setData({ keyboardHeight: 0 });
     this.setData({
       showModal: false,
       editingCategory: null,
@@ -748,7 +769,7 @@ Page({
         payload.categoryId = editingCategory._id;
       }
 
-      await callCloud("category/save", payload);
+      await callCloud("category/save", payload, { showError: false });
 
       try { wx.removeStorageSync(`beecount_categories_${ledgerId}_${payload.type}`); } catch (_) {}
       if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(ledgerId);
@@ -794,7 +815,7 @@ Page({
       await callCloud("category/delete", {
         ledgerId,
         categoryId: editingCategory._id,
-      });
+      }, { showError: false });
 
       try {
         wx.removeStorageSync(`beecount_categories_${ledgerId}_expense`);

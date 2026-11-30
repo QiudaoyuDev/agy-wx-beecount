@@ -354,7 +354,8 @@
   width: 34rpx;
   height: 34rpx;
   transition: transform 150ms ease-out;
-}
+
+  filter: brightness(0) invert(1);}
 
 .swipe-actions-right.swipe-delete-armed .swipe-del-svg {
   transform: scale(1.1);
@@ -838,7 +839,7 @@
   background: rgba(17, 24, 39, 0.53);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  z-index: 200;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   opacity: 0;
@@ -1217,4 +1218,8 @@
   padding: 20rpx;
   color: var(--bee-text-primary);
   font-weight: 600;
+}
+
+.theme-dark .search-empty-illustration {
+  filter: drop-shadow(0 6rpx 18rpx rgba(255, 255, 255, 0.08)) brightness(1.12);
 }

@@ -100,7 +100,7 @@ Page({
     this.initThemeListener();
 
     // 读取本地金额隐私设置
-    const savedHideAmounts = readMigratedStorage("hideAmounts") || false;
+    const savedHideAmounts = typeof app.getHideAmounts === "function" ? app.getHideAmounts() : (readMigratedStorage("hideAmounts") || false);
     this.setData({ hideAmounts: !!savedHideAmounts });
 
     const restoring = !app.globalData.isLoggedIn && !!app._loginPromise &&
@@ -219,7 +219,7 @@ Page({
     if (!this._appearanceUnsubscribe) {
       this.applyTheme();
     }
-    const nextHideAmounts = !!readMigratedStorage("hideAmounts");
+    const nextHideAmounts = typeof app.getHideAmounts === "function" ? app.getHideAmounts() : !!readMigratedStorage("hideAmounts");
     if (this.data.hideAmounts !== nextHideAmounts) {
       this.setData({ hideAmounts: nextHideAmounts });
     }
@@ -1184,7 +1184,7 @@ Page({
   toggleHideAmounts() {
     const nextVal = !this.data.hideAmounts;
     this.setData({ hideAmounts: nextVal });
-    wx.setStorageSync("yueji_hide_amounts", nextVal);
+    if (typeof app.setHideAmounts === "function") app.setHideAmounts(nextVal); else wx.setStorageSync("yueji_hide_amounts", nextVal);
   },
 
   /**
@@ -1364,6 +1364,7 @@ Page({
       this.closeActiveSwipe();
       return;
     }
+    this.setLedgerSheetTabBarHidden(true);
     this.setData({
       openedRecordId: id,
       showDeleteModal: true,
@@ -1418,6 +1419,7 @@ Page({
     if (!item) return;
 
     // 唤起自定义确认弹窗
+    this.setLedgerSheetTabBarHidden(true);
     this.setData({
       showDeleteModal: true,
       overlayClosing: "",
@@ -1431,6 +1433,7 @@ Page({
    */
   closeDeleteModal() {
     if (this.data.deletingLoading) return;
+    this.setLedgerSheetTabBarHidden(false);
     this.setData({
       showDeleteModal: false,
       deletingRecord: null,

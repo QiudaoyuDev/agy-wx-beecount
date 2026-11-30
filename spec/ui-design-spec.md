@@ -6,14 +6,14 @@
 
 - **样式真源**：全局令牌定义于 [miniprogram/app.wxss](../miniprogram/app.wxss) 的 `page` 选择器下，品牌调性与图标协议见 [brand-spec.md](../brand-spec.md)。
 - **核心语义令牌**：
-  - 品牌与画布：`--bee-primary`（默认 `#F8C91C`）、`--bee-on-primary`（`#111827`）、`--bee-canvas`（`#F5F6F7`）、`--bee-surface`（`#FFFFFF`）、`--bee-soft`（`#F3F4F5`）、`--bee-divider`（`#ECEEEF`）。
-  - 文本层级：`--bee-text-primary`（`#111827`）、`--bee-text-secondary`（`#6B7280`）、`--text-muted`（`#9CA3AF`）。
+  - 品牌与画布：`--bee-primary`（默认 `#F8C91C`）、`--bee-on-primary`（`#111827`）、`--bee-canvas`（`#F5F6F7`）、`--bee-canvas-solid`（`#F5F6F7` / `#0E1116`）、`--bee-surface`（`#FFFFFF`）、`--bee-surface-solid`（`#FFFFFF` / `#181C23`，无模糊浮层/弹窗/引导页专用，换肤模式保持不透明）、`--bee-soft`（`#F3F4F5`）、`--bee-divider`（`#ECEEEF`）。
+  - 文本层级：`--bee-text-primary`（`#111827`）、`--bee-text-secondary`（`#6B7280`）、`--bee-text-muted`（`#9CA3AF`）。
   - 收支与状态语义：`--bee-income`（默认红 `#EF4444`）、`--bee-expense`（默认绿 `#22C55E`）、`--bee-transfer`（`#3B82F6`）、`--bee-liability`（`#D97706`）、`--bee-danger`（`#DC2626`）。
-  - **禁止规则**：新代码一律使用 `--bee-income` / `--bee-expense`，禁止使用已弃用的反向别名（`--expense-red` / `--income-green`），也不得根据主色推断金额颜色。
+  - **禁止规则**：新代码一律使用 `--bee-income` / `--bee-expense`，禁止使用已弃用的反向别名（`--expense-red` / `--income-green`），也不得根据主色推断金额颜色。位于 `var(--bee-primary)` 按钮内的黑描边 SVG 需配合 `.bee-icon-on-primary`（由根节点 `.primary-ink-light` 自动适配深色自定义主色）。
 - **尺寸与层级阶梯**（750rpx 设计基准）：
   - 圆角：`--bee-radius-card: 44rpx`、`--bee-card-radius-compact: 32rpx`、`--bee-radius-control: 26rpx`、`--bee-radius-button: 30rpx`（或 `24rpx`）、`--bee-radius-sheet: 50rpx`。
   - 触控与留白：`--bee-page-inset: 34rpx`、`--bee-touch-target: 88rpx`（44px 最小触控热区）。
-  - 层级：`--bee-z-background: -1`、`--bee-z-content: 0`、`--bee-z-sheet: 200`、`--bee-z-action-overlay: 600`、`--bee-z-modal: 1000`（组件内部引用，页面不手写魔数）。
+  - 层级：`--bee-z-background: -1`、`--bee-z-content: 0`、`--bee-z-nav: 100`、`--bee-z-tabbar: 500`、`--bee-z-sheet: 1200`、`--bee-z-modal: 1300`、`--bee-z-action-overlay: 9000`、`--bee-z-toast: 12000`（组件内部引用，页面不手写魔数）。
 
 ## 2. 主题、皮肤与动效契约
 
@@ -26,7 +26,7 @@
 
 优先复用 `miniprogram/components/` 现有组件族，保持全站加载、空态、错误与弹窗体验一致：
 
-- **状态组件**：`bee-loading`、`bee-skeleton`、`dashboard-skeleton`、`bee-empty`、`bee-error`。
+- **状态组件**：`bee-loading`、`bee-skeleton`、`bee-empty`、`bee-error`。
 - **Loading 视觉分级标准（L0–L3）**：
   - **L0 零感知**：命中新鲜缓存（当月 2 分钟 / 历史期 10 分钟 / 元数据 5 分钟且版本未变）或纯本地可计算结构（如日历 1~31 号网格）直接 0ms 渲染，禁止展示 loading。
   - **L1 保留结构 + 局部过渡**：同页切换维度（首页切月、日历切月等）未命中缓存时，保留导航栏、年月选择器、日历网格或汇总卡框架，仅在变化区域展示轻量 `bee-loading(inline)`（推荐配 150ms 防闪烁延迟），禁止用全屏遮罩或整页骨架抹掉稳定 UI。

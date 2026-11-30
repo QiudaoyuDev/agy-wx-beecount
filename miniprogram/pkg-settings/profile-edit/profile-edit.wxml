@@ -1,4 +1,5 @@
 <view class="profile-edit-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}}">
+  <appearance skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   <view class="edit-card">
     <view class="form-group avatar-row">
       <text class="form-label">头像</text>

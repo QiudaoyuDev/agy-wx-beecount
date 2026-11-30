@@ -40,12 +40,40 @@ Page({
 
     // 安全区域
     safeBottom: 0,
+    hideAmounts: false,
   },
 
   onLoad() {
     this.initSafeArea();
     this.initDefaultDates();
+    this.syncHideAmounts();
     this.initLedger();
+  },
+
+  onShow() {
+    this.syncHideAmounts();
+  },
+  onUnload() {
+    if (typeof this._unsubLoginReady === "function") { this._unsubLoginReady(); this._unsubLoginReady = null; }
+  },
+
+  syncHideAmounts() {
+    const nextHide = typeof app.getHideAmounts === 'function' ? app.getHideAmounts() : false;
+    if (nextHide !== this.data.hideAmounts) {
+      const patch = { hideAmounts: nextHide };
+      if (this._rawExportRows) {
+        patch.csvPreviewLines = this.buildPreviewLines(this._rawExportRows, nextHide);
+      }
+      this.setData(patch);
+    }
+  },
+
+  buildPreviewLines(rows, hidden) {
+    return (rows || []).slice(0, 5).map((row) => {
+      const displayRow = row.slice(0, 5);
+      if (hidden) displayRow[2] = '••••';
+      return displayRow.join(' | ');
+    });
   },
 
   initSafeArea() {
@@ -68,7 +96,7 @@ Page({
   },
 
   initLedger() {
-    app.whenLoginReady((loginData) => {
+    this._unsubLoginReady = app.whenLoginReady((loginData) => {
       const currentLedger = loginData.currentLedger || app.globalData.currentLedger;
       if (!currentLedger) {
         this.setData({ loading: false });
@@ -117,17 +145,21 @@ Page({
   },
 
   onStartDateChange(e) {
-    this.setData({
-      startDate: e.detail.value,
-      hasExported: false,
-    });
+    const startDate = e.detail.value;
+    const patch = { rangeOption: "custom", startDate, hasExported: false };
+    if (this.data.endDate && startDate > this.data.endDate) {
+      patch.endDate = startDate;
+    }
+    this.setData(patch);
   },
 
   onEndDateChange(e) {
-    this.setData({
-      endDate: e.detail.value,
-      hasExported: false,
-    });
+    const endDate = e.detail.value;
+    const patch = { rangeOption: "custom", endDate, hasExported: false };
+    if (this.data.startDate && endDate < this.data.startDate) {
+      patch.startDate = endDate;
+    }
+    this.setData(patch);
   },
 
   // 执行导出 CSV 逻辑
@@ -213,7 +245,8 @@ Page({
       });
 
       const csvString = toCSV(headers, rows);
-      const previewLines = rows.slice(0, 5).map((row) => row.slice(0, 5).join(" | "));
+      this._rawExportRows = rows;
+      const previewLines = this.buildPreviewLines(rows, this.data.hideAmounts);
 
       this.setData({
         isExporting: false,

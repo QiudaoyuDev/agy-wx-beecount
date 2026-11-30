@@ -141,7 +141,7 @@
                 <text class="form-counter tabular-nums {{nameError ? 'is-error' : ''}}">{{nameLength}}/8</text>
               </view>
               <view class="form-input-wrap">
-                <input wx:if="{{showCreateDialog && createPhase === 'idle'}}" id="create-ledger-name" class="form-group-input" placeholder="如：日常开销、家庭账本" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="name" disabled="{{creating}}" confirm-type="next" cursor-spacing="24" />
+                <input wx:if="{{showCreateDialog && createPhase === 'idle'}}" id="create-ledger-name" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" class="form-group-input" placeholder="如：日常开销、家庭账本" placeholder-class="input-placeholder" maxlength="16" value="{{newLedgerName}}" bindinput="onNameInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="name" disabled="{{creating}}" confirm-type="next" cursor-spacing="24" />
                 <text wx:else class="form-group-static {{!newLedgerName ? 'is-placeholder' : ''}}">{{newLedgerName || '如：日常开销、家庭账本'}}</text>
                 <view wx:if="{{newLedgerName && !creating && createPhase === 'idle'}}" class="input-clear-btn" hover-class="touch-active" catchtap="clearCreateName" role="button" aria-label="清空账本名称">
                   <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
@@ -161,7 +161,7 @@
                 <text class="form-counter tabular-nums {{remarkError ? 'is-error' : ''}}">{{remarkLength}}/80</text>
               </view>
               <view class="form-input-wrap is-textarea-wrap">
-                <textarea wx:if="{{showCreateDialog && createPhase === 'idle'}}" id="create-ledger-remark" class="form-group-textarea" placeholder="选填，简短备注" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="remark" disabled="{{creating}}" show-confirm-bar="{{false}}" cursor-spacing="24" />
+                <textarea wx:if="{{showCreateDialog && createPhase === 'idle'}}" id="create-ledger-remark" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" class="form-group-textarea" placeholder="选填，简短备注" placeholder-class="input-placeholder" maxlength="160" value="{{newLedgerRemark}}" bindinput="onRemarkInput" bindfocus="onCreateFieldFocus" bindblur="onCreateFieldBlur" data-field="remark" disabled="{{creating}}" show-confirm-bar="{{false}}" cursor-spacing="24" />
                 <text wx:else class="form-group-static is-multiline {{!newLedgerRemark ? 'is-placeholder' : ''}}">{{newLedgerRemark || '选填，简短备注'}}</text>
                 <view wx:if="{{newLedgerRemark && !creating && createPhase === 'idle'}}" class="input-clear-btn is-textarea-clear" hover-class="touch-active" catchtap="clearCreateRemark" role="button" aria-label="清空用途描述">
                   <image class="input-clear-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
@@ -206,7 +206,7 @@
 
   <!-- 编辑账本信息对话框 / 遮罩层 (Modal Bottom Sheet) -->
   <view class="modal-overlay {{showEditDialog ? 'show' : ''}} {{overlayClosing === 'edit' ? 'overlay-exit' : ''}}" bindtap="closeEditDialog" catchtouchmove="preventTouchMove" wx:if="{{showEditDialog || overlayClosing === 'edit'}}">
-    <view class="modal-sheet" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="编辑账本信息">
+    <view class="modal-sheet" style="margin-bottom: {{keyboardHeight}}px" catchtap="preventBubble" style="{{appearance.style}}" role="dialog" aria-modal="true" aria-label="编辑账本信息">
       <view class="sheet-grabber" aria-hidden="true"></view>
       <view class="sheet-header">
         <view class="sheet-brand-group">
@@ -230,7 +230,7 @@
             <text class="form-counter tabular-nums {{editNameError ? 'is-error' : ''}}">{{editNameLength}}/8</text>
           </view>
           <view class="form-input-wrap">
-            <input id="edit-ledger-name" class="form-input {{editNameError ? 'input-invalid' : ''}}" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="16" value="{{editLedgerName}}" bindinput="onEditNameInput" disabled="{{updating}}" confirm-type="next" cursor-spacing="24" />
+            <input id="edit-ledger-name" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" bindblur="onSheetInputBlur" class="form-input {{editNameError ? 'input-invalid' : ''}}" placeholder="输入账本名称" placeholder-class="input-placeholder" maxlength="16" value="{{editLedgerName}}" bindinput="onEditNameInput" disabled="{{updating}}" confirm-type="next" cursor-spacing="24" />
           </view>
           <view wx:if="{{editNameError}}" class="input-error-row" role="alert" aria-live="polite">
             <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />
@@ -245,7 +245,7 @@
             <text class="form-counter tabular-nums {{editRemarkError ? 'is-error' : ''}}">{{editRemarkLength}}/80</text>
           </view>
           <view class="form-input-wrap">
-            <input id="edit-ledger-remark" class="form-input {{editRemarkError ? 'input-invalid' : ''}}" placeholder="一句话说明用途" placeholder-class="input-placeholder" maxlength="160" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" disabled="{{updating}}" confirm-type="done" cursor-spacing="24" />
+            <input id="edit-ledger-remark" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" bindblur="onSheetInputBlur" class="form-input {{editRemarkError ? 'input-invalid' : ''}}" placeholder="一句话说明用途" placeholder-class="input-placeholder" maxlength="160" value="{{editLedgerRemark}}" bindinput="onEditRemarkInput" disabled="{{updating}}" confirm-type="done" cursor-spacing="24" />
           </view>
           <view wx:if="{{editRemarkError}}" class="input-error-row" role="alert" aria-live="polite">
             <image class="input-error-svg" src="/icons/ui/CircleAlert.svg" mode="aspectFit" aria-hidden="true" />

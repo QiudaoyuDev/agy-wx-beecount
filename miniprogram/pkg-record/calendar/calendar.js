@@ -132,11 +132,12 @@ Page({
       ? date : (todayStr.slice(0, 7) === initialMonth ? todayStr : `${initialMonth}-01`);
     const [initialYear, initialMonthNumber] = initialMonth.split('-');
 
+    const globalHide = typeof app.getHideAmounts === 'function' ? app.getHideAmounts() : false;
     this.setData({
       selectedMonth: initialMonth,
       displayYearMonth: `${initialYear}年${Number(initialMonthNumber)}月`,
       selectedDate: initialDate,
-      hideAmount: options.hideAmount === 'true' || options.hideAmount === true,
+      hideAmount: options.hideAmount !== undefined ? (options.hideAmount === 'true' || options.hideAmount === true) : globalHide,
     });
     // 日历日期网格纯前端可算，首帧即刻就位，不等待网络请求
     this.renderCalendarGrid(Number(initialYear), Number(initialMonthNumber), []);
@@ -151,6 +152,12 @@ Page({
 
   onShow() {
     this._hidden = false;
+    if (typeof app.getHideAmounts === 'function') {
+      const nextHide = app.getHideAmounts();
+      if (nextHide !== this.data.hideAmount) {
+        this.setData({ hideAmount: nextHide });
+      }
+    }
     if (this._skipNextOnShow) {
       this._skipNextOnShow = false;
       return;
@@ -359,6 +366,7 @@ Page({
         monthRecords: records,
         loading: false,
         monthLoading: false,
+        loadError: false,
       });
 
       this.renderCalendarGrid(year, month, records);
@@ -367,7 +375,7 @@ Page({
       if (!isCurrent()) return;
       this.cancelMonthDeferredLoading();
       console.warn('[Calendar] loadMonthData failed:', err);
-      this.setData({ loading: false, monthLoading: false });
+      this.setData({ loading: false, monthLoading: false, loadError: true });
     }
   },
 

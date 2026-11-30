@@ -6,6 +6,7 @@ const SKINS = ['none', 'anniversary', 'anniv_cake', 'aurora', 'mountains'];
 const BOUND = { anniversary: '#F8C91C', anniv_cake: '#FF7A45' };
 const KEY = 'yueji.appearance.v1';
 let owner = '';
+let overrideTheme = null;
 let state = { ...DEFAULTS };
 let dirty = {};
 let listeners = [];
@@ -96,14 +97,19 @@ function getResolvedAppearance() {
   const canvas = state.skinId === 'none' ? (dark ? '#0E1116' : '#f5f6f7') : 'transparent';
   const blur = state.skinId === 'none' ? 0 : state.materialBlur;
   const darkVars = dark
-    ? `--bee-surface-elevated:#202632;--bee-soft:#222732;--bee-soft-hover:#2D3544;--bee-input-bg:#222732;--bee-input-focus-bg:#262D3B;--bee-divider:#2A313D;--bee-border:#2A313D;--bee-border-strong:#3B4455;--bee-text-primary:#F3F4F6;--bee-text-secondary:#94A3B8;--bee-text-muted:#64748B;--bee-placeholder:#64748B;--bee-chip-active-bg:${primaryColor};--bee-chip-active-ink:${onPrimary};--bee-accent-ink:${primaryColor};--bee-skeleton-base:#222732;--bee-skeleton-shimmer:rgba(255,255,255,0.08);--bee-danger:#F87171;--bee-danger-soft:rgba(248,113,113,0.16);--bee-liability:#FBBF24;--bee-liability-soft:rgba(251,191,36,0.16);--bee-transfer:#60A5FA;--bee-transfer-soft:rgba(96,165,250,0.16);--bee-overlay-bg:rgba(0,0,0,0.68);--bee-shadow-subtle:0 4rpx 20rpx rgba(0,0,0,0.32);--bee-shadow-card:0 6rpx 24rpx rgba(0,0,0,0.38);--bee-shadow-floating:0 8rpx 32rpx rgba(0,0,0,0.45);`
-    : `--bee-accent-ink:${opInk};`;
+    ? `--bee-surface-solid:#181C23;--bee-canvas-solid:#0E1116;--bee-surface-elevated:#202632;--bee-soft:#222732;--bee-soft-hover:#2D3544;--bee-input-bg:#222732;--bee-input-focus-bg:#262D3B;--bee-divider:#2A313D;--bee-border:#2A313D;--bee-border-strong:#3B4455;--bee-text-primary:#F3F4F6;--bee-text-secondary:#94A3B8;--bee-text-muted:#64748B;--bee-placeholder:#64748B;--bee-chip-active-bg:${primaryColor};--bee-chip-active-ink:${onPrimary};--bee-accent-ink:${primaryColor};--bee-skeleton-base:#222732;--bee-skeleton-shimmer:rgba(255,255,255,0.08);--bee-danger:#F87171;--bee-danger-soft:rgba(248,113,113,0.16);--bee-liability:#FBBF24;--bee-liability-soft:rgba(251,191,36,0.16);--bee-transfer:#60A5FA;--bee-transfer-soft:rgba(96,165,250,0.16);--bee-overlay-bg:rgba(0,0,0,0.68);--bee-shadow-subtle:0 4rpx 20rpx rgba(0,0,0,0.32);--bee-shadow-card:0 6rpx 24rpx rgba(0,0,0,0.38);--bee-shadow-floating:0 8rpx 32rpx rgba(0,0,0,0.45);`
+    : `--bee-surface-solid:#FFFFFF;--bee-canvas-solid:#F5F6F7;--bee-accent-ink:${opInk};`;
   const primaryTones = [12, 14, 16, 20, 22, 25, 28, 30, 35, 40, 45, 60, 80].map(alpha => `--bee-primary-soft-${alpha}:${rgba(primaryColor, alpha / 100)};`).join('');
   const style = `--bee-on-primary:${onPrimary};--bee-key-op-ink:${opInk};--bee-primary:${primaryColor};--bee-primary-light:${rgba(primaryColor, 0.12)};${primaryTones}--bee-income:${incomeColor};--bee-income-light:${rgba(incomeColor, 0.12)};--bee-expense:${expenseColor};--bee-expense-light:${rgba(expenseColor, 0.12)};--bee-material-opacity:${state.materialOpacity};--bee-material-blur:${state.materialBlur}px;--bee-surface:${surface};--bee-canvas:${canvas};--bee-card-blur:blur(${blur}px);${darkVars}`;
-  return { ...state, darkMode: dark, primaryColor, onPrimary, opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
+  return { ...state, darkMode: dark, primaryColor, onPrimary, onPrimaryLight: onPrimary === '#FFFFFF', opInk, primaryLocked: !!BOUND[state.skinId], incomeColor, expenseColor, style };
 }
 function notify() { const value = getResolvedAppearance(); listeners.slice().forEach(fn => { try { fn(value); } catch (e) { console.warn('[appearance] listener failed', e); } }); }
-function notifyThemeChange() { notify(); }
+function notifyThemeChange(theme) {
+  if (theme === 'dark' || theme === 'light') {
+    overrideTheme = theme;
+  }
+  notify();
+}
 function subscribe(fn) { listeners.push(fn); return () => { listeners = listeners.filter(item => item !== fn); }; }
 function updateAppearance(patch) {
   init();
@@ -251,6 +257,8 @@ async function refreshAppearance() {
   finally { if (owner === account && epoch === currentEpoch && (retryTimer === null || retrySequence === retryAtStart)) await syncAppearance(); }
 }
 function isDarkMode() {
+  if (overrideTheme === 'dark') return true;
+  if (overrideTheme === 'light') return false;
   try {
     if (typeof wx !== 'undefined') {
       const sys = wx.getAppBaseInfo ? wx.getAppBaseInfo() : (wx.getSystemInfoSync ? wx.getSystemInfoSync() : null);

@@ -13,8 +13,8 @@
   width: 120rpx;
   height: 120rpx;
   border-radius: 50%;
-  background: rgba(239, 68, 68, 0.10);
-  color: #EF4444;
+  background: var(--bee-danger-soft, rgba(239, 68, 68, 0.10));
+  color: var(--bee-danger, #DC2626);
   font-size: 60rpx;
   font-weight: 700;
   display: flex;
@@ -65,8 +65,8 @@
   height: 40rpx;
   flex: 0 0 40rpx;
   border-radius: 50%;
-  background: rgba(239, 68, 68, 0.16);
-  color: #EF4444;
+  background: var(--bee-danger-soft, rgba(239, 68, 68, 0.16));
+  color: var(--bee-danger, #DC2626);
   font-size: 26rpx;
   font-weight: 700;
   display: flex;
@@ -76,7 +76,7 @@
 .bee-error__bar-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .bee-error__bar-text { font-size: 26rpx; color: #B91C1C; font-weight: 600; line-height: 1.4; }
 .bee-error__bar-extra { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); margin-top: 2rpx; }
-.bee-error__retry-inline { font-size: 26rpx; color: var(--bee-primary, #F8C91C); font-weight: 700; padding: 8rpx 12rpx; }
+.bee-error__retry-inline { position: relative; display: inline-flex; align-items: center; min-height: 88rpx;  font-size: 26rpx; color: var(--bee-accent-ink, #854D0E); font-weight: 700; padding: 8rpx 12rpx; }
 
 .bee-error.theme-dark .bee-error__title {
   color: var(--bee-text-primary, #F3F4F6);

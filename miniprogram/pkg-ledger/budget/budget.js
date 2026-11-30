@@ -76,6 +76,8 @@ function hideOverlay(page, token) {
 Page({
   data: {
     loading: true,
+    periodSwitching: false,
+    loadError: false,
     hideAmounts: false,
     ledgerId: "",
     ledgerName: "",
@@ -192,11 +194,14 @@ Page({
 
   onHide() {
     clearTabSwipeTimers(this);
+    if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
+    if (this.data.periodSwitching) this.setData({ periodSwitching: false });
   },
 
   onUnload() {
     this._unloaded = true;
     clearTabSwipeTimers(this);
+    if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     if (typeof this._unsubLoginReady === "function") {
       this._unsubLoginReady();
       this._unsubLoginReady = null;
@@ -390,6 +395,10 @@ Page({
         staleTimeMs: getPeriodStaleTimeMs({ mode: "month", month: monthStr }),
       });
       if (cached.hit && cached.data) {
+        if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
+        if (this.data.periodSwitching || this.data.loadError) {
+          this.setData({ periodSwitching: false, loadError: false });
+        }
         this.applyBudgetOverview(cached.data, ledgerId);
         if (cached.fresh) {
           return;
@@ -400,9 +409,17 @@ Page({
 
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
-
+    const hasExisting = Boolean(this.data.ledgerName || this.data.availableCategories.length);
     if (showLoading) {
-      this.setData({ loading: true });
+      if (hasExisting) {
+        if (this._periodSwitchTimer) clearTimeout(this._periodSwitchTimer);
+        this.setData({ loadError: false });
+        this._periodSwitchTimer = setTimeout(() => {
+          if (seq === this._loadSeq) this.setData({ periodSwitching: true });
+        }, 150);
+      } else {
+        this.setData({ loading: true, loadError: false });
+      }
     }
 
     try {
@@ -424,12 +441,16 @@ Page({
           domainRevision,
         });
       }
+      if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
+      this.setData({ loadError: false, periodSwitching: false });
       this.applyBudgetOverview(overview, ledgerId);
     } catch (err) {
       if (seq !== this._loadSeq) return;
       console.error("[BudgetPage] loadBudgetData error:", err);
-      this.setData({ loading: false });
-      if (typeof wx !== "undefined" && wx && typeof wx.showToast === "function") {
+      if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
+      const noData = !this.data.ledgerName && !this.data.availableCategories.length;
+      this.setData({ loading: false, periodSwitching: false, loadError: noData });
+      if (!noData && typeof wx !== "undefined" && wx && typeof wx.showToast === "function") {
         wx.showToast({ title: (err && err.message) || "加载预算失败", icon: "none" });
       }
     }
@@ -821,6 +842,10 @@ Page({
   },
 
   onTapQuickChip(e) {
+    if (this.data.hideAmounts) {
+      wx.showToast({ title: '已开启金额隐藏，请先关闭后使用快捷参考', icon: 'none' });
+      return;
+    }
     const val = e.currentTarget.dataset.value;
     if (val !== undefined && val !== null) {
       this.setData({ inputAmount: String(val) });
@@ -1068,7 +1093,7 @@ Page({
           ledgerId,
           categoryId: editingCategoryBudget.categoryId,
           categoryName: editingCategoryBudget.categoryName,
-        });
+        }, { showError: false });
       }
 
       if (typeof app.invalidateDashboardCache === "function") {

@@ -72,8 +72,8 @@ function staticStyle(primary, dark, topInset) {
     'aurora-3': dark ? night[2] : lighten(primary, .12, 30),
     'night-mint': fromHsl(hue + 65, .58, .42), 'night-blue': fromHsl(hue + 145, .62, .40),
     'mountain-1': lighten(primary, .24), 'mountain-2': lighten(primary, .06),
-    'mountain-back': dark ? primary : lighten(primary, -.02),
-    'mountain-front': dark ? primary : lighten(primary, -.10)
+    'mountain-back': dark ? lighten(primary, .28) : lighten(primary, -.02),
+    'mountain-front': dark ? lighten(primary, .18) : lighten(primary, -.10)
   };
   if (dark) { vars['page-aurora-1'] = night[0]; vars['page-aurora-2'] = night[1]; vars['page-aurora-3'] = night[2]; }
   else { vars['page-aurora-1'] = page[0]; vars['page-aurora-2'] = page[1]; vars['page-aurora-3'] = page[2]; }

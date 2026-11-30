@@ -1,6 +1,6 @@
 <!-- 蜜记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
 <wxs src="../../utils/tab-swipe.wxs" module="tabSwipe" />
-<view class="analytics-page safe-bottom appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="analytics-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
@@ -57,6 +57,7 @@
                dark="{{darkMode}}"
                retry-text="重新加载" bind:retry="retryAnalysis" />
     <block wx:else>
+    <bee-loading wx:if="{{periodSwitching}}" variant="inline" text="正在同步周期数据…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     <!-- 4. 统计总览大卡片 (内嵌账期选择器 + 支出/收入/结余紧凑分段器) -->
     <view class="analytics-card-wrapper fade-in">
       <view class="analytics-summary-card">
@@ -90,9 +91,9 @@
 
         <text wx:if="{{type === 'balance'}}" class="summary-card-title">当期净结余{{currentLedger && currentLedger.name ? ' · ' + currentLedger.name : ''}}</text>
 
-        <view class="summary-big-amount {{type !== 'balance' ? 'summary-big-amount--lead' : ''}}" aria-label="{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}} {{hideAmounts ? '已隐藏' : ('¥' + balanceSign + totalAmount)}}">
-          <text class="amount-symbol" wx:if="{{!hideAmounts}}">¥</text>
-          <text class="amount-number amount-font tabular-nums {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}">{{hideAmounts ? '••••' : (balanceSign + totalAmount)}}</text>
+        <view class="summary-big-amount {{type !== 'balance' ? 'summary-big-amount--lead' : ''}} {{type === 'balance' && isNegativeBalance ? 'text-negative' : ''}}" aria-label="{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}} {{hideAmounts ? '已隐藏' : (balanceSign + '¥' + totalAmount)}}">
+          <text class="amount-symbol" wx:if="{{!hideAmounts}}">{{balanceSign}}¥</text>
+          <text class="amount-number amount-font tabular-nums">{{hideAmounts ? '••••' : totalAmount}}</text>
         </view>
 
         <view class="card-sub-stats">
@@ -103,7 +104,7 @@
           <view class="sub-stat-divider"></view>
           <view class="sub-stat-item">
             <text class="sub-stat-label">{{averageLabel}}</text>
-            <text class="sub-stat-val amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + averageAmount)}}</text>
+            <text class="sub-stat-val amount-font tabular-nums">{{hideAmounts ? '••••' : averageAmount}}</text>
           </view>
         </view>
       </view>
@@ -120,9 +121,9 @@
         <view class="trend-readout-row" wx:if="{{selectedTrendPoint}}">
           <view class="trend-readout-pill">
             <text class="trend-readout-label">{{selectedTrendPoint.label}}</text>
-            <text class="trend-readout-val amount-font tabular-nums {{type === 'income' ? 'text-income' : (type === 'expense' ? 'text-expense' : '')}}">{{hideAmounts ? '••••' : ('¥' + selectedTrendPoint.amount)}}</text>
+            <text class="trend-readout-val amount-font tabular-nums {{type === 'income' ? 'text-income' : (type === 'expense' ? 'text-expense' : (selectedTrendPoint.isNegative ? 'text-negative' : ''))}}">{{hideAmounts ? '••••' : selectedTrendPoint.amount}}</text>
           </view>
-          <text class="trend-avg-badge amount-font tabular-nums">均值 {{hideAmounts ? '••••' : ('¥' + trendAverageFormatted)}}</text>
+          <text class="trend-avg-badge amount-font tabular-nums">均值 {{hideAmounts ? '••••' : trendAverageFormatted}}</text>
         </view>
 
         <!-- Canvas 2D 平滑波动曲线 + 面积渐变 -->

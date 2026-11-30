@@ -21,7 +21,7 @@
   width: 56rpx;
   height: 56rpx;
   border: 4rpx solid var(--bee-primary-soft-20);
-  border-top-color: var(--honey-gold);
+  border-top-color: var(--bee-primary, #F8C91C);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   margin-bottom: 24rpx;
@@ -35,16 +35,16 @@
 
 .loading-text {
   font-size: 26rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 /* Hero 资产卡片 */
 .account-hero-card {
-  background: var(--surface);
-  border-radius: var(--radius-md);
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-button, 30rpx);
   padding: 36rpx 32rpx 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .hero-top-row {
@@ -88,11 +88,11 @@
 
 .account-type {
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .liability-tag {
-  color: var(--bee-danger, #DC2626);
+  color: var(--bee-liability, #D97706);
 }
 
 .hero-balance-wrap {
@@ -102,7 +102,7 @@
 .balance-label {
   display: block;
   font-size: 24rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-bottom: 8rpx;
 }
 
@@ -111,17 +111,29 @@
   align-items: baseline;
 }
 
+.balance-amount-row {
+  color: var(--bee-text-primary, #111827);
+}
+
+.balance-amount-row.text-liability-warn {
+  color: var(--bee-danger, #DC2626);
+}
+
+.theme-dark .balance-amount-row.text-liability-warn {
+  color: var(--bee-danger, #F87171);
+}
+
 .balance-currency {
   font-size: 36rpx;
   font-weight: 700;
-  color: var(--bee-text-primary, #111827);
+  color: inherit;
   margin-right: 6rpx;
 }
 
 .balance-number {
   font-size: 56rpx;
   font-weight: 800;
-  color: var(--bee-text-primary, #111827);
+  color: inherit;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   letter-spacing: -1rpx;
 }
@@ -138,14 +150,14 @@
   align-items: center;
   justify-content: center;
   min-height: 88rpx;
-  border-radius: var(--radius-sm);
+  border-radius: var(--bee-radius-control, 26rpx);
   padding: 18rpx;
   box-sizing: border-box;
-  transition: opacity var(--transition-fast);
+  transition: opacity var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
 }
 
 .hero-action-record {
-  background: var(--honey-gold-light);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
 }
 
 .hero-action-transfer {
@@ -167,10 +179,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--honey-gold-light);
-  border-radius: var(--radius-sm);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
+  border-radius: var(--bee-radius-control, 26rpx);
   padding: 18rpx;
-  transition: opacity var(--transition-fast);
+  transition: opacity var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
 }
 
 .quick-record-bar:active {
@@ -202,11 +214,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--surface);
-  border-radius: var(--radius-md);
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-button, 30rpx);
   padding: 24rpx 32rpx;
   margin-bottom: 24rpx;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .stat-col {
@@ -223,7 +235,7 @@
 .stat-label {
   display: block;
   font-size: 22rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-bottom: 6rpx;
 }
 
@@ -262,7 +274,7 @@
 
 .section-count {
   font-size: 22rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-muted, #9CA3AF);
 }
 
 /* 日期卡片分组 */
@@ -273,10 +285,10 @@
 }
 
 .group-card {
-  background: var(--surface);
-  border-radius: var(--radius-md);
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-button, 30rpx);
   padding: 24rpx 28rpx;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .group-header {
@@ -296,12 +308,12 @@
 .date-text {
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
 }
 
 .relative-tag {
   font-size: 20rpx;
-  background: var(--honey-gold-light);
+  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   color: var(--bee-accent-ink, #854D0E);
   padding: 2rpx 10rpx;
   border-radius: 8rpx;
@@ -334,7 +346,7 @@
   display: flex;
   align-items: center;
   padding: 16rpx 0;
-  border-bottom: 1rpx solid var(--bee-surface, #FFFFFF);
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
 .record-item:last-child {
@@ -379,7 +391,7 @@
 .item-remark {
   display: block;
   font-size: 22rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-muted, #9CA3AF);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -394,7 +406,7 @@
 
 .item-arrow {
   font-size: 30rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-muted, #9CA3AF);
   margin-left: 8rpx;
 }
 
@@ -410,9 +422,9 @@
 .empty-state {
   text-align: center;
   padding: 72rpx 32rpx;
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  background: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-button, 30rpx);
+  box-shadow: var(--bee-shadow-subtle, 0 4rpx 20rpx rgba(0, 0, 0, 0.04));
 }
 
 .empty-svg-icon {
@@ -434,7 +446,7 @@
 .empty-desc {
   display: block;
   font-size: 24rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-muted, #9CA3AF);
   margin-bottom: 32rpx;
 }
 
@@ -442,7 +454,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--honey-gold);
+  background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   font-size: 26rpx;
   font-weight: 700;
@@ -596,6 +608,7 @@
 }
 
 .theme-dark .account-settings-btn image,
+.theme-dark .action-icon-svg,
 .theme-dark .quick-plus-svg,
 .theme-dark .refresh-banner-icon,
 .theme-dark .empty-svg-icon {

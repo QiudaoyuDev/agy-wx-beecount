@@ -925,7 +925,10 @@
 .theme-dark .empty-svg {
   filter: brightness(0) invert(0.88);
 }
-.theme-dark .action-btn-svg {
+.action-btn-delete .action-btn-svg {
+  filter: brightness(0) saturate(100%) invert(32%) sepia(93%) saturate(2250%) hue-rotate(344deg) brightness(89%) contrast(94%);
+}
+.theme-dark .action-btn-delete .action-btn-svg {
   filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%);
 }
 
@@ -963,8 +966,8 @@
 .poster-modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.48);
-  z-index: 999;
+  background: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
+  z-index: var(--bee-z-modal, 1300);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1003,8 +1006,8 @@
 }
 .modal-header-side.left,
 .modal-close-btn {
-  width: 72rpx;
-  height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
   border-radius: 50%;
   background: var(--bee-soft, #F3F4F5);
   display: flex;

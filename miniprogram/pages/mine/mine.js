@@ -9,6 +9,7 @@ Page({
   data: {
     appVersion: "0.0.27",
     user: null,
+    cachedAvatarUrl: "",
     currentLedger: null,
     stats: {
       recordDays: 1,
@@ -16,6 +17,7 @@ Page({
       ledgerCount: 1,
     },
     loading: true,
+    loadError: false,
     refreshing: false,
   },
 
@@ -23,13 +25,10 @@ Page({
     this._loadSeq = 0;
     this._skipNextOnShow = true;
 
-    // 优先读取本地持久化头像，减少初次进入时的头像闪烁
+    // 优先读取本地持久化头像，作为独立兜底字段保存，避免提前构造 user 跳过骨架屏
     const cachedAvatar = wx.getStorageSync("user_avatar");
     if (cachedAvatar) {
-      const currentUser = this.data.user || {};
-      this.setData({
-        user: { ...currentUser, avatarUrl: cachedAvatar },
-      });
+      this.setData({ cachedAvatarUrl: cachedAvatar });
     }
 
     const unsub = app.whenLoginReady((loginData) => {
@@ -157,11 +156,11 @@ Page({
           });
         }
       }
-      this.setData({ loading: false, refreshing: false });
+      this.setData({ loading: false, loadError: false, refreshing: false });
     } catch (err) {
       if (seq !== this._loadSeq) return;
       console.warn("loadUserData fail:", err);
-      this.setData({ loading: false, refreshing: false });
+      this.setData({ loading: false, loadError: !this.data.user, refreshing: false });
     }
   },
 
