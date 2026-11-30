@@ -458,3 +458,47 @@
 
 .theme-dark .menu-svg-icon { filter: brightness(1.55) saturate(1.15); }
 .theme-dark .menu-icon-box--about .menu-svg-icon { filter: brightness(0) invert(0.88); }
+
+
+/* 实验室 · Beta 语音记账入口 */
+.menu-icon-box--voice {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(217, 119, 6, 0.24);
+}
+
+.menu-content--col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4rpx;
+}
+
+.menu-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.menu-beta-badge {
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background-color: rgba(248, 201, 28, 0.18);
+  color: var(--bee-accent-ink, #854D0E);
+  border: 1rpx solid rgba(248, 201, 28, 0.45);
+}
+
+.theme-dark .menu-beta-badge {
+  color: var(--bee-primary, #F8C91C);
+}
+
+.menu-sub {
+  font-size: 22rpx;
+  line-height: 1.35;
+  color: var(--bee-text-secondary, #6B7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}

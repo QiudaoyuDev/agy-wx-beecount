@@ -32,9 +32,21 @@
                 <text class="ticket-cat-name">{{record.categoryName || '其他'}}</text>
               </view>
 
-              <view class="ticket-type-badge {{record.type === 'income' ? 'badge-income' : (record.isTransfer ? 'badge-transfer' : 'badge-expense')}}">
-                <view class="type-badge-dot"></view>
-                <text class="type-badge-text">{{record.type === 'income' ? '收入' : (record.isTransfer ? '转账' : '支出')}}</text>
+              <view class="hero-top-actions">
+                <view class="ticket-type-badge {{record.type === 'income' ? 'badge-income' : (record.isTransfer ? 'badge-transfer' : 'badge-expense')}}">
+                  <view class="type-badge-dot"></view>
+                  <text class="type-badge-text">{{record.type === 'income' ? '收入' : (record.isTransfer ? '转账' : '支出')}}</text>
+                </view>
+                <view
+                  class="hero-share-btn"
+                  hover-class="touch-active"
+                  bindtap="onShareTap"
+                  role="button"
+                  aria-label="分享账单海报"
+                >
+                  <image class="hero-share-icon" src="/icons/ui/Share2.svg" mode="aspectFit" aria-hidden="true"></image>
+                  <text class="hero-share-text">分享</text>
+                </view>
               </view>
             </view>
 
@@ -235,18 +247,19 @@
           <text class="action-btn-text">编辑账单</text>
         </view>
 
-        <view
-          class="action-btn-share"
-          bindtap="onShareTap"
-          hover-class="btn-danger-hover"
-          role="button"
-          aria-label="分享账单海报"
-        >
-          <image class="action-share-svg" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
-          <text class="action-btn-text">分享</text>
-        </view>
-
-        <view wx:if="{{!record.canEdit && !record.canDelete}}" class="readonly-hint">仅可查看与分享</view>
+        <block wx:if="{{!record.canEdit && !record.canDelete}}">
+          <view class="readonly-hint">仅可查看与分享</view>
+          <view
+            class="action-btn-share"
+            bindtap="onShareTap"
+            hover-class="btn-danger-hover"
+            role="button"
+            aria-label="分享账单海报"
+          >
+            <image class="action-share-svg" src="/icons/ui/Share2.svg" mode="aspectFit"></image>
+            <text class="action-btn-text">分享海报</text>
+          </view>
+        </block>
       </block>
     </view>
 

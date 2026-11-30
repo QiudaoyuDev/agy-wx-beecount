@@ -88,7 +88,7 @@ test('全量 28 个页面 .json 已移除浅色导航栏/背景硬编码', () =>
   for (const pkg of appJson.subpackages) {
     for (const p of pkg.pages) pages.push(`${pkg.root}/${p}`);
   }
-  assert.equal(pages.length, 28);
+  assert.equal(pages.length, 29);
   const forbiddenKeys = ['navigationBarBackgroundColor', 'navigationBarTextStyle', 'backgroundColor', 'backgroundTextStyle'];
   for (const p of pages) {
     const obj = JSON.parse(fs.readFileSync(path.resolve(root, 'miniprogram', `${p}.json`), 'utf8'));
