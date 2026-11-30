@@ -75,6 +75,7 @@ const routes = {
   "asset/net-worth/trend": wrap(accountHandler.getNetWorthTrend),
   "asset/records/list": wrap(accountHandler.listAccountRecords),
   "record/create": wrap(recordHandler.createRecord),
+  "record/batch-create": wrap(recordHandler.batchCreateRecords),
   "record/get": wrap(recordHandler.getRecord),
   "record/list": wrap(recordHandler.listRecords),
   "record/search": wrap(recordSearchHandler.searchRecords),

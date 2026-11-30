@@ -125,6 +125,42 @@
   text-overflow: ellipsis;
 }
 
+/* 票头右侧：类型徽标 + 轻量分享按钮 */
+.hero-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.hero-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  min-height: 54rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.hero-share-icon {
+  width: 26rpx;
+  height: 26rpx;
+  display: block;
+  flex-shrink: 0;
+}
+
+.hero-share-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.25;
+}
+
 /* 语义类型微标：完全走动态令牌，完美适配收入/支出红绿反转 */
 .ticket-type-badge {
   display: inline-flex;
@@ -1121,3 +1157,5 @@
 .theme-dark .action-share-svg,
 .theme-dark .close-icon-svg,
 .theme-dark .save-btn .btn-icon-svg { filter: brightness(0) invert(0.88); }
+
+.theme-dark .hero-share-icon { filter: brightness(0) invert(0.88); }

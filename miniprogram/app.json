@@ -14,6 +14,7 @@
       "pages": [
         "record/detail",
         "record/editor",
+        "record/voice",
         "record/search",
         "calendar/calendar",
         "account/detail",

@@ -225,6 +225,38 @@
       </view>
     </view>
 
+    <!-- 3.5 菜单组：实验室 · Beta -->
+    <view class="menu-section fade-in">
+      <view class="menu-group-title">
+        <text>实验室 · Beta</text>
+      </view>
+      <view class="menu-card bee-card">
+
+        <!-- 语音记账 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-record/record/voice"
+          role="button"
+          aria-label="语音记账 Beta"
+        >
+          <view class="menu-icon-box menu-icon-box--voice">
+            <image class="menu-svg-icon" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content menu-content--col">
+            <view class="menu-title-row">
+              <text class="menu-title">语音记账</text>
+              <text class="menu-beta-badge">Beta</text>
+            </view>
+            <text class="menu-sub">说一句话，本地自动拆解记一笔或多笔</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
+      </view>
+    </view>
+
     <!-- 4. 菜单组 3：偏好与帮助（3 项） -->
     <view class="menu-section fade-in">
       <view class="menu-group-title">

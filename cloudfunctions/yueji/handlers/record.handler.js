@@ -992,6 +992,184 @@ async function deleteRecord(openid, data = {}) {
   return ok(result);
 }
 
+function getTodayBeijingDate() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+
+/**
+ * 批量创建记账记录（语音记账等单次提交 1..30 笔，单事务原子写入）。
+ */
+async function batchCreateRecords(openid, data = {}) {
+  const items = data && data.records;
+  if (!Array.isArray(items) || items.length < 1 || items.length > 30) {
+    const error = new Error("批量记账条数须在 1 到 30 之间");
+    error.code = "INVALID_BATCH_RECORDS";
+    throw error;
+  }
+  for (const item of items) {
+    assertRecordPayload(item);
+  }
+
+  const ledger = await getLedgerForUser(openid, data.ledgerId);
+  const role = getLedgerRole(openid, ledger);
+  assertWritable(role);
+
+  const hasAnyAccount = items.some((item) => item.accountId || item.toAccountId);
+  const candidateOwners = hasAnyAccount
+    ? [openid, ledger.type === "shared" ? ledger.ownerOpenid : ""]
+    : [];
+  const userDocMap = await resolveUserDocMap(candidateOwners);
+  const defaultDate = getTodayBeijingDate();
+
+  const result = await db.runTransaction(async (transaction) => {
+    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+    const currentLedger = (await ledgerRef.get()).data;
+    assertWritable(getLedgerRole(openid, currentLedger));
+    assertNoCategoryMigration(currentLedger);
+    assertNoAccountMigration(currentLedger);
+
+    const accountCache = new Map();
+    const categoryCache = new Map();
+    const tagCache = new Map();
+
+    const readCachedAccount = async (accountId, accountScope) => {
+      if (!accountId) return null;
+      const cacheKey = `${accountScope || ""}:${accountId}`;
+      if (accountCache.has(cacheKey)) return accountCache.get(cacheKey);
+      const account = await getAccountForLedger(transaction, currentLedger, openid, accountId, {
+        accountScope,
+      });
+      accountCache.set(cacheKey, account);
+      return account;
+    };
+
+    const readCachedCategory = async (id) => {
+      if (!id) return null;
+      if (categoryCache.has(id)) return categoryCache.get(id);
+      const doc = (await transaction.collection("categories").doc(id).get()).data;
+      categoryCache.set(id, doc);
+      return doc;
+    };
+
+    const readCachedTag = async (id) => {
+      if (tagCache.has(id)) return tagCache.get(id);
+      const snap = await transaction.collection("tags").doc(id).get();
+      tagCache.set(id, snap);
+      return snap;
+    };
+
+    let touchesLedgerAsset = false;
+    const touchedPersonalOwners = new Set();
+    const recordIds = [];
+    const createdRecords = [];
+
+    for (const item of items) {
+      const sourceAccount = await readCachedAccount(item.accountId, item.accountScope);
+      const targetAccount = await readCachedAccount(item.toAccountId, item.toAccountScope);
+      if (
+        (sourceAccount && sourceAccount.migrationState === "migrating") ||
+        (targetAccount && targetAccount.migrationState === "migrating")
+      ) {
+        const err = new Error("账户正在迁移中，请稍后重试");
+        err.code = "ACCOUNT_MIGRATION_IN_PROGRESS";
+        throw err;
+      }
+      if (
+        (item.accountId && !accountCanBeUsed(sourceAccount)) ||
+        (item.toAccountId && !accountCanBeUsed(targetAccount))
+      ) {
+        throw unavailableAccountError();
+      }
+
+      const fromMeta = accountMetaFields(sourceAccount, openid);
+      const toMeta = accountMetaFields(targetAccount, openid);
+      if (fromMeta.scope === "ledger" || toMeta.scope === "ledger") {
+        touchesLedgerAsset = true;
+      }
+      if (fromMeta.ownerOpenid) touchedPersonalOwners.add(fromMeta.ownerOpenid);
+      if (toMeta.ownerOpenid) touchedPersonalOwners.add(toMeta.ownerOpenid);
+
+      const currentCategory = await resolveRecordCategory(
+        currentLedger._id,
+        item.type,
+        item.categoryId,
+        readCachedCategory
+      );
+      const currentTags = await resolveRecordTags(currentLedger._id, item.tagIds, readCachedTag);
+      const timestamp = now();
+      const currentRecord = {
+        ledgerId: currentLedger._id,
+        ownerOpenid: openid,
+        familyAttribution: normalizeFamilyAttribution({
+          ledger: currentLedger,
+          openid,
+          input: item.familyAttribution,
+        }),
+        incomeOwnerOpenid: normalizeIncomeOwner({
+          ledger: currentLedger,
+          type: item.type,
+          input: item.incomeOwnerOpenid,
+        }),
+        type: item.type,
+        amount: Number(item.amount),
+        categoryId: item.categoryId || "",
+        categoryName: item.categoryName || "其他",
+        categoryLabel: item.categoryLabel || item.categoryName || "其他",
+        categoryIcon: item.categoryIcon || "price-tag-3-line",
+        parentCategory: item.parentCategory || "",
+        parentIcon: item.parentIcon || "",
+        note: item.note || "",
+        tags: currentTags.tags,
+        tagIds: currentTags.tagIds,
+        account: sourceAccount ? sourceAccount.name : item.account || "",
+        accountId: item.accountId || "",
+        accountScope: fromMeta.scope,
+        accountOwnerOpenid: fromMeta.ownerOpenid,
+        toAccount: targetAccount ? targetAccount.name : item.toAccount || "",
+        toAccountId: item.toAccountId || "",
+        toAccountScope: toMeta.scope,
+        toAccountOwnerOpenid: toMeta.ownerOpenid,
+        date: item.date || defaultDate,
+        time: item.time || "",
+        attachmentUrl: item.attachmentUrl || "",
+        syncVersion: 1,
+        schemaVersion: SCHEMA_VERSION,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        ...(currentCategory || {}),
+      };
+      const created = await transaction.collection("records").add({ data: currentRecord });
+      recordIds.push(created._id);
+      createdRecords.push({ _id: created._id, ...currentRecord });
+    }
+
+    await ledgerRef.update({
+      data: {
+        syncRevision: _.inc(1),
+        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
+        updatedAt: now(),
+      },
+    });
+    for (const ownerId of touchedPersonalOwners) {
+      const ownerDoc = userDocMap.get(ownerId);
+      if (ownerDoc) {
+        await transaction
+          .collection("users")
+          .doc(ownerDoc._id)
+          .update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      }
+    }
+
+    return {
+      count: createdRecords.length,
+      recordIds,
+      records: createdRecords,
+    };
+  });
+
+  return ok(result);
+}
+
 // --- 导入 ---
 
 function importCell(row, names) {
@@ -2009,6 +2187,184 @@ async function listImportPreviews(openid, data = {}) {
   });
 }
 
+function getTodayBeijingDate() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+
+/**
+ * 批量创建记账记录（语音记账等单次提交 1..30 笔，单事务原子写入）。
+ */
+async function batchCreateRecords(openid, data = {}) {
+  const items = data && data.records;
+  if (!Array.isArray(items) || items.length < 1 || items.length > 30) {
+    const error = new Error("批量记账条数须在 1 到 30 之间");
+    error.code = "INVALID_BATCH_RECORDS";
+    throw error;
+  }
+  for (const item of items) {
+    assertRecordPayload(item);
+  }
+
+  const ledger = await getLedgerForUser(openid, data.ledgerId);
+  const role = getLedgerRole(openid, ledger);
+  assertWritable(role);
+
+  const hasAnyAccount = items.some((item) => item.accountId || item.toAccountId);
+  const candidateOwners = hasAnyAccount
+    ? [openid, ledger.type === "shared" ? ledger.ownerOpenid : ""]
+    : [];
+  const userDocMap = await resolveUserDocMap(candidateOwners);
+  const defaultDate = getTodayBeijingDate();
+
+  const result = await db.runTransaction(async (transaction) => {
+    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
+    const currentLedger = (await ledgerRef.get()).data;
+    assertWritable(getLedgerRole(openid, currentLedger));
+    assertNoCategoryMigration(currentLedger);
+    assertNoAccountMigration(currentLedger);
+
+    const accountCache = new Map();
+    const categoryCache = new Map();
+    const tagCache = new Map();
+
+    const readCachedAccount = async (accountId, accountScope) => {
+      if (!accountId) return null;
+      const cacheKey = `${accountScope || ""}:${accountId}`;
+      if (accountCache.has(cacheKey)) return accountCache.get(cacheKey);
+      const account = await getAccountForLedger(transaction, currentLedger, openid, accountId, {
+        accountScope,
+      });
+      accountCache.set(cacheKey, account);
+      return account;
+    };
+
+    const readCachedCategory = async (id) => {
+      if (!id) return null;
+      if (categoryCache.has(id)) return categoryCache.get(id);
+      const doc = (await transaction.collection("categories").doc(id).get()).data;
+      categoryCache.set(id, doc);
+      return doc;
+    };
+
+    const readCachedTag = async (id) => {
+      if (tagCache.has(id)) return tagCache.get(id);
+      const snap = await transaction.collection("tags").doc(id).get();
+      tagCache.set(id, snap);
+      return snap;
+    };
+
+    let touchesLedgerAsset = false;
+    const touchedPersonalOwners = new Set();
+    const recordIds = [];
+    const createdRecords = [];
+
+    for (const item of items) {
+      const sourceAccount = await readCachedAccount(item.accountId, item.accountScope);
+      const targetAccount = await readCachedAccount(item.toAccountId, item.toAccountScope);
+      if (
+        (sourceAccount && sourceAccount.migrationState === "migrating") ||
+        (targetAccount && targetAccount.migrationState === "migrating")
+      ) {
+        const err = new Error("账户正在迁移中，请稍后重试");
+        err.code = "ACCOUNT_MIGRATION_IN_PROGRESS";
+        throw err;
+      }
+      if (
+        (item.accountId && !accountCanBeUsed(sourceAccount)) ||
+        (item.toAccountId && !accountCanBeUsed(targetAccount))
+      ) {
+        throw unavailableAccountError();
+      }
+
+      const fromMeta = accountMetaFields(sourceAccount, openid);
+      const toMeta = accountMetaFields(targetAccount, openid);
+      if (fromMeta.scope === "ledger" || toMeta.scope === "ledger") {
+        touchesLedgerAsset = true;
+      }
+      if (fromMeta.ownerOpenid) touchedPersonalOwners.add(fromMeta.ownerOpenid);
+      if (toMeta.ownerOpenid) touchedPersonalOwners.add(toMeta.ownerOpenid);
+
+      const currentCategory = await resolveRecordCategory(
+        currentLedger._id,
+        item.type,
+        item.categoryId,
+        readCachedCategory
+      );
+      const currentTags = await resolveRecordTags(currentLedger._id, item.tagIds, readCachedTag);
+      const timestamp = now();
+      const currentRecord = {
+        ledgerId: currentLedger._id,
+        ownerOpenid: openid,
+        familyAttribution: normalizeFamilyAttribution({
+          ledger: currentLedger,
+          openid,
+          input: item.familyAttribution,
+        }),
+        incomeOwnerOpenid: normalizeIncomeOwner({
+          ledger: currentLedger,
+          type: item.type,
+          input: item.incomeOwnerOpenid,
+        }),
+        type: item.type,
+        amount: Number(item.amount),
+        categoryId: item.categoryId || "",
+        categoryName: item.categoryName || "其他",
+        categoryLabel: item.categoryLabel || item.categoryName || "其他",
+        categoryIcon: item.categoryIcon || "price-tag-3-line",
+        parentCategory: item.parentCategory || "",
+        parentIcon: item.parentIcon || "",
+        note: item.note || "",
+        tags: currentTags.tags,
+        tagIds: currentTags.tagIds,
+        account: sourceAccount ? sourceAccount.name : item.account || "",
+        accountId: item.accountId || "",
+        accountScope: fromMeta.scope,
+        accountOwnerOpenid: fromMeta.ownerOpenid,
+        toAccount: targetAccount ? targetAccount.name : item.toAccount || "",
+        toAccountId: item.toAccountId || "",
+        toAccountScope: toMeta.scope,
+        toAccountOwnerOpenid: toMeta.ownerOpenid,
+        date: item.date || defaultDate,
+        time: item.time || "",
+        attachmentUrl: item.attachmentUrl || "",
+        syncVersion: 1,
+        schemaVersion: SCHEMA_VERSION,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        ...(currentCategory || {}),
+      };
+      const created = await transaction.collection("records").add({ data: currentRecord });
+      recordIds.push(created._id);
+      createdRecords.push({ _id: created._id, ...currentRecord });
+    }
+
+    await ledgerRef.update({
+      data: {
+        syncRevision: _.inc(1),
+        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
+        updatedAt: now(),
+      },
+    });
+    for (const ownerId of touchedPersonalOwners) {
+      const ownerDoc = userDocMap.get(ownerId);
+      if (ownerDoc) {
+        await transaction
+          .collection("users")
+          .doc(ownerDoc._id)
+          .update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
+      }
+    }
+
+    return {
+      count: createdRecords.length,
+      recordIds,
+      records: createdRecords,
+    };
+  });
+
+  return ok(result);
+}
+
 module.exports = {
   attachRecordOwner,
   attachRecordAccounts,
@@ -2016,6 +2372,7 @@ module.exports = {
   makeFamilyFilter,
   isValidImportDate,
   createRecord,
+  batchCreateRecords,
   listRecords,
   getRecord,
   updateRecord,
