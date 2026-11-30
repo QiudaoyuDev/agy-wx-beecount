@@ -155,7 +155,8 @@
 ## 8. 页面、主题、组件与隐私
 
 - 新增页面核对 JS/JSON/WXML/WXSS、[app.json](<miniprogram/app.json>) 注册及入口导航；新组件需页面 JSON 注册。遵循现有 CommonJS、命名和局部格式，不全仓格式化。
-- 外观单一状态源是 [appearance.js](<miniprogram/utils/appearance.js>)。云同步字段仅 `userChosenPrimary/skinId/animationEnabled/incomeIsRed`；`materialOpacity/materialBlur` 仅本机。新增字段要联动客户端白名单、服务端校验/存储与测试。
+- 外观单一状态源是 [appearance.js](<miniprogram/utils/appearance.js>)。云同步字段仅 `userChosenPrimary/skinId/animationEnabled/incomeIsRed`；`materialOpacity/materialBlur` 仅本机。新增字段要联动客户端白名单、服务端校验/存储与测试。无背景模糊的弹窗/抽屉/引导页/Toast/Overlay 必须使用 `--bee-surface-solid` / `--bee-canvas-solid`，禁止使用会随换肤变半透明的 `--bee-surface` / `--bee-canvas`。
+- 全局金额隐藏 `hideAmounts` 由 [app.js](<miniprogram/app.js>)（`getHideAmounts / setHideAmounts / subscribeHideAmounts`）与 [storage-migration.js](<miniprogram/utils/storage-migration.js>)（按 `openid` 隔离键 `yueji_hide_amounts:${openid}`）统一管理，展示脱敏可复用 [format.js](<miniprogram/utils/format.js>) 的 `formatDisplayAmount`。
 - 保留账号隔离、dirty 版本、operationId、epoch 和有界重试，不能用“远端整对象覆盖本地”替代并发同步。绑定皮肤锁定展示主题色时也不能丢失用户原选择。
 - 页面沿用 `appearance-root` 和 `style="{{appearance.style}}"`。组件隔离样式需显式传递 `appearanceStyle`；背景动效遵守 `animationEnabled/appearanceVisible`，隐藏页面不持续运行无意义动效。
 - 样式复用 [app.wxss](<miniprogram/app.wxss>) 的 `--bee-*` 语义变量。默认收入红、支出绿且允许反转；使用 `--bee-income/--bee-expense`，不要根据旧别名名称或主色推断金额颜色。

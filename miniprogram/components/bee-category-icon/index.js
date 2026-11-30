@@ -57,7 +57,14 @@ Component({
   },
   lifetimes: {
     attached() {
-      this._unsubscribeAppearance = appearance.subscribe(() => this.syncMeta());
+      this._lastObservedDark = typeof this.data.dark === "boolean" ? this.data.dark : appearance.isDarkMode();
+      this._unsubscribeAppearance = appearance.subscribe((val) => {
+        if (typeof this.data.dark === "boolean") return;
+        const nextDark = Boolean(val && val.darkMode);
+        if (nextDark === this._lastObservedDark) return;
+        this._lastObservedDark = nextDark;
+        this.syncMeta();
+      });
       this.syncMeta();
     },
     detached() {

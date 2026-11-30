@@ -1,6 +1,14 @@
 const appearance = require('../../utils/appearance');
 
 // 预设主题色名称与色值。
+function isDarkColorHex(hex) {
+  const c = [1, 3, 5].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  const lum = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  return (lum + 0.05) / (0.012 + 0.05) < 1.05 / (lum + 0.05);
+}
 const COLORS = [
   ['蜜蜂黄','#F8C91C'],['火焰橙','#FF7043'],['琉璃绿','#26A69A'],
   ['青莲紫','#7E57C2'],['樱绯红','#E91E63'],['晴空蓝','#2196F3'],
@@ -11,7 +19,7 @@ const COLORS = [
   ['胭脂红','#C2185B'],['靛青蓝','#3F51B5'],['橄榄绿','#689F38'],
   ['珊瑚粉','#FF8A80'],['墨绿色','#2E7D32'],['紫罗兰','#673AB7'],
   ['日落橙','#FF5722'],['孔雀蓝','#00ACC1'],['柠檬绿','#CDDC39']
-].map(([name, color]) => ({ name, color }));
+].map(([name, color]) => ({ name, color, lightInk: isDarkColorHex(color) }));
 const ALL_SKINS = [
   { id:'none', name:'无', animated:false },
   { id:'anniversary', name:'星座', animated:true, fixed:true },
@@ -50,7 +58,7 @@ function displayHsv(hsv) {
 module.exports = {
   data: {
     colors: COLORS, skins: SKINS, filter:'all', settings:{}, locked:false,
-    dark:false, showColor:false, hue:207, saturation:86, brightness:95,
+    dark:false, showColor:false, keyboardHeight:0, hue:207, saturation:86, brightness:95,
     draftHex:'#2196F3', hexInput:'#2196F3', section:'overview', showMaterial:false, showScheme:false, skinName:'无', transparency:0
   },
   onLoad() {
@@ -77,10 +85,21 @@ module.exports = {
   onColor(e) { if (!this.data.locked) this.update({ userChosenPrimary:e.currentTarget.dataset.color }); },
   openColor() {
     if (this.data.locked) return;
-    this.draftHsv = hexToHsv('#2196F3');
-    this.setData({ showColor:true, ...displayHsv(this.draftHsv), draftHex:'#2196F3', hexInput:'#2196F3' });
+    const baseHex = (this.data.settings && this.data.settings.userChosenPrimary) || '#F8C91C';
+    this.draftHsv = hexToHsv(baseHex);
+    this.setData({ showColor:true, ...displayHsv(this.draftHsv), draftHex:baseHex, hexInput:baseHex });
   },
-  closeColor() { this.setData({ showColor:false }); },
+  closeColor() { this.setData({ showColor:false, keyboardHeight:0 }); },
+  onSheetKeyboardHeightChange(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+  onSheetInputBlur() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 });
+  },
   stopTap() {},
   preventTouchMove() {},
   onHsv(e) {

@@ -16,7 +16,7 @@
 
   <!-- 海报卡片滚动预览区域（统一组件） -->
   <bee-loading wx:if="{{loading}}" variant="block"
-               appearance-style="{{appearance.style}}"
+               appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   <bee-error wx:elif="{{reportError}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" message="月度报告加载失败" desc="请检查网络后重试"
              retry-text="重试" bind:retry="loadMonthReportData" />
@@ -172,25 +172,25 @@
         </movable-area>
         <view wx:else class="poster-preview-placeholder">
           <text>{{generatingPoster ? '海报生成中…' : '海报生成失败'}}</text>
-          <button wx:if="{{!generatingPoster}}" bindtap="generatePoster">重试</button>
+          <button class="poster-retry-btn" wx:if="{{!generatingPoster}}" bindtap="generatePoster">重试</button>
         </view>
       </view>
 
       <view class="modal-footer">
         <view class="poster-privacy-bar">
-          <view class="privacy-bar-left" bindtap="togglePrivacy" hover-class="privacy-label-hover" role="button" aria-label="切换金额隐私">
-            <view class="privacy-icon-circle {{hideIncome ? 'is-masked' : ''}}">
-              <image class="privacy-bar-icon" src="{{hideIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
+          <view class="privacy-bar-left" bindtap="togglePrivacy" hover-class="{{hideAmount ? '' : 'privacy-label-hover'}}" role="button" aria-label="切换金额隐私">
+            <view class="privacy-icon-circle {{hideAmount || hideIncome ? 'is-masked' : ''}}">
+              <image class="privacy-bar-icon" src="{{hideAmount || hideIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
             </view>
             <view class="privacy-bar-text-group">
               <view class="privacy-bar-title-row">
-                <text class="privacy-bar-title">隐藏收入金额</text>
-                <text class="privacy-status-tag {{hideIncome ? 'tag-masked' : 'tag-plain'}}">{{hideIncome ? '已脱敏' : '公开'}}</text>
+                <text class="privacy-bar-title">{{hideAmount ? '全局金额已隐藏' : '隐藏收入金额'}}</text>
+                <text class="privacy-status-tag {{hideAmount || hideIncome ? 'tag-masked' : 'tag-plain'}}">{{hideAmount ? '已同步隐藏' : (hideIncome ? '已脱敏' : '公开')}}</text>
               </view>
-              <text class="privacy-bar-desc">{{hideIncome ? '仅隐藏海报中的收入与结余' : '海报完整展示当月收支与结余'}}</text>
+              <text class="privacy-bar-desc">{{hideAmount ? '已同步全局隐私设置，海报金额均脱敏' : (hideIncome ? '仅隐藏海报中的收入与结余' : '海报完整展示当月收支与结余')}}</text>
             </view>
           </view>
-          <switch class="privacy-bar-switch" checked="{{hideIncome}}" disabled="{{generatingPoster}}" bindchange="onTogglePrivacySwitch" color="{{appearance.primaryColor || '#F8C91C'}}" />
+          <switch class="privacy-bar-switch" checked="{{hideAmount || hideIncome}}" disabled="{{generatingPoster || hideAmount}}" bindchange="onTogglePrivacySwitch" color="{{appearance.primaryColor || '#F8C91C'}}" />
         </view>
 
         <view class="modal-btn-row">
@@ -220,5 +220,5 @@
     bind:cancel="closeShareGuide"
   ></bee-confirm>
 
-  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 </view>

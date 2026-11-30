@@ -14,6 +14,7 @@
         variant="block"
         text="{{returningDetailText || (returningAccountName ? '正在返回「' + returningAccountName + '」' : '正在返回账户明细')}}"
         appearance-style="{{appearance.style}}"
+        dark="{{darkMode}}"
         animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
       />
       <view wx:if="{{returningToAccountDetailSlow}}"
@@ -28,10 +29,11 @@
   </view>
 
   <!-- 加载状态（资产骨架屏） -->
-  <bee-skeleton wx:elif="{{loading}}" variant="assets" appearance-style="{{appearance.style}}"
+  <bee-skeleton wx:elif="{{loading}}" variant="assets" appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                 animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
                 aria-label="正在统计资产账户" />
 
+  <bee-error wx:elif="{{loadError && !accounts.length}}" message="资产账户加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="onPullDownRefresh" />
   <block wx:else>
     <!-- 1. 净资产汇总与趋势/构成概览区 (个人资产 + 当前共享账本专属资产统一汇总) -->
     <view class="asset-overview-section">
@@ -81,9 +83,9 @@
         <view class="card-view-trend" wx:if="{{cardTab === 'trend'}}">
           <view class="trend-chart-mini" wx:if="{{trendPoints.length}}">
             <block wx:for="{{trendPoints}}" wx:key="label">
-              <view class="trend-col-mini">
+              <view class="trend-col-mini" bindtap="onTrendPointTap" data-index="{{index}}">
                 <view class="trend-bar-track">
-                  <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;" bindtap="onTrendPointTap" data-index="{{index}}">
+                  <view class="trend-bar-fill {{item.isActive ? 'active-point' : ''}}" style="height: {{item.height}}%;">
                     <text class="trend-tip amount-font tabular-nums" wx:if="{{item.isActive}}">{{privacyHidden ? '••••' : ((item.isNegative ? '-¥' : '¥') + item.amount)}}</text>
                   </view>
                 </view>
@@ -274,11 +276,8 @@
     </view>
 
   </block>
-
-  <!-- 底部安全留白 -->
-  <view class="safe-bottom-holder"></view>
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-  <bee-toast show="{{toastState.show}}" text="{{toastState.text}}" variant="{{toastState.variant}}" appearance-style="{{appearance.style}}" />
+  <bee-toast show="{{toastState.show}}" text="{{toastState.text}}" variant="{{toastState.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>
 
   <!-- 隐藏账户确认弹层 (bee-confirm) -->

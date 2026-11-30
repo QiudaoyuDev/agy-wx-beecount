@@ -21,7 +21,7 @@
   height: 100vh;
   overflow: hidden;
   pointer-events: none;
-  z-index: -1;
+  z-index: var(--bee-z-background, -1);
 }
 
 button {
@@ -242,7 +242,7 @@ button::after {
   height: 32rpx;
   border-radius: 50%;
   background: var(--bee-primary, #F8C91C);
-  color: #111;
+  color: var(--bee-on-primary, #111827);
   font-size: 20rpx;
   font-weight: 800;
   display: flex;
@@ -282,7 +282,7 @@ button::after {
 
 .btn-transfer-confirm {
   background: var(--bee-primary, #F8C91C);
-  color: #111;
+  color: var(--bee-on-primary, #111827);
 }
 
 .btn-transfer-cancel {
@@ -830,7 +830,7 @@ button.btn-leave-secondary,
   bottom: 0;
   left: 0;
   background: rgba(0, 0, 0, 0.5);
-  z-index: 100;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   animation: fadeIn 0.15s ease;
@@ -1033,7 +1033,7 @@ button.sheet-btn-cancel::after {
 
 .picker-layer {
   position: fixed;
-  z-index: 100;
+  z-index: var(--bee-z-sheet, 1200);
   top: 0;
   right: 0;
   bottom: 0;
@@ -1430,8 +1430,11 @@ button.sheet-btn-cancel::after {
   filter: invert(0.85);
 }
 
+.icon-wrap-danger .action-item-icon {
+  filter: brightness(0) saturate(100%) invert(32%) sepia(93%) saturate(2250%) hue-rotate(344deg) brightness(89%) contrast(94%);
+}
 .theme-dark .icon-wrap-danger .action-item-icon {
-  filter: none;
+  filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%);
 }
 
 
@@ -1599,3 +1602,6 @@ button.sheet-btn-cancel::after {
 .theme-dark .choice-icon-svg {
   filter: brightness(0) invert(0.88);
 }
+
+.ledger-title-touch { position: relative; }
+.ledger-title-touch::after { content: ''; position: absolute; inset: -14rpx 0; }

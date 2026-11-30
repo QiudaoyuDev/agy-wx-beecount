@@ -1005,7 +1005,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.65);
-  z-index: 999;
+  z-index: var(--bee-z-modal, 1300);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1199,6 +1199,8 @@
 }
 
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
+.appearance-skinned .year-selector-bar,
+.appearance-skinned .annual-bottom-bar,
 .appearance-skinned .annual-hero-card,
 .appearance-skinned .bee-card {
   background: var(--bee-surface, #FFFFFF);
@@ -1287,8 +1289,8 @@
   white-space: nowrap;
 }
 .modal-close-btn {
-  width: 72rpx;
-  height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
   min-width: 72rpx;
   min-height: 72rpx;
   border-radius: 50%;
@@ -1376,10 +1378,10 @@
 }
 .privacy-status-tag.tag-masked {
   background: var(--bee-primary-soft-30, rgba(248, 201, 28, 0.25));
-  color: var(--bee-primary-dark, #8A6200);
+  color: var(--bee-accent-ink, #854D0E);
 }
 .privacy-status-tag.tag-plain {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-secondary, #6B7280);
 }
 .privacy-bar-desc {
@@ -1453,6 +1455,19 @@
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(24, 28, 35, 0.96));
   border-color: rgba(34, 197, 94, 0.35);
 }
+.theme-dark .ach-unlocked .ach-title {
+  color: #D1FAE5;
+}
+.theme-dark .ach-unlocked .ach-desc {
+  color: #A7F3D0;
+}
+.theme-dark .ach-unlocked .ach-icon-box {
+  background: rgba(16, 185, 129, 0.22);
+}
+.theme-dark .ach-unlocked .ach-level-tag {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6EE7B7;
+}
 
 .theme-dark .nav-arrow-svg,
 .theme-dark .year-arrow-svg,
@@ -1463,4 +1478,23 @@
 .theme-dark .privacy-bar-icon,
 .theme-dark .save-btn .btn-icon-svg {
   filter: brightness(0) invert(0.88);
+}
+.theme-dark .privacy-icon-circle.is-masked .privacy-bar-icon {
+  filter: none;
+}
+.theme-dark .balance-val {
+  color: #34D399;
+}
+
+.poster-retry-btn {
+  margin-top: 20rpx;
+  height: 76rpx;
+  min-height: 76rpx;
+  padding: 0 36rpx;
+  border-radius: var(--bee-button-radius, 24rpx);
+  background: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-primary, #111827);
+  border: 1rpx solid var(--bee-divider, #ECEEEF);
+  font-size: 26rpx;
+  font-weight: 600;
 }

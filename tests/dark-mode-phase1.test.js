@@ -102,9 +102,6 @@ test('状态组件已清除死选择器且 bee-category-icon 已消费 darkBg/da
   const skeletonWxss = fs.readFileSync(path.resolve(root, 'miniprogram/components/bee-skeleton/index.wxss'), 'utf8');
   assert.doesNotMatch(skeletonWxss, /\.bs-shimmer|\.bs-circle/);
 
-  const dashSkeletonWxss = fs.readFileSync(path.resolve(root, 'miniprogram/components/dashboard-skeleton/index.wxss'), 'utf8');
-  assert.doesNotMatch(dashSkeletonWxss, /\.skeleton-shimmer/);
-
   const emptyWxss = fs.readFileSync(path.resolve(root, 'miniprogram/components/bee-empty/index.wxss'), 'utf8');
   assert.doesNotMatch(emptyWxss, /\.bee-empty__icon-wrap/);
 

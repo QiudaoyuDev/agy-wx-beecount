@@ -261,7 +261,7 @@
 .formula-live {
   font-size: 24rpx;
   font-weight: 600;
-  color: var(--bee-primary, #D97706);
+  color: var(--bee-accent-ink, #854D0E);
 }
 
 /* =======================================================
@@ -471,6 +471,9 @@
   box-sizing: border-box;
   z-index: 20;
 }
+.appearance-skinned .bottom-input-dock {
+  background: var(--bee-canvas-solid, #F5F6F7);
+}
 
 .appearance-skinned .bottom-input-dock {
   background: var(--bee-canvas, transparent);
@@ -606,7 +609,8 @@
   min-width: 0;
 }
 
-.dock-chip-svg {
+.dock-chip-svg,
+.dock-chip-account-svg {
   width: 28rpx;
   height: 28rpx;
   flex-shrink: 0;
@@ -802,7 +806,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--bee-z-sheet, 200);
-  background: rgba(15, 23, 42, 0.52);
+  background: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
   display: flex;
   align-items: flex-end;
 }
@@ -856,7 +860,7 @@
 }
 
 .receipt-modal-btn--danger {
-  background: rgba(220, 38, 38, 0.10);
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
   color: var(--bee-danger, #DC2626);
 }
 
@@ -1151,18 +1155,7 @@
 
 /* 旧版 .note-input 规则已合并至 .bottom-input-dock */
 
-.note-clear-box {
-  width: 88rpx;
-  height: 88rpx;
-  min-width: 88rpx;
-  min-height: 88rpx;
-  margin: -18rpx -24rpx -18rpx 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
+
 
 .note-clear-svg {
   width: 28rpx;
@@ -1361,7 +1354,7 @@
   right: 0;
   bottom: 0;
   background-color: rgba(17, 24, 39, 0.5);
-  z-index: 100;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   animation: fadeIn 0.2s ease;
@@ -1417,6 +1410,7 @@
 }
 
 .modal-account-list {
+  max-height: 56vh;
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -1678,11 +1672,15 @@
 }
 
 .color-expense {
-  color: var(--bee-expense, #EF4444);
+  color: var(--bee-expense, #22C55E);
 }
 
 .color-income {
-  color: var(--bee-income, #10B981);
+  color: var(--bee-income, #EF4444);
+}
+
+.color-transfer {
+  color: var(--bee-transfer, #3B82F6);
 }
 
 /* 底部操作按钮栅格 */
@@ -1754,7 +1752,7 @@
   background-color: rgba(17, 24, 39, 0.48);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  z-index: 1000;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   animation: fadeIn 0.2s ease-out;

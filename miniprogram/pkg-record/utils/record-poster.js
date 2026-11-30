@@ -178,7 +178,7 @@ function drawRecordPoster(ctx, spec = {}, logoImg = null) {
     curY += 68;
   });
 
-  const cleanNote = String(noteDisplay || '').trim();
+  const cleanNote = String(noteDisplay || '').replace(/\r?\n+/g, ' ').trim();
   if (cleanNote) {
     ctx.font = '22px -apple-system, sans-serif';
     ctx.fillStyle = MUTED;
@@ -211,9 +211,9 @@ function drawRecordPoster(ctx, spec = {}, logoImg = null) {
   ctx.fillStyle = MUTED;
   ctx.fillText('点滴采蜜，见账心悦', L, footerLineY + 86, CONTENT_W - 80);
 
-  roundRect(ctx, 646, footerLineY + 32, 56, 56, 14, tint(primaryColor, 0.08), tint(primaryColor, 0.16));
-  if (!drawTightLogo(ctx, logoImg, 654, footerLineY + 40, 40, 40)) {
-    roundRect(ctx, 660, footerLineY + 46, 28, 28, 8, primaryColor, null);
+  roundRect(ctx, 618, footerLineY + 32, 56, 56, 14, tint(primaryColor, 0.08), tint(primaryColor, 0.16));
+  if (!drawTightLogo(ctx, logoImg, 626, footerLineY + 40, 40, 40)) {
+    roundRect(ctx, 632, footerLineY + 46, 28, 28, 8, primaryColor, null);
   }
 }
 

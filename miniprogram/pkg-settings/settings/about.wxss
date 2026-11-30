@@ -29,7 +29,7 @@
   pointer-events: none;
 }
 
-.appearance-skinned .about-container::before {
+.appearance-skinned.about-container::before {
   display: none;
 }
 
@@ -352,17 +352,18 @@
 
 /* 皮肤换肤材质支持 */
 .appearance-skinned .brand-card,
-.appearance-skinned .intro-card {
+.appearance-skinned .intro-card,
+.appearance-skinned .share-recommend-card {
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
   backdrop-filter: var(--bee-card-blur, blur(0px));
 }
 
 .appearance-skinned .feature-item {
-  background: rgba(17, 24, 39, 0.045);
+  background: var(--bee-soft, rgba(17, 24, 39, 0.045));
 }
 
-.theme-dark .about-container::before {
+.theme-dark.about-container::before {
   background: var(--bee-surface, #181C23);
 }
 .theme-dark .story-icon-svg,

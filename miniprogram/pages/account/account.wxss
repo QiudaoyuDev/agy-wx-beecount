@@ -1041,8 +1041,8 @@
   color: var(--bee-text-primary, #111827);
 }
 .purge-action {
-  background: rgba(239, 68, 68, 0.08);
-  color: #EF4444;
+  background: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--bee-danger, #DC2626);
 }
 .purge-action .deleted-action-icon { filter: invert(36%) sepia(85%) saturate(3000%) hue-rotate(340deg) brightness(96%) contrast(96%); }
 
@@ -1089,3 +1089,12 @@
   height: 28rpx;
   opacity: 0.55;
 }
+
+.scope-help-btn { position: relative; }
+.scope-help-btn::after { content: ''; position: absolute; inset: -20rpx; }
+.deleted-action { position: relative; }
+.deleted-action::after { content: ''; position: absolute; inset: -16rpx 0; }
+.hidden-unhide-btn { position: relative; }
+.hidden-unhide-btn::after { content: ''; position: absolute; inset: -10rpx; }
+.privacy-toggle { position: relative; }
+.privacy-toggle::after { content: ''; position: absolute; inset: -8rpx; }

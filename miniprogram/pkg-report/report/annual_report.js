@@ -797,7 +797,7 @@ Page({
   },
 
   togglePosterPrivacy() {
-    if (this.data.generatingPoster || !this.data.showPosterModal || !this.data.posterPreviewUrl) return;
+    if (this.data.generatingPoster || !this.data.showPosterModal || !this.data.posterPreviewUrl || this.data.hidePosterAmount) return;
 
     this._posterPrivacyBeforeToggle = this.data.hidePosterIncome;
     this.setData({ hidePosterIncome: !this.data.hidePosterIncome });
@@ -1079,7 +1079,7 @@ Page({
         // 月份文字
         ctx.textAlign = 'center';
         ctx.font = b.isPeak ? 'bold 16px -apple-system, sans-serif' : '15px -apple-system, sans-serif';
-        ctx.fillStyle = b.isPeak ? palette.primaryColor : '#8C8D88';
+        ctx.fillStyle = b.isPeak ? (palette.opInk || '#854D0E') : '#8C8D88';
         ctx.fillText(`${b.month}月`, bx + barW / 2, chartBaseY + 24);
         ctx.textAlign = 'left';
       });
@@ -1166,11 +1166,7 @@ Page({
         });
       }
 
-      // 9. 第三章：03 · 消费与收入瞬间 (Moments)
-      ctx.font = 'bold 24px -apple-system, sans-serif';
-      ctx.fillStyle = '#292D31';
-      ctx.fillText('05 · 消费与收入瞬间', LEFT, 1120 + momentOffset);
-
+      // 9. 第三章：05 · 消费与收入瞬间 (Moments)
       let momentY = 1150 + momentOffset;
       const momentsList = [];
       if (largestExpenseRecord) {
@@ -1199,8 +1195,12 @@ Page({
           amount: `¥${firstRecord.amountFormatted}`,
           date: firstRecord.date,
           color: '#292D31',
-          income: firstRecord.type === 'income',
         });
+      }
+      if (momentsList.length > 0) {
+        ctx.font = 'bold 24px -apple-system, sans-serif';
+        ctx.fillStyle = '#292D31';
+        ctx.fillText('05 · 消费与收入瞬间', LEFT, 1120 + momentOffset);
       }
 
       momentsList.forEach((m) => {
@@ -1281,10 +1281,10 @@ Page({
       ctx.fillStyle = '#8C8D88';
       ctx.fillText('点滴采蜜，见账心悦', LEFT, 1717 + achievementOffset);
 
-      // 右下角小徽章
-      drawRoundRect(ctx, 646, 1670 + achievementOffset, 56, 56, 14, tint(palette.primaryColor, 0.08), tint(palette.primaryColor, 0.16));
-      if (!drawTightLogo(ctx, logoImg, 654, 1678 + achievementOffset, 40, 40)) {
-        drawRoundRect(ctx, 660, 1684 + achievementOffset, 28, 28, 8, palette.primaryColor, null);
+      // 右下角小徽章（右对齐 RIGHT=674，x=618, w=56）
+      drawRoundRect(ctx, 618, 1670 + achievementOffset, 56, 56, 14, tint(palette.primaryColor, 0.08), tint(palette.primaryColor, 0.16));
+      if (!drawTightLogo(ctx, logoImg, 626, 1678 + achievementOffset, 40, 40)) {
+        drawRoundRect(ctx, 632, 1684 + achievementOffset, 28, 28, 8, palette.primaryColor, null);
       }
 
       if (callback) callback();

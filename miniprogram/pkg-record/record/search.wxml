@@ -101,12 +101,12 @@
       <view class="summary-divider"></view>
       <view class="summary-item">
         <text class="summary-label">总支出</text>
-        <text class="summary-val expense-val">{{totalExpenseFormatted}}</text>
+        <text class="summary-val expense-val">{{hideAmounts ? '••••' : totalExpenseFormatted}}</text>
       </view>
       <view class="summary-divider"></view>
       <view class="summary-item">
         <text class="summary-label">总收入</text>
-        <text class="summary-val income-val">{{totalIncomeFormatted}}</text>
+        <text class="summary-val income-val">{{hideAmounts ? '••••' : totalIncomeFormatted}}</text>
       </view>
     </view>
   </view>
@@ -187,16 +187,16 @@
             </view>
             <view class="record-meta-row">
               <text class="meta-date">{{item.date}} {{item.time ? item.time : ''}}</text>
-              <view class="meta-badge account-badge">
-                <text>{{item.account || '微信'}}</text>
+              <view class="meta-badge account-badge" wx:if="{{item.account}}">
+                <text>{{item.account}}</text>
               </view>
             </view>
           </view>
 
           <!-- 右侧金额 -->
           <view class="record-amount-col">
-            <text class="record-amount font-tabular {{item.type === 'income' ? 'income-color' : 'expense-color'}}">
-              {{item.type === 'income' ? '+' : '-'}}¥{{item.amountFormatted}}
+            <text class="record-amount font-tabular {{item.type === 'income' ? 'income-color' : (item.type === 'transfer' ? 'transfer-color' : 'expense-color')}}">
+              {{hideAmounts ? '••••' : ((item.type === 'income' ? '+' : (item.type === 'transfer' ? '' : '-')) + '¥' + item.amountFormatted)}}
             </text>
           </view>
         </view>
@@ -267,8 +267,8 @@
           <text class="search-confirm-sub">{{pendingDeleteRecord.date || ''}} {{pendingDeleteRecord.note ? '· ' + pendingDeleteRecord.note : ''}}</text>
         </view>
       </view>
-      <view class="search-confirm-amount tabular-nums {{pendingDeleteRecord.type === 'income' ? 'income-color' : 'expense-color'}}">
-        {{pendingDeleteRecord.type === 'income' ? '+' : '-'}}¥{{pendingDeleteRecord.amountFormatted}}
+      <view class="search-confirm-amount tabular-nums {{pendingDeleteRecord.type === 'income' ? 'income-color' : (pendingDeleteRecord.type === 'transfer' ? 'transfer-color' : 'expense-color')}}">
+        {{hideAmounts ? '••••' : ((pendingDeleteRecord.type === 'income' ? '+' : (pendingDeleteRecord.type === 'transfer' ? '' : '-')) + '¥' + pendingDeleteRecord.amountFormatted)}}
       </view>
     </view>
   </bee-confirm>

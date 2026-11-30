@@ -226,7 +226,7 @@ Page({
    * 切换隐藏/显示金额隐私模式
    */
   togglePrivacy() {
-    if (this.data.generatingPoster) return;
+    if (this.data.generatingPoster || this.data.hideAmount) return;
     const wasPreviewing = this.data.showPosterModal;
     const hideIncome = !this.data.hideIncome;
     const key = this.posterCacheKey(hideIncome);
@@ -833,10 +833,10 @@ Page({
       ctx.fillStyle = '#8C8D88';
       ctx.fillText('点滴采蜜，见账心悦', LEFT, 1255, CONTENT_W);
 
-      // 右下角小徽章
-      drawRoundRect(ctx, 646, 1205, 56, 56, 14, tint(palette.primaryColor, 0.08), tint(palette.primaryColor, 0.16));
-      if (!drawTightLogo(ctx, logoImg, 654, 1213, 40, 40)) {
-        drawRoundRect(ctx, 660, 1219, 28, 28, 8, palette.primaryColor, null);
+      // 右下角小徽章（右对齐 RIGHT=674，x=618, w=56）
+      drawRoundRect(ctx, 618, 1205, 56, 56, 14, tint(palette.primaryColor, 0.08), tint(palette.primaryColor, 0.16));
+      if (!drawTightLogo(ctx, logoImg, 626, 1213, 40, 40)) {
+        drawRoundRect(ctx, 632, 1219, 28, 28, 8, palette.primaryColor, null);
       }
 
       if (callback) callback();

@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--background);
+  background-color: var(--bee-canvas, #F5F6F7);
 }
 
 /* =======================================================
@@ -259,7 +259,7 @@ button.ledger-entry-btn,
   margin-bottom: 16rpx;
   box-shadow: none;
   border: 1rpx solid var(--bee-border, #E8EAED);
-  transition: all var(--transition-fast);
+  transition: all var(--bee-transition-fast, 0.15s cubic-bezier(0.4, 0, 0.2, 1));
   position: relative;
 }
 
@@ -315,7 +315,7 @@ button.ledger-entry-btn,
 .ledger-card-name {
   font-size: 32rpx;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--bee-text-primary, #111827);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -326,7 +326,7 @@ button.ledger-entry-btn,
   align-items: center;
   background-color: rgba(248, 201, 28, 0.2);
   padding: 4rpx 14rpx;
-  border-radius: var(--radius-full);
+  border-radius: 9999rpx;
 }
 
 .badge-dot {
@@ -343,7 +343,7 @@ button.ledger-entry-btn,
 
 .ledger-card-desc {
   font-size: 24rpx;
-  color: var(--text-secondary);
+  color: var(--bee-text-secondary, #6B7280);
   margin-top: 6rpx;
   white-space: nowrap;
   overflow: hidden;
@@ -363,7 +363,7 @@ button.ledger-entry-btn,
 
 .action-dots {
   font-size: 32rpx;
-  color: var(--text-muted);
+  color: var(--bee-text-muted, #9CA3AF);
   font-weight: 700;
 }
 
@@ -443,7 +443,7 @@ button.ledger-entry-btn,
   background-color: var(--bee-overlay-bg, rgba(15, 23, 42, 0.48));
   backdrop-filter: var(--bee-overlay-blur, blur(8px));
   -webkit-backdrop-filter: var(--bee-overlay-blur, blur(8px));
-  z-index: 1000;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   opacity: 0;
@@ -1274,6 +1274,7 @@ button.ledger-entry-btn,
 
 .theme-dark .ledger-type-svg,
 .theme-dark .current-check-svg,
+.theme-dark .input-error-svg,
 .theme-dark .sheet-close-svg,
 .theme-dark .type-segment-svg,
 .theme-dark .input-clear-svg {

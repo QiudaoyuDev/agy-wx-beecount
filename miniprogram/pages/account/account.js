@@ -199,14 +199,15 @@ Page({
     if (this.data.returningToAccountDetail || this._detailReturnToken || this._detailReturnTitleApplied) {
       this.clearDetailReturnTransition({ restoreTitle: true });
     }
-    this.setData({ privacyHidden: !!readMigratedStorage("hideAmounts") });
+    this.setData({ privacyHidden: typeof app.getHideAmounts === "function" ? app.getHideAmounts() : !!readMigratedStorage("hideAmounts") });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({
         selected: 3,
         modalHidden: Boolean(
           this.data.showAccountRestoreConfirm ||
           this.data.showAccountPurgeConfirm ||
-          this.data.showAccountNoticeConfirm
+          this.data.showAccountNoticeConfirm ||
+          this.data.showAssetScopeHelp
         ),
       });
     }
@@ -576,7 +577,8 @@ Page({
           const rank = new Map(savedOrder.map((id, index) => [id, index]));
           localAccounts = [...localAccounts].sort((a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
         }
-        this.calculateAndSetAccounts(localAccounts);
+        this.setData({ loadError: false });
+      this.calculateAndSetAccounts(localAccounts);
         this._loadedAccountsOwner = loadedKey;
         this.loadNetWorthTrend({ force: false });
         return true;
@@ -660,6 +662,7 @@ Page({
       const cached = wx.getStorageSync(accountStorageKey);
       const locallyDeleted = this._locallyDeletedAccountIds || new Set();
       this.calculateAndSetAccounts(Array.isArray(cached) ? cached.filter(account => !locallyDeleted.has(account.id)) : []);
+      this.setData({ loadError: !Array.isArray(cached) || cached.length === 0 });
       if (wx.showToast) wx.showToast({ title: "云端账户加载失败，显示本地缓存", icon: "none" });
       return false;
     }
@@ -988,7 +991,7 @@ Page({
   onTogglePrivacy() {
     const privacyHidden = !this.data.privacyHidden;
     this.setData({ privacyHidden });
-    wx.setStorageSync("yueji_hide_amounts", privacyHidden);
+    if (typeof app.setHideAmounts === "function") app.setHideAmounts(privacyHidden); else wx.setStorageSync("yueji_hide_amounts", privacyHidden);
   },
 
   onToggleClassification(e) {
@@ -1318,7 +1321,7 @@ Page({
           console.warn("[AccountPage] account cache update failed:", error);
         }
         this.calculateAndSetAccounts(remaining);
-        this.onCloseModal();
+        this.setModalTabBarHidden(false);
       } else {
         if (this._locallyDeletedAccountIds) this._locallyDeletedAccountIds.delete(target.id);
         this.setModalTabBarHidden(false);
@@ -1331,8 +1334,7 @@ Page({
       wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
       if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_RESULT_UNKNOWN") {
         this.setData({ showAccountDeleteConfirm: false, showAccountRestoreConfirm: false });
-        if (deleted) this.onCloseModal();
-        else this.setModalTabBarHidden(false);
+        this.setModalTabBarHidden(false);
         this.loadAccounts(false);
       }
     }
@@ -1405,7 +1407,7 @@ Page({
         showHideConfirm: false,
         hideBusy: false,
       });
-      this.onCloseModal();
+      this.setModalTabBarHidden(false);
     } catch (err) {
       this.setData({ hideBusy: false });
       wx.showToast({ title: (err && err.message) || "隐藏失败", icon: "none" });

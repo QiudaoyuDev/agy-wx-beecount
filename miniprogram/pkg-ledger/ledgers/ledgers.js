@@ -71,6 +71,7 @@ Page({
     editRemarkError: "",
     editDialogDirty: false,
     updating: false,
+    keyboardHeight: 0,
     appearance: {},
     appearanceVisible: false,
     darkMode: false,
@@ -114,7 +115,7 @@ Page({
 
   onLoad() {
     this._skipNextOnShow = true;
-    app.whenLoginReady(() => {
+    this._unsubLoginReady = app.whenLoginReady(() => {
       this.loadLedgers(true, { allowCache: true });
     });
   },
@@ -135,6 +136,7 @@ Page({
   },
 
   onUnload() {
+    if (typeof this._unsubLoginReady === "function") { this._unsubLoginReady(); this._unsubLoginReady = null; }
     this._pageUnloaded = true;
     if (this._overlayExitTimer) { clearTimeout(this._overlayExitTimer); this._overlayExitTimer = null; }
     if (this._createSuccessTimer) { clearTimeout(this._createSuccessTimer); this._createSuccessTimer = null; }
@@ -490,6 +492,7 @@ Page({
    * 关闭编辑弹窗：X 按钮与遮罩走同一路径，有未保存内容时先确认。
    */
   closeEditDialog() {
+    this.setData({ keyboardHeight: 0 });
     if (this.data.updating) return;
     if (this.data.editDialogDirty) {
       this.setData({
@@ -710,6 +713,7 @@ Page({
    * 关闭创建弹窗：X 按钮、取消按钮、遮罩统一走这里，有草稿时先确认。
    */
   closeCreateDialog() {
+    this.setData({ keyboardHeight: 0 });
     if (this.data.creating || this.data.createPhase === "loading") return;
     if (this.data.createDialogDirty) {
       this.setData({
@@ -738,6 +742,16 @@ Page({
   },
 
   /** 输入账本名称：按码点截断并实时计数，避免「提示 8 / 可输入 20 / 后端拒 9」的三方不一致。 */
+  onSheetKeyboardHeightChange(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+  onSheetInputBlur() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 });
+  },
   onNameInput(e) {
     const limited = limitPoints(e.detail.value, MAX_NAME_POINTS);
     this.setData({

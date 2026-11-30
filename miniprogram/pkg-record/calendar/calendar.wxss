@@ -418,7 +418,7 @@
 }
 
 .transfer-color {
-  color: var(--bee-text-primary, #111827);
+  color: var(--bee-transfer, #3B82F6);
 }
 
 /* 当天无记录空态 */
@@ -452,3 +452,11 @@
   color: var(--bee-text-secondary, #6B7280);
 }
 
+
+
+.theme-dark .month-arrow-svg,
+.theme-dark .month-dropdown-svg,
+.theme-dark .transfer-icon-svg,
+.theme-dark .record-sub-transfer-svg {
+  filter: brightness(0) invert(0.88);
+}

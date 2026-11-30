@@ -6,6 +6,7 @@ const appearance = require("./utils/appearance");
 const { createPageLoadingController } = require("./utils/loading");
 const { dataCache } = require("./utils/data-cache");
 const { buildAppShareConfig } = require("./utils/share");
+const { readHideAmounts, writeHideAmounts } = require("./utils/storage-migration");
 
 // 所有原生 Page 共用外观状态；不改变页面自己的生命周期调用。
 function applyPageAppearance(page, value) {
@@ -24,6 +25,9 @@ function applyPageAppearance(page, value) {
   const color = value.primaryColor;
   const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
   const white = value.onPrimary ? value.onPrimary.toUpperCase() === '#FFFFFF' : (r * 299 + g * 587 + b * 114) / 1000 < 150;
+  if (page.data.primaryInkLight !== white) {
+    page.setData({ primaryInkLight: white });
+  }
   const isHome = page.route === 'pages/index/index';
   if (typeof page.applyTheme === 'function') {
     page.applyTheme(value);
@@ -57,6 +61,7 @@ Page = function (options) {
     ...(options.data || {}),
     appearance: appearance.getResolvedAppearance(),
     darkMode: typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false,
+    primaryInkLight: false,
     appearanceVisible: false,
     globalLoading: { show: false, text: '', subText: '' },
   };
@@ -149,7 +154,31 @@ App({
 
   // 登录就绪回调列表（供首次进入各页面按需等待）
   loginReadyCallbacks: [],
+  hideAmountsListeners: [],
   dashboardCacheRevisions: {},
+
+  getHideAmounts() {
+    const openid = (this.globalData && this.globalData.openid) || "";
+    return readHideAmounts(openid);
+  },
+
+  setHideAmounts(hidden) {
+    const openid = (this.globalData && this.globalData.openid) || "";
+    const next = writeHideAmounts(hidden, openid);
+    (this.hideAmountsListeners || []).slice().forEach((fn) => {
+      try { fn(next); } catch (_) {}
+    });
+    return next;
+  },
+
+  subscribeHideAmounts(fn) {
+    if (typeof fn !== 'function') return () => {};
+    if (!this.hideAmountsListeners) this.hideAmountsListeners = [];
+    this.hideAmountsListeners.push(fn);
+    return () => {
+      this.hideAmountsListeners = (this.hideAmountsListeners || []).filter((item) => item !== fn);
+    };
+  },
   domainRevisions: {
     ledger: {},
     ledgers: 0,
@@ -172,9 +201,9 @@ App({
       if (!isConnected) return;
       if (this.globalData.isLoggedIn) appearance.refreshAppearance();
     });
-    if (wx.onThemeChange) wx.onThemeChange(() => {
+    if (wx.onThemeChange) wx.onThemeChange((res) => {
       if (typeof appearance.notifyThemeChange === 'function') {
-        appearance.notifyThemeChange();
+        appearance.notifyThemeChange(res && res.theme);
       }
       try {
         const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
@@ -182,7 +211,6 @@ App({
         const tabBar = page && typeof page.getTabBar === 'function' ? page.getTabBar() : null;
         if (tabBar && typeof tabBar.syncAppearance === 'function') tabBar.syncAppearance();
       } catch (_) {}
-      if (this.globalData.isLoggedIn) appearance.refreshAppearance();
     });
     let canRestore = false;
     try {
@@ -224,18 +252,21 @@ App({
       let capsule = { top: statusBarHeight + 6, height: 32, bottom: statusBarHeight + 38 };
       if (wx.getMenuButtonBoundingClientRect) {
         try {
-          capsule = wx.getMenuButtonBoundingClientRect();
+          const rect = wx.getMenuButtonBoundingClientRect();
+          if (rect && rect.height > 0 && rect.top > 0) {
+            capsule = rect;
+          }
         } catch (e) {
           console.warn("Failed to getMenuButtonBoundingClientRect", e);
         }
       }
 
-      const navBarContentHeight = (capsule.top - statusBarHeight) * 2 + capsule.height;
+      const navBarContentHeight = Math.max(40, (capsule.top - statusBarHeight) * 2 + capsule.height);
       const navHeight = statusBarHeight + navBarContentHeight;
 
       const safeArea = windowInfo.safeArea || {};
       const screenHeight = windowInfo.screenHeight || 800;
-      const bottomInset = safeArea.bottom ? screenHeight - safeArea.bottom : 0;
+      const bottomInset = safeArea.bottom ? Math.max(0, screenHeight - safeArea.bottom) : 0;
 
       this.globalData.systemInfo = windowInfo;
       this.globalData.statusBarHeight = statusBarHeight;

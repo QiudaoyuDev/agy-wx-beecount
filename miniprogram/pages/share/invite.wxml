@@ -1,5 +1,5 @@
 <!-- 蜜记 - 协同邀请与成员接入 (pages/share/invite.wxml) -->
-<view class="invite-page safe-bottom appearance-root invite-content-animated {{appearance.animationEnabled ? '' : 'invite-still'}} {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+<view class="invite-page appearance-root invite-content-animated {{appearance.animationEnabled ? '' : 'invite-still'}} {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" class="appearance-backdrop">
     <appearance style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
@@ -255,7 +255,7 @@
           <view
             wx:for="{{[0,1,2,3]}}"
             wx:key="*this"
-            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{!isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
+            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{codeFocused && !isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
           >
             <text class="code-slot-char">{{codeSlots[item] || ''}}</text>
           </view>
@@ -263,7 +263,7 @@
           <view
             wx:for="{{[4,5,6,7]}}"
             wx:key="*this"
-            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{!isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
+            class="code-slot {{codeSlots[item] ? 'is-filled' : ''}} {{codeFocused && !isPreviewing && inputCode.length < 8 && item === inputCode.length ? 'is-active' : ''}} {{codeInputError ? 'is-error' : ''}}"
           >
             <text class="code-slot-char">{{codeSlots[item] || ''}}</text>
           </view>
@@ -300,7 +300,6 @@
             <text class="inline-joined-hint">{{alreadyJoinedNotice.currentRole === 'owner' ? '你是该账本的所有者' : '你已是该账本的成员'}} · 账本「{{alreadyJoinedNotice.ledgerName}}」</text>
           </view>
         </view>
-        <view class="inline-joined-action" hover-class="touch-active" bindtap="onEnterJoinedLedgerFromNotice" role="button" aria-label="进入账本">进入账本</view>
       </view>
 
       <button
@@ -397,7 +396,7 @@
     </block>
   </block>
 
-  <view class="safe-bottom-holder"></view>
+  
 
   <!-- 加入成功提示：显式绑定 CircleCheck.svg 与 iconTone="primary"，消除默认警告三角误用 -->
   <bee-confirm

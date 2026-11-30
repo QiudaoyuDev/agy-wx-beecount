@@ -63,6 +63,7 @@
   <view wx:if="{{loading}}" class="state-container">
     <bee-loading variant="block" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
   </view>
+  <bee-error wx:elif="{{loadError}}" message="标签加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="load" />
 
   <!-- 空状态 -->
   <view wx:elif="{{!tags.length}}" class="empty-state">
@@ -126,7 +127,7 @@
     bindtap="closeModal"
     catchtouchmove="noop"
   >
-    <view class="modal-sheet" catchtap="noop">
+    <view class="modal-sheet" style="margin-bottom: {{keyboardHeight}}px" catchtap="noop">
       <view class="modal-header">
         <text class="modal-title">{{editing ? '编辑标签' : '新建标签'}}</text>
         <view class="modal-close" bindtap="closeModal" role="button" aria-label="关闭标签弹窗">
@@ -147,7 +148,7 @@
       <view class="form-item">
         <text class="section-label">标签名称</text>
         <input
-          class="form-input"
+          class="form-input" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" bindblur="onSheetInputBlur"
           value="{{name}}"
           maxlength="20"
           placeholder="输入标签名称（1-20字）"

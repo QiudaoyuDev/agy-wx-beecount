@@ -463,7 +463,7 @@ page {
 }
 
 .deficit-color {
-  color: var(--bee-expense, #EF4444);
+  color: var(--bee-danger, #DC2626);
 }
 
 /* 预算进度条（可点击跳转预算管理，含时间进度基准刻度） */
@@ -524,7 +524,7 @@ page {
 }
 
 .budget-remaining.budget-overflow {
-  color: var(--bee-expense, #EF4444);
+  color: var(--bee-danger, #DC2626);
 }
 
 .budget-arrow {
@@ -555,7 +555,7 @@ page {
 }
 
 .budget-bar-fill.overflow {
-  background: var(--bee-expense, #EF4444);
+  background: var(--bee-danger, #DC2626);
 }
 
 .budget-time-mark {
@@ -979,7 +979,8 @@ page {
   width: 34rpx;
   height: 34rpx;
   transition: transform 150ms ease-out;
-}
+
+  filter: brightness(0) invert(1);}
 
 .swipe-actions-right.swipe-delete-armed .swipe-del-svg {
   transform: scale(1.1);
@@ -1520,7 +1521,7 @@ page {
   position: fixed;
   inset: 0;
   background: var(--bee-overlay-bg, rgba(0, 0, 0, 0.45));
-  z-index: 200;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: flex-end;
   animation: reportFadeIn 0.18s ease;
@@ -1571,7 +1572,7 @@ page {
 
 
 /* 首页账本选择：弹层使用不透明表面，主题强调色继承外观令牌。 */
-.ledger-sheet-mask { --ledger-sheet-surface: #fff; --ledger-sheet-text: #111827; --ledger-sheet-secondary: #606975; --ledger-sheet-soft: #f3f4f5; --ledger-sheet-divider: #d9dde1; --ledger-sheet-outline: rgba(17,24,39,.2); position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; background: var(--bee-overlay-bg, rgba(17,24,39,.53)); animation: reportFadeIn .18s ease; }
+.ledger-sheet-mask { --ledger-sheet-surface: #fff; --ledger-sheet-text: #111827; --ledger-sheet-secondary: #606975; --ledger-sheet-soft: #f3f4f5; --ledger-sheet-divider: #d9dde1; --ledger-sheet-outline: rgba(17,24,39,.2); position: fixed; inset: 0; z-index: var(--bee-z-sheet, 1200); display: flex; align-items: flex-end; background: var(--bee-overlay-bg, rgba(17,24,39,.53)); animation: reportFadeIn .18s ease; }
 .ledger-sheet-dark { --ledger-sheet-surface: #181C23; --ledger-sheet-text: #F3F4F6; --ledger-sheet-secondary: #94A3B8; --ledger-sheet-soft: #222732; --ledger-sheet-divider: #2A313D; --ledger-sheet-outline: rgba(255,255,255,.35); }
 .ledger-sheet-panel { width: 100%; max-height: 70vh; box-sizing: border-box; display: flex; flex-direction: column; padding: 22rpx 34rpx calc(32rpx + env(safe-area-inset-bottom)); border-radius: 50rpx 50rpx 0 0; background: var(--ledger-sheet-surface); animation: reportSlideUp .22s cubic-bezier(.16,1,.3,1); }
 .ledger-sheet-still, .ledger-sheet-still .ledger-sheet-panel { animation: none; }

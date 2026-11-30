@@ -50,6 +50,7 @@
   <bee-loading wx:if="{{loading}}" variant="block"
                appearance-style="{{appearance.style}}" dark="{{darkMode}}"
                animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-error wx:elif="{{loadError}}" message="分类加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="loadCategories" />
 
   <!-- 2. 可锁滚列表区域（拖拽时 scroll-y 立即关闭，彻底防止页面滚动） -->
   <scroll-view
@@ -114,7 +115,7 @@
           <view class="row-main">
             <text class="row-name">{{item.name}}</text>
             <text wx:if="{{item.isOther}}" class="row-tag">系统默认</text>
-            <text wx:elif="{{item.transactionCount > 0}}" class="row-count">{{item.transactionCount}} 笔</text>
+            <text wx:elif="{{item.transactionCount > 0}}" class="row-count tabular-nums">{{item.transactionCount}} 笔</text>
           </view>
           <view
             wx:if="{{isOwner && !item.isOther}}"
@@ -146,7 +147,7 @@
 
   <!-- 3. 添加 / 编辑分类模态弹窗 -->
   <view wx:if="{{showModal}}" class="modal-mask" bindtap="onCloseModal" catchtouchmove="preventTouchMove">
-    <view class="modal-sheet" catchtap="preventBubble">
+    <view class="modal-sheet" style="margin-bottom: {{keyboardHeight}}px" catchtap="preventBubble">
       <view class="modal-header">
         <text class="modal-title">{{isEditing ? '编辑分类' : '新建' + (activeTab === 'expense' ? '支出' : '收入') + '分类'}}</text>
         <view class="modal-close" bindtap="onCloseModal" role="button" aria-label="关闭分类弹窗">
@@ -171,13 +172,13 @@
           <view class="input-wrap">
             <input
               type="text"
-              class="name-input" placeholder-class="bee-placeholder"
+              class="name-input" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" bindblur="onSheetInputBlur" placeholder-class="bee-placeholder"
               maxlength="6"
               placeholder="请输入分类名称，如餐饮、打车"
               value="{{inputName}}"
               bindinput="onNameInput"
             />
-            <text class="input-counter">{{inputName.length}}/6</text>
+            <text class="input-counter tabular-nums">{{inputName.length}}/6</text>
           </view>
         </view>
 

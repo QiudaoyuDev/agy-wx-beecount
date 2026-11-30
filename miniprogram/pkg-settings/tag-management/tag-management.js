@@ -52,6 +52,7 @@ Page({
 
     // 编辑/新建模态框
     showModal: false,
+    keyboardHeight: 0,
     editing: false,
     editingId: '',
     name: '',
@@ -68,7 +69,7 @@ Page({
   },
 
   onLoad() {
-    app.whenLoginReady((d) => {
+    this._unsubLoginReady = app.whenLoginReady((d) => {
       const l = (d && d.currentLedger) || app.globalData.currentLedger;
       if (l) {
         const ledgerId = l._id;
@@ -116,14 +117,16 @@ Page({
         role: r.role || '',
         isOwner,
         loading: false,
+        loadError: false,
       });
     } catch (e) {
-      this.setData({ loading: false });
-      wx.showToast({ title: '标签加载失败', icon: 'none' });
+      this.setData({ loading: false, loadError: !this.data.tags.length });
+      if (this.data.tags.length) wx.showToast({ title: '标签加载失败', icon: 'none' });
     }
   },
 
   promptGenerateDefaults() {
+    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可管理标签', icon: 'none' }); return; }
     if (!this.data.tags.length) {
       this.generateDefaults();
     } else {
@@ -167,6 +170,7 @@ Page({
   },
 
   openAdd() {
+    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可新建标签', icon: 'none' }); return; }
     const randomIndex = Math.floor(Math.random() * this.data.presetColors.length);
     const randomColor = this.data.presetColors[randomIndex] || '#FF9800';
     this.setData({
@@ -179,6 +183,7 @@ Page({
   },
 
   openEdit(e) {
+    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可编辑标签', icon: 'none' }); return; }
     const item = e.currentTarget.dataset.item;
     if (!item) return;
     this.setData({
@@ -191,11 +196,22 @@ Page({
   },
 
   closeModal() {
+    this.setData({ showModal: false, keyboardHeight: 0 }); return;
     this.setData({ showModal: false });
   },
 
   noop() {},
 
+  onSheetKeyboardHeightChange(e) {
+    const raw = e && e.detail && Number(e.detail.height);
+    const nextHeight = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+    }
+  },
+  onSheetInputBlur() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 });
+  },
   inputName(e) {
     this.setData({ name: e.detail.value });
   },
@@ -226,7 +242,7 @@ Page({
         tagId: this.data.editingId || undefined,
         name,
         color: this.data.color,
-      });
+      }, { showError: false });
       hideOverlay(this, loadingToken);
       if (typeof app.invalidateDashboardCache === 'function') {
         app.invalidateDashboardCache(this.data.ledgerId);
@@ -249,6 +265,7 @@ Page({
   },
 
   remove(e) {
+    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可删除标签', icon: 'none' }); return; }
     const item = e.currentTarget.dataset.item;
     if (!item) return;
     this.setData({
@@ -274,7 +291,7 @@ Page({
       await callCloud('tag/delete', {
         ledgerId: this.data.ledgerId,
         tagId: tag._id,
-      });
+      }, { showError: false });
       this.setData({
         confirmDeleteVisible: false,
         pendingDeleteTag: null,
@@ -308,7 +325,7 @@ Page({
     try {
       const res = await callCloud('tag/clear-unused', {
         ledgerId: this.data.ledgerId,
-      });
+      }, { showError: false });
       this.setData({
         confirmClearVisible: false,
         actionBusy: false,

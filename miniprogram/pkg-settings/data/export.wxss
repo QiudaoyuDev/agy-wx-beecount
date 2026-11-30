@@ -425,8 +425,9 @@
 .theme-dark .success-badge {
   color: #4ADE80;
 }
-.theme-dark .ledger-icon-svg,
-.theme-dark .preview-icon-svg,
-.theme-dark .copy-icon-svg {
+.theme-dark .header-svg-icon,
+.theme-dark .badge-icon-svg,
+.theme-dark .save-file-btn .btn-svg-icon,
+.theme-dark .privacy-svg-icon {
   filter: brightness(0) invert(0.88);
 }

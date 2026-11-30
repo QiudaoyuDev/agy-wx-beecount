@@ -7,7 +7,7 @@
 .invite-page {
   --invite-ink: var(--bee-text-primary);
   --invite-muted: var(--bee-text-secondary);
-  --invite-light-muted: var(--bee-text-muted, var(--text-muted));
+  --invite-light-muted: var(--bee-text-muted, var(--bee-text-muted, #9CA3AF));
   --invite-line: var(--bee-divider);
   --invite-surface: var(--bee-surface);
   --invite-soft: var(--bee-soft);
@@ -33,7 +33,7 @@
   height: 100vh;
   overflow: hidden;
   pointer-events: none;
-  z-index: -1;
+  z-index: var(--bee-z-background, -1);
 }
 
 .touch-active {
@@ -1399,9 +1399,14 @@ button.pass-copy-icon-btn::after {
 .theme-dark .badge-icon-svg,
 .theme-dark .pass-copy-icon-svg,
 .theme-dark .foot-check-svg,
+.theme-dark .error-icon-svg,
+.theme-dark .joined-icon-svg,
 .theme-dark .reset-icon-svg,
 .theme-dark .action-mini-svg,
 .theme-dark .inviter-mail-svg,
 .theme-dark .cap-icon-svg {
   filter: brightness(0) invert(0.88);
+}
+.theme-dark .reset-btn-primary .reset-icon-svg {
+  filter: none;
 }

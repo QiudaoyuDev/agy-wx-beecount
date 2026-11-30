@@ -175,6 +175,7 @@
 }
 
 .current-ledger-tag {
+  position: relative;
   background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   padding: 8rpx 12rpx 8rpx 14rpx;
   border-radius: 12rpx;
@@ -187,6 +188,7 @@
   min-width: 0;
   box-sizing: border-box;
 }
+.current-ledger-tag::after { content: ''; position: absolute; inset: -24rpx -12rpx; }
 
 .current-ledger-tag .tag-text {
   color: var(--bee-text-primary, #111827);
@@ -429,7 +431,7 @@
 }
 
 .bottom-padding {
-  height: calc(140rpx + env(safe-area-inset-bottom));
+  height: var(--bee-tabbar-clearance, calc(156rpx + env(safe-area-inset-bottom)));
 }
 
 .touch-active {
@@ -445,7 +447,7 @@
 }
 
 .theme-dark .profile-setting-icon,
-.theme-dark .ledger-svg-icon {
+.theme-dark .tag-svg-icon {
   filter: brightness(0) invert(0.88);
 }
 
@@ -453,3 +455,6 @@
 .theme-dark .bee-cell-arrow-svg {
   filter: brightness(0) invert(0.62);
 }
+
+.theme-dark .menu-svg-icon { filter: brightness(1.55) saturate(1.15); }
+.theme-dark .menu-icon-box--about .menu-svg-icon { filter: brightness(0) invert(0.88); }

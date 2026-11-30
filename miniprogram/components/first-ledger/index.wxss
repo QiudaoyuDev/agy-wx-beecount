@@ -1,4 +1,4 @@
-.first-ledger{position:fixed;inset:0;z-index:20;background:var(--bee-canvas, #f5f6f7);color:var(--bee-text-primary, #111827);display:flex;flex-direction:column}
+.first-ledger{position:fixed;inset:0;z-index:20;background:var(--bee-canvas-solid, #f5f6f7);color:var(--bee-text-primary, #111827);display:flex;flex-direction:column}
 .first-nav{height:88rpx;display:flex;align-items:center;padding:0 34rpx;font-size:32rpx;font-weight:600;position:relative}
 .back{font-size:58rpx;line-height:1;width:88rpx;min-width:88rpx;min-height:88rpx;margin-left:-16rpx;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .first-nav-title{font-size:32rpx;font-weight:600;color:var(--bee-text-primary, #111827)}
@@ -12,7 +12,7 @@
 .hero-desc{font-size:26rpx;color:var(--bee-text-secondary, #4B5563);margin-top:10rpx}
 
 .choices{display:flex;flex-direction:column;gap:20rpx}
-.choice{background:var(--bee-surface, #FFFFFF);border:2rpx solid var(--bee-border, #ECEEEF);border-radius:32rpx;min-height:144rpx;padding:26rpx 28rpx;display:flex;align-items:center;box-sizing:border-box;transition:border-color .15s ease,transform .15s ease}
+.choice{background:var(--bee-surface-solid, #FFFFFF);border:2rpx solid var(--bee-border, #ECEEEF);border-radius:32rpx;min-height:144rpx;padding:26rpx 28rpx;display:flex;align-items:center;box-sizing:border-box;transition:border-color .15s ease,transform .15s ease}
 .choice:active{transform:scale(0.985);opacity:.9}
 .choice-recommended{border-color:var(--bee-primary, #F8C91C);background:var(--bee-primary-light, rgba(248,201,28,.12))}
 .choice-icon{width:80rpx;height:80rpx;border-radius:24rpx;background:var(--bee-soft, #F3F4F5);color:var(--bee-text-primary, #111827);display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -25,7 +25,7 @@
 .help{text-align:center;color:var(--bee-text-secondary, #6B7280);font-size:24rpx;margin-top:36rpx}
 
 /* 通用表单卡片 */
-.panel{background:var(--bee-surface, #FFFFFF);border:1rpx solid var(--bee-divider, #ECEEEF);border-radius:36rpx;padding:32rpx;box-shadow:var(--bee-shadow-subtle, 0 6rpx 24rpx rgba(0,0,0,0.04))}
+.panel{background:var(--bee-surface-solid, #FFFFFF);border:1rpx solid var(--bee-divider, #ECEEEF);border-radius:36rpx;padding:32rpx;box-shadow:var(--bee-shadow-subtle, 0 6rpx 24rpx rgba(0,0,0,0.04))}
 
 /* 实时账本名片预览卡 */
 .live-ledger-preview{min-height:116rpx;border-radius:28rpx;background:var(--bee-soft, #F3F4F5);border:1rpx solid var(--bee-divider, #ECEEEF);padding:20rpx 24rpx 20rpx 28rpx;display:flex;align-items:center;justify-content:space-between;gap:20rpx;position:relative;overflow:hidden;margin-bottom:28rpx;box-sizing:border-box}
@@ -108,7 +108,7 @@
 .field-help{color:var(--bee-text-secondary, #4B5563);font-size:23rpx;margin-top:12rpx}
 .field-help.is-warn{color:var(--bee-liability, #D97706);font-weight:500}
 .field-error,.error{display:flex;align-items:center;gap:10rpx;color:var(--bee-danger, #EF4444);font-size:24rpx;font-weight:500;margin-top:14rpx;line-height:1.4}
-.error-svg{width:28rpx;height:28rpx;display:block;flex-shrink:0}
+.error-svg{width:28rpx;height:28rpx;display:block;flex-shrink:0;filter:brightness(0) saturate(100%) invert(32%) sepia(93%) saturate(2250%) hue-rotate(344deg) brightness(89%) contrast(94%)}
 .primary,.secondary{border:0;border-radius:var(--bee-button-radius, 24rpx);font-size:30rpx;font-weight:600;min-height:var(--bee-button-height, 88rpx);line-height:var(--bee-button-height, 88rpx);margin-top:32rpx;box-shadow:none}
 .primary{background:var(--bee-primary, #F8C91C);color:var(--bee-on-primary, #111827)}
 .secondary{margin-top:18rpx;background:var(--bee-soft, #F3F4F5);color:var(--bee-text-primary, #111827)}
@@ -116,14 +116,22 @@
 .back-icon{width:44rpx;height:44rpx;display:block}
 
 .first-ledger.theme-dark {
-  background: var(--bee-canvas, #0E1116);
+  --bee-surface-solid: #181C23;
+  --bee-canvas-solid: #0E1116;
+  --bee-soft: #222732;
+  --bee-border: #2A313D;
+  --bee-divider: #2A313D;
+  background: var(--bee-canvas-solid, #0E1116);
   color: var(--bee-text-primary, #F3F4F6);
 }
 .first-ledger.theme-dark .notice,
-.first-ledger.theme-dark .envelope-role-badge.is-visitor,
-.first-ledger.theme-dark .secondary {
+.first-ledger.theme-dark .envelope-role-badge.is-visitor {
   background: var(--bee-soft, #222732);
   color: var(--bee-text-secondary, #94A3B8);
+}
+.first-ledger.theme-dark .secondary {
+  background: var(--bee-soft, #222732);
+  color: var(--bee-text-primary, #F3F4F6);
 }
 .first-ledger.theme-dark .pass-brand-title,
 .first-ledger.theme-dark .preview-name,
@@ -136,18 +144,33 @@
 .first-ledger.theme-dark .back-icon,
 .first-ledger.theme-dark .chevron-svg,
 .first-ledger.theme-dark .live-preview-svg,
+.first-ledger.theme-dark .type-svg,
+.first-ledger.theme-dark .input-clear-svg,
+.first-ledger.theme-dark .action-mini-svg,
 .first-ledger.theme-dark .choice:not(.choice-recommended) .choice-icon-svg {
   filter: brightness(0) invert(0.9);
+}
+.first-ledger.theme-dark .error-svg {
+  filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%);
 }
 
 @media (prefers-color-scheme: dark) {
   .first-ledger {
-    background: var(--bee-canvas, #0E1116);
+    --bee-surface-solid: #181C23;
+    --bee-canvas-solid: #0E1116;
+    --bee-soft: #222732;
+    --bee-border: #2A313D;
+    --bee-divider: #2A313D;
+    background: var(--bee-canvas-solid, #0E1116);
     color: var(--bee-text-primary, #F3F4F6);
   }
-  .notice, .envelope-role-badge.is-visitor, .secondary {
+  .notice, .envelope-role-badge.is-visitor {
     background: var(--bee-soft, #222732);
     color: var(--bee-text-secondary, #94A3B8);
+  }
+  .secondary {
+    background: var(--bee-soft, #222732);
+    color: var(--bee-text-primary, #F3F4F6);
   }
   .pass-brand-title, .preview-name, .notice-title {
     color: var(--bee-text-primary, #F3F4F6);
@@ -158,7 +181,13 @@
   .back-icon,
   .chevron-svg,
   .live-preview-svg,
+  .type-svg,
+  .input-clear-svg,
+  .action-mini-svg,
   .choice:not(.choice-recommended) .choice-icon-svg {
     filter: brightness(0) invert(0.9);
+  }
+  .error-svg {
+    filter: brightness(0) saturate(100%) invert(56%) sepia(72%) saturate(1852%) hue-rotate(326deg) brightness(101%) contrast(96%);
   }
 }

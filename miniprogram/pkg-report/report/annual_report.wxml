@@ -319,7 +319,7 @@
 
         <view class="achievements-grid">
           <view
-            class="achievement-card {{item.unlocked ? 'ach-unlocked' : 'ach-locked'}} {{!item.unlocked && expandedAchievementId === item.id ? 'ach-expanded' : ''}}"
+            class="achievement-card {{item.id === 'saver' && hidePosterAmount ? 'ach-locked' : (item.unlocked ? 'ach-unlocked' : 'ach-locked')}} {{!(item.id === 'saver' && hidePosterAmount) && !item.unlocked && expandedAchievementId === item.id ? 'ach-expanded' : ''}}"
             wx:for="{{achievements}}"
             wx:key="id"
           >
@@ -327,11 +327,11 @@
               class="achievement-item"
               bindtap="onToggleAchievementHint"
               data-id="{{item.id}}"
-              data-unlocked="{{item.unlocked}}"
-              hover-class="{{item.unlocked ? '' : 'touch-active'}}"
-              role="{{item.unlocked ? '' : 'button'}}"
-              aria-expanded="{{!item.unlocked && expandedAchievementId === item.id}}"
-              aria-label="{{item.title}}，{{item.unlocked ? '已达成' : '待解锁，点击查看解锁条件'}}"
+              data-unlocked="{{item.id === 'saver' && hidePosterAmount ? true : item.unlocked}}"
+              hover-class="{{item.unlocked || (item.id === 'saver' && hidePosterAmount) ? '' : 'touch-active'}}"
+              role="{{item.unlocked || (item.id === 'saver' && hidePosterAmount) ? '' : 'button'}}"
+              aria-expanded="{{!(item.id === 'saver' && hidePosterAmount) && !item.unlocked && expandedAchievementId === item.id}}"
+              aria-label="{{item.title}}，{{item.id === 'saver' && hidePosterAmount ? '隐私隐藏' : (item.unlocked ? '已达成' : '待解锁，点击查看解锁条件')}}"
             >
               <view class="ach-icon-box">
                 <text class="ach-icon">{{item.icon}}</text>
@@ -339,13 +339,13 @@
               <view class="ach-text-col">
                 <view class="ach-title-line">
                   <text class="ach-title">{{item.title}}</text>
-                  <text class="ach-level-tag" wx:if="{{item.unlocked}}">Lv.1</text>
+                  <text class="ach-level-tag" wx:if="{{item.unlocked && !(item.id === 'saver' && hidePosterAmount)}}">Lv.1</text>
                 </view>
-                <text class="ach-desc">{{item.desc}}</text>
+                <text class="ach-desc">{{item.id === 'saver' && hidePosterAmount ? '已开启金额隐藏，结余成就状态已脱敏' : item.desc}}</text>
               </view>
               <view class="ach-badge-col">
-                <text class="ach-badge {{item.unlocked ? 'badge-yes' : 'badge-no'}}">{{item.unlocked ? '已达成' : '待解锁'}}</text>
-                <image wx:if="{{!item.unlocked}}" class="ach-help-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" aria-hidden="true" />
+                <text class="ach-badge {{item.id === 'saver' && hidePosterAmount ? 'badge-no' : (item.unlocked ? 'badge-yes' : 'badge-no')}}">{{item.id === 'saver' && hidePosterAmount ? '已隐藏' : (item.unlocked ? '已达成' : '待解锁')}}</text>
+                <image wx:if="{{!item.unlocked && !(item.id === 'saver' && hidePosterAmount)}}" class="ach-help-svg" src="/icons/ui/CircleHelp.svg" mode="aspectFit" aria-hidden="true" />
               </view>
             </view>
 
@@ -416,25 +416,25 @@
           </movable-view>
         </movable-area>
         <view wx:if="{{generatingPoster}}" class="poster-busy-overlay" catchtap="preventDpt" catchtouchstart="preventDpt" catchtouchmove="preventDpt" catchtouchend="preventDpt"><bee-loading variant="inline" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" /></view>
-        <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button bindtap="retryPoster">重试</button></view>
+        <view wx:if="{{!posterPreviewUrl && !generatingPoster}}" class="poster-preview-placeholder"><text>海报生成失败</text><button class="poster-retry-btn" bindtap="retryPoster">重试</button></view>
       </view>
 
       <!-- 底栏操作区 -->
       <view class="modal-footer">
         <view class="poster-privacy-bar">
-          <view class="privacy-bar-left" bindtap="togglePosterPrivacy" hover-class="privacy-label-hover" role="button" aria-label="切换金额隐私">
-            <view class="privacy-icon-circle {{hidePosterIncome ? 'is-masked' : ''}}">
-              <image class="privacy-bar-icon" src="{{hidePosterIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
+          <view class="privacy-bar-left" bindtap="togglePosterPrivacy" hover-class="{{hidePosterAmount ? '' : 'privacy-label-hover'}}" role="button" aria-label="切换金额隐私">
+            <view class="privacy-icon-circle {{hidePosterAmount || hidePosterIncome ? 'is-masked' : ''}}">
+              <image class="privacy-bar-icon" src="{{hidePosterAmount || hidePosterIncome ? '/icons/ui/EyeOff.svg' : '/icons/ui/Eye.svg'}}" mode="aspectFit" />
             </view>
             <view class="privacy-bar-text-group">
               <view class="privacy-bar-title-row">
-                <text class="privacy-bar-title">隐藏收入金额</text>
-                <text class="privacy-status-tag {{hidePosterIncome ? 'tag-masked' : 'tag-plain'}}">{{hidePosterIncome ? '已脱敏' : '公开'}}</text>
+                <text class="privacy-bar-title">{{hidePosterAmount ? '全局金额已隐藏' : '隐藏收入金额'}}</text>
+                <text class="privacy-status-tag {{hidePosterAmount || hidePosterIncome ? 'tag-masked' : 'tag-plain'}}">{{hidePosterAmount ? '已同步隐藏' : (hidePosterIncome ? '已脱敏' : '公开')}}</text>
               </view>
-              <text class="privacy-bar-desc">{{hidePosterIncome ? '仅隐藏海报中的年度收入与结余' : '海报完整展示年度收支与结余'}}</text>
+              <text class="privacy-bar-desc">{{hidePosterAmount ? '已同步全局隐私设置，海报金额均脱敏' : (hidePosterIncome ? '仅隐藏海报中的年度收入与结余' : '海报完整展示年度收支与结余')}}</text>
             </view>
           </view>
-          <switch class="privacy-bar-switch" checked="{{hidePosterIncome}}" disabled="{{generatingPoster}}" bindchange="onTogglePrivacySwitch" color="{{appearance.primaryColor || '#F8C91C'}}" />
+          <switch class="privacy-bar-switch" checked="{{hidePosterAmount || hidePosterIncome}}" disabled="{{generatingPoster || hidePosterAmount}}" bindchange="onTogglePrivacySwitch" color="{{appearance.primaryColor || '#F8C91C'}}" />
         </view>
 
         <view class="modal-btn-row">

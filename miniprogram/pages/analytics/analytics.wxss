@@ -22,7 +22,7 @@
 .control-header {
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: var(--bee-z-nav, 100);
   background-color: var(--bee-surface, #FFFFFF);
   padding: 0 var(--bee-page-inset, 34rpx);
   border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
@@ -455,8 +455,11 @@
   letter-spacing: -1rpx;
 }
 
-.amount-number.text-negative {
-  color: var(--bee-expense, #22C55E);
+.summary-big-amount.text-negative .amount-symbol,
+.summary-big-amount.text-negative .amount-number,
+.amount-number.text-negative,
+.trend-readout-val.text-negative {
+  color: var(--bee-danger, #DC2626);
 }
 
 .card-sub-stats {
@@ -688,7 +691,7 @@
 
 .trend-x-item {
   flex: 1;
-  min-height: 52rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -718,7 +721,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4rpx;
-  min-height: 60rpx;
+  min-height: 88rpx;
   padding: 0 10rpx;
   font-size: 23rpx;
   font-weight: 600;
@@ -901,6 +904,7 @@
 }
 
 .pie-legend-item {
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1133,7 +1137,7 @@
 
 /* 底部防遮挡留白 */
 .bottom-padding {
-  height: calc(140rpx + env(safe-area-inset-bottom));
+  height: var(--bee-tabbar-clearance, calc(156rpx + env(safe-area-inset-bottom)));
 }
 
 .tabular-nums {

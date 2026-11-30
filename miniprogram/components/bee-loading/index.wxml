@@ -41,12 +41,13 @@
     </view>
   </block>
 
-  <!-- 3. inline：行内迷你品牌加载（纯图标，不显示文字） -->
+  <!-- 3. inline：行内迷你品牌加载（36rpx 主色环包裹 22rpx 小蜜蜂 + 可选文案） -->
   <block wx:elif="{{variant === 'inline'}}">
     <view class="bee-loading__ring-wrap bee-loading__ring-wrap--inline" aria-hidden="true">
       <view class="bee-loading__ring bee-loading__ring--inline"></view>
       <image class="bee-loading__logo bee-loading__logo--inline" src="{{logoSrc}}" mode="aspectFit" />
     </view>
+    <text class="bee-loading__text bee-loading__inline-text" wx:if="{{text}}">{{text}}</text>
   </block>
 
   <!-- 4. block：默认块级品牌加载（统一品牌专用文案） -->

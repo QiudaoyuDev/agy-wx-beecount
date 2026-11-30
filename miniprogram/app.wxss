@@ -10,7 +10,9 @@ page {
   --bee-primary: #F8C91C;
   --bee-on-primary: #111827;
   --bee-canvas: #F5F6F7;
+  --bee-canvas-solid: #F5F6F7;
   --bee-surface: #FFFFFF;
+  --bee-surface-solid: #FFFFFF;
   --bee-surface-elevated: #FFFFFF;
   --bee-soft: #F3F4F5;
   --bee-soft-hover: #E5E7EB;
@@ -76,6 +78,7 @@ page {
   --bee-z-background: -1;
   --bee-z-content: 0;
   --bee-z-nav: 100;
+  --bee-z-tabbar: 500;
   --bee-z-sheet: 1200;                /* 抽屉 / 动作面板 */
   --bee-z-confirm: 1300;              /* 二次确认弹窗 */
   --bee-z-action-overlay: 9000;       /* 操作阻断遮罩（bee-loading overlay） */
@@ -164,7 +167,9 @@ page {
 .theme-dark,
 .appearance-root.theme-dark {
   --bee-canvas: #0E1116;
+  --bee-canvas-solid: #0E1116;
   --bee-surface: #181C23;
+  --bee-surface-solid: #181C23;
   --bee-surface-elevated: #202632;
   --bee-soft: #222732;
   --bee-soft-hover: #2D3544;
@@ -209,7 +214,9 @@ page {
   page,
   .appearance-root {
     --bee-canvas: #0E1116;
+    --bee-canvas-solid: #0E1116;
     --bee-surface: #181C23;
+    --bee-surface-solid: #181C23;
     --bee-surface-elevated: #202632;
     --bee-soft: #222732;
     --bee-soft-hover: #2D3544;
@@ -797,6 +804,14 @@ scroll-view::-webkit-scrollbar {
 
 .theme-dark .bee-icon-adaptive {
   filter: brightness(0) invert(0.92);
+}
+
+.bee-icon-on-danger {
+  filter: brightness(0) invert(1);
+}
+
+.primary-ink-light .bee-icon-on-primary {
+  filter: brightness(0) invert(1);
 }
 
 .theme-dark .bee-icon-adaptive-muted {

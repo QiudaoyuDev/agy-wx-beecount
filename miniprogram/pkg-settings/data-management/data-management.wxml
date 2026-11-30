@@ -1,4 +1,5 @@
 <view class="page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}}">
+  <appearance skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" dark="{{darkMode}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   <view class="section">
     <view class="menu-surface">
       <view class="menu-row" bindtap="open" data-url="/pkg-settings/category/category" hover-class="menu-row-hover">

@@ -1,4 +1,4 @@
-.profile-edit-page { min-height: 100vh; box-sizing: border-box; padding: var(--bee-page-inset, 34rpx); background: var(--bee-canvas, #f7f8fa); }
+.profile-edit-page { min-height: 100vh; box-sizing: border-box; padding: var(--bee-page-inset, 34rpx) var(--bee-page-inset, 34rpx) calc(48rpx + env(safe-area-inset-bottom)); background: var(--bee-canvas, #f7f8fa); }
 .edit-card { padding: 10rpx 30rpx; background: var(--bee-surface, #fff); border-radius: var(--bee-radius-card, 44rpx); box-shadow: var(--bee-shadow-card, 0 6rpx 24rpx rgba(0,0,0,.04)); }
 .form-group { min-height: 112rpx; display: flex; align-items: center; border-top: 1rpx solid var(--bee-border, #f0f1f3); }
 .form-group:first-child { border-top: none; }

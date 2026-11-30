@@ -93,6 +93,7 @@ Page({
     tabSwipeThreshold: computeTabSwipeThreshold(),
     tabSwipeSignal: "",
     loading: true,
+    periodSwitching: false,
     refreshing: false,
     loadError: false,
 
@@ -268,14 +269,16 @@ Page({
       this.loadAnalysisData();
     });
     const appearanceUtil = require("../../utils/appearance");
-    this._lastChartDark = Boolean(this.data.darkMode);
+    const initApp = appearanceUtil.getResolvedAppearance ? appearanceUtil.getResolvedAppearance() : null;
+    this._lastChartAppearanceKey = `${Boolean(this.data.darkMode)}|${initApp ? initApp.primaryColor : ''}|${initApp ? initApp.incomeColor : ''}|${initApp ? initApp.expenseColor : ''}`;
     this._unsubscribeChartAppearance = appearanceUtil.subscribe((val) => {
       const nextDark = Boolean(val && val.darkMode);
-      if (this._lastChartDark === nextDark) return;
-      this._lastChartDark = nextDark;
+      const nextKey = `${nextDark}|${val ? val.primaryColor : ''}|${val ? val.incomeColor : ''}|${val ? val.expenseColor : ''}`;
+      if (this._lastChartAppearanceKey === nextKey) return;
+      this._lastChartAppearanceKey = nextKey;
       if (this._currentAnalysisRes && !this.data.loading) {
         this.setData({ darkMode: nextDark }, () => {
-          this.applyAnalysisData(this._currentAnalysisRes);
+          this.renderAnalysisData(this._currentAnalysisRes);
           this.drawTrendWaveChart();
         });
       }
@@ -334,6 +337,7 @@ Page({
   onHide() {
     this._hidden = true;
     this.cancelPrevMonthPrefetch();
+    this.clearPeriodSwitchLoading();
     clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
   },
@@ -341,12 +345,23 @@ Page({
   onUnload() {
     this._unloaded = true;
     this.cancelPrevMonthPrefetch();
+    this.clearPeriodSwitchLoading();
     clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
     if (this._cancelLoginWait) this._cancelLoginWait();
     if (this._unsubscribeChartAppearance) {
       this._unsubscribeChartAppearance();
       this._unsubscribeChartAppearance = null;
+    }
+  },
+
+  clearPeriodSwitchLoading() {
+    if (this._periodSwitchTimer) {
+      clearTimeout(this._periodSwitchTimer);
+      this._periodSwitchTimer = null;
+    }
+    if (this.data.periodSwitching) {
+      this.setData({ periodSwitching: false });
     }
   },
 
@@ -473,6 +488,7 @@ Page({
       this.updateDisplayPeriod();
       const cachedEntry = this.getCachedAnalysisEntry();
       if (cachedEntry && cachedEntry.res) {
+        this.clearPeriodSwitchLoading();
         this._currentAnalysisRes = cachedEntry.res;
         this.renderAnalysisData(cachedEntry.res, this.data.type);
         if (!cachedEntry.fresh) {
@@ -767,8 +783,17 @@ Page({
       currentYear === this.data.currentYear &&
       currentMonth === this.data.currentMonth;
 
+    const hasExistingData = Boolean(this._currentAnalysisRes);
     if (!silent) {
-      this.setData({ loading: true, loadError: false });
+      if (hasExistingData) {
+        if (this._periodSwitchTimer) clearTimeout(this._periodSwitchTimer);
+        this.setData({ loadError: false });
+        this._periodSwitchTimer = setTimeout(() => {
+          if (isCurrent()) this.setData({ periodSwitching: true });
+        }, 150);
+      } else {
+        this.setData({ loading: true, loadError: false });
+      }
     }
 
     try {
@@ -792,13 +817,24 @@ Page({
 
       this.setCachedAnalysis(res);
       this._currentAnalysisRes = res;
+      if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
       this.renderAnalysisData(res, this.data.type);
       this.schedulePrevMonthPrefetch();
     } catch (err) {
       if (!isCurrent()) return;
       console.error("loadAnalysisData error:", err);
       if (!silent) {
-        this.setData({ loading: false, refreshing: false, loadError: true });
+        if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
+        const hasFallback = Boolean(this._currentAnalysisRes);
+        this.setData({
+          loading: false,
+          periodSwitching: false,
+          refreshing: false,
+          loadError: !hasFallback,
+        });
+        if (hasFallback && wx.showToast) {
+          wx.showToast({ title: "刷新失败，请稍后重试", icon: "none" });
+        }
       } else {
         this.setData({ refreshing: false });
       }
@@ -901,9 +937,8 @@ Page({
       averageAmount = totalCount > 0 ? (totalNum / totalCount).toFixed(2) : "0.00";
     }
 
-    if (type === "balance" && isNegativeBalance && Number(averageAmount) !== 0) {
-      averageAmount = `-${averageAmount}`;
-    }
+    const isNegativeAvg = type === "balance" && isNegativeBalance && Number(averageAmount) !== 0;
+    const averageDisplay = (isNegativeAvg ? "-¥" : "¥") + Math.abs(Number(averageAmount || 0)).toFixed(2);
 
     // 结余构成
     const incomeTotal = incomeSum.toFixed(2);
@@ -1114,7 +1149,7 @@ Page({
           label: m.label,
           value: signedVal,
           absValue: val,
-          amount: (isNegative ? "-" : "") + val.toFixed(0),
+          amount: (isNegative ? "-¥" : "¥") + val.toFixed(0),
           height: heightPercent,
           isNegative,
           isActive,
@@ -1125,21 +1160,23 @@ Page({
       }
     }
     const trendAverageVal = trendBars.length > 0 ? trendSum / trendBars.length : 0;
-    const trendAverageFormatted = trendAverageVal.toFixed(2);
+    const trendAverageFormatted = (trendAverageVal < 0 ? "-¥" : "¥") + Math.abs(trendAverageVal).toFixed(2);
     const selectedTrendPoint = trendBars[trendSelectedIndex] || null;
 
     this._currentRange = res.range || null;
     const allRangeLabel =
       this.data.mode === "all" ? this.formatAllRangeLabel(res.recordRange) : this.data.allRangeLabel;
 
+    if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
       loading: false,
+      periodSwitching: false,
       refreshing: false,
       loadError: false,
       allRangeLabel,
       totalAmount,
       totalCount,
-      averageAmount,
+      averageAmount: averageDisplay,
       averageLabel,
       isNegativeBalance,
       balanceSign,
@@ -1188,7 +1225,7 @@ Page({
     const pts = this._trendCanvasPoints;
     if (!Array.isArray(pts) || pts.length === 0) return;
     const detailX = e && e.detail && typeof e.detail.x === "number" ? e.detail.x : null;
-    if (detailX === null || !this._trendCanvasLeft) return;
+    if (detailX === null || typeof this._trendCanvasLeft !== 'number') return;
     const localX = detailX - this._trendCanvasLeft;
     let bestIdx = 0;
     let bestDist = Infinity;

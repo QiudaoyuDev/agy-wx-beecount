@@ -31,7 +31,7 @@
 
       <view class="hero-balance-wrap">
         <text class="balance-label">当前账户余额</text>
-        <view class="balance-amount-row {{account.isLiability ? 'text-expense' : ''}}">
+        <view class="balance-amount-row {{account.isLiability ? 'text-liability-warn' : ''}}">
           <text class="balance-currency" wx:if="{{!hideAmounts}}">¥</text>
           <text class="balance-number tabular-nums">{{hideAmounts ? '••••••' : account.balanceFormatted}}</text>
         </view>
@@ -132,7 +132,7 @@
                       <text class="item-category">{{item.categoryName || '日常支出'}}</text>
                       <text class="item-remark" wx:if="{{item.displayNote || item.note || item.remark}}">{{item.displayNote || item.note || item.remark}}</text>
                     </view>
-                    <view class="item-amount amount-font tabular-nums" style="color: {{hideAmounts ? 'var(--bee-text-secondary, #6B7280)' : (item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : '#3B82F6')}};">
+                    <view class="item-amount amount-font tabular-nums" style="color: {{hideAmounts ? 'var(--bee-text-secondary, #6B7280)' : (item.type === 'expense' ? appearance.expenseColor : item.type === 'income' ? appearance.incomeColor : 'var(--bee-transfer, #3B82F6)')}};">
                       <text>{{hideAmounts ? '••••' : ((item.type === 'expense' || (item.type === 'transfer' && item.accountDirection === 'out') ? '-' : item.type === 'income' || (item.type === 'transfer' && item.accountDirection === 'in') ? '+' : '') + '¥' + item.amountFormatted)}}</text>
                     </view>
                     <image class="item-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />

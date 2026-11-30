@@ -37,7 +37,7 @@ Page({
   },
 
   onLoad() {
-    app.whenLoginReady((d) => {
+    this._unsubLoginReady = app.whenLoginReady((d) => {
       const l = (d && d.currentLedger) || app.globalData.currentLedger;
       if (l) {
         const openid = (d && d.openid) || (app.globalData && app.globalData.openid) || '';
@@ -135,6 +135,7 @@ Page({
   },
 
   openPicker(e) {
+    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可执行分类迁移", icon: "none" }); return; }
     if (this.data.busy) return;
     const target = e.currentTarget.dataset.target;
     if (target === 'to' && !this.data.fromCategory) {
@@ -193,6 +194,7 @@ Page({
   },
 
   confirmMigration() {
+    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可执行分类迁移", icon: "none" }); return; }
     const { fromCategory, toCategory, busy } = this.data;
     if (busy || !fromCategory || !toCategory) return;
 
