@@ -4,6 +4,67 @@ const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { parseVoiceRecords } = require("../../utils/voice-record-parser");
 
+const VOICE_CATEGORY_MEMORY_LIMIT = 200;
+
+function getVoiceMemoryStorageKey(openid, ledgerId) {
+  if (!openid || !ledgerId) return "";
+  return `voice_cat_memory:${openid}:${ledgerId}`;
+}
+
+function loadVoiceCategoryMemory(openid, ledgerId) {
+  const key = getVoiceMemoryStorageKey(openid, ledgerId);
+  if (!key) return {};
+  try {
+    const raw = wx.getStorageSync(key);
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function extractMemoryTerm(note) {
+  const cleaned = String(note || "")
+    .replace(/[\d.\s¥￥，,。；;！!？?]+/g, "")
+    .replace(/^(?:买了|买|吃了|吃|喝了|喝|去|做)+/, "")
+    .trim();
+  if (cleaned.length < 2 || cleaned.length > 12) return "";
+  return cleaned;
+}
+
+function saveVoiceCategoryMemory(openid, ledgerId, records = []) {
+  const key = getVoiceMemoryStorageKey(openid, ledgerId);
+  if (!key || !Array.isArray(records) || !records.length) return;
+  const picked = records.filter((r) => r && r._categoryManuallyPicked && r.categoryName && r.note);
+  if (!picked.length) return;
+  try {
+    const existing = loadVoiceCategoryMemory(openid, ledgerId);
+    const nowTs = Date.now();
+    picked.forEach((r) => {
+      const term = extractMemoryTerm(r.note);
+      if (!term) return;
+      if (r.categoryName === "其他" || r.categoryName === "其它") return;
+      existing[term] = {
+        type: r.type || "expense",
+        categoryId: r.categoryId || "",
+        categoryName: r.categoryName,
+        updatedAt: nowTs,
+      };
+    });
+    const keys = Object.keys(existing);
+    if (keys.length > VOICE_CATEGORY_MEMORY_LIMIT) {
+      keys
+        .sort((a, b) => (existing[a].updatedAt || 0) - (existing[b].updatedAt || 0))
+        .slice(0, keys.length - VOICE_CATEGORY_MEMORY_LIMIT)
+        .forEach((k) => {
+          delete existing[k];
+        });
+    }
+    wx.setStorageSync(key, existing);
+  } catch (err) {
+    console.warn("saveVoiceCategoryMemory fail:", err);
+  }
+}
+
 const EXAMPLE_PROMPTS = [
   { tag: "支出", tone: "expense", text: "中午吃牛肉面28块5，微信支付" },
   { tag: "收入", tone: "income", text: "今天发工资8500元，银行卡" },
@@ -281,10 +342,13 @@ Page({
 
   parseAndPreview(rawText) {
     if (this.data.isReadonly) return;
+    const openid = (app.globalData && app.globalData.openid) || "";
+    const userCategoryMemory = loadVoiceCategoryMemory(openid, this.data.ledgerId);
     const parsed = parseVoiceRecords(rawText, {
       expenseCategories: this.data.expenseCategories,
       incomeCategories: this.data.incomeCategories,
       accounts: this.data.accounts,
+      userCategoryMemory,
     });
     if (!parsed.length) {
       wx.showToast({ title: "未识别出消费内容，请换个说法", icon: "none" });
@@ -440,7 +504,7 @@ Page({
     const records = [...this.data.records];
     if (!records[idx]) return;
     records[idx] = decorateDraft(
-      { ...records[idx], categoryId: id, categoryName: name, categoryFallback: false },
+      { ...records[idx], categoryId: id, categoryName: name, categoryFallback: false, _categoryManuallyPicked: true },
       this.data.expenseCategories,
       this.data.incomeCategories
     );
@@ -502,6 +566,7 @@ Page({
       );
 
       const openid = (app.globalData && app.globalData.openid) || "";
+      saveVoiceCategoryMemory(openid, this.data.ledgerId, this.data.records);
       if (typeof app.invalidateDomain === "function") {
         if (this.data.ledgerId) app.invalidateDomain("ledger", this.data.ledgerId);
         if (openid) app.invalidateDomain("asset", openid);

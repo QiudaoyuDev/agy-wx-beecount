@@ -228,7 +228,7 @@
     <!-- 3.5 菜单组：实验室 · Beta -->
     <view class="menu-section fade-in">
       <view class="menu-group-title">
-        <text>实验室 · Beta</text>
+        <text>实验室</text>
       </view>
       <view class="menu-card bee-card">
 
@@ -249,7 +249,6 @@
               <text class="menu-title">语音记账</text>
               <text class="menu-beta-badge">Beta</text>
             </view>
-            <text class="menu-sub">说一句话，本地自动拆解记一笔或多笔</text>
           </view>
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
