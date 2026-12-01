@@ -17,6 +17,19 @@ const {
   runTabSwipeTransition,
   clearTabSwipeTimers,
 } = require("../../utils/tab-swipe-helper");
+const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
+const {
+  formatCompactYuan,
+  maskMoney,
+  buildComparisonBadge,
+  buildBudgetPace,
+  buildSmartDiagnostics,
+  buildDeepReport,
+  buildTopRecordsSummary,
+  buildTrendSeries,
+} = require("../../utils/analytics-insights");
+
+const ACCOUNT_PROGRESS_COLORS = ["#22C55E", "#3B82F6", "#F59E0B", "#8B5CF6", "#EC4899", "#64748B"];
 
 const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
 const MAX_PIE_SLICES = 6;
@@ -104,18 +117,42 @@ Page({
     averageLabel: "日均支出",
     isNegativeBalance: false,
     balanceSign: "",
+    isSharedLedger: false,
+    isOwner: false,
+    comparisonBadge: { show: false, text: "", tone: "neutral" },
+    budgetPace: { show: false },
 
-    // 结余构成方程专用字段
+    // 结余构成专用字段
     incomeTotal: "0.00",
     expenseTotal: "0.00",
     balanceTotal: "0.00",
     savingsRate: "0.0%",
+    incomeRatioPct: 50,
+    expenseRatioPct: 50,
+    balanceTakeaway: "",
 
-    // 分类排行榜
+    // 蜜记智能洞察与深度复盘抽屉
+    diagnosticItems: [],
+    showReportSheet: false,
+    deepReport: null,
+    showTopRecordsSheet: false,
+    topRecordsSummary: null,
+
+    // 分类排行榜 & 环形图合并结构卡
     categoriesList: [],
     hasData: false,
+    dimTab: "category",
+    dimTabs: [
+      { id: "category", label: "分类" },
+      { id: "top", label: "大额" },
+      { id: "account", label: "账户" },
+    ],
+    topRecordsList: [],
+    accountsList: [],
+    membersList: [],
+    familyPublicBanner: null,
 
-    // 分类占比环形图 (BeeAnalyticsProportion / Donut Chart)
+    // 分类占比环形图 (Donut Chart)
     pieCategories: [],
     pieSelectedIndex: 0,
     selectedPieItem: null,
@@ -123,6 +160,8 @@ Page({
     hasPieData: false,
 
     // 趋势波动曲线图
+    trendXLabels: [],
+    trendGranularityLabel: "",
     trendBars: [],
     trendSelectedIndex: 0,
     selectedTrendPoint: null,
@@ -288,7 +327,8 @@ Page({
   onShow() {
     this._hidden = false;
     const nextHideAmounts = readPrivacySetting();
-    if (this.data.hideAmounts !== nextHideAmounts) {
+    const hideAmountsChanged = this.data.hideAmounts !== nextHideAmounts;
+    if (hideAmountsChanged) {
       this.setData({ hideAmounts: nextHideAmounts });
     }
     this.updateDisplayPeriod();
@@ -319,6 +359,9 @@ Page({
 
       this.setData({ currentLedger });
       if (skipFirst && !isDashRevChanged && !isSyncRevChanged && !isLedgerChanged) {
+        if (hideAmountsChanged && this._currentAnalysisRes) {
+          this.renderAnalysisData(this._currentAnalysisRes, this.data.type);
+        }
         return;
       }
       const cachedEntry = this.getCachedAnalysisEntry();
@@ -340,6 +383,9 @@ Page({
     this.clearPeriodSwitchLoading();
     clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
+    if (this.data.showReportSheet || this.data.showTopRecordsSheet) {
+      this.setData({ showReportSheet: false, showTopRecordsSheet: false });
+    }
   },
 
   onUnload() {
@@ -805,6 +851,7 @@ Page({
           anchor: mode === "all" ? undefined : anchor,
           analysisView: true,
           analysisType: "expense",
+          ...(mode === "all" ? { autoTrend: true } : {}),
         },
         { showError: false }
       );
@@ -960,6 +1007,28 @@ Page({
       });
     }
     const rawCategories = type === "income" ? rawIncomeCategories : rawExpenseCategories;
+    const hideAmounts = Boolean(this.data.hideAmounts);
+    const isSharedLedger = Boolean(res.ledger && res.ledger.type === "shared");
+    const isOwner = res.role === "owner";
+    const isCurrentPeriod = Boolean(this.data.isCurrentPeriod);
+    const today = this.getTodayParts();
+
+    const catBudgetById = new Map();
+    const catBudgetByName = new Map();
+    if (
+      type === "expense" &&
+      this.data.mode === "month" &&
+      isCurrentPeriod &&
+      res.budget &&
+      Array.isArray(res.budget.categoryBudgets)
+    ) {
+      res.budget.categoryBudgets.forEach((b) => {
+        if (!b || Number(b.monthlyBudget || 0) <= 0) return;
+        if (b.categoryId) catBudgetById.set(String(b.categoryId), Number(b.monthlyBudget));
+        if (b.categoryName) catBudgetByName.set(String(b.categoryName).trim(), Number(b.monthlyBudget));
+      });
+    }
+
     let categoriesList = [];
     if (Array.isArray(rawCategories) && rawCategories.length > 0) {
       categoriesList = rawCategories
@@ -983,6 +1052,23 @@ Page({
             : item;
           const { iconKey, colorFamily, meta } = resolveAnalyticsCategoryMeta(mergedItem);
           const amt = Number(item.amount || 0);
+          const previousAmount =
+            item.previousAmount !== undefined
+              ? Number(item.previousAmount || 0)
+              : fallbackDashboardItem && fallbackDashboardItem.previousAmount !== undefined
+                ? Number(fallbackDashboardItem.previousAmount || 0)
+                : 0;
+          let deltaPct = 0;
+          let deltaText = "";
+          let deltaTone = "";
+          if (this.data.mode !== "all" && previousAmount > 0 && Math.abs(amt - previousAmount) >= 0.01) {
+            deltaPct = Math.round(((amt - previousAmount) * 100) / previousAmount);
+            if (deltaPct !== 0) {
+              deltaTone = deltaPct > 0 ? "up" : "down";
+              deltaText = `${deltaPct > 0 ? "↑" : "↓"}${Math.abs(deltaPct)}%`;
+            }
+          }
+
           const targetTotal = type === "income" ? incomeSum : expenseSum;
           const percentVal =
             targetTotal > 0
@@ -1000,6 +1086,19 @@ Page({
           const itemKey = String(
             item.key || (item.categoryId ? `id:${item.categoryId}` : `cat:${displayName}:${idx}`)
           );
+
+          const matchedBudget =
+            (item.categoryId && catBudgetById.get(String(item.categoryId))) ||
+            catBudgetByName.get(String(displayName).trim()) ||
+            0;
+          let budgetTag = "";
+          let budgetOver = false;
+          if (matchedBudget > 0) {
+            const bRate = Math.round((amt * 100) / matchedBudget);
+            budgetOver = bRate >= 100;
+            budgetTag = budgetOver ? "超预算" : `预算${bRate}%`;
+          }
+
           return {
             key: itemKey,
             rank: idx + 1,
@@ -1008,8 +1107,16 @@ Page({
             icon: iconKey,
             colorFamily,
             amount: amt.toFixed(2),
+            amountFormatted: formatCompactYuan(amt),
             amountNum: amt,
+            previousAmount,
+            deltaPct,
+            deltaText,
+            deltaTone,
+            budgetTag,
+            budgetOver,
             count,
+            rateVal: percentVal,
             rate: Math.min(100, Math.max(3, Math.round(percentVal))),
             percent: `${percentVal.toFixed(1)}%`,
             iconPath: meta.iconPath || `/icons/category/${meta.icon || "category-other"}.svg`,
@@ -1105,67 +1212,186 @@ Page({
       selectedPieItem = pieCategories[pieSelectedIndex] || pieCategories[0];
     }
 
-    // 趋势图数据 (最近6个月波动曲线)
-    let trendBars = [];
-    let maxTrend = 1;
-    let trendSum = 0;
-    let trendSelectedIndex = 0;
-    if (Array.isArray(res.recentMonths) && res.recentMonths.length > 0) {
-      res.recentMonths.forEach((m) => {
-        let val = 0;
-        if (type === "expense") {
-          val = Number(m.expense || 0);
-        } else if (type === "income") {
-          val = Number(m.income || 0);
-        } else {
-          val = Math.abs(Number(m.income || 0) - Number(m.expense || 0));
-        }
-        if (val > maxTrend) maxTrend = val;
-      });
-
-      const activeKey = `${this.data.currentYear}-${String(this.data.currentMonth).padStart(2, "0")}`;
-      trendBars = res.recentMonths.map((m, idx) => {
-        let val = 0;
-        let signedVal = 0;
-        let isNegative = false;
-        if (type === "expense") {
-          val = Number(m.expense || 0);
-          signedVal = val;
-        } else if (type === "income") {
-          val = Number(m.income || 0);
-          signedVal = val;
-        } else {
-          const net = Number(m.income || 0) - Number(m.expense || 0);
-          val = Math.abs(net);
-          signedVal = net;
-          isNegative = net < 0;
-        }
-        trendSum += signedVal;
-        const heightPercent = maxTrend > 0 ? Math.max(10, Math.round((val / maxTrend) * 100)) : 10;
-        const isActive = m.key === activeKey;
-        if (isActive) trendSelectedIndex = idx;
-        return {
-          key: m.key || m.label,
-          label: m.label,
-          value: signedVal,
-          absValue: val,
-          amount: (isNegative ? "-¥" : "¥") + val.toFixed(0),
-          height: heightPercent,
-          isNegative,
-          isActive,
-        };
-      });
-      if (!trendBars.some((b) => b.isActive)) {
-        trendSelectedIndex = Math.max(0, trendBars.length - 1);
-      }
-    }
-    const trendAverageVal = trendBars.length > 0 ? trendSum / trendBars.length : 0;
-    const trendAverageFormatted = (trendAverageVal < 0 ? "-¥" : "¥") + Math.abs(trendAverageVal).toFixed(2);
+    // 趋势图数据 (月: 当月每日；年: 当年每月；全部: 全历史自动分桶)
+    const trendData = buildTrendSeries({
+      res,
+      mode: this.data.mode,
+      type,
+    });
+    const trendBars = trendData.bars;
+    const maxTrend = trendData.maxTrendVal;
+    const trendSelectedIndex = trendData.selectedIndex;
+    const trendAverageVal = trendData.averageVal;
+    const trendAverageFormatted = trendData.averageFormatted;
     const selectedTrendPoint = trendBars[trendSelectedIndex] || null;
 
     this._currentRange = res.range || null;
     const allRangeLabel =
       this.data.mode === "all" ? this.formatAllRangeLabel(res.recordRange) : this.data.allRangeLabel;
+
+    const comparisonBadge = buildComparisonBadge({
+      comparison: res.comparison,
+      mode: this.data.mode,
+      type,
+      hideAmounts,
+    });
+    const budgetPace = buildBudgetPace({
+      budget: res.budget,
+      recentMonths: res.recentMonths,
+      mode: this.data.mode,
+      type,
+      isCurrentPeriod,
+      currentYear: this.data.currentYear,
+      currentMonth: this.data.currentMonth,
+      todayDay: today.day,
+      isOwner,
+      hideAmounts,
+    });
+
+    const ledgerId = (res.ledger && res.ledger._id) || (this.data.currentLedger && this.data.currentLedger._id) || "";
+    const rawTopRecords =
+      type === "income"
+        ? (Array.isArray(res.topIncomeRecords) ? res.topIncomeRecords : (dashboard.type === "income" && Array.isArray(dashboard.topRecords) ? dashboard.topRecords : []))
+        : (Array.isArray(res.topExpenseRecords) ? res.topExpenseRecords : (dashboard.type === "expense" && Array.isArray(dashboard.topRecords) ? dashboard.topRecords : []));
+    const periodBaseTotal = type === "income" ? incomeSum : expenseSum;
+    const topRecordsList = rawTopRecords.slice(0, 5).map((rec, idx) => {
+      const { iconKey, colorFamily, meta } = resolveAnalyticsCategoryMeta({
+        name: rec.categoryName,
+        categoryIcon: rec.categoryIcon,
+      });
+      const amt = Number(rec.amount || 0);
+      const sharePct = periodBaseTotal > 0 ? Math.round((amt * 100) / periodBaseTotal) : 0;
+      const noteText = String(rec.note || "").trim();
+      const catName = rec.categoryName || meta.name || "其他";
+      return {
+        _id: rec._id,
+        ledgerId,
+        rank: idx + 1,
+        date: rec.date || "",
+        amount: amt,
+        amountFormatted: amt.toFixed(2),
+        sharePct,
+        categoryName: catName,
+        categoryIcon: rec.categoryIcon || "",
+        icon: iconKey,
+        colorFamily,
+        iconPath: meta.iconPath || `/icons/category/${meta.icon || "category-other"}.svg`,
+        account: rec.account || "未设置账户",
+        note: noteText,
+        displayTitle: noteText || catName,
+      };
+    });
+
+    const rawAccounts =
+      type === "income" && dashboard && dashboard.type === "income" && Array.isArray(dashboard.accounts)
+        ? dashboard.accounts
+        : Array.isArray(res.accounts)
+          ? res.accounts
+          : [];
+    const accountsList = rawAccounts
+      .filter((item) => Number(item.amount || 0) > 0)
+      .map((item, idx) => {
+        const amt = Number(item.amount || 0);
+        const rateVal =
+          periodBaseTotal > 0
+            ? Math.round((amt * 1000) / periodBaseTotal) / 10
+            : Number(item.rate || 0);
+        return {
+          name: item.name || "未设置账户",
+          count: Number(item.recordCount || 0),
+          amount: amt,
+          amountFormatted: formatCompactYuan(amt),
+          percent: `${rateVal.toFixed(1)}%`,
+          barWidth: Math.min(100, Math.max(4, Math.round(rateVal))),
+          color: ACCOUNT_PROGRESS_COLORS[idx % ACCOUNT_PROGRESS_COLORS.length],
+        };
+      });
+
+    const primaryColor = (this.data.appearance && this.data.appearance.primaryColor) || "#F8C91C";
+    const membersList = isSharedLedger && Array.isArray(res.members)
+      ? res.members
+          .filter((m) => Number(m.amount || 0) > 0)
+          .map((m, idx) => {
+            const amt = Number(m.amount || 0);
+            const rateVal = expenseSum > 0 ? Math.round((amt * 1000) / expenseSum) / 10 : Number(m.rate || 0);
+            return {
+              openid: m.openid || "",
+              name: m.name || "成员",
+              count: Number(m.recordCount || 0),
+              amount: amt,
+              amountFormatted: formatCompactYuan(amt),
+              percent: `${rateVal.toFixed(1)}%`,
+              barWidth: Math.min(100, Math.max(4, Math.round(rateVal))),
+              color: idx === 0 ? primaryColor : ACCOUNT_PROGRESS_COLORS[(idx + 1) % ACCOUNT_PROGRESS_COLORS.length],
+            };
+          })
+      : [];
+
+    let familyPublicBanner = null;
+    if (isSharedLedger && res.family && Array.isArray(res.family.consumers) && expenseSum > 0) {
+      const publicAmt = res.family.consumers.reduce(
+        (sum, c) => sum + Number(c.publicAmount || 0) + Number(c.multipleAmount || 0),
+        0
+      );
+      if (publicAmt > 0) {
+        const publicPct = Math.round((publicAmt * 100) / expenseSum);
+        familyPublicBanner = {
+          pct: publicPct,
+          amountText: maskMoney(publicAmt, hideAmounts, { compact: true }),
+        };
+      }
+    }
+
+    let dimTab = this.data.dimTab || "category";
+    if (!isSharedLedger && dimTab === "member") {
+      dimTab = "category";
+    }
+    const dimTabs = [
+      { id: "category", label: "分类" },
+      { id: "top", label: "大额" },
+      { id: "account", label: "账户" },
+      ...(isSharedLedger ? [{ id: "member", label: "成员" }] : []),
+    ];
+
+    const totalFlow = incomeSum + expenseSum;
+    const incomeRatioPct = totalFlow > 0 ? Math.round((incomeSum * 100) / totalFlow) : 50;
+    const expenseRatioPct = totalFlow > 0 ? 100 - incomeRatioPct : 50;
+    const balanceTakeaway =
+      incomeSum > 0
+        ? balanceNet >= 0
+          ? `本期存下收入的 ${hideAmounts ? "••••" : savingsRate}，继续保持`
+          : "本期支出超出收入，建议关注消费节奏"
+        : "本期暂无收入记录";
+
+    const diagnosticItems = buildSmartDiagnostics({
+      mode: this.data.mode,
+      type,
+      overview: { ...overview, dayCount: overview.dayCount || 30 },
+      comparison: res.comparison,
+      categoriesList,
+      topRecords: topRecordsList,
+      budgetPace,
+      isOwner,
+      hideAmounts,
+    });
+    const deepReport = buildDeepReport({
+      mode: this.data.mode,
+      type,
+      periodLabel: this.data.mode === "all" ? allRangeLabel : this.data.displayPeriod,
+      overview,
+      comparison: res.comparison,
+      comparisonBadge,
+      categoriesList,
+      topRecords: topRecordsList,
+      budgetPace,
+      isOwner,
+      hideAmounts,
+    });
+    const topRecordsSummary = buildTopRecordsSummary({
+      topRecords: topRecordsList,
+      periodTotal: periodBaseTotal,
+      hideAmounts,
+    });
 
     if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
@@ -1174,18 +1400,36 @@ Page({
       refreshing: false,
       loadError: false,
       allRangeLabel,
+      isSharedLedger,
+      isOwner,
       totalAmount,
       totalCount,
       averageAmount: averageDisplay,
       averageLabel,
       isNegativeBalance,
       balanceSign,
+      comparisonBadge,
+      budgetPace,
       incomeTotal,
       expenseTotal,
       balanceTotal,
       savingsRate,
+      incomeRatioPct,
+      expenseRatioPct,
+      balanceTakeaway,
+      diagnosticItems,
+      deepReport,
+      topRecordsSummary,
       categoriesList,
       hasData: type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0,
+      dimTab,
+      dimTabs,
+      topRecordsList,
+      accountsList,
+      membersList,
+      familyPublicBanner,
+      trendXLabels: trendData.xLabels,
+      trendGranularityLabel: trendData.granularityLabel,
       trendBars,
       trendSelectedIndex,
       selectedTrendPoint,
@@ -1383,6 +1627,135 @@ Page({
           ctx.stroke();
         });
       });
+  },
+
+  onSwitchDimTab(e) {
+    const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
+    if (!tab || tab === this.data.dimTab) return;
+    this.setData({ dimTab: tab });
+  },
+
+  onDiagnosticTap(e) {
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const actionType = ds.actionType || "";
+    const actionValue = ds.actionValue || "";
+    if (actionType === "budget") {
+      this.goToBudget();
+    } else if (actionType === "category" && actionValue) {
+      this.onCategoryClick({ currentTarget: { dataset: { category: actionValue } } });
+    } else if (actionType === "top-sheet") {
+      this.onOpenTopRecordsSheet();
+    } else if (actionType === "dim" && actionValue) {
+      this.setData({ dimTab: actionValue });
+    } else if (actionType === "type" && actionValue) {
+      this.onTypeChange({ currentTarget: { dataset: { type: actionValue } } });
+    }
+  },
+
+  onOpenReportSheet() {
+    if (!this.data.deepReport) return;
+    this.setData({ showReportSheet: true, showTopRecordsSheet: false });
+  },
+
+  onCloseReportSheet() {
+    this.setData({ showReportSheet: false });
+  },
+
+  onOpenTopRecordsSheet() {
+    if (!this.data.topRecordsList || !this.data.topRecordsList.length) return;
+    this.setData({ showTopRecordsSheet: true, showReportSheet: false });
+  },
+
+  onCloseTopRecordsSheet() {
+    this.setData({ showTopRecordsSheet: false });
+  },
+
+  goToBudget() {
+    if (this.data.showReportSheet || this.data.showTopRecordsSheet) {
+      this.setData({ showReportSheet: false, showTopRecordsSheet: false });
+    }
+    wx.navigateTo({ url: "/pkg-ledger/budget/budget" });
+  },
+
+  onTopRecordClick(e) {
+    const idx = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
+    const item = (this.data.topRecordsList || [])[idx];
+    if (!item || !item._id) return;
+    if (this.data.showTopRecordsSheet) {
+      this.setData({ showTopRecordsSheet: false });
+    }
+    const ledger = this.data.currentLedger || {};
+    navigateToRecordDetail({
+      app,
+      item: {
+        ...item,
+        type: this.data.type === "income" ? "income" : "expense",
+      },
+      ledgerId: item.ledgerId || ledger._id || "",
+      ledgerName: ledger.name || "",
+      ledgerType: ledger.type || "",
+    });
+  },
+
+  onAccountClick(e) {
+    const accountName = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
+    if (!accountName) return;
+    const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
+    const ledgerId = currentLedger ? currentLedger._id : "";
+    let start = "";
+    let end = "";
+    if (this._currentRange && this._currentRange.start && this._currentRange.end) {
+      start = this._currentRange.start;
+      end = this._currentRange.end;
+    } else if (mode === "month") {
+      const nextY = currentMonth === 12 ? currentYear + 1 : currentYear;
+      const nextM = currentMonth === 12 ? 1 : currentMonth + 1;
+      start = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      end = `${nextY}-${String(nextM).padStart(2, "0")}-01`;
+    } else if (mode === "year") {
+      start = `${currentYear}-01-01`;
+      end = `${currentYear + 1}-01-01`;
+    }
+    const queryParts = [
+      ledgerId ? `ledgerId=${encodeURIComponent(ledgerId)}` : "",
+      `accountName=${encodeURIComponent(accountName)}`,
+      `type=${encodeURIComponent(type === "balance" ? "expense" : type)}`,
+      start ? `start=${encodeURIComponent(start)}` : "",
+      end ? `end=${encodeURIComponent(end)}` : "",
+      "autoFocus=0",
+    ].filter(Boolean);
+    wx.navigateTo({
+      url: `/pkg-record/record/search?${queryParts.join("&")}`,
+    });
+  },
+
+  onMemberClick() {
+    const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
+    const ledgerId = currentLedger ? currentLedger._id : "";
+    let start = "";
+    let end = "";
+    if (this._currentRange && this._currentRange.start && this._currentRange.end) {
+      start = this._currentRange.start;
+      end = this._currentRange.end;
+    } else if (mode === "month") {
+      const nextY = currentMonth === 12 ? currentYear + 1 : currentYear;
+      const nextM = currentMonth === 12 ? 1 : currentMonth + 1;
+      start = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      end = `${nextY}-${String(nextM).padStart(2, "0")}-01`;
+    } else if (mode === "year") {
+      start = `${currentYear}-01-01`;
+      end = `${currentYear + 1}-01-01`;
+    }
+    const queryParts = [
+      ledgerId ? `ledgerId=${encodeURIComponent(ledgerId)}` : "",
+      `type=${encodeURIComponent(type === "balance" ? "expense" : type)}`,
+      start ? `start=${encodeURIComponent(start)}` : "",
+      end ? `end=${encodeURIComponent(end)}` : "",
+      "autoFocus=0",
+    ].filter(Boolean);
+    wx.navigateTo({
+      url: `/pkg-record/record/search?${queryParts.join("&")}`,
+    });
   },
 
   retryAnalysis() {

@@ -604,8 +604,22 @@ async function getAnalysis(openid, data = {}) {
     ...incomeCategoryList,
     ...(dashboard ? dashboard.categories : []),
   ]);
-  const enrichedCategoryList = applyCategoryIcons(categoryList, categoryRows, "expense");
-  const enrichedIncomeCategoryList = applyCategoryIcons(incomeCategoryList, categoryRows, "income");
+  const attachPreviousAmount = (rows, type) =>
+    rows.map((item) => {
+      const prevEntry = previousCategory[`${type}:${item.key}`];
+      return {
+        ...item,
+        previousAmount: prevEntry ? roundAnalysisMoney(prevEntry.amount) : 0,
+      };
+    });
+  const enrichedCategoryList = attachPreviousAmount(
+    applyCategoryIcons(categoryList, categoryRows, "expense"),
+    "expense"
+  );
+  const enrichedIncomeCategoryList = attachPreviousAmount(
+    applyCategoryIcons(incomeCategoryList, categoryRows, "income"),
+    "income"
+  );
   if (dashboard) {
     dashboard.categories = applyCategoryIcons(dashboard.categories, categoryRows, dashboard.type);
   }
@@ -646,16 +660,26 @@ async function getAnalysis(openid, data = {}) {
     comparison,
     insightGroups,
     budget: {
-      enabled: isCurrentMonth && Boolean(ledger.budgetEnabled),
-      amount: isCurrentMonth ? Number(ledger.monthlyBudget || 0) : 0,
+      enabled: isCurrentMonth && Boolean(finalLedger.budgetEnabled),
+      amount: isCurrentMonth ? Number(finalLedger.monthlyBudget || 0) : 0,
       spent: expense,
       remaining: isCurrentMonth
-        ? roundAnalysisMoney(Number(ledger.monthlyBudget || 0) - expense)
+        ? roundAnalysisMoney(Number(finalLedger.monthlyBudget || 0) - expense)
         : 0,
       rate:
-        isCurrentMonth && Number(ledger.monthlyBudget || 0)
-          ? Math.round((expense * 100) / Number(ledger.monthlyBudget || 0))
+        isCurrentMonth && Number(finalLedger.monthlyBudget || 0)
+          ? Math.round((expense * 100) / Number(finalLedger.monthlyBudget || 0))
           : 0,
+      annualEnabled: mode === "year" && Boolean(finalLedger.annualBudgetEnabled),
+      annualAmount: mode === "year" ? Number(finalLedger.annualBudget || 0) : 0,
+      categoryBudgets: Array.isArray(finalLedger.categoryBudgets)
+        ? finalLedger.categoryBudgets.map((item) => ({
+            categoryId: String(item.categoryId || ""),
+            categoryName: String(item.categoryName || ""),
+            monthlyBudget: Number(item.monthlyBudget || item.budget || 0),
+            annualBudget: Number(item.annualBudget || 0),
+          }))
+        : [],
     },
     trend: allTimeTrend
       ? allTimeTrend.buckets
@@ -723,22 +747,46 @@ async function getAnalysis(openid, data = {}) {
             note: record.note || "",
           }))
         : [],
-    topExpenseRecords:
-      mode === "month"
-        ? records
-            .filter((record) => record.type === "expense")
-            .sort((left, right) => Number(right.amount || 0) - Number(left.amount || 0))
-            .slice(0, 5)
-            .map((record) => ({
-              _id: record._id,
-              date: record.date,
-              amount: roundAnalysisMoney(record.amount),
-              categoryName: record.parentCategory || record.categoryName || "其他",
-              categoryIcon: record.categoryIcon || "",
-              account: record.account || "",
-              note: record.note || "",
-            }))
-        : [],
+    topExpenseRecords: ["month", "year", "all"].includes(mode)
+      ? records
+          .filter((record) => record.type === "expense")
+          .sort(
+            (left, right) =>
+              Number(right.amount || 0) - Number(left.amount || 0) ||
+              String(right.date || "").localeCompare(String(left.date || "")) ||
+              String(right._id || "").localeCompare(String(left._id || ""))
+          )
+          .slice(0, 5)
+          .map((record) => ({
+            _id: record._id,
+            date: record.date,
+            amount: roundAnalysisMoney(record.amount),
+            categoryName: record.parentCategory || record.categoryName || "其他",
+            categoryIcon: record.categoryIcon || "",
+            account: record.account || "",
+            note: record.note || "",
+          }))
+      : [],
+    topIncomeRecords: ["month", "year", "all"].includes(mode)
+      ? records
+          .filter((record) => record.type === "income")
+          .sort(
+            (left, right) =>
+              Number(right.amount || 0) - Number(left.amount || 0) ||
+              String(right.date || "").localeCompare(String(left.date || "")) ||
+              String(right._id || "").localeCompare(String(left._id || ""))
+          )
+          .slice(0, 5)
+          .map((record) => ({
+            _id: record._id,
+            date: record.date,
+            amount: roundAnalysisMoney(record.amount),
+            categoryName: record.parentCategory || record.categoryName || "其他",
+            categoryIcon: record.categoryIcon || "",
+            account: record.account || "",
+            note: record.note || "",
+          }))
+      : [],
     categories: enrichedCategoryList,
     categoryChart: collapseAnalysisRanking(enrichedCategoryList),
     incomeCategories: enrichedIncomeCategoryList,

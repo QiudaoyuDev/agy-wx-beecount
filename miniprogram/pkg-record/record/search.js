@@ -175,6 +175,14 @@ Page({
         initialData.keyword = cat;
         initialData.appliedKeyword = cat;
       }
+      if (options.accountName) {
+        const accountName = decodeURIComponent(options.accountName);
+        if (accountName && accountName !== '全部账户') {
+          initialData.selectedAccount = accountName;
+          initialData.isFiltered = true;
+          initialData.showResetBtn = true;
+        }
+      }
       if (options.type && ['all', 'expense', 'income'].includes(options.type)) {
         initialData.selectedType = options.type;
       }
@@ -206,6 +214,13 @@ Page({
       }, { showError: false });
       if (this.data.ledgerId !== ledgerId) return;
       const accountOptions = ['全部账户', ...(result.accounts || []).map((account) => account.name)];
+      if (
+        this.data.selectedAccount &&
+        this.data.selectedAccount !== '全部账户' &&
+        !accountOptions.includes(this.data.selectedAccount)
+      ) {
+        accountOptions.push(this.data.selectedAccount);
+      }
       const selectedAccount = accountOptions.includes(this.data.selectedAccount)
         ? this.data.selectedAccount
         : '全部账户';
