@@ -76,6 +76,7 @@ const routes = {
   "asset/records/list": wrap(accountHandler.listAccountRecords),
   "record/create": wrap(recordHandler.createRecord),
   "record/batch-create": wrap(recordHandler.batchCreateRecords),
+  "record/batch-create-v2": wrap(recordHandler.batchCreateRecordsV2),
   "record/get": wrap(recordHandler.getRecord),
   "record/list": wrap(recordHandler.listRecords),
   "record/search": wrap(recordSearchHandler.searchRecords),
@@ -184,7 +185,7 @@ exports.main = async (event = {}) => {
       code: "ROUTE_NOT_FOUND",
       message: "Unknown route",
       durationMs: Date.now() - startedAt,
-      payload: sanitizePayload(payload),
+      ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
     });
     return failure("ROUTE_NOT_FOUND", "Unknown route");
   }
@@ -212,7 +213,7 @@ exports.main = async (event = {}) => {
         code,
         message,
         durationMs: Date.now() - startedAt,
-        payload: sanitizePayload(payload),
+        ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
       });
       return failure(code, message);
     }
@@ -254,7 +255,7 @@ exports.main = async (event = {}) => {
       code: normalized.code,
       message: normalized.message,
       durationMs: Date.now() - startedAt,
-      payload: sanitizePayload(payload),
+      ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
       ...(typeof error.stack === "string" ? { stack: error.stack.slice(0, 4000) } : {}),
     });
     return failure(normalized.code, normalized.message);

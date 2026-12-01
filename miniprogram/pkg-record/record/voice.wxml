@@ -1,4 +1,15 @@
 <!-- 蜜记 - 语音记账 (Beta) (pkg-record/record/voice.wxml) -->
+<template name="voice-field-review">
+  <view wx:if="{{record.issueText}}" class="voice-review-box">
+    <text class="voice-review-label">{{record.issueText}}</text>
+    <text wx:if="{{!hideAmounts && record.sourceText}}" class="voice-review-source">{{record.sourceText}}</text>
+    <text wx:if="{{!hideAmounts && record.totalSourceText}}" class="voice-review-source">{{record.totalSourceText}}</text>
+    <view wx:if="{{(record.requiresAmountReview && record.amountCents && !hideAmounts) || record.requiresTypeReview}}" class="voice-review-actions">
+      <view wx:if="{{record.requiresAmountReview && record.amountCents && !hideAmounts}}" class="chip-action voice-review-action" data-index="{{rowIndex}}" bindtap="onConfirmAmount" role="button">确认此笔金额</view>
+      <view wx:if="{{record.requiresTypeReview}}" class="chip-action voice-review-action" data-index="{{rowIndex}}" bindtap="onConfirmType" role="button">确认是{{record.type === 'expense' ? '支出' : '收入'}}</view>
+    </view>
+  </view>
+</template>
 <view class="voice-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
@@ -17,7 +28,7 @@
     </view>
 
     <!-- 访客只读拦截 -->
-    <view wx:if="{{isReadonly}}" class="bee-card result-card">
+    <view wx:if="{{isReadonly && stage !== 'pending' && stage !== 'storageError'}}" class="bee-card result-card">
       <view class="result-icon-warn">
         <image class="result-svg" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" aria-hidden="true"></image>
       </view>
@@ -28,6 +39,7 @@
 
     <!-- 1. 输入态 -->
     <block wx:elif="{{stage === 'input'}}">
+      <view wx:if="{{contextChanged}}" class="bee-card voice-review-banner">已切换账本，请按当前账本重新解析。</view>
       <view class="bee-card voice-input-card">
         <view class="voice-card-header">
           <text class="voice-card-title">说一笔，或一次说多笔</text>
@@ -39,7 +51,8 @@
 
         <view class="textarea-divider"></view>
 
-        <view class="textarea-shell {{inputFocus ? 'focused' : ''}}">
+        <text wx:if="{{hideAmounts}}" class="voice-review-banner">原文已隐藏，可以粘贴后解析。</text>
+        <view wx:else class="textarea-shell {{inputFocus ? 'focused' : ''}}">
           <textarea
             class="voice-textarea"
             value="{{transcript}}"
@@ -59,11 +72,11 @@
       </view>
 
       <!-- 统一分组示例卡片 -->
-      <view class="examples-header">
+      <view wx:if="{{!hideAmounts}}" class="examples-header">
         <text>试试这样说</text>
       </view>
 
-      <view class="bee-card example-group-card">
+      <view wx:if="{{!hideAmounts}}" class="bee-card example-group-card">
         <block wx:for="{{examples}}" wx:key="text">
           <view wx:if="{{index > 0}}" class="example-divider"></view>
           <view
@@ -88,12 +101,12 @@
       <!-- 顶部折叠式原文条 -->
       <view class="bee-card transcript-pill-bar">
         <view class="transcript-collapsed">
-          <text class="transcript-preview-txt">原文：{{transcript || '手动添加'}}</text>
-          <view class="chip-action" hover-class="touch-active" bindtap="toggleTranscriptExpand" role="button">
-            {{transcriptExpanded ? '收起' : '改字重析'}}
+          <text class="transcript-preview-txt">{{hideAmounts ? '原文已隐藏' : '原文：' + (transcript || '手动添加')}}</text>
+          <view wx:if="{{!hideAmounts}}" class="chip-action" hover-class="touch-active" bindtap="toggleTranscriptExpand" role="button">
+            {{transcriptExpanded ? '收起' : '查看原文'}}
           </view>
         </view>
-        <view wx:if="{{transcriptExpanded}}" class="transcript-expanded">
+        <view wx:if="{{transcriptExpanded && !hideAmounts}}" class="transcript-expanded">
           <view class="textarea-shell">
             <textarea
               class="voice-textarea voice-textarea--compact"
@@ -107,6 +120,19 @@
           </view>
         </view>
       </view>
+
+      <view wx:if="{{metadataState !== 'ready'}}" class="bee-card voice-review-banner">
+        <text>{{metadataState === 'error' ? '暂时无法核对分类和账户' : '正在核对账本分类和账户'}}</text>
+        <view wx:if="{{metadataState === 'error'}}" class="chip-action voice-review-action" bindtap="syncLedgerContext" role="button">重试</view>
+      </view>
+      <view wx:if="{{transcriptDirty}}" class="bee-card voice-review-banner">原文已修改，请重新解析后确认。</view>
+      <view wx:if="{{batchLimitExceeded}}" class="bee-card voice-review-banner">一次最多 30 笔，请移除条目或拆开原文重新解析。</view>
+      <view wx:for="{{notices}}" wx:key="id" class="bee-card voice-review-banner">
+        <text>{{item.label}}</text>
+        <text wx:if="{{!hideAmounts && item.sourceText}}" class="voice-review-source">{{item.sourceText}}</text>
+        <view wx:if="{{item.code === 'TRANSFER_UNSUPPORTED'}}" class="chip-action voice-review-action" bindtap="goToTransfer" role="button">去转账</view>
+      </view>
+      <view wx:if="{{!records.length && !notices.length}}" class="bee-card voice-review-banner">没有可确认的账单。</view>
 
       <!-- A. 单条聚焦确认卡 -->
       <view wx:if="{{records.length === 1}}" class="bee-card single-focus-card">
@@ -151,17 +177,17 @@
             bindinput="onAmountInput"
           />
         </view>
-        <text wx:if="{{records[0].missingAmount}}" class="error-inline-hint">⚠ 未识别到金额，请补充后入账</text>
+        <template is="voice-field-review" data="{{record: records[0], rowIndex: 0, hideAmounts: hideAmounts}}" />
 
         <view class="attr-grid">
-          <picker mode="date" value="{{records[0].date}}" end="{{todayDate}}" data-index="0" bindchange="onDateChange">
+          <picker mode="date" value="{{records[0].date || todayDate}}" end="{{todayDate}}" data-index="0" bindchange="onDateChange">
             <view class="attr-row">
               <view class="attr-label">
                 <image class="attr-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
                 <text>日期</text>
               </view>
               <view class="attr-value">
-                <text>{{records[0].dateLabel}} ({{records[0].date}})</text>
+                <text>{{records[0].dateLabel || '请选择日期'}}</text>
                 <image class="attr-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
               </view>
             </view>
@@ -183,7 +209,9 @@
               <image class="attr-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
               <text>备注</text>
             </view>
+            <text wx:if="{{hideAmounts}}" class="attr-value">****</text>
             <input
+              wx:else
               class="attr-note-input"
               type="text"
               maxlength="200"
@@ -194,15 +222,18 @@
             />
           </view>
         </view>
+        <view class="voice-review-actions">
+          <view class="chip-action voice-review-action" data-index="0" bindtap="onDeleteRecord" role="button">移除本笔</view>
+        </view>
       </view>
 
       <!-- B. 多条批量卡片流 -->
-      <block wx:else>
+      <block wx:elif="{{records.length > 1}}">
         <view class="bee-card batch-summary-card">
           <view class="summary-left">
             <view class="summary-title-row">
               <text class="summary-title">共识别 {{records.length}} 笔</text>
-              <text wx:if="{{summary.issueCount > 0}}" class="issue-count-badge">{{summary.issueCount}} 笔需补金额</text>
+              <text wx:if="{{summary.issueCount > 0}}" class="issue-count-badge">{{summary.issueCount}} 笔待确认</text>
             </view>
             <view class="summary-totals tabular-nums">
               <text>支出 <text class="amount-expense summary-num">{{hideAmounts ? '****' : '¥' + summary.expenseTotalText}}</text></text>
@@ -216,7 +247,7 @@
           <view
             wx:for="{{records}}"
             wx:key="localId"
-            class="bee-card batch-item-card {{item.missingAmount ? 'has-error' : ''}}"
+            class="bee-card batch-item-card {{item.issueText ? 'has-error' : ''}}"
           >
             <view class="batch-item-top">
               <view class="batch-item-left">
@@ -246,7 +277,9 @@
             </view>
 
             <view class="batch-item-mid">
+              <text wx:if="{{hideAmounts}}" class="batch-note-input">****</text>
               <input
+                wx:else
                 class="batch-note-input"
                 type="text"
                 maxlength="200"
@@ -272,10 +305,10 @@
 
             <view class="batch-item-bottom">
               <view class="meta-pill-group">
-                <picker mode="date" value="{{item.date}}" end="{{todayDate}}" data-index="{{index}}" bindchange="onDateChange">
+                <picker mode="date" value="{{item.date || todayDate}}" end="{{todayDate}}" data-index="{{index}}" bindchange="onDateChange">
                   <view class="meta-pill">
                     <image class="meta-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
-                    <text>{{item.dateLabel}}</text>
+                    <text>{{item.dateLabel || '请选择日期'}}</text>
                   </view>
                 </picker>
                 <view class="meta-pill" data-index="{{index}}" bindtap="openAccountSheet" role="button">
@@ -283,8 +316,8 @@
                   <text>{{item.account || '不指定账户'}}</text>
                 </view>
               </view>
-              <text wx:if="{{item.missingAmount}}" class="missing-chip">请补充金额</text>
             </view>
+            <template is="voice-field-review" data="{{record: item, rowIndex: index, hideAmounts: hideAmounts}}" />
           </view>
         </view>
       </block>
@@ -305,16 +338,16 @@
       </view>
     </view>
 
-    <!-- 4. 错误态 -->
-    <view wx:elif="{{stage === 'error'}}" class="bee-card result-card">
+    <!-- 4. 待回执和本机存储错误 -->
+    <view wx:elif="{{stage === 'pending' || stage === 'storageError'}}" class="bee-card result-card">
       <view class="result-icon-err">
         <image class="result-svg" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" aria-hidden="true"></image>
       </view>
-      <text class="result-title">批量入账未完成</text>
-      <text class="result-desc">{{submitErrorMessage}}</text>
+      <text class="result-title">{{stage === 'pending' ? '入账结果待核对' : '暂时无法访问本机批次'}}</text>
+      <text class="result-desc">{{submitErrorMessage || ('继续核对 ' + pendingCount + ' 笔账单将沿用原批次，避免重复记账。')}}</text>
       <view class="result-actions">
-        <view class="action-btn-secondary" hover-class="touch-active" bindtap="backToConfirmFromError" role="button">返回修改</view>
-        <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="submitRecords" role="button">重试提交</view>
+        <view wx:if="{{stage === 'pending'}}" class="action-btn-primary {{isSubmitting ? 'voice-submit-disabled' : ''}}" bindtap="resumePendingBatch" role="button">{{isSubmitting ? '正在核对…' : '继续核对'}}</view>
+        <view wx:else class="action-btn-primary" bindtap="syncLedgerContext" role="button">重试</view>
       </view>
     </view>
 
@@ -331,7 +364,8 @@
   <!-- 底部 Dock：确认提交栏 -->
   <view wx:elif="{{!isReadonly && stage === 'confirm'}}" class="bottom-dock confirm-dock">
     <view class="action-btn-secondary" hover-class="touch-active" bindtap="backToInput" role="button">重新输入</view>
-    <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="submitRecords" role="button">{{records.length > 1 ? '确认记账 (' + records.length + ' 笔)' : '确认记账'}}</view>
+    <view wx:if="{{canSubmit}}" class="action-btn-primary" hover-class="action-btn-hover" bindtap="submitRecords" role="button">{{records.length > 1 ? '确认记账 (' + records.length + ' 笔)' : '确认记账'}}</view>
+    <view wx:else class="action-btn-primary voice-submit-disabled" aria-disabled="true" role="button">确认记账</view>
   </view>
 
   <!-- 底部半屏选择器（分类 / 账户） -->
@@ -368,17 +402,17 @@
         <view class="sheet-list">
           <view
             wx:for="{{sheetAccounts}}"
-            wx:key="name"
-            class="sheet-list-item {{(records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id) ? 'active' : ''}}"
+            wx:key="key"
+            class="sheet-list-item {{(records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id && (records[sheetTargetIndex].accountScope || '') === item.scope) ? 'active' : ''}}"
             data-id="{{item.id}}"
             data-name="{{item.name}}"
             data-scope="{{item.scope}}"
             bindtap="onPickAccount"
             role="button"
           >
-            <text>{{item.name}}</text>
+            <text>{{item.name}}{{item.scopeLabel ? ' · ' + item.scopeLabel : ''}}</text>
             <image
-              wx:if="{{records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id}}"
+              wx:if="{{records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id && (records[sheetTargetIndex].accountScope || '') === item.scope}}"
               class="sheet-check-svg"
               src="/icons/ui/Check.svg"
               mode="aspectFit"

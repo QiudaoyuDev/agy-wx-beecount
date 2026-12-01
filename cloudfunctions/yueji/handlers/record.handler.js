@@ -1000,6 +1000,64 @@ function getTodayBeijingDate() {
  * 批量创建记账记录（语音记账等单次提交 1..30 笔，单事务原子写入）。
  */
 async function batchCreateRecords(openid, data = {}) {
+  return createRecordsInBatch(openid, data);
+}
+
+async function batchCreateRecordsV2(openid, data = {}) {
+  const { ledgerId, operationId, records } = data;
+  if (typeof ledgerId !== "string" || !ledgerId.trim() ||
+      typeof operationId !== "string" || !/^[a-zA-Z0-9_-]{16,96}$/.test(operationId)) {
+    return fail("缺少有效的账本或批次编号", "INVALID_BATCH_OPERATION");
+  }
+  if (!Array.isArray(records) || records.length < 1 || records.length > 30) {
+    return fail("批量记账条数须在 1 到 30 之间", "INVALID_BATCH_RECORDS");
+  }
+  const today = getTodayBeijingDate();
+  const normalized = records.map((item) => {
+    if (!item || !["income", "expense"].includes(item.type) || typeof item.amount !== "number" ||
+        !isValidRecordDate(item.date) || item.date > today ||
+        item.toAccountId || item.toAccountScope || item.toAccount) {
+      const error = new Error("请核对收支类型和日期");
+      error.code = "INVALID_BATCH_RECORD";
+      throw error;
+    }
+    const textFields = ["categoryId", "categoryName", "categoryLabel", "categoryIcon", "parentCategory",
+      "parentIcon", "note", "accountId", "accountScope"];
+    if (textFields.some((key) => item[key] !== undefined &&
+        (typeof item[key] !== "string" || item[key].length > 400))) {
+      const error = new Error("账单字段格式无效");
+      error.code = "INVALID_BATCH_RECORD";
+      throw error;
+    }
+    const accountId = item.accountId || "";
+    const accountScope = item.accountScope || "";
+    if ((accountId && !["personal", "ledger"].includes(accountScope)) || (!accountId && accountScope)) {
+      throw unavailableAccountError();
+    }
+    return {
+      type: item.type,
+      amount: Number(item.amount),
+      date: item.date,
+      categoryId: item.categoryId || "",
+      categoryName: item.categoryName || "",
+      categoryLabel: item.categoryLabel || "",
+      categoryIcon: item.categoryIcon || "",
+      parentCategory: item.parentCategory || "",
+      parentIcon: item.parentIcon || "",
+      note: item.note || "",
+      accountId,
+      accountScope,
+    };
+  });
+  const digest = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  return createRecordsInBatch(openid, { ledgerId, records: normalized }, {
+    id: `record-batch-${digest([openid, ledgerId, operationId])}`,
+    operationId,
+    payloadHash: digest(normalized),
+  });
+}
+
+async function createRecordsInBatch(openid, data, receipt = null) {
   const items = data && data.records;
   if (!Array.isArray(items) || items.length < 1 || items.length > 30) {
     const error = new Error("批量记账条数须在 1 到 30 之间");
@@ -1011,8 +1069,9 @@ async function batchCreateRecords(openid, data = {}) {
   }
 
   const ledger = await getLedgerForUser(openid, data.ledgerId);
+  if (!ledger) return fail("所选账本不可用", "NO_LEDGER_ACCESS");
   const role = getLedgerRole(openid, ledger);
-  assertWritable(role);
+  if (!receipt) assertWritable(role);
 
   const hasAnyAccount = items.some((item) => item.accountId || item.toAccountId);
   const candidateOwners = hasAnyAccount
@@ -1024,7 +1083,34 @@ async function batchCreateRecords(openid, data = {}) {
   const result = await db.runTransaction(async (transaction) => {
     const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
     const currentLedger = (await ledgerRef.get()).data;
-    assertWritable(getLedgerRole(openid, currentLedger));
+    const roleNow = getLedgerRole(openid, currentLedger);
+    const operations = receipt ? transaction.collection("ledgerOperations") : null;
+    const saveReceipt = async (result) => {
+      await operations.doc(receipt.id).set({
+        data: {
+          type: "record-batch-v2",
+          ledgerId: currentLedger._id,
+          ownerOpenid: openid,
+          payloadHash: receipt.payloadHash,
+          result,
+          createdAt: now(),
+        },
+      });
+      return result;
+    };
+    if (receipt) {
+      assertReadable(roleNow);
+      const saved = await getOptionalDocument(operations, receipt.id);
+      if (saved) {
+        if (saved.payloadHash !== receipt.payloadHash) {
+          const error = new Error("批次编号已用于其他账单内容");
+          error.code = "BATCH_OPERATION_CONFLICT";
+          throw error;
+        }
+        return saved.result;
+      }
+    }
+    assertWritable(roleNow);
     assertNoCategoryMigration(currentLedger);
     assertNoAccountMigration(currentLedger);
 
@@ -1046,7 +1132,9 @@ async function batchCreateRecords(openid, data = {}) {
     const readCachedCategory = async (id) => {
       if (!id) return null;
       if (categoryCache.has(id)) return categoryCache.get(id);
-      const doc = (await transaction.collection("categories").doc(id).get()).data;
+      const doc = receipt
+        ? await getOptionalDocument(transaction.collection("categories"), id)
+        : (await transaction.collection("categories").doc(id).get()).data;
       categoryCache.set(id, doc);
       return doc;
     };
@@ -1063,7 +1151,7 @@ async function batchCreateRecords(openid, data = {}) {
     const recordIds = [];
     const createdRecords = [];
 
-    for (const item of items) {
+    const prepareRecord = async (item) => {
       const sourceAccount = await readCachedAccount(item.accountId, item.accountScope);
       const targetAccount = await readCachedAccount(item.toAccountId, item.toAccountScope);
       if (
@@ -1097,7 +1185,7 @@ async function batchCreateRecords(openid, data = {}) {
       );
       const currentTags = await resolveRecordTags(currentLedger._id, item.tagIds, readCachedTag);
       const timestamp = now();
-      const currentRecord = {
+      return {
         ledgerId: currentLedger._id,
         ownerOpenid: openid,
         familyAttribution: normalizeFamilyAttribution({
@@ -1138,9 +1226,26 @@ async function batchCreateRecords(openid, data = {}) {
         updatedAt: timestamp,
         ...(currentCategory || {}),
       };
-      const created = await transaction.collection("records").add({ data: currentRecord });
+    };
+    const prepared = [];
+    for (const item of items) {
+      try {
+        prepared.push(await prepareRecord(item));
+      } catch (error) {
+        const code = error.code || error.message;
+        if (!receipt || !["ASSET_ACCOUNT_NOT_FOUND", "INVALID_RECORD_CATEGORY"].includes(code)) throw error;
+        return saveReceipt({
+          status: "rejected",
+          operationId: receipt.operationId,
+          code,
+          row: prepared.length + 1,
+        });
+      }
+    }
+    for (const record of prepared) {
+      const created = await transaction.collection("records").add({ data: record });
       recordIds.push(created._id);
-      createdRecords.push({ _id: created._id, ...currentRecord });
+      if (!receipt) createdRecords.push({ _id: created._id, ...record });
     }
 
     await ledgerRef.update({
@@ -1160,11 +1265,10 @@ async function batchCreateRecords(openid, data = {}) {
       }
     }
 
-    return {
-      count: createdRecords.length,
-      recordIds,
-      records: createdRecords,
-    };
+    const count = recordIds.length;
+    return receipt
+      ? saveReceipt({ status: "committed", operationId: receipt.operationId, count, recordIds })
+      : { count, recordIds, records: createdRecords };
   });
 
   return ok(result);
@@ -1305,7 +1409,7 @@ async function abandonImportUpload(openid, data = {}) {
   const fileId = String(data.fileId || "");
   if (!ticketId || !isImportFileForUser(fileId, openid))
     throw new Error("IMPORT_FILE_ACCESS_DENIED");
-  const ticket = await getOptionalImportIdentity(db.collection("ledgerOperations"), ticketId);
+  const ticket = await getOptionalDocument(db.collection("ledgerOperations"), ticketId);
   if (
     !ticket ||
     ticket.ownerOpenid !== openid ||
@@ -1335,7 +1439,7 @@ async function abandonImportUpload(openid, data = {}) {
       return;
     }
     if (current.status !== "issued") throw new Error("IMPORT_FILE_ACCESS_DENIED");
-    const marker = await getOptionalImportIdentity(operations, fileMarkerId);
+    const marker = await getOptionalDocument(operations, fileMarkerId);
     if (marker) throw new Error("IMPORT_UPLOAD_IN_USE");
     await operations.doc(fileMarkerId).set({
       data: {
@@ -1548,7 +1652,7 @@ function sourceIdentityId(ledgerId, record) {
   return `import-source-${digest}`;
 }
 
-async function getOptionalImportIdentity(collection, id) {
+async function getOptionalDocument(collection, id) {
   try {
     const result = await collection.doc(id).get();
     return result.data || null;
@@ -1640,7 +1744,7 @@ async function previewImport(openid, data = {}) {
   const fileId = String(data.fileId || "");
   if (!isImportFileForUser(fileId, openid) || !data.ticketId)
     throw new Error("IMPORT_FILE_ACCESS_DENIED");
-  const ticket = await getOptionalImportIdentity(
+  const ticket = await getOptionalDocument(
     db.collection("ledgerOperations"),
     String(data.ticketId)
   );
@@ -1655,7 +1759,7 @@ async function previewImport(openid, data = {}) {
       records.slice(offset, offset + 20).map(async (record) => {
         const id = sourceIdentityId(ledger._id, record);
         return id
-          ? Boolean(await getOptionalImportIdentity(db.collection("ledgerOperations"), id))
+          ? Boolean(await getOptionalDocument(db.collection("ledgerOperations"), id))
           : false;
       })
     );
@@ -1696,7 +1800,7 @@ async function previewImport(openid, data = {}) {
     const ticketRef = operations.doc(String(data.ticketId));
     const currentTicket = (await ticketRef.get()).data;
     validateImportTicket(currentTicket, openid, ledger._id, fileId);
-    const marker = await getOptionalImportIdentity(operations, fileMarkerId);
+    const marker = await getOptionalDocument(operations, fileMarkerId);
     if (
       marker &&
       (marker.type !== "import-file-reference" ||
@@ -1985,7 +2089,7 @@ async function importRecords(openid, data = {}) {
       if (id && !markers.has(id)) {
         markers.set(
           id,
-          await getOptionalImportIdentity(transaction.collection("ledgerOperations"), id)
+          await getOptionalDocument(transaction.collection("ledgerOperations"), id)
         );
       }
     }
@@ -2187,183 +2291,6 @@ async function listImportPreviews(openid, data = {}) {
   });
 }
 
-function getTodayBeijingDate() {
-  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-}
-
-/**
- * 批量创建记账记录（语音记账等单次提交 1..30 笔，单事务原子写入）。
- */
-async function batchCreateRecords(openid, data = {}) {
-  const items = data && data.records;
-  if (!Array.isArray(items) || items.length < 1 || items.length > 30) {
-    const error = new Error("批量记账条数须在 1 到 30 之间");
-    error.code = "INVALID_BATCH_RECORDS";
-    throw error;
-  }
-  for (const item of items) {
-    assertRecordPayload(item);
-  }
-
-  const ledger = await getLedgerForUser(openid, data.ledgerId);
-  const role = getLedgerRole(openid, ledger);
-  assertWritable(role);
-
-  const hasAnyAccount = items.some((item) => item.accountId || item.toAccountId);
-  const candidateOwners = hasAnyAccount
-    ? [openid, ledger.type === "shared" ? ledger.ownerOpenid : ""]
-    : [];
-  const userDocMap = await resolveUserDocMap(candidateOwners);
-  const defaultDate = getTodayBeijingDate();
-
-  const result = await db.runTransaction(async (transaction) => {
-    const ledgerRef = transaction.collection("ledgers").doc(ledger._id);
-    const currentLedger = (await ledgerRef.get()).data;
-    assertWritable(getLedgerRole(openid, currentLedger));
-    assertNoCategoryMigration(currentLedger);
-    assertNoAccountMigration(currentLedger);
-
-    const accountCache = new Map();
-    const categoryCache = new Map();
-    const tagCache = new Map();
-
-    const readCachedAccount = async (accountId, accountScope) => {
-      if (!accountId) return null;
-      const cacheKey = `${accountScope || ""}:${accountId}`;
-      if (accountCache.has(cacheKey)) return accountCache.get(cacheKey);
-      const account = await getAccountForLedger(transaction, currentLedger, openid, accountId, {
-        accountScope,
-      });
-      accountCache.set(cacheKey, account);
-      return account;
-    };
-
-    const readCachedCategory = async (id) => {
-      if (!id) return null;
-      if (categoryCache.has(id)) return categoryCache.get(id);
-      const doc = (await transaction.collection("categories").doc(id).get()).data;
-      categoryCache.set(id, doc);
-      return doc;
-    };
-
-    const readCachedTag = async (id) => {
-      if (tagCache.has(id)) return tagCache.get(id);
-      const snap = await transaction.collection("tags").doc(id).get();
-      tagCache.set(id, snap);
-      return snap;
-    };
-
-    let touchesLedgerAsset = false;
-    const touchedPersonalOwners = new Set();
-    const recordIds = [];
-    const createdRecords = [];
-
-    for (const item of items) {
-      const sourceAccount = await readCachedAccount(item.accountId, item.accountScope);
-      const targetAccount = await readCachedAccount(item.toAccountId, item.toAccountScope);
-      if (
-        (sourceAccount && sourceAccount.migrationState === "migrating") ||
-        (targetAccount && targetAccount.migrationState === "migrating")
-      ) {
-        const err = new Error("账户正在迁移中，请稍后重试");
-        err.code = "ACCOUNT_MIGRATION_IN_PROGRESS";
-        throw err;
-      }
-      if (
-        (item.accountId && !accountCanBeUsed(sourceAccount)) ||
-        (item.toAccountId && !accountCanBeUsed(targetAccount))
-      ) {
-        throw unavailableAccountError();
-      }
-
-      const fromMeta = accountMetaFields(sourceAccount, openid);
-      const toMeta = accountMetaFields(targetAccount, openid);
-      if (fromMeta.scope === "ledger" || toMeta.scope === "ledger") {
-        touchesLedgerAsset = true;
-      }
-      if (fromMeta.ownerOpenid) touchedPersonalOwners.add(fromMeta.ownerOpenid);
-      if (toMeta.ownerOpenid) touchedPersonalOwners.add(toMeta.ownerOpenid);
-
-      const currentCategory = await resolveRecordCategory(
-        currentLedger._id,
-        item.type,
-        item.categoryId,
-        readCachedCategory
-      );
-      const currentTags = await resolveRecordTags(currentLedger._id, item.tagIds, readCachedTag);
-      const timestamp = now();
-      const currentRecord = {
-        ledgerId: currentLedger._id,
-        ownerOpenid: openid,
-        familyAttribution: normalizeFamilyAttribution({
-          ledger: currentLedger,
-          openid,
-          input: item.familyAttribution,
-        }),
-        incomeOwnerOpenid: normalizeIncomeOwner({
-          ledger: currentLedger,
-          type: item.type,
-          input: item.incomeOwnerOpenid,
-        }),
-        type: item.type,
-        amount: Number(item.amount),
-        categoryId: item.categoryId || "",
-        categoryName: item.categoryName || "其他",
-        categoryLabel: item.categoryLabel || item.categoryName || "其他",
-        categoryIcon: item.categoryIcon || "price-tag-3-line",
-        parentCategory: item.parentCategory || "",
-        parentIcon: item.parentIcon || "",
-        note: item.note || "",
-        tags: currentTags.tags,
-        tagIds: currentTags.tagIds,
-        account: sourceAccount ? sourceAccount.name : item.account || "",
-        accountId: item.accountId || "",
-        accountScope: fromMeta.scope,
-        accountOwnerOpenid: fromMeta.ownerOpenid,
-        toAccount: targetAccount ? targetAccount.name : item.toAccount || "",
-        toAccountId: item.toAccountId || "",
-        toAccountScope: toMeta.scope,
-        toAccountOwnerOpenid: toMeta.ownerOpenid,
-        date: item.date || defaultDate,
-        time: item.time || "",
-        attachmentUrl: item.attachmentUrl || "",
-        syncVersion: 1,
-        schemaVersion: SCHEMA_VERSION,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        ...(currentCategory || {}),
-      };
-      const created = await transaction.collection("records").add({ data: currentRecord });
-      recordIds.push(created._id);
-      createdRecords.push({ _id: created._id, ...currentRecord });
-    }
-
-    await ledgerRef.update({
-      data: {
-        syncRevision: _.inc(1),
-        ...(touchesLedgerAsset ? { assetRevision: _.inc(1) } : {}),
-        updatedAt: now(),
-      },
-    });
-    for (const ownerId of touchedPersonalOwners) {
-      const ownerDoc = userDocMap.get(ownerId);
-      if (ownerDoc) {
-        await transaction
-          .collection("users")
-          .doc(ownerDoc._id)
-          .update({ data: { assetRevision: _.inc(1), updatedAt: now() } });
-      }
-    }
-
-    return {
-      count: createdRecords.length,
-      recordIds,
-      records: createdRecords,
-    };
-  });
-
-  return ok(result);
-}
 
 module.exports = {
   attachRecordOwner,
@@ -2373,6 +2300,7 @@ module.exports = {
   isValidImportDate,
   createRecord,
   batchCreateRecords,
+  batchCreateRecordsV2,
   listRecords,
   getRecord,
   updateRecord,

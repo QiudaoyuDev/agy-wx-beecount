@@ -11,8 +11,10 @@ function createRecordHandlerHarness({
   ledger = {},
   categories = {},
   accounts = {},
+  failOnRecord = 0,
 } = {}) {
   const addedRecords = [];
+  const receipts = new Map();
   let ledgerUpdates = 0;
   let userUpdates = 0;
 
@@ -62,9 +64,20 @@ function createRecordHandlerHarness({
           },
         };
       }
+      if (name === 'ledgerOperations') {
+        return {
+          doc(id) {
+            return {
+              async get() { return { data: receipts.get(id) }; },
+              async set({ data }) { receipts.set(id, data); },
+            };
+          },
+        };
+      }
       if (name === 'records') {
         return {
           async add({ data }) {
+            if (addedRecords.length + 1 === failOnRecord) throw new Error('test-write-failure');
             const id = `rec_${addedRecords.length + 1}`;
             addedRecords.push({ _id: id, ...data });
             return { _id: id };
@@ -86,9 +99,24 @@ function createRecordHandlerHarness({
     },
   });
 
+  let transactionTail = Promise.resolve();
   const db = {
-    async runTransaction(fn) {
-      return fn(makeTx());
+    runTransaction(fn) {
+      const result = transactionTail.then(async () => {
+        const before = { records: addedRecords.length, ledgerUpdates, userUpdates, receipts: new Map(receipts) };
+        try {
+          return await fn(makeTx());
+        } catch (error) {
+          addedRecords.length = before.records;
+          ledgerUpdates = before.ledgerUpdates;
+          userUpdates = before.userUpdates;
+          receipts.clear();
+          before.receipts.forEach((value, key) => receipts.set(key, value));
+          throw error;
+        }
+      });
+      transactionTail = result.catch(() => {});
+      return result;
     },
   };
 
@@ -222,4 +250,68 @@ test('batchCreateRecords 拒绝空数组、超上限、只读角色与迁移锁'
     }),
     (err) => err.code === 'CATEGORY_DELETION_IN_PROGRESS'
   );
+});
+
+test('batchCreateRecordsV2 同键返回原回执，同键异载荷冲突', async () => {
+  const { handler, addedRecords, getStats } = createRecordHandlerHarness();
+  const data = {
+    ledgerId: 'ledger-1',
+    operationId: 'batch-retry-test-001',
+    records: [{ type: 'expense', amount: 40, date: '2020-12-01', note: '午饭' }],
+  };
+  const outcomes = await Promise.all([
+    handler.batchCreateRecordsV2('user-1', data),
+    handler.batchCreateRecordsV2('user-1', data),
+  ]);
+  assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.equal(outcomes[0].data.status, 'committed');
+  assert.equal(outcomes[0].data.operationId, data.operationId);
+  assert.equal(addedRecords.length, 1);
+  assert.equal(getStats().ledgerUpdates, 1);
+  await assert.rejects(() => handler.batchCreateRecordsV2('user-1', {
+    ...data, records: [{ ...data.records[0], amount: 41 }],
+  }), { code: 'BATCH_OPERATION_CONFLICT' });
+});
+
+test('batchCreateRecordsV2 任一条引用不合法时整批零写，重试复用拒绝回执', async () => {
+  const { handler, addedRecords, getStats } = createRecordHandlerHarness();
+  const data = {
+    ledgerId: 'ledger-1',
+    operationId: 'batch-rejected-test-002',
+    records: [
+      { type: 'expense', amount: 12, date: '2020-12-01' },
+      { type: 'expense', amount: 28, date: '2020-12-01', accountId: 'missing', accountScope: 'personal' },
+    ],
+  };
+  const res = await handler.batchCreateRecordsV2('user-1', data);
+  assert.deepEqual(res.data, {
+    status: 'rejected', operationId: data.operationId, code: 'ASSET_ACCOUNT_NOT_FOUND', row: 2,
+  });
+  assert.deepEqual(await handler.batchCreateRecordsV2('user-1', data), res);
+  assert.equal(addedRecords.length, 0);
+  assert.equal(getStats().ledgerUpdates, 0);
+});
+
+test('batchCreateRecordsV2 拒绝 31 笔、厘金额和转账输入', async () => {
+  const { handler, addedRecords } = createRecordHandlerHarness();
+  const row = { type: 'expense', amount: 12, date: '2020-12-01' };
+  const make = (records) => ({ ledgerId: 'ledger-1', operationId: 'batch-validation-003', records });
+  const tooMany = await handler.batchCreateRecordsV2('user-1', make(Array.from({ length: 31 }, () => row)));
+  assert.equal(tooMany.code, 'INVALID_BATCH_RECORDS');
+  await assert.rejects(() => handler.batchCreateRecordsV2('user-1', make([{ ...row, amount: 12.345 }])),
+    (error) => error.code === 'INVALID_RECORD_AMOUNT');
+  await assert.rejects(() => handler.batchCreateRecordsV2('user-1', make([{ ...row, type: 'transfer' }])),
+    (error) => error.code === 'INVALID_BATCH_RECORD');
+  assert.equal(addedRecords.length, 0);
+});
+
+test('batchCreateRecordsV2 写入中失败依赖同一事务回滚整批', async () => {
+  const { handler, addedRecords, getStats } = createRecordHandlerHarness({ failOnRecord: 2 });
+  const row = { type: 'expense', amount: 12, date: '2020-12-01' };
+  const data = { ledgerId: 'ledger-1', operationId: 'batch-rollback-test-004', records: [row, row] };
+  await assert.rejects(() => handler.batchCreateRecordsV2('user-1', data), /test-write-failure/);
+  assert.equal(addedRecords.length, 0);
+  assert.equal(getStats().ledgerUpdates, 0);
+  await assert.rejects(() => handler.batchCreateRecordsV2('user-1', data), /test-write-failure/);
+  assert.equal(addedRecords.length, 0);
 });

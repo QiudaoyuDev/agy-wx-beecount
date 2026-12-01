@@ -58,7 +58,7 @@ function escapeRegExp(s) {
 
 const CLASSIFIER_ALT = [...QUANTITY_CLASSIFIERS]
   .sort((a, b) => b.length - a.length)
-  .map(escapeRegExp)
+  .map((word) => word === "晚" ? "晚(?!餐|饭)" : escapeRegExp(word))
   .join("|");
 
 // 数量 + 量词正则（中文数字/半/阿拉伯数字 + 量词，或“X两”重量）
@@ -70,7 +70,15 @@ const QUANTITY_EXPR_REGEX = new RegExp(
 // 非金额编号/时间/规格正则
 const TIME_OR_SPEC_REGEX = /(?:\d{1,2}点(?:半|\d{1,2}分?)?|(?:[一二三四五六七八九十两]{1,3})点(?:半|[一二三四五六七八九十]{1,3}分?)?|12306|\d{2,3}号(?:油|汽油|线|楼)?|7-?11|4[sS]店?)/g;
 
-// 支付/结算/收入动词（后接裸中文数字时可补“元”；不包含“买了”，避免把“买了三瓶”当金额）
+const DATE_TOKEN_SOURCE = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|(?:(?:\\d{4}|${CN_CHAR_CLASS}{4})年)?(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})月(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})(?:日|号)|(?:上上|上|本|这|下|下下)?(?:周|星期|礼拜)[一二三四五六日天])`;
+const AMOUNT_ROLE_REGEX = /不对(?:是|改成)?|应该是|更正为|改成|实付|实际支付|实际花了|实收|实际收到|到手|原价|标价|优惠|立减|折扣|满减|单价|每[份件个斤公斤杯瓶张盒袋]|一共|总共|共计|总计|合计|共[花付]了?/g;
+const ADJUSTMENT_START = /^(?:不对|应该是|更正为|改成|实付|实际支付|实际花了|实收|实际收到|到手|原价|标价|优惠|立减|折扣|满减|单价|每[份件个斤公斤杯瓶张盒袋])/;
+const TOTAL_START = /^(?:一共|总共|共计|总计|合计|共[花付])/;
+const NEW_TRADE_START = /^(?:买|打车|坐车|付|交|收到|赚|发工资|退款|转账|还款|充值|看病|点外卖|取消)/;
+const APPROXIMATE = /大约|大概|左右|差不多|将近|可能是|可能有|约[¥￥\d]|\d多(?:元|块)|[元块]多/;
+const SETTLEMENT_REPEAT = /(?:支付|付|扣了|花了|刷了)/;
+
+// “买了三瓶”只包含数量，不能按结算动词补单位。
 const PAYMENT_VERBS_ALT =
   "花了|花费|消费了|消费|付了|支付了|支出了|支出|刷了|给了|一共|总共|合计|进账|收到|赚了|发了";
 
@@ -78,6 +86,7 @@ function normalizeFullWidth(text) {
   return String(text || "")
     .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
     .replace(/．/g, ".")
+    .replace(/[－−]/g, "-")
     .replace(/￥/g, "¥");
 }
 
@@ -125,37 +134,60 @@ function parseChineseInteger(str) {
 /**
  * Stage 1：将中文口语金额规范化为阿拉伯数字，同时严格保护日期、时间、数量+量词与规格编号
  */
-function normalizeChineseNumbers(text) {
+function normalizeChineseNumbers(text, trace) {
   if (!text || typeof text !== "string") return "";
 
-  const placeholders = [];
-  const protect = (str, regex) =>
-    str.replace(regex, (m) => {
-      const idx = placeholders.length;
-      placeholders.push(m);
-      return `__PH_${idx}__`;
-    });
-
   let safe = normalizeFullWidth(text);
+  let offsets = trace ? Array.from({ length: text.length }, (_, i) => [i, i + 1]) : null;
+  const replace = (regex, convert) => {
+    if (!offsets) {
+      safe = safe.replace(regex, convert);
+      return;
+    }
+    const next = [];
+    let cursor = 0;
+    safe = safe.replace(regex, (...args) => {
+      const match = args[0];
+      const start = args[args.length - 2];
+      const end = start + match.length;
+      const replacement = convert(...args);
+      next.push(...offsets.slice(cursor, start));
+      if (replacement === match) next.push(...offsets.slice(start, end));
+      else {
+        const span = [offsets[start][0], offsets[end - 1][1]];
+        for (let n = 0; n < String(replacement).length; n += 1) next.push(span);
+      }
+      cursor = end;
+      return replacement;
+    });
+    next.push(...offsets.slice(cursor));
+    offsets = next;
+  };
+  const placeholders = [];
+  const protect = (regex) => replace(regex, (match) => {
+    placeholders.push(match);
+    return `__PH_${placeholders.length - 1}__`;
+  });
 
-  // 保护 1：中文/阿拉伯日期（X月X日/号）
-  safe = protect(safe, new RegExp(`(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})月(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})(?:日|号)`, "g"));
-  // 保护 2：时间与特殊编号（8点半、12306、95号油、7-11、4S店）
-  safe = protect(safe, TIME_OR_SPEC_REGEX);
-  // 保护 3：数量 + 量词（三瓶、两斤、2杯、半斤、500ml）
-  safe = protect(safe, QUANTITY_EXPR_REGEX);
+  replace(/\d{1,3}(?:[,，]\d{3})+(?![\d])/g, (match) => match.replace(/[,，]/g, ""));
+  protect(new RegExp(DATE_TOKEN_SOURCE, "g"));
+  protect(TIME_OR_SPEC_REGEX);
+  protect(QUANTITY_EXPR_REGEX);
 
   // 1. 阿拉伯数字 + 块/元/圆 + 半，如 15块半 -> 15.5元
-  safe = safe.replace(/(\d+)(?:块|元|圆)半/g, (_, a) => `${a}.5元`);
+  replace(/(\d+)(?:块|元|圆)半/g, (_, a) => `${a}.5元`);
 
   // 2. 阿拉伯数字 + 块/元/圆 + 角/毛 + 分，如 16块4毛5分 -> 16.45元
-  safe = safe.replace(/(\d+)(?:块|元|圆)(\d)(?:毛|角)(\d)分?/g, (_, a, b, c) => `${a}.${b}${c}元`);
+  replace(/(\d+)(?:块|元|圆)(\d)(?:毛|角)(\d)分?/g, (_, a, b, c) => `${a}.${b}${c}元`);
+
+  replace(new RegExp(`(\\d+)(?:块|元|圆)[零〇](${CN_DIGIT_CLASS})分?`, "g"),
+    (_, yuan, fen) => `${yuan}.0${CN_DIGITS[fen]}元`);
 
   // 3. 阿拉伯数字 + 块/元/圆 + 角/毛，如 33块9 / 12块5毛 -> 33.9元
-  safe = safe.replace(/(\d+)(?:块|元|圆)(\d{1,2})(?:毛|角)?/g, (_, a, b) => `${a}.${b}元`);
+  replace(/(\d+)(?:块|元|圆)(\d{1,2})(?:毛|角)?/g, (_, a, b) => `${a}.${b}元`);
 
   // 4. 中文数字 + 块/元/圆 + 半，如 十五块半 -> 15.5元
-  safe = safe.replace(
+  replace(
     new RegExp(`(${CN_CHAR_CLASS}+)(?:块|元|圆)半`, "g"),
     (match, intPart) => {
       const val = parseChineseInteger(intPart);
@@ -164,7 +196,7 @@ function normalizeChineseNumbers(text) {
   );
 
   // 5. 中文数字 + 块/元/圆 + 零 + 中文分，如 十六块零五 -> 16.05元
-  safe = safe.replace(
+  replace(
     new RegExp(`(${CN_CHAR_CLASS}+)(?:块|元|圆)[零〇](${CN_DIGIT_CLASS})分?`, "g"),
     (match, intPart, fenPart) => {
       const val = parseChineseInteger(intPart);
@@ -175,7 +207,7 @@ function normalizeChineseNumbers(text) {
   );
 
   // 6. 中文数字 + 块/元/圆 + 中文角 + 中文分，如 十六块四毛五 -> 16.45元
-  safe = safe.replace(
+  replace(
     new RegExp(`(${CN_CHAR_CLASS}+)(?:块|元|圆)(${CN_DIGIT_CLASS})(?:毛|角)(${CN_DIGIT_CLASS})分?`, "g"),
     (match, intPart, jiaoPart, fenPart) => {
       const val = parseChineseInteger(intPart);
@@ -187,7 +219,7 @@ function normalizeChineseNumbers(text) {
   );
 
   // 7. 中文数字 + 块/元/圆 + 中文小数，如 二十八块五 / 十五块八毛
-  safe = safe.replace(
+  replace(
     new RegExp(`(${CN_CHAR_CLASS}+)(?:块|元|圆)(${CN_DIGIT_CLASS})(?:毛|角)?`, "g"),
     (match, intPart, decPart) => {
       const val = parseChineseInteger(intPart);
@@ -198,7 +230,7 @@ function normalizeChineseNumbers(text) {
   );
 
   // 8. 纯中文数字 + 块/元/圆（无小数），如 两百零八元 / 两百五块 / 八千五百元
-  safe = safe.replace(
+  replace(
     new RegExp(`(${CN_CHAR_CLASS}+)(?=\\s*(?:元|块钱|块|圆))`, "g"),
     (match, intPart) => {
       const val = parseChineseInteger(intPart);
@@ -206,17 +238,18 @@ function normalizeChineseNumbers(text) {
     }
   );
 
-  // 9. 独立中文角/毛，如 五毛 / 八角
-  safe = safe.replace(
-    new RegExp(`(?<![\\d${CN_CHAR_CLASS.slice(1, -1)}])(${CN_DIGIT_CLASS})(?:毛|角)`, "g"),
-    (match, decPart) => {
-      const dec = CN_DIGITS[decPart];
-      return dec === undefined ? match : `0.${dec}元`;
-    }
+  // 独立的角/毛与分，合并后只留一个金额。
+  replace(
+    new RegExp(`(?<![\\d${CN_CHAR_CLASS.slice(1, -1)}])(\\d|${CN_DIGIT_CLASS})(?:毛|角)(?:(\\d|${CN_DIGIT_CLASS})分?)?`, "g"),
+    (_, jiaoPart, fenPart) => `0.${CN_DIGITS[jiaoPart] ?? Number(jiaoPart)}${fenPart ? (CN_DIGITS[fenPart] ?? Number(fenPart)) : ""}元`
+  );
+  replace(
+    new RegExp(`(?<![\\d${CN_CHAR_CLASS.slice(1, -1)}])(\\d|${CN_DIGIT_CLASS})分(?!钟)`, "g"),
+    (_, fenPart) => `0.0${CN_DIGITS[fenPart] ?? Number(fenPart)}元`
   );
 
   // 10. 支付/汇总/收入动词后紧跟裸中文数字（不含“买了”，避免误伤“买了三瓶”）
-  safe = safe.replace(
+  replace(
     new RegExp(`(${PAYMENT_VERBS_ALT})(${CN_CHAR_CLASS}+)(?!\\s*(?:${CLASSIFIER_ALT}))`, "g"),
     (match, verb, intPart) => {
       const val = parseChineseInteger(intPart);
@@ -225,7 +258,9 @@ function normalizeChineseNumbers(text) {
   );
 
   // 还原所有受保护片段
-  return safe.replace(/__PH_(\d+)__/g, (_, i) => placeholders[Number(i)] || "");
+  replace(/__PH_(\d+)__/g, (_, i) => placeholders[Number(i)] || "");
+  if (trace) trace.offsets = offsets;
+  return safe;
 }
 
 function getExcludedSpans(text) {
@@ -237,7 +272,8 @@ function getExcludedSpans(text) {
       spans.push([m.index, m.index + m[0].length]);
     }
   };
-  collect(new RegExp(`(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})月(?:${CN_CHAR_CLASS}{1,3}|\\d{1,2})(?:日|号)`, "g"));
+  collect(new RegExp(DATE_TOKEN_SOURCE, "g"));
+  collect(/\d{4}年/g);
   collect(TIME_OR_SPEC_REGEX);
   collect(QUANTITY_EXPR_REGEX);
   return spans;
@@ -253,7 +289,7 @@ function overlapsExcluded(start, end, spans) {
 function findAmountCandidates(text) {
   const excluded = getExcludedSpans(text);
   const candidates = [];
-  const regex = /([¥￥])?\s*(\d+(?:\.\d{1,2})?)\s*(块钱|元|块|圆)?/g;
+  const regex = /([¥￥$＄€£-])?\s*((?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][+-]?\d+)?)\s*(美元|美金|港元|港币|欧元|日元|日圆|英镑|澳元|加元|泰铢|块钱|元|块|圆)?/g;
   const verbPrefixRegex = /(?:花了|花费|消费了|消费|付了|支付了|支出了|支出|刷了|给了|吃了|喝了|一共|总共|合计|进账|收到|赚了|发了|收了)\s*$/;
   let m;
   while ((m = regex.exec(text)) !== null) {
@@ -271,7 +307,16 @@ function findAmountCandidates(text) {
     if (overlapsExcluded(numStart, numEnd, excluded)) continue;
 
     const val = Number(numStr);
-    if (!Number.isFinite(val) || val <= 0 || val > 99999999) continue;
+    const cents = Math.round(val * 100);
+    const invalid = /[^¥￥]/.test(prefix) || Boolean(suffix && !/^(?:块钱|元|块|圆)$/.test(suffix))
+      || /[Ee]/.test(numStr) || /^\.\s*(?:元|块)/.test(text.slice(numEnd))
+      || !Number.isFinite(val) || val <= 0 || val > 99999999 || /\.\d{3}/.test(numStr);
+    const roles = [...text.slice(0, fullStart).matchAll(AMOUNT_ROLE_REGEX)];
+    const lastRole = roles[roles.length - 1];
+    const role = lastRole && text.slice(lastRole.index + lastRole[0].length, fullStart).length <= 8
+      && !/[0-9，,。；;\n]/.test(text.slice(lastRole.index + lastRole[0].length, fullStart))
+      ? lastRole[0]
+      : "";
 
     let score = 0;
     const hasCurrency = Boolean(prefix || suffix);
@@ -292,7 +337,9 @@ function findAmountCandidates(text) {
     candidates.push({
       fullMatch,
       numStr,
-      value: val,
+      cents,
+      invalid,
+      role,
       start: fullStart,
       end: fullEnd,
       hasCurrency,
@@ -309,7 +356,7 @@ const ACCOUNT_STRIP_ALT = ACCOUNT_ALIAS_MAP
   .join("|");
 
 const AMOUNT_CONTINUATION_NOISE_REGEX = new RegExp(
-  `(?:花了|花费|消费了|消费|付了|支付了|支出了|支出|吃了|喝了|用了|给了|刷了|买了|收了|收到|扣了|要了|进账|赚了|发了|一共|总共|合计|总计|共|大概|大约|差不多|左右|整|才|只要|多|用|通过|从|刷卡|支付|付款|收款|${ACCOUNT_STRIP_ALT})`,
+  `(?:花了|花费|消费了|消费|付了|支付了|支出了|支出|吃了|喝了|用了|给了|刷了|买了|收了|收到|扣了|要了|进账|赚了|发了|一共|总共|合计|总计|共|大概|大约|差不多|左右|整|才|只要|多|用|通过|从|刷卡|支付|付款|收款|付|${ACCOUNT_STRIP_ALT})`,
   "g"
 );
 
@@ -359,17 +406,18 @@ function splitByCommaSmart(segment) {
     const partHasAmt = findAmountCandidates(part).length > 0;
 
     // 情况 1：前半段尚无金额，后半段是纯金额/结算续句（如“晚上吃关东煮，吃了29”“买了三瓶牛奶，33.9元”“买牛奶，买了三瓶33.9”）-> 合并
-    if (!prevHasAmt && isAmountContinuationClause(part)) {
-      merged[merged.length - 1] = `${prev} ${part}`;
+    if (ADJUSTMENT_START.test(part) || (!prevHasAmt && isAmountContinuationClause(part)) ||
+        (prevHasAmt && !TOTAL_START.test(part) && SETTLEMENT_REPEAT.test(part) && isAmountContinuationClause(part))) {
+      merged[merged.length - 1] = prevHasAmt ? `${prev}，${part}` : `${prev} ${part}`;
       continue;
     }
     // 情况 2：前半段无金额，后半段带“一共/总共/合计”（如“买了苹果，香蕉一共30元”）-> 合并
-    if (!prevHasAmt && /(?:一共|总共|合计)/.test(part)) {
+    if (!prevHasAmt && /(?:一共|总共|共计|总计|合计|共[花付])/.test(part)) {
       merged[merged.length - 1] = `${prev}，${part}`;
       continue;
     }
     // 情况 3：后半段既没有金额也没有新时间/餐次引导（如“，微信支付”“，招行”）-> 合并
-    if (!partHasAmt && !hasTimeOrMealStarter(part)) {
+    if (!partHasAmt && !hasTimeOrMealStarter(part) && !NEW_TRADE_START.test(part)) {
       merged[merged.length - 1] = `${prev}，${part}`;
       continue;
     }
@@ -380,7 +428,17 @@ function splitByCommaSmart(segment) {
 
 function splitUnpunctuatedClause(clause) {
   const candidates = findAmountCandidates(clause);
-  if (candidates.length < 2) return [clause];
+  const total = candidates.find((candidate) => TOTAL_START.test(candidate.role));
+  if (total && candidates.filter((candidate) => candidate.end <= total.start && !candidate.role).length >= 2) {
+    const totalOffset = clause.lastIndexOf(total.role, total.start);
+    if (totalOffset > 0) {
+      return [...splitUnpunctuatedClause(clause.slice(0, totalOffset).trim()), clause.slice(totalOffset)];
+    }
+  }
+  if (candidates.length < 2 || candidates.some((candidate) => candidate.role || candidate.invalid)
+      || /(?:或|还是|二选一|不确定)\s*[¥￥\d]/.test(clause)
+      || /亿/.test(clause)
+      || /[，,]/.test(clause)) return [clause];
 
   const pieces = [];
   let cursor = 0;
@@ -400,8 +458,10 @@ function splitUnpunctuatedClause(clause) {
 /**
  * Stage 2：切分单句或多句连续语音文本为独立消费/收入分句
  */
-function splitVoiceClauses(rawText) {
-  const normalized = normalizeChineseNumbers(String(rawText || "").trim());
+function splitVoiceClauses(rawText, withSources = false) {
+  const raw = String(rawText || "").trim();
+  const trace = withSources ? {} : null;
+  const normalized = normalizeChineseNumbers(raw, trace);
   if (!normalized) return [];
 
   // 1. 先按显式口语连词切分（连词前后视为明确独立消费，不跨连词合并）
@@ -421,8 +481,9 @@ function splitVoiceClauses(rawText) {
     for (const part of punctParts) {
       if (
         mergedPunct.length > 0 &&
-        findAmountCandidates(mergedPunct[mergedPunct.length - 1]).length === 0 &&
-        isAmountContinuationClause(part)
+        (ADJUSTMENT_START.test(part) ||
+          (findAmountCandidates(mergedPunct[mergedPunct.length - 1]).length === 0 &&
+          isAmountContinuationClause(part)))
       ) {
         mergedPunct[mergedPunct.length - 1] = `${mergedPunct[mergedPunct.length - 1]} ${part}`;
       } else {
@@ -437,7 +498,7 @@ function splitVoiceClauses(rawText) {
   // 3. “和/跟”连接两笔各自带金额的消费（如“买牛奶33.9和纸巾15”），保护“苹果和香蕉一共30元”
   const expanded = [];
   for (const clause of clauses) {
-    if (/(?:一共|总共|合计)/.test(clause)) {
+    if (new RegExp(AMOUNT_ROLE_REGEX.source).test(clause)) {
       expanded.push(clause);
       continue;
     }
@@ -453,10 +514,27 @@ function splitVoiceClauses(rawText) {
   // 4. 无标点连续多笔（如“午饭25奶茶18打车12”“买三瓶牛奶33.9早餐饼干16.4”）
   const finalClauses = [];
   for (const clause of clauses) {
-    finalClauses.push(...splitUnpunctuatedClause(clause));
+    if (finalClauses.length && ADJUSTMENT_START.test(clause)) {
+      finalClauses[finalClauses.length - 1] += `，${clause}`;
+    } else {
+      finalClauses.push(...splitUnpunctuatedClause(clause));
+    }
   }
 
-  return finalClauses.filter(Boolean);
+  if (!withSources) return finalClauses;
+  let cursor = 0;
+  return finalClauses.map((clause) => {
+    let sourceStart = null;
+    let sourceEnd = null;
+    for (const part of clause.split(/[，,。；;\s]+/).filter(Boolean)) {
+      const index = normalized.indexOf(part, cursor);
+      if (index < 0) continue;
+      cursor = index + part.length;
+      sourceStart ??= trace.offsets[index][0];
+      sourceEnd = trace.offsets[cursor - 1][1];
+    }
+    return { clause, sourceText: sourceStart === null ? clause : raw.slice(sourceStart, sourceEnd) };
+  });
 }
 
 function formatDateYMD(dateObj) {
@@ -479,85 +557,144 @@ function shiftDateYMD(baseYmd, offsetDays) {
 }
 
 function resolveDateInClause(clause, baseYmd, inheritedYmd) {
+  let date = inheritedYmd;
   let working = clause;
-  let date = inheritedYmd || baseYmd;
-  let matchedExplicit = false;
-
-  if (/大前天/.test(working)) {
-    date = shiftDateYMD(baseYmd, -3);
-    working = working.replace(/大前天/g, "");
-    matchedExplicit = true;
-  } else if (/前天/.test(working)) {
-    date = shiftDateYMD(baseYmd, -2);
-    working = working.replace(/前天/g, "");
-    matchedExplicit = true;
-  } else if (/昨天|昨晚|昨早/.test(working)) {
-    date = shiftDateYMD(baseYmd, -1);
-    working = working.replace(/昨天/g, "").replace(/昨晚/g, "晚上").replace(/昨早/g, "早上");
-    matchedExplicit = true;
-  } else if (/今天|今早|今晚/.test(working)) {
-    date = shiftDateYMD(baseYmd, 0);
-    working = working.replace(/今天/g, "").replace(/今早/g, "早上").replace(/今晚/g, "晚上");
-    matchedExplicit = true;
-  } else {
-    // 支持中文/阿拉伯“X月X日/号”
-    const mdMatch = working.match(new RegExp(`(${CN_CHAR_CLASS}{1,3}|\\d{1,2})月(${CN_CHAR_CLASS}{1,3}|\\d{1,2})[日号]`));
-    if (mdMatch) {
-      const [baseYear] = baseYmd.split("-").map(Number);
-      const month = /^\d+$/.test(mdMatch[1]) ? Number(mdMatch[1]) : parseChineseInteger(mdMatch[1]);
-      const day = /^\d+$/.test(mdMatch[2]) ? Number(mdMatch[2]) : parseChineseInteger(mdMatch[2]);
-      if (month && day) {
-        const candidate = new Date(baseYear, month - 1, day);
-        if (candidate.getFullYear() === baseYear && candidate.getMonth() + 1 === month && candidate.getDate() === day) {
-          date = formatDateYMD(candidate);
-          working = working.replace(mdMatch[0], "");
-          matchedExplicit = true;
-        }
-      }
+  const relativeOffsets = {
+    大前天: -3, 前天: -2, 昨天: -1, 昨晚: -1, 昨早: -1,
+    今天: 0, 今早: 0, 今晚: 0, 明天: 1, 明早: 1, 明晚: 1, 后天: 2, 大后天: 3,
+  };
+  const dateMatcher = new RegExp(
+    `(?:大前天|前天|昨天|昨晚|昨早|今天|今早|今晚|明天|明早|明晚|大后天|后天|${DATE_TOKEN_SOURCE})`, "g"
+  );
+  const matches = [...clause.matchAll(dateMatcher)];
+  if (matches.length > 1 || /(?:之前|以后|前后|前几天|几天前|记不得哪天)/.test(clause)) {
+    date = "";
+  } else if (matches.length) {
+    const token = matches[0][0];
+    const convert = (value) => /^\d+$/.test(value) ? Number(value) : parseChineseInteger(value);
+    const weekday = token.match(/^(上上|上|本|这|下下|下)?(?:周|星期|礼拜)([一二三四五六日天])$/);
+    const numeric = token.match(new RegExp(
+      `^(?:(\\d{4}|${CN_CHAR_CLASS}{4})年)?(${CN_CHAR_CLASS}{1,3}|\\d{1,2})月(${CN_CHAR_CLASS}{1,3}|\\d{1,2})[日号]$`
+    )) || token.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (relativeOffsets[token] !== undefined) {
+      date = shiftDateYMD(baseYmd, relativeOffsets[token]);
+    } else if (weekday) {
+      const currentDay = (new Date(`${baseYmd}T00:00:00Z`).getUTCDay() + 6) % 7;
+      const targetDay = "一二三四五六日".indexOf(weekday[2] === "天" ? "日" : weekday[2]);
+      const week = { 上上: -2, 上: -1, 本: 0, 这: 0, 下: 1, 下下: 2 }[weekday[1]] || 0;
+      date = shiftDateYMD(baseYmd, week * 7 + targetDay - currentDay);
+    } else if (numeric) {
+      const yearHint = clause.slice(0, matches[0].index).match(/(今年|去年|前年)\s*$/);
+      const yearOffset = yearHint ? { 今年: 0, 去年: -1, 前年: -2 }[yearHint[1]] : 0;
+      const year = numeric[1] ? convert(numeric[1]) : Number(baseYmd.slice(0, 4)) + yearOffset;
+      const month = convert(numeric[2]);
+      const day = convert(numeric[3]);
+      const candidate = new Date(Date.UTC(year, month - 1, day));
+      date = candidate.getUTCFullYear() === year && candidate.getUTCMonth() + 1 === month
+        && candidate.getUTCDate() === day
+        ? candidate.toISOString().slice(0, 10)
+        : "";
+    } else {
+      date = "";
     }
+    working = working.replace(token, ({ 昨晚: "晚上", 昨早: "早上", 今早: "早上", 今晚: "晚上" })[token] || "");
+  } else if (/去年|前年|今年|上个?月|这个?月|下个?月|周末|上周|上星期|下周|\d{4}年/.test(clause)) {
+    date = "";
   }
-
+  if (date > baseYmd) date = "";
   let dateLabel = date;
   if (date === baseYmd) dateLabel = "今天";
   else if (date === shiftDateYMD(baseYmd, -1)) dateLabel = "昨天";
   else if (date === shiftDateYMD(baseYmd, -2)) dateLabel = "前天";
-
-  return { date, dateLabel, working, matchedExplicit };
+  return { date, dateLabel, working };
 }
 
-function matchAccount(working, accounts = []) {
-  const usable = Array.isArray(accounts) ? accounts.filter((a) => a && a.name) : [];
-  const isRepayTarget = (text, token) => new RegExp(`还\\s*${escapeRegExp(token)}`).test(text);
+const BANK_NAMES = {
+  招行: "招商", 工行: "工商", 建行: "建设", 农行: "农业", 中行: "中国银行",
+  交行: "交通银行", 邮储: "邮储", 平安银行: "平安", 浦发: "浦发",
+};
+const ACCOUNT_ALIASES = [...new Set(ACCOUNT_ALIAS_MAP.flatMap((group) => group.aliases))]
+  .sort((a, b) => b.length - a.length);
 
-  const sortedReal = [...usable].sort((a, b) => b.name.length - a.name.length);
-  for (const acc of sortedReal) {
-    if (working.includes(acc.name) && !isRepayTarget(working, acc.name)) {
-      return {
-        accountObj: acc,
-        working: working.replace(new RegExp(`(?:用|通过|在|从)?${escapeRegExp(acc.name)}(?:支付|付款|收款)?`, "g"), ""),
-      };
+function matchAccount(working, accounts = []) {
+  const usable = Array.isArray(accounts) ? accounts.filter((a) => a && a.id && a.name) : [];
+  const tokens = [...new Set([...usable.map((acc) => acc.name), ...ACCOUNT_ALIASES])]
+    .filter((name) => name && name.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  if (!tokens.length) return { accountObj: null, working };
+  const regex = new RegExp(tokens.map(escapeRegExp).join("|"), "g");
+  let unresolved = false;
+  const selected = new Map();
+  let mentioned = false;
+  const remaining = working.replace(regex, (token, index) => {
+    const before = working.slice(0, index);
+    const after = working.slice(index + token.length);
+    // “微信读书会员”等商品名称和还款的目标账户不是付款账户。
+    if (/还(?:自己的)?\s*$/.test(before) || /^(?:读书|会员|好友|群|小程序)/.test(after)) return token;
+    mentioned = true;
+    const bank = BANK_NAMES[token];
+    let candidates = usable.filter((acc) => acc.name === token);
+    if (!candidates.length) {
+      if (bank) candidates = usable.filter((acc) => acc.name.includes(bank) || acc.name.includes(token));
+      else if (token === "银行卡") candidates = usable.filter((acc) => /银行|储蓄卡|借记卡/.test(acc.name) && !/信用卡/.test(acc.name));
+      else if (/^微信|^零钱$/.test(token)) candidates = usable.filter((acc) => /微信|微信零钱/.test(acc.name));
+      else candidates = usable.filter((acc) => acc.name.includes(token));
     }
-  }
-  for (const group of ACCOUNT_ALIAS_MAP) {
-    const hitAlias = group.aliases.find((alias) => working.includes(alias) && !isRepayTarget(working, alias));
-    if (!hitAlias) continue;
-    const matchedReal = usable.find((a) => group.names.includes(a.name) || a.name.includes(hitAlias));
-    return {
-      accountObj: matchedReal || { id: "", name: group.names[0], scope: "", iconPath: "" },
-      working: working.replace(new RegExp(`(?:用|通过|在|从)?${escapeRegExp(hitAlias)}(?:支付|付款|收款)?`, "g"), ""),
-    };
-  }
-  return { accountObj: null, working };
+    if (candidates.length === 1) {
+      const account = candidates[0];
+      selected.set(`${account.scope || ""}:${account.id}`, account);
+    } else {
+      unresolved = true;
+    }
+    return "";
+  });
+  const accountObj = mentioned && !unresolved && selected.size === 1 ? selected.values().next().value : null;
+  return { accountObj, working: remaining.replace(/(?:用|通过|从)\s*(?=支付|付款|付了|付的|收款|$)/g, "").trim(),
+    unresolved: mentioned && !accountObj };
+}
+
+function getTransactionNotice(text) {
+  const transfer = /(?:自己|本人|我的).{0,14}(?:转到|转入|转出)|(?:转回|转给|转到|转入)(?:我)?(?:自己|本人|我的)|(?:从|用).{1,18}(?:转到|转入|转至|转给自己|还自己的?信用卡|还信用卡|还花呗)|账户间(?:转账|划转)|(?:微信|支付宝|银行卡|信用卡|零钱|储蓄卡).{0,8}(?:转到|转入|转至|转出)/;
+  if (transfer.test(text)) return "TRANSFER_UNSUPPORTED";
+  if (/(?:没|未)(?:有)?(?:花钱|花费|花了?[\d¥]|付了?[\d¥]|扣款|支付|付款|到账|收到|退款)|(?:已|被)?取消(?:了)?|退款中|(?:准备|打算|预计)(?:要)?(?:买|付|花)|(?:计划|预计).{0,10}(?:收入|支出)|(?:等|待|未)(?:待?退款.{0,20})?到账/.test(text)) return "NOT_COMPLETED";
+  return "";
 }
 
 function detectRecordType(working) {
-  if (EXPENSE_OVERRIDE_KEYWORDS.some((kw) => working.includes(kw))) {
-    return "expense";
+  if (EXPENSE_OVERRIDE_KEYWORDS.some((kw) => working.includes(kw)) ||
+      /垫付|等报销|待报销|需要报销/.test(working)) {
+    return { type: "expense", ambiguous: false };
   }
-  if (INCOME_TRIGGER_KEYWORDS.some((kw) => working.includes(kw))) {
-    return "income";
+  const wantsIncome = INCOME_TRIGGER_KEYWORDS.some((kw) => working.includes(kw));
+  const ambiguous = /收到(?:了)?[^，,。；;\d¥]{0,8}(?:发票|账单|短信|通知|订单)|发工资给|(?:转账|转了|转出|转入)(?!收入)|借钱|(?:预付|应收|应付)/.test(working)
+    || (/退款|报销/.test(working) && !/到账|进账|收到|退回|报销款|退款收入/.test(working))
+    || (wantsIncome && /购买|买了|实付|实际支付|支出|花了/.test(working));
+  return { type: wantsIncome ? "income" : "expense", ambiguous };
+}
+
+function amountChoices(working) {
+  const candidates = findAmountCandidates(working);
+  const correction = candidates.filter((c) => /不对|应该是|更正为|改成/.test(c.role));
+  const paid = candidates.filter((c) => /实付|实际支付|实际花了|实收|实际收到|到手/.test(c.role));
+  const plain = candidates.filter((c) => !c.role);
+  const totals = candidates.filter((c) => TOTAL_START.test(c.role));
+  const explicit = correction.length ? correction.slice(-1) : paid;
+  const eligible = explicit.length ? explicit : plain.length ? plain : totals;
+  const top = [...eligible].sort((a, b) => b.score - a.score)[0];
+  const issues = [];
+  const repeatedSettlement = eligible.length === 2 && !explicit.length &&
+    eligible.every((candidate) => !candidate.invalid && candidate.cents === top.cents) &&
+    SETTLEMENT_REPEAT.test(working.slice(eligible[0].end, eligible[1].start)) &&
+    /[，,]/.test(working.slice(eligible[0].end, eligible[1].start));
+  if ((top && top.invalid) || /[亿億](?:[元块圆\d一二两三四五六七八九十百千万]|$)/.test(working)) {
+    issues.push("INVALID_AMOUNT");
   }
-  return "expense";
+  if ((eligible.length > 1 && !repeatedSettlement) || (top && APPROXIMATE.test(working))) issues.push("AMBIGUOUS_AMOUNT");
+  if (!top && candidates.some((c) => /单价|^每/.test(c.role))) issues.push("UNIT_PRICE_ONLY");
+  if (!explicit.length && plain.length && totals.some((c) => c.invalid || c.cents !== top.cents)) {
+    issues.push("TOTAL_MISMATCH");
+  }
+  return { candidates, top, issues };
 }
 
 function resolveCategoryByChain(chain, pool) {
@@ -743,78 +880,93 @@ function refineNote(rawWorking, categoryName) {
  * @param {string} rawText
  * @param {{ baseDate?: string, expenseCategories?: Array, incomeCategories?: Array, accounts?: Array, userCategoryMemory?: Object }} options
  */
-function parseVoiceRecords(rawText, options = {}) {
-  const clauses = splitVoiceClauses(rawText);
-  if (!clauses.length) return [];
-
+function parseVoiceTranscript(rawText, options = {}) {
+  const raw = String(rawText || "").trim();
+  if (raw.length > 400) return { drafts: [], notices: [{ code: "TRANSCRIPT_LIMIT" }] };
   const baseDate = options.baseDate || getDefaultBeijingToday();
   let inheritedDate = baseDate;
+  const drafts = [];
+  const notices = [];
+  let totalStart = 0;
+  let totalScopeIncomplete = false;
 
-  return clauses.map((clause, index) => {
-    // 1. 日期（支持同批继承）
-    const dateInfo = resolveDateInClause(clause, baseDate, inheritedDate);
-    if (dateInfo.matchedExplicit) {
-      inheritedDate = dateInfo.date;
-    }
-    let working = dateInfo.working;
-
-    // 2. 收支类型判定
-    const type = detectRecordType(working);
-
-    // 3. 账户提取
-    const accResult = matchAccount(working, options.accounts || []);
-    working = accResult.working;
-
-    // 4. 金额候选评分与消歧（避开数量+量词、时间与规格编号）
-    let amount = "";
-    let ambiguousAmount = false;
-    const candidates = findAmountCandidates(working).sort((a, b) => b.score - a.score);
-    if (candidates.length > 0) {
-      const top = candidates[0];
-      amount = String(Number(top.value.toFixed(2)));
-      if (candidates.length >= 2 && top.score < 100 && top.score - candidates[1].score <= 10) {
-        ambiguousAmount = true;
+  for (const { clause, sourceText } of splitVoiceClauses(raw, true)) {
+    if (TOTAL_START.test(clause) && drafts.length > totalStart) {
+      const total = amountChoices(clause).top;
+      const group = drafts.slice(totalStart);
+      const comparable = !totalScopeIncomplete && group.every((row) => row.amountCents > 0 && row.type === group[0].type);
+      const sum = group.reduce((cents, row) => cents + row.amountCents, 0);
+      if (!total || total.invalid || !comparable || total.cents !== sum) {
+        group.forEach((row) => {
+          if (!row.issues.includes("TOTAL_MISMATCH")) row.issues.push("TOTAL_MISMATCH");
+          row.totalSourceText = sourceText;
+        });
       }
-      working = `${working.slice(0, top.start)} ${working.slice(top.end)}`;
+      totalStart = drafts.length;
+      totalScopeIncomplete = false;
+      continue;
     }
-
-    // 5. 语境感知加权分类
+    const dateInfo = resolveDateInClause(clause, baseDate, inheritedDate);
+    inheritedDate = dateInfo.date;
+    const notice = getTransactionNotice(dateInfo.working);
+    if (notice) {
+      notices.push({ code: notice, sourceText });
+      totalScopeIncomplete = true;
+      continue;
+    }
+    const { type, ambiguous } = detectRecordType(dateInfo.working);
+    const account = matchAccount(dateInfo.working, options.accounts || []);
+    let working = account.working;
+    const { top, candidates, issues } = amountChoices(working);
+    if (TOTAL_START.test(clause)) issues.push("AMBIGUOUS_AMOUNT");
+    const amountCents = top && !issues.includes("INVALID_AMOUNT") ? top.cents : 0;
+    for (const candidate of [...candidates].reverse()) {
+      working = `${working.slice(0, candidate.start)} ${working.slice(candidate.end)}`;
+    }
+    working = working.replace(AMOUNT_ROLE_REGEX, "");
     const catPool = type === "income" ? options.incomeCategories : options.expenseCategories;
-    const { category, fallback } = matchCategory(working, type, catPool, options.userCategoryMemory);
+    const { category, fallback, weakFallback } = matchCategory(working, type, catPool, options.userCategoryMemory);
+    const categoryName = category.name || (type === "income" ? "其它" : "其他");
+    const note = refineNote(working, categoryName);
 
-    // 6. 口语备注精炼
-    const note = refineNote(working, category.name || (type === "income" ? "其它" : "其他"));
+    if (!amountCents && !issues.includes("INVALID_AMOUNT")) issues.push("MISSING_AMOUNT");
+    if (ambiguous) issues.push("AMBIGUOUS_TYPE");
+    if (!dateInfo.date) issues.push("INVALID_DATE");
+    if (account.unresolved) issues.push("ACCOUNT_UNRESOLVED");
+    if (fallback || weakFallback) issues.push("CATEGORY_FALLBACK");
 
-    const issues = [];
-    const missingAmount = !amount;
-    if (missingAmount) issues.push("MISSING_AMOUNT");
-    if (ambiguousAmount) issues.push("AMBIGUOUS_AMOUNT");
-    if (fallback) issues.push("CATEGORY_FALLBACK");
-
-    return {
-      localId: `voice_${index}_${Date.now()}`,
+    const accountObj = account.accountObj;
+    drafts.push({
+      localId: `voice_${drafts.length}_${Date.now()}`,
       type,
-      amount,
+      amount: amountCents ? String(amountCents / 100) : "",
+      amountCents,
       categoryId: category._id || category.id || "",
-      categoryName: category.name || (type === "income" ? "其它" : "其他"),
-      categoryLabel: category.name || (type === "income" ? "其它" : "其他"),
+      categoryName,
+      categoryLabel: categoryName,
       categoryIcon: category.icon || "price-tag-3-line",
       categoryIconPath: category.iconPath || "",
       categoryFamily: category.family || "stone",
       parentCategory: category.parentCategory || "",
       parentIcon: category.parentIcon || "",
-      categoryFallback: fallback,
-      account: accResult.accountObj ? accResult.accountObj.name : "",
-      accountId: accResult.accountObj ? accResult.accountObj.id || "" : "",
-      accountScope: accResult.accountObj ? accResult.accountObj.scope || "" : "",
-      accountIcon: accResult.accountObj ? accResult.accountObj.iconPath || "" : "",
+      categoryFallback: fallback || weakFallback,
+      account: accountObj ? accountObj.name : "",
+      accountId: accountObj ? accountObj.id : "",
+      accountScope: accountObj ? accountObj.scope || "personal" : "",
+      accountIcon: accountObj ? accountObj.iconPath || "" : "",
       date: dateInfo.date,
       dateLabel: dateInfo.dateLabel,
       note,
-      missingAmount,
+      missingAmount: !amountCents,
+      sourceText,
       issues,
-    };
-  });
+    });
+  }
+  return { drafts, notices };
+}
+
+function parseVoiceRecords(rawText, options) {
+  return parseVoiceTranscript(rawText, options).drafts;
 }
 
 module.exports = {
@@ -822,4 +974,5 @@ module.exports = {
   normalizeChineseNumbers,
   splitVoiceClauses,
   parseVoiceRecords,
+  parseVoiceTranscript,
 };

@@ -1022,3 +1022,46 @@
 .theme-dark .attr-arrow {
   filter: brightness(0) invert(0.62);
 }
+
+/* 草稿核对与回执状态 */
+.voice-review-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-top: 20rpx;
+  padding: 18rpx 22rpx;
+  border-radius: var(--bee-radius-control);
+  background: var(--bee-danger-soft);
+}
+.voice-review-label {
+  color: var(--bee-danger);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+.voice-review-source {
+  display: block;
+  color: var(--bee-text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.voice-review-banner {
+  display: block;
+  padding: 18rpx 24rpx;
+  margin-bottom: 16rpx;
+  color: var(--bee-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+.voice-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+.voice-review-action {
+  min-height: var(--bee-touch-target, 88rpx);
+  display: inline-flex;
+  align-items: center;
+}
+.voice-submit-disabled { opacity: 0.5; }

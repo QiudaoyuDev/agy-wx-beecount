@@ -2,9 +2,77 @@
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
-const { parseVoiceRecords } = require("../../utils/voice-record-parser");
+const { parseVoiceTranscript } = require("../../utils/voice-record-parser");
 
 const VOICE_CATEGORY_MEMORY_LIMIT = 200;
+const MAX_BATCH_SIZE = 30;
+const AMOUNT_ISSUES = ["MISSING_AMOUNT", "INVALID_AMOUNT", "AMBIGUOUS_AMOUNT", "UNIT_PRICE_ONLY", "TOTAL_MISMATCH"];
+const ISSUE_LABELS = {
+  MISSING_AMOUNT: "请填写实际金额",
+  INVALID_AMOUNT: "金额格式或币种不明确，请填写实际人民币金额",
+  AMBIGUOUS_AMOUNT: "原文是约数或有多个金额，请核对实付金额",
+  UNIT_PRICE_ONLY: "原文只有单价，请填写实际金额",
+  TOTAL_MISMATCH: "合计和明细不一致，请逐笔核对",
+  AMBIGUOUS_TYPE: "请确认是支出还是收入",
+  INVALID_DATE: "日期不明确或无效，请选择实际日期",
+  ACCOUNT_UNRESOLVED: "无法唯一确定账户，请选择账户",
+  CATEGORY_UNRESOLVED: "分类已变更，请重新选择",
+};
+const NOTICE_LABELS = {
+  NOT_COMPLETED: "这笔交易尚未发生或已取消，暂不入账",
+  TRANSFER_UNSUPPORTED: "检测到账户划转，请使用转账",
+  TRANSCRIPT_LIMIT: "原文超过 400 字，请拆开解析",
+};
+
+function getVoiceContext() {
+  const { openid = "", currentLedger } = app.globalData || {};
+  const ledger = currentLedger || {};
+  const ledgerId = ledger._id || "";
+  const key = openid && ledgerId ? `voice_pending_batch:${openid}:${ledgerId}` : "";
+  return { openid, ledgerId, ledger, key };
+}
+
+function readPendingBatch({ key, ledgerId }) {
+  const value = key ? wx.getStorageSync(key) : null;
+  if (!value) return null;
+  if (value.ledgerId !== ledgerId || !/^[a-zA-Z0-9_-]{16,96}$/.test(value.operationId || "") ||
+      typeof value.operationId !== "string" || !Array.isArray(value.records) ||
+      !value.records.length || value.records.length > MAX_BATCH_SIZE) {
+    throw new Error("INVALID_PENDING_BATCH");
+  }
+  return value;
+}
+
+function makeOperationId() {
+  const segments = Array.from({ length: 4 }, () =>
+    Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0")
+  );
+  return `${Date.now().toString(36)}-${segments.join("")}`;
+}
+
+function getAmountCents(amount) {
+  const text = String(amount ?? "").trim();
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(text)) return 0;
+  const cents = Math.round(Number(text) * 100);
+  return cents <= 9999999900 ? cents : 0;
+}
+
+function describeDraft(item) {
+  const issues = [...new Set(item.issues || [])];
+  const amountCents = getAmountCents(item.amount);
+  if (!amountCents && !issues.some((code) => AMOUNT_ISSUES.includes(code))) {
+    issues.push("MISSING_AMOUNT");
+  }
+  if (!item.date && !issues.includes("INVALID_DATE")) issues.push("INVALID_DATE");
+  const blocking = issues.filter((code) => ISSUE_LABELS[code]);
+  return {
+    ...item, issues, amountCents,
+    missingAmount: !amountCents,
+    requiresAmountReview: blocking.some((code) => AMOUNT_ISSUES.includes(code)),
+    requiresTypeReview: blocking.includes("AMBIGUOUS_TYPE"),
+    issueText: blocking.map((code) => ISSUE_LABELS[code]).join("；"),
+  };
+}
 
 function getVoiceMemoryStorageKey(openid, ledgerId) {
   if (!openid || !ledgerId) return "";
@@ -122,22 +190,24 @@ function normalizeLedgerCategories(rawList = [], type = "expense") {
 
 function decorateDraft(item, expenseCats, incomeCats) {
   const pool = item.type === "income" ? incomeCats : expenseCats;
-  const matched =
-    pool.find((c) => (item.categoryId && c._id === item.categoryId) || c.name === item.categoryName) ||
-    pool[pool.length - 1] ||
+  const exact = (item.categoryId && pool.find((c) => c._id === item.categoryId)) ||
+    pool.find((c) => c.name === item.categoryName);
+  const matched = exact ||
+    pool.find((c) => c.name === "其他" || c.name === "其它") ||
     {};
   const meta = getCategoryMeta(matched.icon || item.categoryIcon || item.categoryName, matched.family || item.categoryFamily);
   return {
     ...item,
-    categoryId: matched._id || item.categoryId || "",
+    categoryId: matched._id || "",
     categoryName: matched.name || item.categoryName,
     categoryLabel: matched.name || item.categoryName,
     categoryIcon: matched.icon || item.categoryIcon || meta.icon,
     categoryIconPath: matched.iconPath || meta.iconPath,
     categorySoftBg: matched.softBg || meta.softBg,
     categoryInk: matched.ink || meta.ink,
-    parentCategory: matched.parentCategory || item.parentCategory || "",
-    parentIcon: matched.parentIcon || item.parentIcon || "",
+    categoryFallback: item.categoryFallback || !exact,
+    parentCategory: matched.parentCategory || "",
+    parentIcon: matched.parentIcon || "",
   };
 }
 
@@ -146,30 +216,37 @@ function computeBatchSummary(records = []) {
   let incomeTotal = 0;
   let issueCount = 0;
   records.forEach((r) => {
-    const n = Number(r.amount);
-    if (!r.amount || !Number.isFinite(n) || n <= 0) {
+    if (r.issueText) {
       issueCount += 1;
-    } else if (r.type === "income") {
-      incomeTotal += n;
+    }
+    if (r.type === "income") {
+      incomeTotal += r.amountCents;
     } else {
-      expenseTotal += n;
+      expenseTotal += r.amountCents;
     }
   });
   return {
-    expenseTotalText: expenseTotal.toFixed(2),
-    incomeTotalText: incomeTotal.toFixed(2),
+    expenseTotalText: (expenseTotal / 100).toFixed(2),
+    incomeTotalText: (incomeTotal / 100).toFixed(2),
     issueCount,
   };
 }
 
 Page({
   data: {
-    stage: "input", // input | confirm | done | error
+    stage: "input",
     ledgerId: "",
     ledgerName: "日常账本",
     ledgerTypeLabel: "个人",
     isReadonly: false,
     hideAmounts: false,
+    metadataState: "idle",
+    contextChanged: false,
+    transcriptDirty: false,
+    canSubmit: false,
+    notices: [],
+    batchLimitExceeded: false,
+    pendingCount: 0,
 
     examples: EXAMPLE_PROMPTS,
 
@@ -224,13 +301,15 @@ Page({
         this.setData({ hideAmounts: hidden });
       }
     }
-    const currentLedger = app.globalData && app.globalData.currentLedger;
-    if (currentLedger && currentLedger._id && currentLedger._id !== this.data.ledgerId) {
+    const context = getVoiceContext();
+    if (context.key !== this._contextKey || (context.ledger.role === "readonly") !== this.data.isReadonly) {
       this.syncLedgerContext();
     }
   },
 
   onUnload() {
+    this._closed = true;
+    this._contextRequestSeq += 1;
     if (typeof this._unsubHideAmounts === "function") {
       this._unsubHideAmounts();
       this._unsubHideAmounts = null;
@@ -238,54 +317,139 @@ Page({
   },
 
   async syncLedgerContext() {
-    const ledger = (app.globalData && app.globalData.currentLedger) || null;
-    if (!ledger || !ledger._id) {
+    const context = getVoiceContext();
+    const { ledger, ledgerId, openid, key } = context;
+    const accountChanged = Boolean(this._contextOpenid && this._contextOpenid !== openid);
+    const scopeChanged = this._contextKey !== key;
+    const contextChanged = !accountChanged && scopeChanged && Boolean(this._contextKey && this.data.transcript);
+    const isReadonly = ledger.role === "readonly";
+    if (scopeChanged) {
+      this._previewText = "";
+      this._previewKey = "";
+      this._contextKey = key;
+      this._contextOpenid = openid;
+      this._pendingBatch = null;
       this.setData({
+        stage: "input",
+        records: [],
+        notices: [],
+        pendingCount: 0,
+        transcript: accountChanged ? "" : this.data.transcript,
+        transcriptDirty: false,
+        transcriptExpanded: false,
+        contextChanged,
+        accounts: [],
         expenseCategories: normalizeLedgerCategories([], "expense"),
         incomeCategories: normalizeLedgerCategories([], "income"),
       });
-      return;
     }
-
     const seq = ++this._contextRequestSeq;
-    const isReadonly = ledger.role === "readonly";
     this.setData({
-      ledgerId: ledger._id,
+      ledgerId,
       ledgerName: ledger.name || "日常账本",
       ledgerTypeLabel: ledger.type === "shared" ? (isReadonly ? "访客只读" : "共享") : "个人",
       isReadonly,
-      expenseCategories: normalizeLedgerCategories([], "expense"),
-      incomeCategories: normalizeLedgerCategories([], "income"),
+      metadataState: key && !isReadonly ? "loading" : "idle",
+      canSubmit: false,
+      sheetVisible: false,
     });
 
+    if (!key) return;
+    const active = () => seq === this._contextRequestSeq && getVoiceContext().key === key;
+    try {
+      const pending = readPendingBatch(context);
+      this._pendingBatch = pending;
+      if (pending) {
+        this.setData({ stage: "pending", pendingCount: pending.records.length, submitErrorMessage: "" });
+      } else if (this.data.stage === "storageError") {
+        this.setData({ stage: this.data.records.length ? "confirm" : "input", submitErrorMessage: "" });
+      }
+    } catch (error) {
+      this.setData({
+        stage: "storageError",
+        submitErrorMessage: "暂时无法读取本机待确认批次，请重试。",
+      });
+      return;
+    }
     if (isReadonly) return;
 
     try {
       const [catRes, accRes] = await Promise.all([
-        callCloud("category/list", { ledgerId: ledger._id }, { showError: false }),
-        callCloud("asset/accounts/get", { ledgerId: ledger._id, scope: "ledger", forTransactions: true }, { showError: false }),
+        callCloud("category/list", { ledgerId }, { showError: false }),
+        callCloud("asset/accounts/get", { ledgerId, scope: "ledger", forTransactions: true }, { showError: false }),
       ]);
-      if (seq !== this._contextRequestSeq || this.data.ledgerId !== ledger._id) return;
-
-      const rawCats = (catRes && Array.isArray(catRes.categories)) ? catRes.categories : [];
-      const rawAccs = (accRes && Array.isArray(accRes.accounts)) ? accRes.accounts : [];
+      if (!active()) return;
+      if (!catRes || !Array.isArray(catRes.categories) || !accRes || !Array.isArray(accRes.accounts)) {
+        throw new Error("INVALID_LEDGER_METADATA");
+      }
       this.setData({
-        expenseCategories: normalizeLedgerCategories(rawCats, "expense"),
-        incomeCategories: normalizeLedgerCategories(rawCats, "income"),
-        accounts: rawAccs.map((a) => ({
+        expenseCategories: normalizeLedgerCategories(catRes.categories, "expense"),
+        incomeCategories: normalizeLedgerCategories(catRes.categories, "income"),
+        accounts: accRes.accounts.filter((a) => a && a.id && a.name).map((a) => ({
           id: a.id || "",
           name: a.name || "",
           scope: a.scope || "personal",
           iconPath: a.iconPath || "",
         })),
+        metadataState: "ready",
       });
+      if (this.data.stage === "confirm") this.refreshDraftMetadata();
     } catch (err) {
-      console.warn("voice syncLedgerContext fail:", err);
+      if (active()) this.setData({ metadataState: "error", canSubmit: false });
     }
   },
 
+  refreshDraftMetadata() {
+    const { expenseCategories, incomeCategories, records, accounts } = this.data;
+    const parsed = this.parseTranscript(this._previewText).drafts;
+    const next = records.map((record) => {
+      const fresh = parsed[record._sourceIndex];
+      let updated = record;
+      if (fresh && !record._accountManuallyPicked) {
+        updated = {
+          ...updated,
+          account: fresh.account,
+          accountId: fresh.accountId,
+          accountScope: fresh.accountScope,
+          issues: [
+            ...updated.issues.filter((code) => code !== "ACCOUNT_UNRESOLVED"),
+            ...fresh.issues.filter((code) => code === "ACCOUNT_UNRESOLVED"),
+          ],
+        };
+      }
+      if (record._accountManuallyPicked && record.accountId &&
+          !accounts.some((a) => a.id === record.accountId && a.scope === record.accountScope)) {
+        updated = { ...updated, issues: [...updated.issues, "ACCOUNT_UNRESOLVED"] };
+      }
+      const useFreshCategory = fresh && !record._categoryManuallyPicked && !record._typeManuallyPicked;
+      if (useFreshCategory) {
+        updated = { ...updated, categoryId: fresh.categoryId, categoryName: fresh.categoryName,
+          categoryFallback: fresh.categoryFallback };
+      }
+      const decorated = decorateDraft(updated, expenseCategories, incomeCategories);
+      if (record._categoryManuallyPicked && record.categoryId && decorated.categoryId !== record.categoryId) {
+        decorated.issues = [...decorated.issues, "CATEGORY_UNRESOLVED"];
+      }
+      return decorated;
+    });
+    this.setRecords(next);
+  },
+
+  setRecords(records, extra = {}) {
+    const next = records.map(describeDraft);
+    const summary = computeBatchSummary(next);
+    this.setData({
+      records: next,
+      summary,
+      batchLimitExceeded: next.length > MAX_BATCH_SIZE,
+      canSubmit: this.data.metadataState === "ready" && !(extra.transcriptDirty ?? this.data.transcriptDirty)
+        && next.length > 0 && next.length <= MAX_BATCH_SIZE && summary.issueCount === 0,
+      ...extra,
+    });
+  },
+
   focusInput() {
-    if (this.data.isReadonly) return;
+    if (this.data.isReadonly || this.data.hideAmounts) return;
     this.setData({ inputFocus: true });
   },
 
@@ -304,6 +468,10 @@ Page({
           wx.showToast({ title: "剪贴板暂无可用文本", icon: "none" });
           return;
         }
+        if (text.length > 400) {
+          wx.showToast({ title: "原文超过 400 字，请拆开后粘贴", icon: "none" });
+          return;
+        }
         this.setData({ transcript: text });
       },
       fail: () => {
@@ -313,7 +481,13 @@ Page({
   },
 
   onTranscriptInput(e) {
-    this.setData({ transcript: e.detail.value || "" });
+    const transcript = e.detail.value || "";
+    if (transcript.length > 400) return;
+    if (this.data.stage === "confirm") {
+      this.setRecords(this.data.records, { transcript, transcriptDirty: transcript.trim() !== this._previewText });
+    } else {
+      this.setData({ transcript });
+    }
   },
 
   clearTranscript() {
@@ -340,33 +514,45 @@ Page({
     }
   },
 
-  parseAndPreview(rawText) {
-    if (this.data.isReadonly) return;
-    const openid = (app.globalData && app.globalData.openid) || "";
-    const userCategoryMemory = loadVoiceCategoryMemory(openid, this.data.ledgerId);
-    const parsed = parseVoiceRecords(rawText, {
+  parseTranscript(rawText) {
+    const { openid, ledgerId } = getVoiceContext();
+    return parseVoiceTranscript(rawText, {
       expenseCategories: this.data.expenseCategories,
       incomeCategories: this.data.incomeCategories,
       accounts: this.data.accounts,
-      userCategoryMemory,
+      userCategoryMemory: loadVoiceCategoryMemory(openid, ledgerId),
     });
-    if (!parsed.length) {
+  },
+
+  parseAndPreview(rawText) {
+    if (this.data.isReadonly || this._pendingBatch || this._sending) return;
+    const context = getVoiceContext();
+    if (!context.key || context.key !== this._contextKey) {
+      this.syncLedgerContext();
+      return;
+    }
+    const parsed = this.parseTranscript(rawText);
+    if (!parsed.drafts.length && !parsed.notices.length) {
       wx.showToast({ title: "未识别出消费内容，请换个说法", icon: "none" });
       return;
     }
-    const decorated = parsed.map((item) =>
-      decorateDraft(item, this.data.expenseCategories, this.data.incomeCategories)
+    const decorated = parsed.drafts.map((item, index) =>
+      decorateDraft({ ...item, _sourceIndex: index }, this.data.expenseCategories, this.data.incomeCategories)
     );
-    this.setData({
+    this._previewText = String(rawText || "").trim();
+    this._previewKey = context.key;
+    this.setRecords(decorated, {
       stage: "confirm",
       transcriptExpanded: false,
       inputFocus: false,
-      records: decorated,
-      summary: computeBatchSummary(decorated),
+      transcriptDirty: false,
+      contextChanged: false,
+      notices: parsed.notices.map((notice, index) => ({ ...notice, id: index, label: NOTICE_LABELS[notice.code] })),
     });
   },
 
   toggleTranscriptExpand() {
+    if (this.data.hideAmounts) return;
     this.setData({ transcriptExpanded: !this.data.transcriptExpanded });
   },
 
@@ -375,6 +561,7 @@ Page({
   },
 
   backToInput() {
+    if (this._sending || this._pendingBatch) return;
     this.setData({ stage: "input", sheetVisible: false });
   },
 
@@ -383,33 +570,63 @@ Page({
     const nextType = e.currentTarget.dataset.type;
     const records = [...this.data.records];
     const target = records[idx];
-    if (!target || target.type === nextType) return;
+    if (!target || !["income", "expense"].includes(nextType)) return;
+    const updated = {
+      ...target,
+      _typeManuallyPicked: true,
+      issues: target.issues.filter((code) => code !== "AMBIGUOUS_TYPE"),
+    };
+    if (target.type === nextType) {
+      records[idx] = updated;
+      this.setRecords(records);
+      return;
+    }
 
     const pool = nextType === "income" ? this.data.incomeCategories : this.data.expenseCategories;
     const other = pool.find((c) => c.name === "其他" || c.name === "其它") || pool[pool.length - 1] || {};
     records[idx] = decorateDraft(
       {
-        ...target,
+        ...updated,
         type: nextType,
         categoryId: other._id || "",
         categoryName: other.name || (nextType === "income" ? "其它" : "其他"),
         categoryFallback: true,
+        _categoryManuallyPicked: false,
       },
       this.data.expenseCategories,
       this.data.incomeCategories
     );
-    this.setData({ records, summary: computeBatchSummary(records) });
+    this.setRecords(records);
   },
 
   onAmountInput(e) {
     const idx = Number(e.currentTarget.dataset.index);
     const val = e.detail.value;
-    const num = Number(val);
-    const missingAmount = !val || !Number.isFinite(num) || num <= 0 || num > 99999999;
     const records = [...this.data.records];
     if (!records[idx]) return;
-    records[idx] = { ...records[idx], amount: val, missingAmount };
-    this.setData({ records, summary: computeBatchSummary(records) });
+    const valid = getAmountCents(val) > 0;
+    records[idx] = {
+      ...records[idx], amount: val,
+      issues: [
+        ...records[idx].issues.filter((code) => !AMOUNT_ISSUES.includes(code)),
+        ...(valid ? [] : [val ? "INVALID_AMOUNT" : "MISSING_AMOUNT"]),
+      ],
+    };
+    this.setRecords(records);
+  },
+
+  onConfirmAmount(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const item = this.data.records[idx];
+    if (this.data.hideAmounts || !item || !item.amountCents) return;
+    this.onAmountInput({ currentTarget: e.currentTarget, detail: { value: item.amount } });
+  },
+
+  onConfirmType(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const item = this.data.records[index];
+    if (!item) return;
+    this.onSwitchType({ currentTarget: { dataset: { index, type: item.type } } });
   },
 
   onNoteInput(e) {
@@ -422,27 +639,30 @@ Page({
   onDateChange(e) {
     const idx = Number(e.currentTarget.dataset.index);
     const date = e.detail.value;
-    if (!date) return;
     const today = getTodayYMD();
+    if (!date || date > today) return;
     const yesterday = getOffsetYMD(-1);
     const dateLabel = date === today ? "今天" : (date === yesterday ? "昨天" : date);
     const records = [...this.data.records];
     if (!records[idx]) return;
-    records[idx] = { ...records[idx], date, dateLabel };
-    this.setData({ records });
+    records[idx] = {
+      ...records[idx], date, dateLabel,
+      issues: records[idx].issues.filter((code) => code !== "INVALID_DATE"),
+    };
+    this.setRecords(records);
   },
 
   onDeleteRecord(e) {
     const idx = Number(e.currentTarget.dataset.index);
     const records = this.data.records.filter((_, i) => i !== idx);
-    if (!records.length) {
-      this.setData({ stage: "input", records: [] });
-      return;
-    }
-    this.setData({ records, summary: computeBatchSummary(records) });
+    this.setRecords(records, { stage: records.length || this.data.notices.length ? "confirm" : "input" });
   },
 
   onAddEmptyRecord() {
+    if (this.data.records.length >= MAX_BATCH_SIZE) {
+      wx.showToast({ title: "一次最多记 30 笔，请分批记账", icon: "none" });
+      return;
+    }
     const def = this.data.expenseCategories[0] || { name: "餐饮" };
     const draft = decorateDraft(
       {
@@ -459,18 +679,19 @@ Page({
         dateLabel: "今天",
         note: "",
         missingAmount: true,
+        issues: ["MISSING_AMOUNT"],
       },
       this.data.expenseCategories,
       this.data.incomeCategories
     );
     const records = [...this.data.records, draft];
-    this.setData({ records, summary: computeBatchSummary(records) });
+    this.setRecords(records);
   },
 
   openCategorySheet(e) {
     const idx = Number(e.currentTarget.dataset.index);
     const item = this.data.records[idx];
-    if (!item) return;
+    if (!item || this.data.metadataState !== "ready") return;
     const pool = item.type === "income" ? this.data.incomeCategories : this.data.expenseCategories;
     this.setData({
       sheetVisible: true,
@@ -483,13 +704,17 @@ Page({
 
   openAccountSheet(e) {
     const idx = Number(e.currentTarget.dataset.index);
-    if (!this.data.records[idx]) return;
+    if (!this.data.records[idx] || this.data.metadataState !== "ready") return;
     this.setData({
       sheetVisible: true,
       sheetType: "account",
       sheetTitle: "选择账户",
       sheetTargetIndex: idx,
-      sheetAccounts: [{ id: "", name: "不指定账户", scope: "" }, ...this.data.accounts],
+      sheetAccounts: [{ id: "", name: "不指定账户", scope: "", key: "none" }, ...this.data.accounts.map((account) => ({
+        ...account,
+        key: `${account.scope}:${account.id}`,
+        scopeLabel: account.scope === "ledger" ? "共享" : "个人",
+      }))],
     });
   },
 
@@ -504,11 +729,14 @@ Page({
     const records = [...this.data.records];
     if (!records[idx]) return;
     records[idx] = decorateDraft(
-      { ...records[idx], categoryId: id, categoryName: name, categoryFallback: false, _categoryManuallyPicked: true },
+      {
+        ...records[idx], categoryId: id, categoryName: name, categoryFallback: false, _categoryManuallyPicked: true,
+        issues: records[idx].issues.filter((code) => !["CATEGORY_UNRESOLVED", "CATEGORY_FALLBACK"].includes(code)),
+      },
       this.data.expenseCategories,
       this.data.incomeCategories
     );
-    this.setData({ records, sheetVisible: false });
+    this.setRecords(records, { sheetVisible: false });
   },
 
   onPickAccount(e) {
@@ -518,88 +746,176 @@ Page({
     const scope = e.currentTarget.dataset.scope || "";
     const records = [...this.data.records];
     if (!records[idx]) return;
-    records[idx] = { ...records[idx], accountId: id, account: name, accountScope: scope };
-    this.setData({ records, sheetVisible: false });
+    records[idx] = {
+      ...records[idx], accountId: id, account: name, accountScope: scope, _accountManuallyPicked: true,
+      issues: records[idx].issues.filter((code) => code !== "ACCOUNT_UNRESOLVED"),
+    };
+    this.setRecords(records, { sheetVisible: false });
   },
 
   async submitRecords() {
-    if (this.data.isReadonly || this.data.isSubmitting) return;
-    const firstBadIdx = this.data.records.findIndex((r) => {
-      const n = Number(r.amount);
-      return !r.amount || !Number.isFinite(n) || n <= 0 || n > 99999999;
-    });
-    if (firstBadIdx !== -1) {
-      const records = this.data.records.map((r, i) => (i === firstBadIdx ? { ...r, missingAmount: true } : r));
-      this.setData({ records, summary: computeBatchSummary(records) });
-      wx.showToast({ title: `第 ${firstBadIdx + 1} 笔金额无效或缺失，请补充`, icon: "none" });
+    if (this.data.isReadonly || this._sending || this.data.stage !== "confirm") return;
+    const context = getVoiceContext();
+    if (!context.key || context.ledger.role === "readonly" ||
+        context.key !== this._previewKey || context.key !== this._contextKey) {
+      this.syncLedgerContext();
       return;
     }
-
-    const payloadRecords = this.data.records.map((r) => ({
-      type: r.type,
-      amount: Number(Number(r.amount).toFixed(2)),
-      categoryId: r.categoryId || "",
-      categoryName: r.categoryName || (r.type === "income" ? "其它" : "其他"),
-      categoryLabel: r.categoryLabel || r.categoryName || (r.type === "income" ? "其它" : "其他"),
-      categoryIcon: r.categoryIcon || "price-tag-3-line",
-      parentCategory: r.parentCategory || "",
-      parentIcon: r.parentIcon || "",
-      note: String(r.note || "").slice(0, 200),
-      account: r.account || "",
-      accountId: r.accountId || "",
-      accountScope: r.accountScope || "",
-      date: r.date || getTodayYMD(),
-    }));
-
-    this.setData({ isSubmitting: true, submitErrorMessage: "" });
-    try {
-      const res = await callCloud(
-        "record/batch-create",
-        {
-          ledgerId: this.data.ledgerId,
-          records: payloadRecords,
-        },
-        {
-          loadingText: payloadRecords.length > 1 ? `正在批量入账 ${payloadRecords.length} 笔…` : "正在保存账单…",
-          showError: false,
-        }
-      );
-
-      const openid = (app.globalData && app.globalData.openid) || "";
-      saveVoiceCategoryMemory(openid, this.data.ledgerId, this.data.records);
-      if (typeof app.invalidateDomain === "function") {
-        if (this.data.ledgerId) app.invalidateDomain("ledger", this.data.ledgerId);
-        if (openid) app.invalidateDomain("asset", openid);
-      } else if (typeof app.invalidateDashboardCache === "function") {
-        app.invalidateDashboardCache(this.data.ledgerId);
-      }
-
-      this.setData({
-        isSubmitting: false,
-        stage: "done",
-        savedCount: (res && res.count) || payloadRecords.length,
-      });
-    } catch (err) {
-      console.warn("record/batch-create fail:", err);
-      this.setData({
-        isSubmitting: false,
-        stage: "error",
-        submitErrorMessage: (err && err.message) || "网络波动导致入账未完成，您的草稿已保留",
-      });
+    if (!this.data.canSubmit || this.data.transcript.trim() !== this._previewText) {
+      wx.showToast({ title: "请先处理待确认的条目", icon: "none" });
+      return;
     }
+    const reviewed = this.data.records;
+    const payload = {
+      ledgerId: context.ledgerId,
+      operationId: makeOperationId(),
+      records: reviewed.map((r) => ({
+        type: r.type,
+        amount: r.amountCents / 100,
+        categoryId: r.categoryId || "",
+        categoryName: r.categoryName || (r.type === "income" ? "其它" : "其他"),
+        categoryLabel: r.categoryLabel || r.categoryName || "",
+        categoryIcon: r.categoryIcon || "price-tag-3-line",
+        parentCategory: r.parentCategory || "",
+        parentIcon: r.parentIcon || "",
+        note: [...String(r.note || "")].slice(0, 200).join(""),
+        accountId: r.accountId || "",
+        accountScope: r.accountScope || "",
+        date: r.date,
+      })),
+    };
+    try {
+      const existing = readPendingBatch(context);
+      if (existing) {
+        this._pendingBatch = existing;
+        this.setData({ stage: "pending", pendingCount: existing.records.length, canSubmit: false });
+        return;
+      }
+      wx.setStorageSync(context.key, payload);
+    } catch (error) {
+      this.setData({
+        stage: "storageError",
+        canSubmit: false,
+        submitErrorMessage: "暂时无法保存待确认批次，请重试。",
+      });
+      return;
+    }
+    this._pendingBatch = payload;
+    await this.sendPendingBatch(context, payload, reviewed);
   },
 
-  backToConfirmFromError() {
-    this.setData({ stage: "confirm" });
+  async resumePendingBatch() {
+    if (this._sending) return;
+    const context = getVoiceContext();
+    if (context.key !== this._contextKey) {
+      this.syncLedgerContext();
+      return;
+    }
+    if (this._pendingBatch) await this.sendPendingBatch(context, this._pendingBatch);
+  },
+
+  async sendPendingBatch(context, payload, reviewed) {
+    this._sending = true;
+    this.setData({
+      stage: "pending", pendingCount: payload.records.length, isSubmitting: true,
+      canSubmit: false, submitErrorMessage: "", sheetVisible: false,
+    });
+    const stillCurrent = () => !this._closed && getVoiceContext().key === context.key
+      && this._contextKey === context.key && this._pendingBatch?.operationId === payload.operationId;
+    try {
+      const res = await callCloud("record/batch-create-v2", payload, {
+        loadingText: "正在核对入账结果…",
+        showError: false,
+      });
+      const committed = res && res.operationId === payload.operationId && res.status === "committed"
+        && res.count === payload.records.length && Array.isArray(res.recordIds) && res.recordIds.length === res.count
+        && res.recordIds.every((id) => typeof id === "string" && id)
+        && new Set(res.recordIds).size === res.count;
+      const rejected = res && res.operationId === payload.operationId && res.status === "rejected"
+        && ["ASSET_ACCOUNT_NOT_FOUND", "INVALID_RECORD_CATEGORY"].includes(res.code)
+        && Number.isInteger(res.row) && res.row >= 1 && res.row <= payload.records.length;
+      if (!committed && !rejected) throw new Error("INVALID_BATCH_RECEIPT");
+
+      if (committed && getVoiceContext().openid === context.openid) {
+        if (reviewed) saveVoiceCategoryMemory(context.openid, context.ledgerId, reviewed);
+        if (typeof app.invalidateDomain === "function") {
+          app.invalidateDomain("ledger", context.ledgerId);
+          app.invalidateDomain("asset", context.openid);
+        } else if (typeof app.invalidateDashboardCache === "function") {
+          app.invalidateDashboardCache(context.ledgerId);
+        }
+      }
+      const active = stillCurrent();
+      try {
+        const saved = readPendingBatch(context);
+        if (saved && saved.operationId === payload.operationId) wx.removeStorageSync(context.key);
+      } catch (error) {
+        if (active) {
+          this.setData({
+            stage: "pending",
+            submitErrorMessage: "已取得入账回执，但本机暂时无法清除待确认批次。请继续核对。",
+          });
+        }
+        return;
+      }
+      if (!active) return;
+      this._pendingBatch = null;
+      if (committed) {
+        this.setData({ stage: "done", savedCount: res.count, pendingCount: 0 });
+        return;
+      }
+      const rows = reviewed || payload.records.map((r, i) => ({
+        ...r, amount: String(r.amount), localId: `rejected_${i}`, dateLabel: r.date, issues: [],
+      }));
+      const issue = res.code === "ASSET_ACCOUNT_NOT_FOUND" ? "ACCOUNT_UNRESOLVED" : "CATEGORY_UNRESOLVED";
+      const flagged = rows.map((row, i) => {
+        const issues = i === res.row - 1 ? [...row.issues, issue] : row.issues;
+        return decorateDraft({ ...row, issues }, this.data.expenseCategories, this.data.incomeCategories);
+      });
+      this._previewText = this.data.transcript.trim();
+      this._previewKey = context.key;
+      this.setRecords(flagged, { stage: "confirm", pendingCount: 0, transcriptDirty: false });
+    } catch (error) {
+      if (stillCurrent()) {
+        const serviceUnavailable = error && error.code === "ROUTE_NOT_FOUND";
+        this.setData({
+          stage: "pending",
+          submitErrorMessage: serviceUnavailable
+            ? "当前云环境暂不可核对新版批次，请稍后沿原批次继续核对。"
+            : "暂未取得入账回执。继续核对仍会使用原批次。",
+        });
+      }
+    } finally {
+      this._sending = false;
+      if (!this._closed) this.setData({ isSubmitting: false });
+    }
   },
 
   recordAnother() {
-    this.setData({
+    this._previewText = "";
+    this._previewKey = "";
+    this.setRecords([], {
       stage: "input",
       transcript: "",
+      transcriptDirty: false,
       inputFocus: false,
-      records: [],
-      summary: { expenseTotalText: "0.00", incomeTotalText: "0.00", issueCount: 0 },
+      notices: [],
+    });
+  },
+
+  goToTransfer() {
+    const { ledgerId, key } = getVoiceContext();
+    if (!key || key !== this._contextKey || this.data.isReadonly || this._openingTransfer) return;
+    const pending = { type: "transfer", ledgerId };
+    app.globalData.pendingRecordContext = pending;
+    this._openingTransfer = true;
+    wx.navigateTo({
+      url: "/pkg-record/record/editor",
+      fail: () => {
+        if (app.globalData.pendingRecordContext === pending) app.globalData.pendingRecordContext = null;
+        wx.showToast({ title: "无法打开转账，请重试", icon: "none" });
+      },
+      complete: () => { this._openingTransfer = false; },
     });
   },
 
