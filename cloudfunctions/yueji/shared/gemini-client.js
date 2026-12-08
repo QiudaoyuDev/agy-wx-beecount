@@ -28,8 +28,14 @@ const RECEIPT_RESPONSE_SCHEMA = {
   ],
 };
 
-let cachedClient = null;
-let cachedApiKey = "";
+// 微信云函数默认 Node 运行时低于 18，缺少全局 fetch / ReadableStream，
+// 无法加载 @google/genai SDK，因此这里直接用 Node 内置 https 调用 Interactions REST 接口。
+const http = require("http");
+const https = require("https");
+
+const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
+const DEFAULT_API_VERSION = "v1";
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 
 function createCodeError(code, message) {
   const error = new Error(message);
@@ -37,7 +43,7 @@ function createCodeError(code, message) {
   return error;
 }
 
-async function getGeminiClient({ apiKey, importSdk } = {}) {
+function resolveApiKey(apiKey) {
   const resolvedKey = String(
     apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ""
   ).trim();
@@ -47,23 +53,99 @@ async function getGeminiClient({ apiKey, importSdk } = {}) {
       "未配置 Gemini API 密钥（请在云函数环境变量中设置 GEMINI_API_KEY）"
     );
   }
+  return resolvedKey;
+}
 
-  if (!importSdk && cachedClient && cachedApiKey === resolvedKey) {
-    return cachedClient;
+function mapHttpError(statusCode, bodyText) {
+  let apiMessage = "";
+  try {
+    const parsed = JSON.parse(bodyText);
+    apiMessage = (parsed && parsed.error && parsed.error.message) || "";
+  } catch (e) {
+    apiMessage = "";
   }
+  if (statusCode === 429 || statusCode === 503) {
+    return createCodeError("AI_SERVICE_BUSY", "AI 服务繁忙，请稍后重试");
+  }
+  if (statusCode === 401 || statusCode === 403) {
+    return createCodeError("AI_AUTH_FAILED", "Gemini API 密钥无效或无权限，请检查 GEMINI_API_KEY");
+  }
+  if (statusCode === 400) {
+    return createCodeError("AI_BAD_REQUEST", apiMessage ? `AI 请求参数有误：${apiMessage}` : "AI 请求参数有误");
+  }
+  return createCodeError("AI_REQUEST_FAILED", `AI 服务请求失败（HTTP ${statusCode}）`);
+}
 
-  const sdk = importSdk ? await importSdk() : await import("@google/genai");
-  const GoogleGenAI = sdk && (sdk.GoogleGenAI || (sdk.default && sdk.default.GoogleGenAI));
-  if (typeof GoogleGenAI !== "function") {
-    throw createCodeError("AI_SDK_LOAD_FAILED", "Gemini SDK 加载失败");
-  }
+function postJson(urlString, apiKey, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let url;
+    try {
+      url = new URL(urlString);
+    } catch (e) {
+      reject(createCodeError("AI_NOT_CONFIGURED", "GEMINI_BASE_URL 格式无效"));
+      return;
+    }
+    const body = JSON.stringify(payload);
+    const isHttp = url.protocol === "http:";
+    const transport = isHttp ? http : https;
+    const req = transport.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttp ? 80 : 443),
+        path: `${url.pathname}${url.search}`,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(body),
+          "x-goog-api-key": apiKey,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            reject(mapHttpError(res.statusCode, text));
+            return;
+          }
+          try {
+            resolve(JSON.parse(text));
+          } catch (e) {
+            reject(createCodeError("AI_PARSE_FAILED", "AI 返回结果解析失败，请重试"));
+          }
+        });
+      }
+    );
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(createCodeError("TIMEOUT", "AI 识别超时，请重试"));
+    });
+    req.on("error", (err) => {
+      if (err && err.code === "TIMEOUT") {
+        reject(err);
+        return;
+      }
+      reject(createCodeError("AI_NETWORK_ERROR", "无法连接 AI 服务，请检查云函数网络或配置 GEMINI_BASE_URL"));
+    });
+    req.write(body);
+    req.end();
+  });
+}
 
-  const client = new GoogleGenAI({ apiKey: resolvedKey });
-  if (!importSdk) {
-    cachedClient = client;
-    cachedApiKey = resolvedKey;
-  }
-  return client;
+// 返回与 SDK 形状一致的轻量客户端（client.interactions.create），便于测试注入替换。
+function getGeminiClient({ apiKey, baseUrl, timeoutMs } = {}) {
+  const resolvedKey = resolveApiKey(apiKey);
+  const resolvedBase = String(baseUrl || process.env.GEMINI_BASE_URL || DEFAULT_BASE_URL)
+    .trim()
+    .replace(/\/+$/, "");
+  const endpoint = `${resolvedBase}/${DEFAULT_API_VERSION}/interactions`;
+  const requestTimeout = Number(timeoutMs) > 0 ? Number(timeoutMs) : DEFAULT_REQUEST_TIMEOUT_MS;
+  return {
+    interactions: {
+      create: (params) => postJson(endpoint, resolvedKey, params, requestTimeout),
+    },
+  };
 }
 
 function buildReceiptPrompt({
@@ -139,9 +221,8 @@ async function parseReceiptWithGemini({
   model,
   client,
   apiKey,
-  importSdk,
 } = {}) {
-  const ai = client || (await getGeminiClient({ apiKey, importSdk }));
+  const ai = client || getGeminiClient({ apiKey });
   const targetModel = String(
     model || process.env.GEMINI_RECEIPT_MODEL || DEFAULT_RECEIPT_MODEL
   ).trim();

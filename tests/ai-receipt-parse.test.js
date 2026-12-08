@@ -8,6 +8,7 @@ const {
   DEFAULT_RECEIPT_MODEL,
   RECEIPT_RESPONSE_SCHEMA,
   getGeminiClient,
+  extractInteractionText,
   parseJsonOutput,
   parseReceiptWithGemini,
 } = require("../cloudfunctions/yueji/shared/gemini-client");
@@ -74,20 +75,31 @@ test("cloudfunctions/yueji/index.js 注册 ai/receipt/parse 且脱敏并跳过 e
   assert.match(content, /route === "ai\/receipt\/parse"/);
 });
 
-test("gemini-client: 缺少 GEMINI_API_KEY 抛出 AI_NOT_CONFIGURED", async () => {
+test("gemini-client: 缺少 GEMINI_API_KEY 抛出 AI_NOT_CONFIGURED 且不依赖 ReadableStream/@google/genai", () => {
   const prevGemini = process.env.GEMINI_API_KEY;
   const prevGoogle = process.env.GOOGLE_API_KEY;
   delete process.env.GEMINI_API_KEY;
   delete process.env.GOOGLE_API_KEY;
   try {
-    await assert.rejects(
-      () => getGeminiClient({ importSdk: async () => ({ GoogleGenAI: class {} }) }),
+    assert.throws(
+      () => getGeminiClient(),
       (err) => err && err.code === "AI_NOT_CONFIGURED"
     );
   } finally {
     if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
     if (prevGoogle !== undefined) process.env.GOOGLE_API_KEY = prevGoogle;
   }
+
+  // 验证 REST 返回的 steps 结构可正确提取文本
+  const text = extractInteractionText({
+    id: "int_1",
+    status: "completed",
+    steps: [
+      { type: "thought", summary: "thinking" },
+      { type: "model_output", content: [{ type: "text", text: '{"readable":true}' }] },
+    ],
+  });
+  assert.equal(text, '{"readable":true}');
 });
 
 test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-hydrogen、store:false 与 JSON Schema", async () => {
