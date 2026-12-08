@@ -416,12 +416,123 @@ test('UI 与深色架构契约：零 wx.showModal、统一 bee-confirm/bee-actio
   assert.match(accountWxss, /\.type-group-expanded\s*\{[^}]*transform:\s*rotate\(90deg\);/);
 });
 
-test('record-editor-core: 分包栈页草稿变更联动 wx.enableAlertBeforeUnload，退出/干净态关闭拦截', () => {
+test('record-editor-core: 分包栈页自定义导航栏与 <page-container> + <bee-confirm> 统一返回拦截', async () => {
+  const pkgEditorJson = JSON.parse(read('miniprogram/pkg-record/record/editor.json'));
+  assert.equal(pkgEditorJson.navigationStyle, 'custom');
+
   const editorCoreSrc = read('miniprogram/utils/record-editor-core.js');
-  assert.match(editorCoreSrc, /wx\.enableAlertBeforeUnload/);
-  assert.match(editorCoreSrc, /wx\.disableAlertBeforeUnload/);
-  assert.match(editorCoreSrc, /navigateAfterExit\([\s\S]*?this\.disableNativeBackGuard\(\)/);
-  assert.match(editorCoreSrc, /onHide\(\)\s*\{\s*this\.disableNativeBackGuard\(\)/);
+  assert.doesNotMatch(editorCoreSrc, /wx\.enableAlertBeforeUnload/);
+  assert.doesNotMatch(editorCoreSrc, /wx\.disableAlertBeforeUnload/);
+
+  const editorWxml = read('miniprogram/pages/record/editor.wxml');
+  assert.match(editorWxml, /class="editor-custom-nav[\s\S]*?bindtap="handleBack"/);
+  assert.match(editorWxml, /<page-container[\s\S]*?show="\{\{backGuardActive\}\}"[\s\S]*?bind:beforeleave="onBeforePageContainerLeave"[\s\S]*?bind:afterleave="onAfterPageContainerLeave"/);
+  assert.match(editorWxml, /<bee-confirm[\s\S]*?visible="\{\{showAbandonModal\}\}"[\s\S]*?variant="danger"[\s\S]*?icon="\/icons\/ui\/TriangleAlert\.svg"/);
+
+  const { createRecordEditorPage } = require('../miniprogram/utils/record-editor-core');
+  let navigateBackCalls = 0;
+  const origWx = global.wx;
+  const origGetCurrentPages = global.getCurrentPages;
+  global.getCurrentPages = () => [{ route: 'pages/index/index' }, { route: 'pkg-record/record/editor' }];
+  global.wx = {
+    navigateBack(opts = {}) {
+      navigateBackCalls += 1;
+      if (typeof opts.success === 'function') opts.success();
+    },
+    getWindowInfo: () => ({ statusBarHeight: 44, windowWidth: 390 }),
+    getMenuButtonBoundingClientRect: () => ({ top: 50, height: 32, left: 290 }),
+  };
+
+  try {
+    const pageDef = createRecordEditorPage({
+      isTabPage: false,
+      getAppFn: () => ({ globalData: { currentLedger: { _id: 'l1', name: '默认账本' } } }),
+      cloud: { callCloud: async () => ({}) },
+      icons: {
+        getCategories: () => [{ id: 'c1', name: '餐饮', icon: '餐饮', iconPath: '/icons/cat/food.svg', colorFamily: 'orange' }],
+        getCategoryIcon: () => '/icons/cat/food.svg',
+      },
+      format: { formatDate: () => '2026-12-08', formatRelativeDate: () => '今天' },
+      accountTypes: { normalizeAccountType: (t) => t, isLiabilityType: () => false },
+    });
+
+    const page = {
+      ...pageDef,
+      data: JSON.parse(JSON.stringify(pageDef.data)),
+      setData(patch) {
+        Object.assign(this.data, patch);
+      },
+    };
+
+    // 1. 干净态：backGuardActive 为 false，handleBack 直接退栈且不弹窗
+    page.initLayoutMetrics();
+    assert.equal(page.data.statusBarHeight, 44);
+    assert.equal(page.data.navBarContentHeight, 44);
+    assert.equal(page.data.navTotalHeight, 88);
+    assert.equal(page.data.backGuardActive, false);
+
+    page.handleBack();
+    assert.equal(page.data.showAbandonModal, false);
+    assert.equal(navigateBackCalls, 1);
+
+    // 2. 脏草稿：点击返回按钮 -> 放弃离开 -> 等待 page-container afterleave 后再退栈
+    page._leaving = false;
+    page.data.amountStr = '25.5';
+    page.syncBackGuard();
+    assert.equal(page.data.backGuardActive, true);
+
+    page.handleBack();
+    assert.equal(page.data.showAbandonModal, true);
+    assert.equal(navigateBackCalls, 1);
+
+    page.onConfirmAbandon();
+    assert.equal(page.data.showAbandonModal, false);
+    assert.equal(page.data.backGuardActive, false);
+    // 同步时刻 <page-container> 尚未触发 afterleave，不能抢跑 navigateBack
+    assert.equal(navigateBackCalls, 1);
+    page.onAfterPageContainerLeave();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(navigateBackCalls, 2);
+
+    // 3. 脏草稿：点击返回 -> 取消后延时重布防
+    page._leaving = false;
+    page.syncBackGuard();
+    assert.equal(page.data.backGuardActive, true);
+    page.handleBack();
+    assert.equal(page.data.showAbandonModal, true);
+    page.onCancelAbandon();
+    assert.equal(page.data.showAbandonModal, false);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(page.data.backGuardActive, true);
+
+    // 4. 系统返回手势触发 onBeforePageContainerLeave + onAfterPageContainerLeave -> 确认放弃立即退栈
+    page.onBeforePageContainerLeave();
+    assert.equal(page.data.backGuardActive, false);
+    assert.equal(page.data.showAbandonModal, true);
+    page.onAfterPageContainerLeave();
+
+    page.onConfirmAbandon();
+    assert.equal(page.data.showAbandonModal, false);
+    assert.equal(page.data.backGuardActive, false);
+    assert.equal(navigateBackCalls, 3);
+
+    // 5. onHide / onUnload 正确关闭 backGuardActive 并清理定时器
+    page._leaving = false;
+    page.scheduleRearmBackGuard();
+    page.data.backGuardActive = true;
+    page.onHide();
+    assert.equal(page.data.backGuardActive, false);
+    assert.equal(page._rearmBackGuardTimer, null);
+
+    page.scheduleRearmBackGuard();
+    page.data.backGuardActive = true;
+    page.onUnload();
+    assert.equal(page.data.backGuardActive, false);
+    assert.equal(page._rearmBackGuardTimer, null);
+  } finally {
+    global.wx = origWx;
+    global.getCurrentPages = origGetCurrentPages;
+  }
 });
 
 test('category.handler.js & category.js: 分类重排仅增量更新且无变动直接返回，前端 400ms 防抖单飞队列', async () => {

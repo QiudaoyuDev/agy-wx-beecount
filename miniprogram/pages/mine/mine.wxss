@@ -457,13 +457,20 @@
 }
 
 .theme-dark .menu-svg-icon { filter: brightness(1.55) saturate(1.15); }
-.theme-dark .menu-icon-box--about .menu-svg-icon { filter: brightness(0) invert(0.88); }
+.theme-dark .menu-icon-box--about .menu-svg-icon,
+.theme-dark .menu-icon-box--scan .menu-svg-icon { filter: brightness(0) invert(0.88); }
 
 
 /* 实验室 · Beta 语音记账入口 */
 .menu-icon-box--voice {
   background-color: rgba(245, 158, 11, 0.14);
   border-color: rgba(217, 119, 6, 0.24);
+}
+
+/* 实验室 · Beta 识图记账入口 */
+.menu-icon-box--scan {
+  background-color: rgba(59, 130, 246, 0.14);
+  border-color: rgba(37, 99, 235, 0.24);
 }
 
 .menu-content--col {

@@ -15,6 +15,7 @@ const settingsHandler = require("./handlers/settings.handler");
 const appearanceHandler = require("./handlers/appearance.handler");
 const feedback = require("./actions/feedback");
 const accountHandler = require("./handlers/account.handler");
+const aiHandler = require("./handlers/ai.handler");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -109,13 +110,14 @@ const routes = {
   "invite/join-token": wrap(ledgerHandler.joinLedgerByInviteToken),
   "feedback/create": feedback.create,
   "feedback/list": feedback.list,
+  "ai/receipt/parse": wrap(aiHandler.parseReceipt),
 };
 
 function logRequest(fields) {
   console.info(JSON.stringify({ type: "yueji", ...fields }));
 }
 
-const sensitiveFieldPattern = /password|token|secret|credential|authorization|cookie|session|code|note|remark|nickname|avatarurl|phone|mobile|email|openid|rows|content|rawtext/i;
+const sensitiveFieldPattern = /password|token|secret|credential|authorization|cookie|session|code|note|remark|nickname|avatarurl|phone|mobile|email|openid|rows|content|rawtext|image|base64/i;
 
 function sanitizePayload(value, depth = 0) {
   if (typeof value === "string") return value.slice(0, 1000);
@@ -185,7 +187,7 @@ exports.main = async (event = {}) => {
       code: "ROUTE_NOT_FOUND",
       message: "Unknown route",
       durationMs: Date.now() - startedAt,
-      ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
+      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
     });
     return failure("ROUTE_NOT_FOUND", "Unknown route");
   }
@@ -213,7 +215,7 @@ exports.main = async (event = {}) => {
         code,
         message,
         durationMs: Date.now() - startedAt,
-        ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
+        ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
       });
       return failure(code, message);
     }
@@ -255,7 +257,7 @@ exports.main = async (event = {}) => {
       code: normalized.code,
       message: normalized.message,
       durationMs: Date.now() - startedAt,
-      ...(route === "record/batch-create-v2" ? {} : { payload: sanitizePayload(payload) }),
+      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
       ...(typeof error.stack === "string" ? { stack: error.stack.slice(0, 4000) } : {}),
     });
     return failure(normalized.code, normalized.message);

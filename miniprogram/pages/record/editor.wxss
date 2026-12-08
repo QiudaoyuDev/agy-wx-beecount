@@ -9,6 +9,40 @@
   box-sizing: border-box;
 }
 
+.editor-custom-nav {
+  width: 100%;
+  background-color: var(--bee-surface, #FFFFFF);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  z-index: var(--bee-z-nav, 100);
+}
+
+.editor-custom-nav--bordered {
+  border-bottom: 1rpx solid var(--bee-divider, #ECEEEF);
+  margin-bottom: 16rpx;
+}
+
+.appearance-skinned .editor-custom-nav {
+  background-color: var(--bee-surface, rgba(255, 255, 255, 0.88));
+  -webkit-backdrop-filter: var(--bee-card-blur, blur(12px));
+  backdrop-filter: var(--bee-card-blur, blur(12px));
+}
+
+.editor-custom-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+}
+
+.editor-custom-nav-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.2;
+}
+
 /* =======================================================
    1. 顶部纯白沉浸顶栏 + 金额卡 + 统一单屏布局
    ======================================================= */
@@ -1624,6 +1658,10 @@
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 }
 
+.modal-cat-icon--transfer {
+  background: rgba(59, 130, 246, 0.12);
+}
+
 .modal-cat-svg {
   width: 38rpx;
   height: 38rpx;
@@ -1644,14 +1682,22 @@
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .modal-acc-tag {
   font-size: 20rpx;
   color: var(--bee-text-secondary);
-  background-color: var(--bee-soft, #F3F4F5);
+  background-color: var(--bee-surface, #FFFFFF);
   padding: 2rpx 10rpx;
   border-radius: 6rpx;
+  max-width: 200rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .modal-record-sub {
@@ -1669,6 +1715,12 @@
   font-weight: 800;
   margin-left: 16rpx;
   flex-shrink: 0;
+}
+
+.modal-amount-empty {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--bee-text-muted, #9CA3AF);
 }
 
 .color-expense {
@@ -1907,6 +1959,22 @@
   color: #2DD4BF;
 }
 
+.theme-dark .modal-record-card {
+  border: 1rpx solid var(--bee-divider, #262B36);
+}
+
+.theme-dark .modal-cat-icon {
+  background: var(--bee-surface-solid, #181C23);
+}
+
+.theme-dark .modal-cat-icon--transfer {
+  background: rgba(59, 130, 246, 0.22);
+}
+
+.theme-dark .modal-acc-tag {
+  background-color: var(--bee-surface-solid, #181C23);
+}
+
 .theme-dark .nav-back-icon,
 .theme-dark .pill-transfer-svg,
 .theme-dark .category-manage-icon,
@@ -1916,6 +1984,7 @@
 .theme-dark .dock-receipt-svg,
 .theme-dark .dock-chip-svg,
 .theme-dark .key-del-svg,
+.theme-dark .modal-cat-svg,
 .theme-dark .modal-close-svg {
   filter: brightness(0) invert(0.88);
 }

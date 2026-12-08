@@ -1,0 +1,301 @@
+<!-- 蜜记 - 识图记账 (Beta) (pkg-record/record/receipt-scan.wxml) -->
+<view class="voice-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
+  <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+
+  <scroll-view class="voice-scroll" scroll-y enable-passive enhanced="{{true}}" show-scrollbar="{{false}}">
+
+    <!-- 轻量账本上下文条 -->
+    <view class="ledger-context-strip">
+      <view class="ledger-context-left">
+        <image class="context-icon" src="/icons/ui/BookOpen.svg" mode="aspectFit" aria-hidden="true"></image>
+        <text class="context-ledger-name">{{ledgerName}}</text>
+        <text class="ledger-type-tag {{ledgerTypeLabel === '共享' ? 'ledger-type-tag--shared' : ''}}">{{ledgerTypeLabel}}</text>
+      </view>
+      <text class="beta-pill">Beta</text>
+    </view>
+
+    <!-- 访客只读拦截 -->
+    <view wx:if="{{isReadonly}}" class="bee-card result-card">
+      <view class="result-icon-warn">
+        <image class="result-svg" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" aria-hidden="true"></image>
+      </view>
+      <text class="result-title">当前账本为访客只读</text>
+      <text class="result-desc">访客成员仅可查看账单，无法通过识图新增记录。请先切换到您拥有写权限的个人或共享账本。</text>
+      <view class="action-btn-primary action-btn-full" hover-class="action-btn-hover" bindtap="goBack" role="button">返回切换账本</view>
+    </view>
+
+    <!-- 1. 上传选图态 -->
+    <block wx:elif="{{stage === 'input'}}">
+      <view class="bee-card voice-input-card">
+        <view class="voice-card-header">
+          <text class="voice-card-title">上传小票或支付截图</text>
+          <view wx:if="{{imagePath && !isScanning}}" class="header-actions">
+            <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="retryScan" role="button">重新识别</view>
+          </view>
+        </view>
+
+        <view class="textarea-divider"></view>
+
+        <view class="receipt-upload-zone" hover-class="touch-active" bindtap="onChooseImage" role="button" aria-label="拍照或选择票据图片">
+          <view class="receipt-upload-icon-box">
+            <image class="receipt-upload-icon" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <text class="receipt-upload-title">{{isScanning ? 'AI 正在识别票据…' : '点击拍照或从相册选择'}}</text>
+          <text class="receipt-upload-desc">支持微信支付、支付宝账单、餐饮与商超小票，识别后可先核对再入账</text>
+        </view>
+      </view>
+
+      <view wx:if="{{scanError}}" class="bee-card voice-review-banner">
+        <text>{{scanError}}</text>
+        <view wx:if="{{imagePath && !isScanning}}" class="chip-action voice-review-action" bindtap="retryScan" role="button">重试识别</view>
+      </view>
+
+      <view wx:if="{{imagePath}}" class="bee-card receipt-preview-card">
+        <view class="receipt-thumb-row" bindtap="onPreviewImage" role="button" aria-label="查看已选图片">
+          <image class="receipt-thumb" src="{{imagePath}}" mode="aspectFill"></image>
+          <view class="receipt-thumb-meta">
+            <text class="receipt-thumb-title">已选择票据图片</text>
+            <text class="receipt-upload-desc">点击缩略图可放大核对</text>
+          </view>
+        </view>
+        <view class="chip-action" hover-class="touch-active" bindtap="onChooseImage" role="button">换一张</view>
+      </view>
+
+      <view class="dock-spacer"></view>
+    </block>
+
+    <!-- 2. 识别结果确认与微调态 -->
+    <block wx:elif="{{stage === 'confirm' && draft}}">
+      <!-- 顶部票据缩略图与置信度条 -->
+      <view class="bee-card receipt-preview-card">
+        <view class="receipt-thumb-row" bindtap="onPreviewImage" role="button" aria-label="查看票据原图">
+          <image class="receipt-thumb" src="{{imagePath}}" mode="aspectFill"></image>
+          <view class="receipt-thumb-meta">
+            <text class="receipt-thumb-title">已识别，请核对后记账</text>
+            <text class="receipt-confidence-tag receipt-confidence-tag--{{draft.confidence}}">
+              {{draft.confidence === 'high' ? '识别置信度高' : (draft.confidence === 'low' ? '置信度较低，请仔细核对' : '请核对识别结果')}}
+            </text>
+          </view>
+        </view>
+        <view class="receipt-preview-actions">
+          <view class="chip-action" hover-class="touch-active" bindtap="onPreviewImage" role="button">大图</view>
+          <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="onChooseImage" role="button">换图</view>
+        </view>
+      </view>
+
+      <view wx:if="{{metadataState !== 'ready'}}" class="bee-card voice-review-banner">
+        <text>{{metadataState === 'error' ? '暂时无法核对分类和账户' : '正在核对账本分类和账户'}}</text>
+        <view wx:if="{{metadataState === 'error'}}" class="chip-action voice-review-action" bindtap="syncLedgerContext" role="button">重试</view>
+      </view>
+
+      <!-- 单条聚焦确认卡（样式对齐语音记账单条确认卡） -->
+      <view class="bee-card single-focus-card">
+        <view class="single-top-row">
+          <view class="cat-select-pill" hover-class="touch-active" bindtap="openCategorySheet" role="button">
+            <view class="cat-icon-badge" style="background-color:{{draft.categorySoftBg}};">
+              <image class="cat-svg" src="{{draft.categoryIconPath}}" mode="aspectFit"></image>
+            </view>
+            <text class="cat-pill-name">{{draft.categoryName}}</text>
+            <view wx:if="{{draft.categoryFallback}}" class="cat-fallback-dot"></view>
+            <image class="cat-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+          </view>
+
+          <view class="type-segment">
+            <view
+              class="type-seg-btn {{draft.type === 'expense' ? 'active-expense' : ''}}"
+              data-type="expense"
+              bindtap="onSwitchType"
+              role="button"
+            >支出</view>
+            <view
+              class="type-seg-btn {{draft.type === 'income' ? 'active-income' : ''}}"
+              data-type="income"
+              bindtap="onSwitchType"
+              role="button"
+            >收入</view>
+          </view>
+        </view>
+
+        <view class="single-amount-box {{draft.missingAmount ? 'error' : ''}}">
+          <text class="amount-currency {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}">¥</text>
+          <text wx:if="{{hideAmounts}}" class="single-amount-input tabular-nums {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}">****</text>
+          <input
+            wx:else
+            class="single-amount-input tabular-nums {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}"
+            type="digit"
+            placeholder="0.00"
+            value="{{draft.amount}}"
+            bindinput="onAmountInput"
+          />
+        </view>
+
+        <view wx:if="{{draft.issueText}}" class="voice-review-box">
+          <text class="voice-review-label">{{draft.issueText}}</text>
+        </view>
+
+        <view class="attr-grid">
+          <picker mode="date" value="{{draft.date || todayDate}}" end="{{todayDate}}" bindchange="onDateChange">
+            <view class="attr-row">
+              <view class="attr-label">
+                <image class="attr-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+                <text>日期</text>
+              </view>
+              <view class="attr-value">
+                <text>{{draft.dateLabel || '请选择日期'}}</text>
+                <image class="attr-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+              </view>
+            </view>
+          </picker>
+
+          <view class="attr-row" hover-class="touch-active" bindtap="openAccountSheet" role="button">
+            <view class="attr-label">
+              <image class="attr-svg" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
+              <text>账户</text>
+            </view>
+            <view class="attr-value">
+              <text>{{draft.account || '不指定账户'}}</text>
+              <image class="attr-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+            </view>
+          </view>
+
+          <view class="attr-row">
+            <view class="attr-label">
+              <image class="attr-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit"></image>
+              <text>备注</text>
+            </view>
+            <text wx:if="{{hideAmounts}}" class="attr-value">****</text>
+            <input
+              wx:else
+              class="attr-note-input"
+              type="text"
+              maxlength="80"
+              placeholder="添加备注"
+              value="{{draft.note}}"
+              bindinput="onNoteInput"
+            />
+          </view>
+
+          <view class="attr-row" hover-class="touch-active" bindtap="toggleAttachReceipt" role="button">
+            <view class="attr-label">
+              <image class="attr-svg" src="/icons/ui/Camera.svg" mode="aspectFit"></image>
+              <text>凭证</text>
+            </view>
+            <view class="attr-value">
+              <text class="receipt-attach-status {{draft.attachReceipt ? 'receipt-attach-status--on' : ''}}">{{draft.attachReceipt ? '保存并附带原图' : '仅记账不附原图'}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="dock-spacer"></view>
+    </block>
+
+    <!-- 3. 完成态 -->
+    <view wx:elif="{{stage === 'done'}}" class="bee-card result-card">
+      <view class="result-icon-ok">
+        <image class="result-svg" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true"></image>
+      </view>
+      <text class="result-title">成功记账 1 笔</text>
+      <text class="result-desc">已同步写入当前账本并刷新首页与资产缓存。</text>
+      <view class="result-actions">
+        <view class="action-btn-secondary" hover-class="touch-active" bindtap="scanAnother" role="button">再识一笔</view>
+        <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="goToIndex" role="button">返回明细</view>
+      </view>
+    </view>
+
+  </scroll-view>
+
+  <!-- 底部 Dock：选图触发 -->
+  <view wx:if="{{!isReadonly && stage === 'input'}}" class="bottom-dock mic-dock">
+    <view
+      class="hold-talk-btn {{isScanning ? 'voice-submit-disabled' : ''}}"
+      hover-class="action-btn-hover"
+      bindtap="onChooseImage"
+      role="button"
+    >
+      <image class="hold-mic-svg bee-icon-on-primary" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
+      <text class="hold-talk-text">{{isScanning ? '正在识别票据…' : '拍照 / 选择票据图片'}}</text>
+    </view>
+  </view>
+
+  <!-- 底部 Dock：确认提交栏 -->
+  <view wx:elif="{{!isReadonly && stage === 'confirm'}}" class="bottom-dock confirm-dock">
+    <view class="action-btn-secondary" hover-class="touch-active" bindtap="onChooseImage" role="button">重新选图</view>
+    <view
+      wx:if="{{canSubmit && !isSubmitting}}"
+      class="action-btn-primary"
+      hover-class="action-btn-hover"
+      bindtap="submitRecord"
+      role="button"
+    >确认记账</view>
+    <view wx:else class="action-btn-primary voice-submit-disabled" aria-disabled="true" role="button">
+      {{isSubmitting ? '正在保存…' : '确认记账'}}
+    </view>
+  </view>
+
+  <!-- 底部半屏选择器（分类 / 账户） -->
+  <view wx:if="{{sheetVisible}}" class="sheet-backdrop" bindtap="closeSheet">
+    <view class="sheet-panel" catchtap="preventBubble">
+      <view class="sheet-handle"></view>
+      <view class="sheet-header">
+        <text class="sheet-title">{{sheetTitle}}</text>
+        <view class="sheet-close-btn" bindtap="closeSheet" role="button" aria-label="关闭">
+          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+        </view>
+      </view>
+
+      <scroll-view wx:if="{{sheetType === 'category'}}" class="sheet-scroll" scroll-y>
+        <view class="sheet-grid">
+          <view
+            wx:for="{{sheetCategories}}"
+            wx:key="name"
+            class="sheet-cat-cell {{draft && draft.categoryName === item.name ? 'active' : ''}}"
+            data-id="{{item._id}}"
+            data-name="{{item.name}}"
+            bindtap="onPickCategory"
+            role="button"
+          >
+            <view class="cat-icon-badge" style="background-color:{{item.softBg}};">
+              <image class="cat-svg" src="{{item.iconPath}}" mode="aspectFit"></image>
+            </view>
+            <text class="sheet-cat-name">{{item.name}}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <scroll-view wx:elif="{{sheetType === 'account'}}" class="sheet-scroll" scroll-y>
+        <view class="sheet-list">
+          <view
+            wx:for="{{sheetAccounts}}"
+            wx:key="key"
+            class="sheet-list-item {{(draft && (draft.accountId || '') === item.id && (draft.accountScope || '') === item.scope) ? 'active' : ''}}"
+            data-id="{{item.id}}"
+            data-name="{{item.name}}"
+            data-scope="{{item.scope}}"
+            bindtap="onPickAccount"
+            role="button"
+          >
+            <text>{{item.name}}{{item.scopeLabel ? ' · ' + item.scopeLabel : ''}}</text>
+            <image
+              wx:if="{{draft && (draft.accountId || '') === item.id && (draft.accountScope || '') === item.scope}}"
+              class="sheet-check-svg"
+              src="/icons/ui/Check.svg"
+              mode="aspectFit"
+            ></image>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <bee-loading
+    variant="overlay"
+    show="{{isScanning}}"
+    text="AI 正在识别票据…"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+    animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+  />
+</view>

@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "识图记账",
+  "usingComponents": {
+    "appearance": "/components/appearance/appearance"
+  }
+}

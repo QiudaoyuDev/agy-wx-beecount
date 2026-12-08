@@ -184,9 +184,53 @@ return {
     accountOptions: [],
     transferAccountsState: 'ready',
     returnLabel: '返回',
+    statusBarHeight: 20,
+    navBarContentHeight: 44,
+    navTotalHeight: 64,
+    backGuardActive: false,
+  },
+
+  initLayoutMetrics() {
+    const sys = (app && app.globalData && app.globalData.systemInfo)
+      || (typeof wx !== 'undefined'
+        ? (typeof wx.getWindowInfo === 'function'
+          ? wx.getWindowInfo()
+          : (typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : {}))
+        : {})
+      || {};
+    const statusBarHeight = sys.statusBarHeight || 20;
+    const screenWidth = sys.windowWidth || sys.screenWidth || 375;
+    let capsule = { top: statusBarHeight + 6, height: 32, left: screenWidth - 98 };
+    if (typeof wx !== 'undefined' && typeof wx.getMenuButtonBoundingClientRect === 'function') {
+      try {
+        const measured = wx.getMenuButtonBoundingClientRect();
+        if (
+          measured
+          && Number.isFinite(measured.left) && measured.left > 0 && measured.left < screenWidth
+          && Number.isFinite(measured.top) && measured.top >= statusBarHeight && measured.top < statusBarHeight + 40
+          && Number.isFinite(measured.height) && measured.height > 0 && measured.height <= 60
+        ) {
+          capsule = measured;
+        }
+      } catch (e) {
+        console.warn('getMenuButtonBoundingClientRect fail', e);
+      }
+    }
+    const navBarContentHeight = Math.max((capsule.top - statusBarHeight) * 2 + capsule.height, 44);
+    const navTotalHeight = statusBarHeight + navBarContentHeight;
+    const patch = {};
+    if (this.data.statusBarHeight !== statusBarHeight) patch.statusBarHeight = statusBarHeight;
+    if (this.data.navBarContentHeight !== navBarContentHeight) patch.navBarContentHeight = navBarContentHeight;
+    if (this.data.navTotalHeight !== navTotalHeight) patch.navTotalHeight = navTotalHeight;
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
+    }
   },
 
   onLoad(options = {}) {
+    if (!isTabPage) {
+      this.initLayoutMetrics();
+    }
     // 冷启动先用入口上下文初始化，首次展示直接呈现目标步骤。
     if (this.consumePendingRecordContext()) {
       this._entryStartedOnLoad = true;
@@ -394,7 +438,9 @@ return {
       displayDate: formatRelativeDate(date),
       dateKeyLabel: formatRelativeDate(date),
     });
-    wx.setNavigationBarTitle({ title: isEditEntry ? '编辑账单' : '记账' });
+    if (isTabPage && typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+      wx.setNavigationBarTitle({ title: isEditEntry ? '编辑账单' : '记账' });
+    }
     this.syncTabBarForStep();
 
     if (quickTransfer) {
@@ -600,15 +646,15 @@ return {
       selectedTags,
     });
     this._draftDirty = true;
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   onHide() {
-    this.disableNativeBackGuard();
+    this.disableBackGuard();
   },
 
   onUnload() {
-    this.disableNativeBackGuard();
+    this.disableBackGuard();
     if (this._cancelLoginReady) this._cancelLoginReady();
     this.invalidateEntryRequests();
   },
@@ -893,8 +939,10 @@ return {
         editLoadError: '',
       });
       this.syncTabBarForStep();
-      this.syncNativeBackGuard();
-      wx.setNavigationBarTitle({ title: '编辑账单' });
+      this.syncBackGuard();
+      if (isTabPage && typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+        wx.setNavigationBarTitle({ title: '编辑账单' });
+      }
     } catch (err) {
       if (activeRequestId && activeRequestId !== this._entryContextRequestId) return;
       console.error('[Editor] loadRecordForEdit error:', err);
@@ -957,7 +1005,7 @@ return {
       categoryReturnToForm: false,
     });
     this.syncTabBarForStep();
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -966,7 +1014,8 @@ return {
   navigateAfterExit(targetTab) {
     if (this._leaving) return;
     this._leaving = true;
-    this.disableNativeBackGuard();
+    const hadBackGuard = !isTabPage && (!!this.data.backGuardActive || !!this._pageContainerClosing);
+    this.clearRearmBackGuardTimer();
     const pending = app.globalData.pendingRecordContext;
     const returnUrl = targetTab || this._recordReturnUrl || (pending && pending.returnUrl);
     const returnTab = !targetTab && (this._recordReturnTab || (pending && pending.returnTab));
@@ -989,6 +1038,7 @@ return {
       },
       fail: (error) => {
         this._leaving = false;
+        this.syncBackGuard();
         if (returnState && app.globalData.pendingRecordSearchState === returnState) {
           app.globalData.pendingRecordSearchState = previousSearch;
         }
@@ -1004,12 +1054,31 @@ return {
     if (!targetTab && !isTabPage) {
       const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
       if (pages.length > 1 && typeof wx !== 'undefined' && typeof wx.navigateBack === 'function') {
-        wx.navigateBack(callbacks);
+        this.runAfterBackGuardClosed(() => {
+          if (!hadBackGuard) {
+            wx.navigateBack(callbacks);
+            return;
+          }
+          let retried = false;
+          const backCallbacks = {
+            ...callbacks,
+            fail: (err) => {
+              if (!retried) {
+                retried = true;
+                setTimeout(() => wx.navigateBack(callbacks), 120);
+                return;
+              }
+              callbacks.fail(err);
+            },
+          };
+          wx.navigateBack(backCallbacks);
+        });
         return;
       }
     }
 
     if (returnUrl) {
+      this.runAfterBackGuardClosed(() => {
       const target = returnUrl.startsWith('/') ? returnUrl : '/' + returnUrl;
       const path = target.split('?')[0];
       const tabBarPages = [
@@ -1103,15 +1172,19 @@ return {
       } else {
         wx.navigateTo({ url: target, ...callbacks });
       }
+      });
       return;
     }
 
-    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
-    if (pages.length > 1) {
-      wx.navigateBack(callbacks);
-    } else {
-      wx.switchTab({ url: app.globalData.previousTabPath || '/pages/index/index', ...callbacks });
-    }
+
+    this.runAfterBackGuardClosed(() => {
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      if (pages.length > 1) {
+        wx.navigateBack(callbacks);
+      } else {
+        wx.switchTab({ url: app.globalData.previousTabPath || '/pages/index/index', ...callbacks });
+      }
+    });
   },
 
   /**
@@ -1151,12 +1224,16 @@ return {
   onCancelAbandon() {
     this._pendingAbandonAction = null;
     this.setData({ showAbandonModal: false });
+    if (!isTabPage) {
+      this.scheduleRearmBackGuard();
+    }
   },
 
   /**
    * 确认放弃未保存记录
    */
   onConfirmAbandon() {
+    this.clearRearmBackGuardTimer();
     const action = this._pendingAbandonAction;
     this._pendingAbandonAction = null;
     this.setData({ showAbandonModal: false });
@@ -1167,7 +1244,7 @@ return {
 
   syncTabBarForStep() {
     if (!isTabPage) {
-      this.syncNativeBackGuard();
+      this.syncBackGuard();
       return;
     }
     if (typeof this.getTabBar !== 'function') return;
@@ -1175,21 +1252,104 @@ return {
     if (tabBar) tabBar.setData({ selected: 2, modalHidden: this.data.entryStep === 'form' || this.data.isEdit || this.data.categoryReturnToForm });
   },
 
-  disableNativeBackGuard() {
-    if (this._alertBeforeUnloadEnabled && typeof wx !== 'undefined' && typeof wx.disableAlertBeforeUnload === 'function') {
-      wx.disableAlertBeforeUnload({});
+  clearRearmBackGuardTimer() {
+    if (this._rearmBackGuardTimer) {
+      clearTimeout(this._rearmBackGuardTimer);
+      this._rearmBackGuardTimer = null;
     }
-    this._alertBeforeUnloadEnabled = false;
   },
 
-  syncNativeBackGuard() {
-    if (isTabPage || typeof wx === 'undefined') return;
-    const shouldAlert = !this._leaving && !this.data.isSaving && this.hasUnsavedDraft();
-    if (shouldAlert && !this._alertBeforeUnloadEnabled && typeof wx.enableAlertBeforeUnload === 'function') {
-      wx.enableAlertBeforeUnload({ message: '当前填写的内容尚未保存，离开后将丢失。' });
-      this._alertBeforeUnloadEnabled = true;
-    } else if (!shouldAlert && this._alertBeforeUnloadEnabled) {
-      this.disableNativeBackGuard();
+  clearAfterBackGuardTimer() {
+    if (this._afterBackGuardTimer) {
+      clearTimeout(this._afterBackGuardTimer);
+      this._afterBackGuardTimer = null;
+    }
+    this._flushAfterBackGuardClose = null;
+  },
+
+  disableBackGuard() {
+    this.clearRearmBackGuardTimer();
+    this.clearAfterBackGuardTimer();
+    this._pageContainerClosing = false;
+    if (this.data.backGuardActive) {
+      this.setData({ backGuardActive: false });
+    }
+  },
+
+  onAfterPageContainerLeave() {
+    this._pageContainerClosing = false;
+    const flush = this._flushAfterBackGuardClose;
+    if (typeof flush === 'function') {
+      this._flushAfterBackGuardClose = null;
+      if (this._afterBackGuardTimer) {
+        clearTimeout(this._afterBackGuardTimer);
+        this._afterBackGuardTimer = null;
+      }
+      setTimeout(() => flush(), 16);
+    }
+  },
+
+  runAfterBackGuardClosed(fn) {
+    if (typeof fn !== 'function') return;
+    if (isTabPage || (!this.data.backGuardActive && !this._pageContainerClosing)) {
+      fn();
+      return;
+    }
+    this.clearAfterBackGuardTimer();
+    this._pageContainerClosing = true;
+    let done = false;
+    const runOnce = () => {
+      if (done) return;
+      done = true;
+      this.clearAfterBackGuardTimer();
+      this._pageContainerClosing = false;
+      fn();
+    };
+    this._flushAfterBackGuardClose = runOnce;
+    if (this.data.backGuardActive) {
+      this.setData({ backGuardActive: false });
+    }
+    this._afterBackGuardTimer = setTimeout(runOnce, 180);
+  },
+
+  syncBackGuard() {
+    if (isTabPage) return;
+    const shouldGuard = !this._leaving && !this.data.isSaving && this.hasUnsavedDraft();
+    if (shouldGuard && !this.data.backGuardActive) {
+      this.setData({ backGuardActive: true });
+    } else if (!shouldGuard && this.data.backGuardActive) {
+      this.disableBackGuard();
+    }
+  },
+
+  scheduleRearmBackGuard() {
+    if (isTabPage) return;
+    this.clearRearmBackGuardTimer();
+    this._rearmBackGuardTimer = setTimeout(() => {
+      this._rearmBackGuardTimer = null;
+      this.syncBackGuard();
+    }, 60);
+  },
+
+  onBeforePageContainerLeave() {
+    this.clearRearmBackGuardTimer();
+    if (this.data.backGuardActive) {
+      this._pageContainerClosing = true;
+      this.setData({ backGuardActive: false });
+    }
+    if (this._leaving || this.data.isSaving) return;
+    if (this.data.showAbandonModal) {
+      this.onCancelAbandon();
+      return;
+    }
+    if (this.data.isEdit && this.data.entryStep === 'category' && this.data.categoryReturnToForm) {
+      this.setData({ entryStep: 'form', categoryReturnToForm: false });
+      this.syncTabBarForStep();
+      this.scheduleRearmBackGuard();
+      return;
+    }
+    if (this.hasUnsavedDraft()) {
+      this.showAbandonConfirm(() => this.navigateAfterExit());
     }
   },
 
@@ -1305,7 +1465,7 @@ return {
       if (current.includes('.')) return;
       current = current + '.';
       this.setData({ amountStr: current });
-      this.syncNativeBackGuard();
+      this.syncBackGuard();
       return;
     }
 
@@ -1327,7 +1487,7 @@ return {
 
     this.setData({ amountStr: current });
     this.updateFormulaResult(current);
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1444,7 +1604,7 @@ return {
     }
     this.setData({ amountStr: current });
     this.updateFormulaResult(current);
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1461,7 +1621,7 @@ return {
       formulaPreview: '',
       formulaResult: '',
     });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1500,7 +1660,7 @@ return {
       displayDate: rel,
       dateKeyLabel: rel.length > 3 ? date.slice(5) : rel,
     });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1511,7 +1671,7 @@ return {
     this.setData({
       note: e.detail.value,
     });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1520,7 +1680,7 @@ return {
   clearNote() {
     this._draftDirty = true;
     this.setData({ note: '' });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1532,7 +1692,7 @@ return {
     const current = this.data.note.trim();
     const newNote = current ? `${current} ${tag}` : tag;
     this.setData({ note: newNote });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1550,7 +1710,7 @@ return {
         this.setData({
           receiptImage: tempPath,
         });
-        this.syncNativeBackGuard();
+        this.syncBackGuard();
       },
     });
   },
@@ -1588,8 +1748,9 @@ return {
   removeReceipt() {
     this._draftDirty = true;
     this.setData({ receiptImage: '', showReceiptModal: false });
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
+
 
   /**
    * 打开账户选择器弹窗
@@ -1656,7 +1817,7 @@ return {
         showAccountModal: false,
       });
     }
-    this.syncNativeBackGuard();
+    this.syncBackGuard();
   },
 
   /**
@@ -1865,7 +2026,7 @@ return {
           tagOptions,
           isSaving: false,
         });
-        this.syncNativeBackGuard();
+        this.syncBackGuard();
       } else {
         wx.showToast({ title: '保存成功', icon: 'success' });
         this._savedForExit = true;
@@ -1874,7 +2035,7 @@ return {
     } catch (err) {
       hideOverlay(this, loadingToken);
       this.setData({ isSaving: false });
-      this.syncNativeBackGuard();
+      this.syncBackGuard();
       console.error('[Editor] saveRecord error:', err);
       wx.showToast({
         title: err.message || '保存失败，请重试',

@@ -15,6 +15,7 @@
         "record/detail",
         "record/editor",
         "record/voice",
+        "record/receipt-scan",
         "record/search",
         "calendar/calendar",
         "account/detail",

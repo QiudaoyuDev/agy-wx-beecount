@@ -253,6 +253,29 @@
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
+        <view class="menu-divider"></view>
+
+        <!-- 识图记账 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-record/record/receipt-scan"
+          role="button"
+          aria-label="识图记账 Beta"
+        >
+          <view class="menu-icon-box menu-icon-box--scan">
+            <image class="menu-svg-icon" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content menu-content--col">
+            <view class="menu-title-row">
+              <text class="menu-title">识图记账</text>
+              <text class="menu-beta-badge">Beta</text>
+            </view>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
       </view>
     </view>
 

@@ -1,0 +1,449 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+
+const {
+  DEFAULT_RECEIPT_MODEL,
+  RECEIPT_RESPONSE_SCHEMA,
+  getGeminiClient,
+  parseJsonOutput,
+  parseReceiptWithGemini,
+} = require("../cloudfunctions/yueji/shared/gemini-client");
+
+function loadAiHandler() {
+  const originalLoad = Module._load;
+  Module._load = function patchedLoad(request, parent, isMain) {
+    if (request === "wx-server-sdk") {
+      return {
+        DYNAMIC_CURRENT_ENV: "test-env",
+        init() {},
+        database() {
+          return { command: { aggregate: {} } };
+        },
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    return require("../cloudfunctions/yueji/handlers/ai.handler");
+  } finally {
+    Module._load = originalLoad;
+  }
+}
+
+const {
+  normalizeImageInput,
+  isValidCalendarDate,
+  sanitizeReceiptResult,
+  parseReceipt,
+} = loadAiHandler();
+
+test("UI 入口：识图记账位于我的-实验室菜单下并指向 pkg-record/record/receipt-scan", () => {
+  const appJson = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../miniprogram/app.json"), "utf8")
+  );
+  const pkgRecord = appJson.subpackages.find((p) => p.root === "pkg-record");
+  assert.ok(pkgRecord && pkgRecord.pages.includes("record/receipt-scan"));
+
+  const mineWxml = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/pages/mine/mine.wxml"),
+    "utf8"
+  );
+  const editorWxml = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/pages/record/editor.wxml"),
+    "utf8"
+  );
+  const labBlockStart = mineWxml.indexOf("<text>实验室</text>");
+  assert.ok(labBlockStart >= 0, "mine.wxml should contain 实验室 section");
+  const labBlock = mineWxml.slice(labBlockStart);
+  assert.match(labBlock, /data-url="\/pkg-record\/record\/receipt-scan"/);
+  assert.match(labBlock, /识图记账/);
+
+  assert.doesNotMatch(editorWxml, /onAiReceiptScanTap/);
+  assert.doesNotMatch(editorWxml, /onAiScanCurrentReceipt/);
+});
+
+test("cloudfunctions/yueji/index.js 注册 ai/receipt/parse 且脱敏并跳过 errorLogs payload", () => {
+  const indexPath = path.join(__dirname, "../cloudfunctions/yueji/index.js");
+  const content = fs.readFileSync(indexPath, "utf8");
+  assert.match(content, /"ai\/receipt\/parse":\s*wrap\(aiHandler\.parseReceipt\)/);
+  assert.match(content, /sensitiveFieldPattern\s*=.*image\|base64/);
+  assert.match(content, /route === "ai\/receipt\/parse"/);
+});
+
+test("gemini-client: 缺少 GEMINI_API_KEY 抛出 AI_NOT_CONFIGURED", async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevGoogle = process.env.GOOGLE_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GOOGLE_API_KEY;
+  try {
+    await assert.rejects(
+      () => getGeminiClient({ importSdk: async () => ({ GoogleGenAI: class {} }) }),
+      (err) => err && err.code === "AI_NOT_CONFIGURED"
+    );
+  } finally {
+    if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+    if (prevGoogle !== undefined) process.env.GOOGLE_API_KEY = prevGoogle;
+  }
+});
+
+test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-hydrogen、store:false 与 JSON Schema", async () => {
+  const calls = [];
+  const fakeClient = {
+    interactions: {
+      create: async (args) => {
+        calls.push(args);
+        return {
+          output_text: '```json\n{"readable":true,"type":"expense","amount":38.5,"date":"2026-12-08","categoryName":"餐饮","accountName":"微信零钱","note":"瑞幸咖啡","confidence":"high"}\n```',
+        };
+      },
+    },
+  };
+
+  const result = await parseReceiptWithGemini({
+    imageBase64: "AAAA",
+    mimeType: "image/jpeg",
+    expenseCategories: ["餐饮", "交通"],
+    incomeCategories: ["工资"],
+    accounts: ["微信零钱", "招商银行"],
+    today: "2026-12-08",
+    client: fakeClient,
+  });
+
+  assert.equal(calls.length, 1);
+  const req = calls[0];
+  assert.equal(req.model, DEFAULT_RECEIPT_MODEL);
+  assert.equal(req.model, "gemini-4-hydrogen");
+  assert.equal(req.store, false);
+  assert.equal(req.input[0].type, "text");
+  assert.match(req.input[0].text, /餐饮、交通/);
+  assert.match(req.input[0].text, /微信零钱、招商银行/);
+  assert.deepEqual(req.input[1], {
+    type: "image",
+    data: "AAAA",
+    mime_type: "image/jpeg",
+  });
+  assert.deepEqual(req.response_format, {
+    type: "text",
+    mime_type: "application/json",
+    schema: RECEIPT_RESPONSE_SCHEMA,
+  });
+
+  assert.equal(result.model, "gemini-4-hydrogen");
+  assert.equal(result.parsed.amount, 38.5);
+  assert.equal(result.parsed.note, "瑞幸咖啡");
+
+  assert.throws(
+    () => parseJsonOutput("not-json"),
+    (err) => err && err.code === "AI_PARSE_FAILED"
+  );
+});
+
+test("ai.handler: normalizeImageInput 与 isValidCalendarDate 校验边界", () => {
+  const stripped = normalizeImageInput("data:image/png;base64,QUJDRA==", "");
+  assert.equal(stripped.mimeType, "image/png");
+  assert.equal(stripped.base64, "QUJDRA==");
+
+  const jpgNormalized = normalizeImageInput("QUJDRA==", "image/jpg");
+  assert.equal(jpgNormalized.mimeType, "image/jpeg");
+
+  assert.throws(
+    () => normalizeImageInput("", "image/jpeg"),
+    (err) => err && err.code === "INVALID_RECEIPT_IMAGE"
+  );
+  assert.throws(
+    () => normalizeImageInput("QUJDRA==", "image/gif"),
+    (err) => err && err.code === "INVALID_RECEIPT_IMAGE"
+  );
+  assert.throws(
+    () => normalizeImageInput("A".repeat(4 * 1024 * 1024 + 1), "image/jpeg"),
+    (err) => err && err.code === "INVALID_RECEIPT_IMAGE"
+  );
+
+  assert.equal(isValidCalendarDate("2026-12-08"), true);
+  assert.equal(isValidCalendarDate("2026-02-30"), false);
+  assert.equal(isValidCalendarDate("2026/12/08"), false);
+});
+
+test("ai.handler: sanitizeReceiptResult 匹配真实分类与账户并过滤非法金额日期", () => {
+  const categories = [
+    { _id: "cat_food", name: "餐饮", type: "expense" },
+    { _id: "cat_salary", name: "工资", type: "income" },
+  ];
+  const accounts = [{ id: "acc_wx", name: "微信零钱" }];
+
+  const valid = sanitizeReceiptResult(
+    {
+      readable: true,
+      type: "expense",
+      amount: 25.678,
+      date: "2026-12-08",
+      categoryName: "餐饮",
+      accountName: "微信零钱",
+      note: "  午餐外卖  ",
+      confidence: "high",
+    },
+    { categories, accounts }
+  );
+  assert.deepEqual(valid, {
+    readable: true,
+    type: "expense",
+    amount: 25.68,
+    date: "2026-12-08",
+    categoryId: "cat_food",
+    categoryName: "餐饮",
+    accountId: "acc_wx",
+    accountName: "微信零钱",
+    note: "午餐外卖",
+    confidence: "high",
+  });
+
+  const invalidFields = sanitizeReceiptResult(
+    {
+      readable: true,
+      type: "income",
+      amount: -10,
+      date: "2026-02-30",
+      categoryName: "不存在分类",
+      accountName: "不存在账户",
+      note: "奖金",
+      confidence: "unknown",
+    },
+    { categories, accounts }
+  );
+  assert.equal(invalidFields.amount, null);
+  assert.equal(invalidFields.date, "");
+  assert.equal(invalidFields.categoryId, "");
+  assert.equal(invalidFields.accountId, "");
+  assert.equal(invalidFields.confidence, "medium");
+
+  const unreadable = sanitizeReceiptResult(
+    { readable: false, reason: "图片过于模糊" },
+    { categories, accounts }
+  );
+  assert.deepEqual(unreadable, { readable: false, reason: "图片过于模糊" });
+});
+
+test("ai.handler: parseReceipt 校验只读权限并返回结构化识别结果", async () => {
+  await assert.rejects(
+    () =>
+      parseReceipt(
+        "openid_ro",
+        { ledgerId: "ledger_1", imageBase64: "QUJDRA==", mimeType: "image/jpeg" },
+        {
+          getLedgerForUser: async () => ({ _id: "ledger_1" }),
+          assertLedgerActive: () => {},
+          getLedgerRole: () => "readonly",
+          assertWritable: (role) => {
+            if (role === "readonly") {
+              const e = new Error("只读成员无权操作");
+              e.code = "FORBIDDEN";
+              throw e;
+            }
+          },
+        }
+      ),
+    (err) => err && err.code === "FORBIDDEN"
+  );
+
+  const res = await parseReceipt(
+    "openid_owner",
+    {
+      ledgerId: "ledger_1",
+      imageBase64: "QUJDRA==",
+      mimeType: "image/png",
+      today: "2026-12-08",
+    },
+    {
+      getLedgerForUser: async () => ({ _id: "ledger_1" }),
+      assertLedgerActive: () => {},
+      getLedgerRole: () => "owner",
+      assertWritable: () => {},
+      loadCategories: async () => [
+        { _id: "cat_1", name: "餐饮", type: "expense" },
+        { _id: "cat_2", name: "工资", type: "income" },
+      ],
+      loadAccounts: async () => [{ id: "acc_1", name: "支付宝" }],
+      parseReceiptWithGemini: async (args) => {
+        assert.deepEqual(args.expenseCategories, ["餐饮"]);
+        assert.deepEqual(args.incomeCategories, ["工资"]);
+        assert.deepEqual(args.accounts, ["支付宝"]);
+        return {
+          model: "gemini-4-hydrogen",
+          parsed: {
+            readable: true,
+            type: "expense",
+            amount: 19.9,
+            date: "2026-12-08",
+            categoryName: "餐饮",
+            accountName: "支付宝",
+            note: "麦当劳",
+            confidence: "high",
+          },
+        };
+      },
+    }
+  );
+
+  assert.equal(res.success, true);
+  assert.equal(res.data.amount, 19.9);
+  assert.equal(res.data.categoryId, "cat_1");
+  assert.equal(res.data.accountId, "acc_1");
+  assert.equal(res.data.model, "gemini-4-hydrogen");
+});
+
+function createReceiptScanPage({ callCloudImpl, base64 = "QUJDRA==", ledgerId = "ledger_1" } = {}) {
+  const toasts = [];
+  const invalidated = [];
+  let pageConfig = null;
+  const savedGlobals = {
+    wx: global.wx,
+    Page: global.Page,
+    getApp: global.getApp,
+  };
+
+  global.Page = (cfg) => {
+    pageConfig = cfg;
+  };
+  global.getApp = () => ({
+    globalData: {
+      openid: "openid_1",
+      currentLedger: { _id: ledgerId, name: "日常账本", role: "owner", type: "personal" },
+    },
+    getHideAmounts: () => false,
+    subscribeHideAmounts: () => () => {},
+    invalidateDomain: (domain, id) => invalidated.push({ domain, id }),
+  });
+  global.wx = {
+    showToast: (opts) => toasts.push(opts),
+    getFileSystemManager: () => ({
+      readFile: ({ success }) => success({ data: base64 }),
+    }),
+    cloud: {
+      uploadFile: async ({ cloudPath }) => ({ fileID: `cloud://test/${cloudPath}` }),
+    },
+  };
+
+  const originalLoad = Module._load;
+  Module._load = function patchedLoad(request, parent, isMain) {
+    if (request === "../../utils/cloud") {
+      return { callCloud: callCloudImpl };
+    }
+    if (request === "../../utils/icons") {
+      return {
+        DEFAULT_EXPENSE_CATEGORIES: [{ name: "餐饮", icon: "餐饮", iconPath: "/icons/food.svg", family: "orange", softBg: "#fff", ink: "#000" }],
+        DEFAULT_INCOME_CATEGORIES: [{ name: "工资", icon: "工资", iconPath: "/icons/salary.svg", family: "green", softBg: "#fff", ink: "#000" }],
+        getCategoryMeta: () => ({ icon: "其他", iconPath: "/icons/other.svg", family: "gray", softBg: "#fff", ink: "#000" }),
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  const modulePath = require.resolve("../miniprogram/pkg-record/record/receipt-scan.js");
+  delete require.cache[modulePath];
+  try {
+    require(modulePath);
+  } finally {
+    Module._load = originalLoad;
+  }
+
+  const instance = {
+    ...pageConfig,
+    data: JSON.parse(JSON.stringify(pageConfig.data)),
+    setData(patch) {
+      Object.assign(this.data, patch);
+    },
+  };
+  instance._contextKey = `openid_1:${ledgerId}`;
+  instance.data.ledgerId = ledgerId;
+  instance.data.metadataState = "ready";
+  instance.data.expenseCategories = [
+    { _id: "cat_food", name: "餐饮", icon: "餐饮", iconPath: "/icons/food.svg", softBg: "#fff", ink: "#000" },
+  ];
+  instance.data.incomeCategories = [
+    { _id: "cat_salary", name: "工资", icon: "工资", iconPath: "/icons/salary.svg", softBg: "#fff", ink: "#000" },
+  ];
+  instance.data.accounts = [
+    { id: "acc_wx", name: "微信零钱", scope: "personal", scopeLabel: "" },
+  ];
+
+  const restore = () => {
+    global.wx = savedGlobals.wx;
+    global.Page = savedGlobals.Page;
+    global.getApp = savedGlobals.getApp;
+    delete require.cache[modulePath];
+  };
+  return { instance, toasts, invalidated, restore };
+}
+
+test("receipt-scan: 选图后停留在当前页展示识别结果、支持微调后保存并处理异常", async () => {
+  const calls = [];
+  const { instance, invalidated, restore } = createReceiptScanPage({
+    callCloudImpl: async (route, payload) => {
+      calls.push({ route, payload });
+      if (route === "ai/receipt/parse") {
+        return {
+          readable: true,
+          type: "expense",
+          amount: 42.5,
+          date: "2026-12-07",
+          categoryId: "cat_food",
+          categoryName: "餐饮",
+          accountId: "acc_wx",
+          accountName: "微信零钱",
+          note: "星巴克",
+          confidence: "high",
+        };
+      }
+      if (route === "record/create") {
+        return { _id: "rec_1" };
+      }
+      return {};
+    },
+  });
+
+  try {
+    await instance.scanImage("wxfile://tmp_receipt.png");
+    assert.equal(instance.data.stage, "confirm");
+    assert.equal(instance.data.isScanning, false);
+    assert.equal(instance.data.canSubmit, true);
+    assert.equal(instance.data.draft.amount, "42.5");
+    assert.equal(instance.data.draft.categoryId, "cat_food");
+    assert.equal(instance.data.draft.accountId, "acc_wx");
+    assert.equal(instance.data.draft.note, "星巴克");
+
+    // 用户微调金额与备注后提交
+    instance.onAmountInput({ detail: { value: "45" } });
+    instance.onNoteInput({ detail: { value: "星巴克早餐" } });
+    await instance.submitRecord();
+
+    assert.equal(instance.data.stage, "done");
+    const createCall = calls.find((c) => c.route === "record/create");
+    assert.ok(createCall);
+    assert.equal(createCall.payload.amount, 45);
+    assert.equal(createCall.payload.note, "星巴克早餐");
+    assert.match(createCall.payload.attachmentUrl, /^cloud:\/\/test\/receipts\//);
+    assert.deepEqual(invalidated, [
+      { domain: "ledger", id: "ledger_1" },
+      { domain: "asset", id: "openid_1" },
+    ]);
+  } finally {
+    restore();
+  }
+
+  // 不可识别时停留在 input 态并显示原因
+  {
+    const { instance: badInstance, restore: badRestore } = createReceiptScanPage({
+      callCloudImpl: async () => ({ readable: false, reason: "图片过于模糊" }),
+    });
+    try {
+      await badInstance.scanImage("wxfile://blur.jpg");
+      assert.equal(badInstance.data.stage, "input");
+      assert.equal(badInstance.data.scanError, "图片过于模糊");
+    } finally {
+      badRestore();
+    }
+  }
+});
