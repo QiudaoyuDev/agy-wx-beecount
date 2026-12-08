@@ -200,11 +200,16 @@ function getPreviousAnalysisRange(mode, range, current) {
   return null;
 }
 
-async function getAnalysisRecords(query, maxRecords = Infinity) {
+async function getAnalysisRecords(query, maxRecords = Infinity, deadline = Infinity) {
   const rows = [];
   let offset = 0;
   let cursor = null;
   while (true) {
+    if (Date.now() >= deadline) {
+      const error = new Error("BRIEF_STATISTICS_TIMEOUT");
+      error.code = "BRIEF_STATISTICS_TIMEOUT";
+      throw error;
+    }
     const pageQuery = cursor
       ? _.and([
           query,
@@ -220,6 +225,10 @@ async function getAnalysisRecords(query, maxRecords = Infinity) {
         type: true,
         amount: true,
         account: true,
+        accountId: true,
+        accountScope: true,
+        accountOwnerOpenid: true,
+        incomeOwnerOpenid: true,
         ownerOpenid: true,
         familyAttribution: true,
         categoryId: true,
@@ -237,7 +246,9 @@ async function getAnalysisRecords(query, maxRecords = Infinity) {
     rows.push(...page);
     if (rows.length > maxRecords) throw new Error("ANALYSIS_RECORD_LIMIT_EXCEEDED");
     if (page.length < 100) return rows;
-    cursor = page[page.length - 1];
+    const next = page[page.length - 1];
+    if (!next.date || !next._id || (cursor && cursor.date === next.date && cursor._id === next._id)) throw analysisSnapshotChangedError();
+    cursor = next;
     offset += page.length;
   }
 }
@@ -916,7 +927,45 @@ async function getPeriodComparison(openid, data = {}) {
   });
 }
 
+// 简报与洞察共用分页读取及账本版本校验。
+async function loadFinancialBriefSnapshot(openid, data, knownBudget = null) {
+  const { getBriefPeriod } = require("../shared/financial-brief-snapshot");
+  const { buildFinancialMetrics, monthStart } = require("../shared/financial-brief-metrics");
+  const ledger = await getLedgerForUser(openid, data.ledgerId);
+  assertReadable(getLedgerRole(openid, ledger));
+  const revision = readAnalysisRevision(ledger);
+  assertAnalysisSnapshot(ledger, revision);
+  const current = getCurrentMonthRange();
+  const today = makeDateText(current.year, current.month, current.day);
+  const period = getBriefPeriod(data.mode, data.anchor, today);
+  const query = { ledgerId: ledger._id };
+  if (period.comparisonRange) {
+    const historyStart = period.mode === "year" ? String(Number(period.asOf.slice(0, 4)) - 4) + "-01-01" : monthStart(period.periodRange.end, -6);
+    const start = historyStart < period.comparisonRange.start ? historyStart : period.comparisonRange.start;
+    query.date = _.gte(start).and(_.lt(period.completeRange.end));
+  }
+  const records = await getAnalysisRecords(query, Infinity, Date.now() + 12000);
+  const snapshot = buildFinancialMetrics(period, records, ledger, today, knownBudget);
+  if (snapshot.family) {
+    const members = [...snapshot.family.payers, ...snapshot.family.incomeOwners];
+    const ids = [...new Set(members.map(item => item.key).filter(Boolean))];
+    const names = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const users = await getUsersByOpenids(ids.slice(i, i + 50));
+      for (const id of ids.slice(i, i + 50)) {
+        names.push({ openid: id, name: (users[id] || {}).nickName || "" });
+      }
+    }
+    snapshot.family.memberLabels = names;
+  }
+  const finalLedger = await getLedgerForUser(openid, ledger._id);
+  assertReadable(getLedgerRole(openid, finalLedger));
+  assertAnalysisSnapshot(finalLedger, revision);
+  return { ...snapshot, ledgerId: ledger._id, syncRevision: revision };
+}
+
 module.exports = {
+  loadFinancialBriefSnapshot,
   getAnalysis,
   getPeriodComparison,
   getComparisonPeriods,

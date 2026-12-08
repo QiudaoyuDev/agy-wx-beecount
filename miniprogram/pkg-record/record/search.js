@@ -138,6 +138,8 @@ Page({
     dateRangeSheetAnim: false,
     dateRangeSheetItems: DATE_RANGE_OPTIONS.map((item) => ({ id: item, label: item })),
     categoryName: '',
+    categoryId: '',
+    accountIdentity: null,
     customStart: '',
     customEnd: '',
     customEndInclusive: false,
@@ -147,7 +149,6 @@ Page({
   _blurTimer: null,
 
   onLoad(options = {}) {
-    console.log('[Search] onLoad options:', options);
     this.initSwipeMetrics();
     const initialHide = typeof app.getHideAmounts === 'function' ? app.getHideAmounts() : false;
     this.setData({ hideAmounts: initialHide });
@@ -174,6 +175,10 @@ Page({
         initialData.categoryName = cat;
         initialData.keyword = cat;
         initialData.appliedKeyword = cat;
+      }
+      if (options.categoryId) initialData.categoryId = decodeURIComponent(options.categoryId);
+      if (options.accountId && options.accountScope) {
+        initialData.accountIdentity = { id: decodeURIComponent(options.accountId), scope: options.accountScope, ownerOpenid: decodeURIComponent(options.accountOwnerOpenid || '') };
       }
       if (options.accountName) {
         const accountName = decodeURIComponent(options.accountName);
@@ -244,7 +249,7 @@ Page({
         accountSheetItems: [{ id: '全部账户', label: '全部账户' }],
         accountSheetCards: [{ name: '全部账户', iconPath: getAccountIcon('全部账户'), tag: '查看全部' }],
         accountIndex: 0,
-        selectedAccount: '全部账户',
+        selectedAccount: this.data.accountIdentity ? this.data.selectedAccount : '全部账户',
       });
     }
   },
@@ -339,6 +344,8 @@ Page({
     const payload = { ledgerId: this.data.ledgerId, pageSize: 50 };
     if (this.data.selectedType !== 'all') payload.type = this.data.selectedType;
     if (start && end) { payload.start = start; payload.end = end; }
+    if (this.data.categoryId) payload.categoryId = this.data.categoryId;
+    if (this.data.accountIdentity) payload.accountIdentity = this.data.accountIdentity;
     if (this.data.categoryName) payload.categoryName = this.data.categoryName;
     else if (this.data.appliedKeyword.trim()) payload.keyword = this.data.appliedKeyword.trim();
     if (this.data.selectedAccount !== '全部账户') payload.accountName = this.data.selectedAccount;
@@ -489,6 +496,7 @@ Page({
     this.setData({
       appliedKeyword: nextKw,
       categoryName: nextCategory,
+      categoryId: nextCategory ? this.data.categoryId : '',
       isSearchFocused: false,
       inputFocus: false,
     });
@@ -505,6 +513,7 @@ Page({
       keyword: '',
       appliedKeyword: '',
       categoryName: '',
+      categoryId: '',
       inputFocus: true,
       isSearchFocused: true,
     });
@@ -520,7 +529,7 @@ Page({
     const type = e.currentTarget.dataset.type;
     if (type === this.data.selectedType) return;
     const showResetBtn = checkResetBtnVisible(type, this.data.selectedAccount, this.data.selectedDateRange);
-    this.setData({ selectedType: type, showResetBtn });
+    this.setData({ selectedType: type, showResetBtn, categoryId: '', accountIdentity: null });
     this.fetchRecords();
   },
 
@@ -564,6 +573,7 @@ Page({
       accountSheetAnim: false,
       accountIndex: idx >= 0 ? idx : 0,
       selectedAccount: chosen,
+      accountIdentity: null,
       showResetBtn,
     });
     this.fetchRecords();
@@ -576,6 +586,7 @@ Page({
     this.setData({
       accountIndex: idx,
       selectedAccount: chosen,
+      accountIdentity: null,
       showResetBtn,
     });
     this.fetchRecords();
@@ -681,6 +692,7 @@ Page({
     this.setData({
       accountIndex: 0,
       selectedAccount: '全部账户',
+      accountIdentity: null,
       showResetBtn,
     });
     this.fetchRecords();
@@ -711,6 +723,8 @@ Page({
       keyword: '',
       appliedKeyword: '',
       categoryName: '',
+      categoryId: '',
+      accountIdentity: null,
       customStart: '',
       customEnd: '',
       customEndInclusive: false,

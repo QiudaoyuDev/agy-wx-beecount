@@ -860,6 +860,8 @@ async function runLedgerDeletion(openid, ledgerId) {
     operation = await advanceLedgerDeletion(operation, "invites", "ledger", { deletedInvites });
   }
   if (operation.stage === "ledger") {
+    // Deletion fence already prevents new briefs from being saved. Also covers resumed legacy operations.
+    await deleteByQuery("aiInsights", { ledgerId });
     operation = await db.runTransaction(async (transaction) => {
       const operationRef = transaction.collection("ledgerOperations").doc(operation._id);
       const current = (await operationRef.get()).data;

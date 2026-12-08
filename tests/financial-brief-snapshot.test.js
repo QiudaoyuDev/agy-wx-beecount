@@ -1,0 +1,167 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { getBriefPeriod, buildCashflowSnapshot } = require("../cloudfunctions/yueji/shared/financial-brief-snapshot");
+
+test("当前月同期截断至上月月底", () => {
+  const period = getBriefPeriod("month", "2024-03", "2024-03-30");
+  assert.deepEqual(period.comparisonRange, { start: "2024-02-01", end: "2024-03-01" });
+  assert.equal(period.periodRange.end, "2024-03-31");
+});
+test("当前年闰日同期截断，历史月完整比较", () => {
+  assert.equal(getBriefPeriod("year", "2024", "2024-02-29").comparisonRange.end, "2023-03-01");
+  assert.equal(getBriefPeriod("month", "2024-02", "2024-03-30").periodRange.end, "2024-03-01");
+  assert.throws(() => getBriefPeriod("month", "2024-13", "2024-03-30"));
+});
+test("整数分、负结余、未来账单及转账分离", () => {
+  const period = getBriefPeriod("month", "2024-03", "2024-03-10");
+  const snapshot = buildCashflowSnapshot(period, [
+    { date: "2024-03-01", type: "income", amount: 10.01 },
+    { date: "2024-03-02", type: "expense", amount: 30.03 },
+    { date: "2024-03-11", type: "expense", amount: 5 },
+    { date: "2024-03-03", type: "transfer", amount: 100 },
+  ]);
+  assert.equal(snapshot.cashflow.balanceCents, -2002);
+  assert.equal(snapshot.cashflow.saveRate, -200);
+  assert.equal(snapshot.cashflow.recordCount, 2);
+  assert.equal(snapshot.future.expenseCents, 500);
+  assert.equal(snapshot.complete.expenseCents, 3503);
+  assert.equal(snapshot.comparison.expense.rate, null);
+});
+test("拒绝无效金额，零收入时储蓄率不可计算", () => {
+  const period = getBriefPeriod("month", "2024-03", "2024-03-10");
+  assert.equal(buildCashflowSnapshot(period, []).cashflow.saveRate, null);
+  assert.throws(() => buildCashflowSnapshot(period, [{ date: "2024-03-01", type: "expense", amount: -1 }]));
+});
+
+test("八大指标按稳定身份统计，历史预算不使用当前设置", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const period = getBriefPeriod("month", "2024-03", "2024-04-10");
+  const rows = [
+    { date: "2024-02-01", type: "expense", amount: 100, categoryId: "old" },
+    { date: "2024-03-01", type: "expense", amount: 200, categoryId: "new", familyAttribution: { consumerKind: "public" } },
+    { date: "2024-03-02", type: "income", amount: 300, categoryId: "salary" },
+  ];
+  const result = buildFinancialMetrics(period, rows, { type: "shared", budgetEnabled: true, monthlyBudget: 1000 }, "2024-04-10");
+  assert.equal(result.categoryDrivers.find(x => x.key === "expense:old").deltaCents, -10000);
+  assert.equal(result.budget.status, "historical_unavailable");
+  assert.equal(result.family.consumerKinds.find(x => x.key === "public").amountCents, 20000);
+  assert.equal(result.spendingBehavior.topRecordShare, 1);
+  assert.equal(result.incomeStability.sourceShare, 1);
+});
+
+test("模型仅能选择允许的发现与建议，虚构事实回退规则简报", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const { buildBriefCandidates, resolveBrief } = require("../cloudfunctions/yueji/shared/financial-brief-evidence");
+  const period = getBriefPeriod("month", "2024-03", "2024-03-10");
+  const snapshot = buildFinancialMetrics(period, [{ date: "2024-03-01", type: "expense", amount: 200, accountId: "account", accountScope: "ledger" }]);
+  const candidates = buildBriefCandidates(snapshot, "expense");
+  assert.equal(resolveBrief(candidates, { findingIds: ["fake"], actionIds: [] }).generationSource, "rules");
+  assert.equal(resolveBrief(candidates, { findingIds: ["cashflow.deficit"], actionIds: [], summary: "虚构金额" }).generationSource, "rules");
+  assert.equal(resolveBrief(candidates, { findingIds: ["cashflow.deficit"], actionIds: ["review.cashflow"] }).generationSource, "ai");
+});
+
+test("简报事务保存、缓存复用、版本变化拒绝覆盖", async () => {
+  const { createBriefStore } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const ledger = { _id: "ledger", syncRevision: 1, ownerOpenid: "owner" };
+  const docs = new Map();
+  const db = { runTransaction: async fn => fn({
+    collection: name => ({ doc: id => ({
+      get: async () => ({ data: name === "ledgers" ? { ...ledger } : docs.get(id) }),
+      set: async ({ data }) => docs.set(id, data),
+      update: async ({ data }) => docs.set(id, { ...docs.get(id), ...data }),
+    }) }),
+  }) };
+  const store = createBriefStore({ db, getLedgerRole: (who, l) => who === l.ownerOpenid ? "owner" : "readonly" });
+  const data = { mode: "month", anchor: "2024-03", type: "expense" };
+  const today = "2024-03-10";
+  const load = async () => ({ ...buildFinancialMetrics(getBriefPeriod(data.mode,data.anchor,today),
+    Array.from({length: 5}, () => ({ date: "2024-03-01", type: "expense", amount: 1, accountId: "a", accountScope: "ledger" }))), syncRevision: ledger.syncRevision });
+  const first = await store.generate("owner", { ...ledger }, data, today, load, async () => { throw new Error("model unavailable"); });
+  assert.equal(first.generationSource, "rules");
+  assert.equal(first.evidenceSnapshot.cashflow.expenseCents, 500);
+  assert.equal(docs.size, 1);
+  const cached = await store.generate("owner", { ...ledger }, data, today, async () => { throw new Error("cache missed"); });
+  assert.equal(cached.generatedAt, first.generatedAt);
+  ledger.syncRevision = 2;
+  await assert.rejects(store.generate("owner", { ...ledger }, data, today, load, async () => {
+    ledger.syncRevision = 3;
+    return {};
+  }), { code: "ANALYSIS_SNAPSHOT_CHANGED" });
+  assert.equal([...docs.values()][0].generatedAt, first.generatedAt);
+});
+
+test("年度及分类预算、历史快照复用与未来账单口径", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const rows = [
+    { date: "2024-01-01", type: "expense", amount: 120, categoryId: "food" },
+    { date: "2024-03-11", type: "expense", amount: 50, categoryId: "food" },
+  ];
+  const ledger = { annualBudgetEnabled: true, annualBudget: 100, categoryBudgets: [{ categoryId: "food", monthlyBudget: 10 }] };
+  const current = buildFinancialMetrics(getBriefPeriod("year", "2024", "2024-03-10"), rows, ledger, "2024-03-10");
+  assert.equal(current.budget.status, "exceeded");
+  assert.equal(current.budget.categories[0].source, "monthly_times_12");
+  assert.equal(current.budget.categories[0].status, "exhausted");
+  assert.equal(current.budget.remainingDailyCents, 0);
+  assert.equal(current.future.expenseCents, 5000);
+  const old = buildFinancialMetrics(getBriefPeriod("year", "2024", "2025-01-01"), rows,
+    { annualBudgetEnabled: true, annualBudget: 900 }, "2025-01-01", { ...current.budget, settingsAsOf: current.asOf });
+  assert.equal(old.budget.source, "saved_snapshot");
+  assert.equal(old.budget.amountCents, 10000);
+  assert.equal(old.budget.usedCents, 17000);
+  assert.equal(old.budget.remainingDailyCents, null);
+});
+
+test("八类详情均从保存的快照生成且同名账户各自精确筛选", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const { buildFinancialBriefSections } = require("../miniprogram/utils/financial-brief-view");
+  const period = getBriefPeriod("month", "2024-03", "2024-03-10");
+  const rows = [
+    { date: "2024-03-01", type: "expense", amount: 1, accountId: "a", accountScope: "personal", accountOwnerOpenid: "member-1", account: "钱包" },
+    { date: "2024-03-02", type: "expense", amount: 2, accountId: "a", accountScope: "ledger", account: "钱包" },
+  ];
+  const snapshot = buildFinancialMetrics(period, rows, { type: "shared" });
+  const sections = buildFinancialBriefSections({ evidenceSnapshot: snapshot, generationSource: "rules" });
+  assert.equal(sections.length, 8);
+  const accounts = sections.find(x => x.id === "spending").rows.filter(x => x.filter && x.filter.accountId);
+  assert.equal(accounts.length, 2);
+  assert.deepEqual(accounts.map(x => x.filter.accountScope).sort(), ["ledger", "personal"]);
+  assert.equal(sections.find(x => x.id === "cashflow").rows.find(x => x.label === "净结余").value, "¥-3.00");
+  assert.deepEqual(buildFinancialBriefSections({ headline: "旧简报" }), []);
+});
+
+test("在途租约阻止重复生成，权限撤销时原子保存被拒绝", async () => {
+  const { createBriefStore } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const ledger = { _id: "l", ownerOpenid: "owner", syncRevision: 1 };
+  const documents = new Map();
+  let queue = Promise.resolve();
+  const db = { runTransaction(fn) {
+    const result = queue.then(() => fn({ collection: name => ({ doc: id => ({
+      get: async () => ({ data: name === "ledgers" ? { ...ledger } : documents.get(id) }),
+      set: async ({ data }) => documents.set(id, data),
+      update: async ({ data }) => documents.set(id, { ...documents.get(id), ...data }),
+    }) }) }));
+    queue = result.catch(() => {});
+    return result;
+  } };
+  const store = createBriefStore({ db, getLedgerRole: (who, l) => who === l.ownerOpenid ? "owner" : "readonly" });
+  const data = { mode: "month", anchor: "2024-03", type: "income" };
+  const today = "2024-03-10";
+  const snapshot = { ...buildFinancialMetrics(getBriefPeriod(data.mode, data.anchor, today),
+    Array.from({ length: 5 }, () => ({ date: "2024-03-01", type: "income", amount: 1 }))), syncRevision: 1 };
+  let entered;
+  const modelStarted = new Promise(resolve => { entered = resolve; });
+  let finish;
+  const first = store.generate("owner", { ...ledger }, data, today, async () => snapshot, async () => {
+    entered();
+    return new Promise(resolve => { finish = resolve; });
+  });
+  await modelStarted;
+  await assert.rejects(store.generate("owner", { ...ledger }, data, today, async () => snapshot), { code: "BRIEF_GENERATING" });
+  ledger.ownerOpenid = "new-owner";
+  finish({ parsed: { findingIds: ["cashflow.total"], actionIds: [] } });
+  await assert.rejects(first, { code: "READONLY_LEDGER" });
+  assert.equal([...documents.values()][0].headline, undefined);
+  assert.equal([...documents.values()][0].generationState, null);
+});

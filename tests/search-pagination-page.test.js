@@ -145,3 +145,15 @@ test('搜索无结果时保留筛选和重置状态', async () => {
   await page.fetchRecords();
   assert.equal(page.data.isFiltered, true);
 });
+
+test('简报证据筛选在续页保留精确身份与左闭右开区间', () => {
+  const page = setup(async () => {});
+  page.setData({ selectedType: 'expense', categoryId: 'cat-1',
+    accountIdentity: { id: 'same-id', scope: 'ledger', ownerOpenid: '' },
+    customStart: '2026-11-01', customEnd: '2026-11-09' });
+  const payload = page.buildSearchPayload();
+  assert.equal(payload.categoryId, 'cat-1');
+  assert.deepEqual(payload.accountIdentity, { id: 'same-id', scope: 'ledger', ownerOpenid: '' });
+  assert.equal(payload.start, '2026-11-01');
+  assert.equal(payload.end, '2026-11-09');
+});

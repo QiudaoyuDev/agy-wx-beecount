@@ -93,6 +93,13 @@
 - 首页使用自定义导航栏（`navigationStyle: custom`），标题居中、搜索为微信胶囊左侧圆形按钮（复用 `initLayoutMetrics()` 测量胶囊位置并通过 `navFrontLight` 与 `.theme-dark` 适配深浅主色前景与暗色模式）；加载/错误遮罩与 `first-ledger` 均需避让 `navTotalHeight`。
 - 明细首页使用导航栏下方的固定高度 `scroll-view`。接近底部时通过 `bindscrolltolower` 按游标追加，每页 25 条。列表顶部下拉通过容器的 `bindrefresherrefresh` 强制刷新首屏。
 
+### AI 财务简报
+
+- `ai/analysis/insight` 和 `ai/analysis/insight/get` 延续原路由，新客户端提交 `schemaVersion: 2`、`ledgerId/mode/anchor/type`；生成接口仅 owner/member 可调用，readonly 可查看。服务端忽略客户端传来的统计值，使用 `analysis.handler.js` 的完整分页及账本 revision fence 读取权威快照。
+- `financial-brief-snapshot.js`、`financial-brief-metrics.js` 负责北京时间截至日、完整期间与未来日期分离、整数分及八类指标；`financial-brief-evidence.js` 生成确定性证据和建议，Gemini 只选择候选 ID，无效输出或数据不足时使用基础分析。模型输入不含成员身份、账户名称、备注或凭证。
+- `financial-brief-store.js` 按账本/模式/锚点/视角的哈希 ID 写入 `aiInsights`，持久化指标快照、指纹、版本及生成方式；生成租约 25 秒、手动刷新冷却 30 秒，事务提交复核角色、账本版本、删除/迁移状态及租约。历史预算优先复用该简报已有的已记录预算依据，无可信依据时标注数据不足。
+- 洞察详情金额及八类分析均使用保存快照，旧简报不与实时金额拼接。隐私模式和请求代次阻断过期响应，账户/分类证据跳转使用稳定 ID、账户作用域与归属及左闭右开的日期范围。历史名称无法唯一识别时不提供精确跳转。账本删除进入 ledger 阶段后先清理 aiInsights（兼容已进入旧末阶段的删除操作）。
+
 ### 统一云调用
 
 `callCloud(route, payload = {}, options = {})` 位于 [cloud.js](<miniprogram/utils/cloud.js>)；统一发送到 `yueji`，请求体为 `{ route, payload, requestId }`。成功解析 `success === true` 或 `ok === true` 并返回 `data`；失败抛出带 `code` 的 Error。

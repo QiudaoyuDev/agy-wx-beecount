@@ -78,40 +78,6 @@ const VOICE_RESPONSE_SCHEMA = {
   required: ["records", "notices"],
 };
 
-const INSIGHT_SYSTEM_INSTRUCTION = [
-  "你是蜜记账本的个人与家庭财务洞察助手。请根据用户当前周期的聚合收支统计，生成简洁、温暖、克制且有实际参考价值的中文财务简报，严格按 JSON Schema 返回：",
-  "1. 只依据提供的数据作答，不得编造未出现的金额、商户、分类或趋势。",
-  "2. headline：一句话总评当前周期收支或结余状态（不超过24字）。",
-  "3. summary：2-3句简明分析，点出核心收支结构、环比变化或预算执行情况（不超过110字）。",
-  "4. highlights：1-3条关键观察，每条包含 label（2-8字短标签）、detail（不超过40字具体说明）、tone（positive / warning / neutral）。",
-  "5. suggestions：1-2条下一周期的可执行建议（每条不超过40字）。",
-].join("\n");
-
-const INSIGHT_RESPONSE_SCHEMA = {
-  type: "object",
-  properties: {
-    headline: { type: "string" },
-    summary: { type: "string" },
-    highlights: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          label: { type: "string" },
-          detail: { type: "string" },
-          tone: { type: "string", enum: ["positive", "warning", "neutral"] },
-        },
-        required: ["label", "detail", "tone"],
-      },
-    },
-    suggestions: {
-      type: "array",
-      items: { type: "string" },
-    },
-  },
-  required: ["headline", "summary", "highlights", "suggestions"],
-};
-
 // 微信云函数默认 Node 运行时低于 18，缺少全局 fetch / ReadableStream，
 // 无法加载 @google/genai SDK，因此这里直接用 Node 内置 https 调用 Interactions REST 接口。
 const http = require("http");
@@ -202,9 +168,10 @@ function postJson(urlString, apiKey, payload, timeoutMs) {
         });
       }
     );
-    req.setTimeout(timeoutMs, () => {
+    const deadline = setTimeout(() => {
       req.destroy(createCodeError("TIMEOUT", "AI 识别超时，请重试"));
-    });
+    }, timeoutMs);
+    req.on("close", () => clearTimeout(deadline));
     req.on("error", (err) => {
       if (err && err.code === "TIMEOUT") {
         reject(err);
@@ -443,98 +410,27 @@ async function parseVoiceWithGemini({
   return { parsed, model: usedModel };
 }
 
-function buildInsightPrompt({
-  mode = "month",
-  type = "expense",
-  periodLabel = "",
-  totalAmount = 0,
-  previousAmount = null,
-  totalCount = 0,
-  expenseTotal = 0,
-  incomeTotal = 0,
-  budgetAmount = 0,
-  topCategories = [],
-  topAccounts = [],
-  topRecords = [],
-} = {}) {
-  const modeLabel = mode === "year" ? "年度" : mode === "all" ? "全部历史" : "月度";
-  const typeLabel = type === "income" ? "收入" : type === "balance" ? "结余" : "支出";
-  const lines = [
-    `统计维度：${modeLabel} · ${typeLabel}视角`,
-    `账期：${periodLabel || "当前周期"}`,
-    `本期${typeLabel}总额：¥${Number(totalAmount || 0).toFixed(2)}（共 ${Number(totalCount || 0)} 笔）`,
-  ];
-
-  if (previousAmount !== null && previousAmount !== undefined && Number.isFinite(Number(previousAmount))) {
-    lines.push(`上一周期${typeLabel}总额：¥${Number(previousAmount).toFixed(2)}`);
-  }
-  if (type === "balance") {
-    lines.push(
-      `本期总收入：¥${Number(incomeTotal || 0).toFixed(2)}，总支出：¥${Number(expenseTotal || 0).toFixed(2)}`
-    );
-  }
-  if (Number(budgetAmount) > 0) {
-    lines.push(`当期预算：¥${Number(budgetAmount).toFixed(2)}`);
-  }
-  if (Array.isArray(topCategories) && topCategories.length > 0) {
-    const catText = topCategories
-      .map((c) => `${c.name} ¥${Number(c.amount || 0).toFixed(2)}（${c.percent || "0%"}，${c.count || 0}笔）`)
-      .join("；");
-    lines.push(`主要分类：${catText}`);
-  }
-  if (Array.isArray(topAccounts) && topAccounts.length > 0) {
-    const accText = topAccounts
-      .map((a) => `${a.name} ¥${Number(a.amount || 0).toFixed(2)}（${a.percent || "0%"}）`)
-      .join("；");
-    lines.push(`主要账户：${accText}`);
-  }
-  if (Array.isArray(topRecords) && topRecords.length > 0) {
-    const recText = topRecords
-      .map((r) => `${r.categoryName || "其他"} ¥${Number(r.amount || 0).toFixed(2)}（${r.date || ""}）`)
-      .join("；");
-    lines.push(`大额单笔：${recText}`);
-  }
-
-  return lines.join("\n");
-}
-
-async function generateAnalysisInsightWithGemini({
-  summaryInput = {},
-  model,
-  fallbackModel,
-  client,
-  apiKey,
-} = {}) {
-  const ai = client || getGeminiClient({ apiKey });
-  const targetModel = String(
-    model || process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL
-  ).trim();
-  const resolvedFallback = String(
-    fallbackModel !== undefined
-      ? fallbackModel
-      : (process.env.GEMINI_INSIGHT_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL)
-  ).trim();
-
-  const requestBody = {
-    store: false,
-    system_instruction: INSIGHT_SYSTEM_INSTRUCTION,
-    input: buildInsightPrompt(summaryInput),
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: INSIGHT_RESPONSE_SCHEMA,
-    },
+async function chooseFinancialBriefWithGemini(candidates, timeoutMs, client = getGeminiClient({ timeoutMs })) {
+  // 只发送候选 ID、优先级和有限的规则标签；不发送账单、成员或账户身份。
+  const input = {
+    findings: candidates.findings.map(({ findingId, priority, label, tone }) => {
+      const value = candidates.evidence[findingId].value;
+      const metrics = typeof value === "number" || typeof value === "string" ? value :
+        Object.fromEntries(["currentCents", "previousCents", "deltaCents", "rate"].filter(key =>
+          typeof value[key] === "number").map(key => [key, value[key]]));
+      return { findingId, priority, label, tone, metrics };
+    }),
+    actions: candidates.actions.map(({ actionId, evidenceIds }) => ({ actionId, evidenceIds })),
   };
-
-  const { interaction, model: usedModel } = await createInteractionWithFallback(ai, {
-    targetModel,
-    fallbackModel: resolvedFallback,
-    requestBody,
-  });
-
-  const rawText = extractInteractionText(interaction);
-  const parsed = parseJsonOutput(rawText);
-  return { parsed, model: usedModel };
+  const schema = { type: "object", properties: {
+    findingIds: { type: "array", items: { type: "string" } },
+    actionIds: { type: "array", items: { type: "string" } },
+  }, required: ["findingIds", "actionIds"] };
+  const model = process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL;
+  const interaction = await client.interactions.create({ model, store: false,
+    system_instruction: "从给定候选选择最多3条发现和2条建议，优先保留优先级0。仅返回ID列表。",
+    input: JSON.stringify(input), response_format: { type: "text", mime_type: "application/json", schema } });
+  return { parsed: parseJsonOutput(extractInteractionText(interaction)), model };
 }
 
 module.exports = {
@@ -545,16 +441,13 @@ module.exports = {
   RECEIPT_SYSTEM_INSTRUCTION,
   VOICE_SYSTEM_INSTRUCTION,
   VOICE_RESPONSE_SCHEMA,
-  INSIGHT_SYSTEM_INSTRUCTION,
-  INSIGHT_RESPONSE_SCHEMA,
   createCodeError,
   getGeminiClient,
   buildReceiptPrompt,
   buildVoicePrompt,
-  buildInsightPrompt,
   extractInteractionText,
   parseJsonOutput,
   parseReceiptWithGemini,
   parseVoiceWithGemini,
-  generateAnalysisInsightWithGemini,
+  chooseFinancialBriefWithGemini,
 };

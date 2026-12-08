@@ -85,3 +85,19 @@ test('账本版本变化或无效分页参数时拒绝结果', async () => {
   await assert.rejects(invalid.handler.searchRecords('user', { ledgerId: 'ledger-1', pageSize: 51 }), { code: 'INVALID_PAGE_SIZE' });
   await assert.rejects(invalid.handler.searchRecords('user', { ledgerId: 'ledger-1', cursor: { id: 'old', date: '2026-11-01' } }), { code: 'INVALID_RECORD_CURSOR' });
 });
+
+test('分类及个人账户证据按原始身份筛选且汇总一致', async () => {
+  const harness = createHarness();
+  await harness.handler.searchRecords('user', { ledgerId: 'ledger-1', type: 'expense',
+    categoryId: 'cat-1', categoryName: '旧名',
+    accountIdentity: { id: 'same-id', scope: 'personal', ownerOpenid: 'member-1' }, accountName: '同名账户',
+    start: '2026-11-01', end: '2026-11-09' });
+  for (const stages of harness.pipelines) {
+    const base = stages[0][1];
+    assert.equal(base.categoryId, 'cat-1');
+    assert.equal(base.accountId, 'same-id');
+    assert.equal(base.accountScope, 'personal');
+    assert.equal(base.accountOwnerOpenid, 'member-1');
+    assert.equal(stages.some(s => s[0] === 'lookup'), false);
+  }
+});

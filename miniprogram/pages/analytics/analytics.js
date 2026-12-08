@@ -50,6 +50,10 @@ function formatAiBriefErrorMessage(error) {
   if (code === "INVALID_INSIGHT_INPUT") {
     return "当前周期暂无收支数据，无法生成简报";
   }
+  if (code === "BRIEF_GENERATING") return "简报正在生成，请稍后刷新";
+  if (code === "ANALYSIS_SNAPSHOT_CHANGED") return "账单已更新，请重新生成";
+  if (code === "READONLY_LEDGER") return "当前账本仅可查看简报";
+  if (code === "BRIEF_SAVE_FAILED") return "保存失败，已保留原简报";
   return "服务暂不可用，请联系管理员或稍后重试";
 }
 
@@ -174,10 +178,13 @@ Page({
 
     // AI 周期财务简报（按需生成 + 半屏深度复盘抽屉）
     aiBriefLoading: false,
+    aiBriefCanGenerate: false,
+    aiBriefGenerating: false,
     aiBriefError: "",
     aiBrief: null,
     aiBriefView: null,
     showAiBriefSheet: false,
+    expandedBriefSection: "",
 
     // 分类排行榜 & 环形图合并结构卡
     categoriesList: [],
@@ -365,6 +372,14 @@ Page({
       hideAmounts: readPrivacySetting(),
     });
     this.updateDisplayPeriod();
+    this._unsubscribeBriefPrivacy = app.subscribeHideAmounts(hidden => {
+      this._aiBriefRequestId = (this._aiBriefRequestId || 0) + 1;
+      clearTimeout(this._briefPollTimer);
+      this.setData({ hideAmounts: hidden, showAiBriefSheet: false, aiBriefLoading: false, aiBriefGenerating: false });
+      if (!hidden && !this._hidden && this._latestAiBriefContext) {
+        this.loadPersistedAiBrief({ ...this._latestAiBriefContext, cacheKey: this.getAiBriefCacheKey() });
+      }
+    });
 
     this._cancelLoginWait = app.whenLoginReady((loginData) => {
       if (this._unloaded || this._hidden) return;
@@ -445,6 +460,9 @@ Page({
 
   onHide() {
     this._hidden = true;
+    clearTimeout(this._briefPollTimer);
+    this._aiBriefRequestId = (this._aiBriefRequestId || 0) + 1;
+    this.setData({ aiBriefLoading: false, aiBriefGenerating: false, showAiBriefSheet: false });
     this.cancelPrevMonthPrefetch();
     this.clearPeriodSwitchLoading();
     clearTabSwipeTimers(this);
@@ -456,11 +474,13 @@ Page({
 
   onUnload() {
     this._unloaded = true;
+    clearTimeout(this._briefPollTimer);
     this.cancelPrevMonthPrefetch();
     this.clearPeriodSwitchLoading();
     clearTabSwipeTimers(this);
     this._analysisSequence = (this._analysisSequence || 0) + 1;
     if (this._cancelLoginWait) this._cancelLoginWait();
+    if (this._unsubscribeBriefPrivacy) this._unsubscribeBriefPrivacy();
     if (this._unsubscribeChartAppearance) {
       this._unsubscribeChartAppearance();
       this._unsubscribeChartAppearance = null;
@@ -1059,8 +1079,8 @@ Page({
     const balanceTotal = (isNegativeBalance ? "-" : "") + Math.abs(balanceNet).toFixed(2);
     const savingsRate =
       incomeSum > 0
-        ? Math.max(0, Math.round((balanceNet / incomeSum) * 1000) / 10).toFixed(1) + "%"
-        : "0.0%";
+        ? (Math.round((balanceNet / incomeSum) * 1000) / 10).toFixed(1) + "%"
+        : "不可计算";
 
     // 分类列表构建（图标标识优先于分类名，并与 dashboard.categories 互补兼容旧云函数）
     const dashboardMetaById = new Map();
@@ -1474,54 +1494,8 @@ Page({
         }
       : null;
     const nextHasData = type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0;
-    this._latestAiBriefContext = {
-      ledgerId,
-      mode: this.data.mode,
-      anchor,
-      type,
-      periodLabel: this.data.mode === "all" ? allRangeLabel : this.data.displayPeriod,
-      totalAmount: totalNum,
-      previousAmount:
-        res.comparison && res.comparison.previousAmount !== undefined && res.comparison.previousAmount !== null
-          ? Number(res.comparison.previousAmount)
-          : null,
-      totalCount,
-      expenseTotal: expenseSum,
-      incomeTotal: incomeSum,
-      budgetAmount: this.data.mode === "month" && res.budget ? Number(res.budget.monthlyBudget || res.budget.amount || 0) : 0,
-      topCategories: categoriesList.slice(0, 6).map((c) => ({
-        name: c.name,
-        amount: c.amount,
-        percent: c.percent,
-        count: c.count,
-      })),
-      topAccounts: accountsList.slice(0, 5).map((a) => ({
-        name: a.name,
-        amount: a.amount,
-        percent: a.percent,
-      })),
-      topRecords: topRecordsList.slice(0, 3).map((r) => ({
-        categoryName: r.categoryName,
-        amount: r.amount,
-        date: r.date,
-      })),
-    };
-
-    const cachedAiBriefView = cachedAiBrief
-      ? this.buildAiBriefView(cachedAiBrief, {
-          mode: this.data.mode,
-          type,
-          totalAmount,
-          balanceSign,
-          totalCount,
-          comparisonBadge,
-          averageLabel,
-          averageAmount: averageDisplay,
-          savingsRate,
-          budgetAmount: this._latestAiBriefContext.budgetAmount,
-          totalNum,
-        })
-      : null;
+    this._latestAiBriefContext = { ledgerId, mode: this.data.mode, anchor, type };
+    const cachedAiBriefView = cachedAiBrief ? this.buildAiBriefView(cachedAiBrief, membersList) : null;
 
     if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
@@ -1530,10 +1504,13 @@ Page({
       refreshing: false,
       loadError: false,
       aiBriefLoading: false,
+      aiBriefCanGenerate: false,
+      aiBriefGenerating: false,
       aiBriefError: "",
       aiBrief: cachedAiBrief,
       aiBriefView: cachedAiBriefView,
       showAiBriefSheet: false,
+      expandedBriefSection: "",
       allRangeLabel,
       isSharedLedger,
       isOwner,
@@ -1577,7 +1554,7 @@ Page({
       pieGradientStyle,
       hasPieData,
     }, () => {
-      if (!cachedAiBrief && nextHasData && !hideAmounts) {
+      if (ledgerId && !hideAmounts && !this.data.aiBriefLoading) {
         this.loadPersistedAiBrief({
           ledgerId,
           mode: this.data.mode,
@@ -1906,80 +1883,15 @@ Page({
     this.loadAnalysisData();
   },
 
-  buildAiBriefView(aiBrief, overrides = {}) {
+  buildAiBriefView(aiBrief, members = this.data.membersList) {
     if (!aiBrief || typeof aiBrief !== "object") return null;
-    const ctx = this._latestAiBriefContext || {};
-    const mode = overrides.mode || this.data.mode || "month";
-    const type = overrides.type || this.data.type || "expense";
-    const totalAmount = overrides.totalAmount !== undefined ? overrides.totalAmount : this.data.totalAmount;
-    const balanceSign = overrides.balanceSign !== undefined ? overrides.balanceSign : this.data.balanceSign;
-    const totalCount = overrides.totalCount !== undefined ? overrides.totalCount : this.data.totalCount;
-    const comparisonBadge = overrides.comparisonBadge || this.data.comparisonBadge;
-    const averageLabel = overrides.averageLabel || this.data.averageLabel;
-    const averageAmount = overrides.averageAmount !== undefined ? overrides.averageAmount : this.data.averageAmount;
-    const savingsRate = overrides.savingsRate || this.data.savingsRate;
-    const budgetAmount = Number(overrides.budgetAmount !== undefined ? overrides.budgetAmount : ctx.budgetAmount) || 0;
-    const totalNum = Number(overrides.totalNum !== undefined ? overrides.totalNum : ctx.totalAmount) || 0;
-
-    const periodPrefix = mode === "year" ? "年度" : mode === "all" ? "累计" : "本期";
-    const cell1Label =
-      type === "income"
-        ? `${periodPrefix}收入`
-        : type === "balance"
-          ? (mode === "month" ? "当期结余" : `${periodPrefix}结余`)
-          : `${periodPrefix}支出`;
-    const cell1 = {
-      label: cell1Label,
-      val: `${balanceSign || ""}¥${totalAmount || "0.00"}`,
-      tone: "",
-    };
-
-    const rawDeltaText =
-      comparisonBadge && comparisonBadge.show && comparisonBadge.text
-        ? String(comparisonBadge.text).replace(/^(?:较上年|较上月|较上期)\s*/, "").trim()
-        : "";
-    const cell2 = rawDeltaText
-      ? {
-          label: mode === "year" ? "较上年" : "较上期",
-          val: rawDeltaText,
-          tone:
-            comparisonBadge.tone === "good" || comparisonBadge.tone === "positive"
-              ? "good"
-              : comparisonBadge.tone === "warn" || comparisonBadge.tone === "warning"
-                ? "warn"
-                : "",
-        }
-      : {
-          label: "记账笔数",
-          val: `${totalCount || 0} 笔`,
-          tone: "",
-        };
-
-    let cell3;
-    if (mode === "month" && type === "expense" && budgetAmount > 0) {
-      const pct = Math.round((totalNum / budgetAmount) * 1000) / 10;
-      cell3 = {
-        label: "预算使用",
-        val: `${pct}%`,
-        tone: pct > 100 ? "warn" : pct <= 80 ? "good" : "",
-        barPct: Math.min(100, Math.max(0, pct)),
-      };
-    } else if (type === "balance") {
-      cell3 = {
-        label: "储蓄率",
-        val: savingsRate || "0.0%",
-        tone: "",
-      };
-    } else {
-      cell3 = {
-        label: averageLabel || (mode === "year" ? "月均支出" : "日均支出"),
-        val: `¥${averageAmount || "0.00"}`,
-        tone: "",
-      };
-    }
-
     return {
-      snapshot: [cell1, cell2, cell3],
+      snapshot: aiBrief.evidenceSnapshot ? [
+        { label: "收入", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.incomeCents / 100).toFixed(2) },
+        { label: "支出", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.expenseCents / 100).toFixed(2) },
+        { label: "结余", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.balanceCents / 100).toFixed(2) },
+      ] : [],
+      sections: require("../../utils/financial-brief-view").buildFinancialBriefSections(aiBrief, members),
       summarySegments: splitInsightHighlightSegments(aiBrief.summary),
       highlights: (Array.isArray(aiBrief.highlights) ? aiBrief.highlights : []).map((item) => ({
         ...item,
@@ -1994,28 +1906,42 @@ Page({
   },
 
   async loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey }) {
-    if (!ledgerId || !cacheKey) return;
+    if (!ledgerId || !cacheKey || this.data.hideAmounts || this._hidden) return;
+    clearTimeout(this._briefPollTimer);
     const reqId = (this._aiBriefRequestId || 0) + 1;
     this._aiBriefRequestId = reqId;
     try {
       const res = await callCloud(
         "ai/analysis/insight/get",
-        { ledgerId, mode, anchor, type },
+        { ledgerId, mode, anchor, type, schemaVersion: 2 },
         { showError: false }
       );
-      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
         return;
+      }
+      this.setData({ aiBriefCanGenerate: Boolean(res && res.canGenerate),
+        aiBriefGenerating: Boolean(res && res.generating), aiBriefError: "" });
+      if (res && res.generating) {
+        this._briefPollTimer = setTimeout(() => {
+          if (!this._hidden && this.getAiBriefCacheKey() === cacheKey && !this.data.hideAmounts) {
+            this.loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey });
+          }
+        }, 2500);
       }
       const insight = res && res.insight ? res.insight : null;
       if (insight) {
         this.getAiBriefCache().set(cacheKey, insight);
+        if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
         this.setData({
           aiBrief: insight,
           aiBriefView: this.buildAiBriefView(insight),
         });
+      } else {
+        this.getAiBriefCache().delete(cacheKey);
+        this.setData({ aiBrief: null, aiBriefView: null });
       }
     } catch (_) {
-      // 落库读取失败静默降级为未生成状态，不影响主统计图表展示
+      // 落库读取失败时保留当前已有的快照，不影响主统计图表展示
     }
   },
 
@@ -2026,13 +1952,38 @@ Page({
     this.setData({ showAiBriefSheet: true });
   },
 
+  toggleBriefSection(e) {
+    const id = e.currentTarget.dataset.id;
+    this.setData({ expandedBriefSection: this.data.expandedBriefSection === id ? "" : id });
+  },
+
+  onOpenBriefEvidence(e) {
+    if (this.data.hideAmounts || !this.data.aiBrief || !this.data.aiBrief.evidenceSnapshot) return;
+    const { section, index } = e.currentTarget.dataset;
+    const item = this.data.aiBriefView.sections.find(entry => entry.id === section);
+    const filter = item && item.rows[index] && item.rows[index].filter;
+    const brief = this.data.aiBrief;
+    if (!filter || !brief.periodRange || !brief.periodRange.start || !this.data.currentLedger || brief.ledgerId !== this.data.currentLedger._id) return;
+    if (filter.budgetPage) {
+      wx.navigateTo({ url: "/pkg-ledger/budget/budget" });
+      return;
+    }
+    if (filter.recordId) {
+      wx.navigateTo({ url: "/pkg-record/record/detail?id=" + encodeURIComponent(filter.recordId) + "&ledgerId=" + encodeURIComponent(brief.ledgerId) });
+      return;
+    }
+    const params = { ledgerId: brief.ledgerId, start: brief.periodRange.start, end: brief.periodRange.end, ...filter };
+    const query = Object.keys(params).map(key => key + "=" + encodeURIComponent(params[key])).join("&");
+    wx.navigateTo({ url: "/pkg-record/record/search?" + query });
+  },
+
   onCloseAiBriefSheet() {
     if (!this.data.showAiBriefSheet) return;
     this.setData({ showAiBriefSheet: false });
   },
 
   async onGenerateAiBrief() {
-    if (this.data.aiBriefLoading || !this.data.hasData) return;
+    if (this.data.aiBriefLoading || this.data.aiBriefGenerating || !this.data.aiBriefCanGenerate) return;
     if (this.data.hideAmounts) {
       wx.showToast({ title: "隐私模式下已隐藏 AI 简报", icon: "none" });
       return;
@@ -2048,17 +1999,19 @@ Page({
       aiBriefLoading: true,
       aiBriefError: "",
       showAiBriefSheet: false,
+      expandedBriefSection: "",
     });
 
     try {
-      const res = await callCloud("ai/analysis/insight", ctx, {
+      const res = await callCloud("ai/analysis/insight", { ledgerId: ctx.ledgerId, mode: ctx.mode, anchor: ctx.anchor, type: ctx.type, schemaVersion: 2, force: Boolean(this.data.aiBrief) }, {
         showError: false,
         timeoutMs: 20000,
       });
-      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
         return;
       }
       this.getAiBriefCache().set(cacheKey, res);
+      if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
       this.setData({
         aiBriefLoading: false,
         aiBriefError: "",
@@ -2067,13 +2020,14 @@ Page({
         showAiBriefSheet: true,
       });
     } catch (error) {
-      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
         return;
       }
       this.setData({
         aiBriefLoading: false,
         aiBriefError: formatAiBriefErrorMessage(error),
       });
+      if (error.code === "BRIEF_GENERATING") this.loadPersistedAiBrief({ ...ctx, cacheKey });
     }
   },
 

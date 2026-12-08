@@ -2759,3 +2759,35 @@
   justify-content: center;
   gap: 10rpx;
 }
+
+.ai-brief-section-detail {
+  border-bottom: 1rpx solid var(--bee-divider);
+}
+.ai-brief-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88rpx;
+  font-size: 28rpx;
+  color: var(--bee-text-primary);
+}
+.ai-brief-evidence-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  align-items: flex-start;
+  padding: 16rpx 0;
+  font-size: 24rpx;
+  color: var(--bee-text-secondary);
+}
+.ai-brief-evidence-name {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+.ai-brief-evidence-value {
+  max-width: 52%;
+  text-align: right;
+  color: var(--bee-text-primary);
+  word-break: break-word;
+}

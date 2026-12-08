@@ -95,6 +95,25 @@ async function searchRecords(openid, data = {}) {
   };
   const base = { ledgerId: ledger._id };
   if (data.type && data.type !== 'all') base.type = data.type;
+  if (data.categoryId !== undefined) {
+    if (typeof data.categoryId !== 'string' || !data.categoryId || data.categoryId.length > 128 ||
+        !['income', 'expense'].includes(data.type)) throw searchError('INVALID_SEARCH_FILTER');
+    base.categoryId = data.categoryId;
+    filters.categoryName = '';
+  }
+  if (data.accountIdentity !== undefined) {
+    const identity = data.accountIdentity;
+    if (!identity || typeof identity.id !== 'string' || !identity.id || identity.id.length > 128 ||
+        !['personal', 'ledger'].includes(identity.scope) ||
+        !['income', 'expense'].includes(data.type) ||
+        (identity.scope === 'personal' && (typeof identity.ownerOpenid !== 'string' || !identity.ownerOpenid || identity.ownerOpenid.length > 128))) {
+      throw searchError('INVALID_SEARCH_FILTER');
+    }
+    base.accountId = identity.id;
+    base.accountScope = identity.scope;
+    if (identity.scope === 'personal') base.accountOwnerOpenid = identity.ownerOpenid;
+    filters.accountName = '';
+  }
   if (data.start && data.end) base.date = _.gte(data.start).and(_.lt(data.end));
   let pageQuery = base;
   if (data.cursor) {

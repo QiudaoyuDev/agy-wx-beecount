@@ -13,7 +13,7 @@ const {
   createCodeError,
   parseReceiptWithGemini,
   parseVoiceWithGemini,
-  generateAnalysisInsightWithGemini,
+  chooseFinancialBriefWithGemini,
 } = require("../shared/gemini-client");
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -385,69 +385,6 @@ async function parseVoice(openid, data = {}, deps = {}) {
   });
 }
 
-function toSafeFiniteNumber(value, fallback = 0) {
-  const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num * 100) / 100 : fallback;
-}
-
-function sanitizeInsightInput(data = {}) {
-  const mode = ["month", "year", "all"].includes(data.mode) ? data.mode : "month";
-  const type = ["expense", "income", "balance"].includes(data.type) ? data.type : "expense";
-  const periodLabel = String(data.periodLabel || "").trim().slice(0, 32);
-  const totalAmount = toSafeFiniteNumber(data.totalAmount, 0);
-  const previousAmount =
-    data.previousAmount === null || data.previousAmount === undefined || data.previousAmount === ""
-      ? null
-      : toSafeFiniteNumber(data.previousAmount, null);
-  const totalCount = Math.max(0, Math.min(1000000, Math.floor(Number(data.totalCount) || 0)));
-  const expenseTotal = Math.max(0, toSafeFiniteNumber(data.expenseTotal, 0));
-  const incomeTotal = Math.max(0, toSafeFiniteNumber(data.incomeTotal, 0));
-  const budgetAmount = Math.max(0, toSafeFiniteNumber(data.budgetAmount, 0));
-
-  const topCategories = (Array.isArray(data.topCategories) ? data.topCategories : [])
-    .slice(0, 6)
-    .filter((item) => item && typeof item.name === "string" && item.name.trim())
-    .map((item) => ({
-      name: item.name.trim().slice(0, 24),
-      amount: Math.max(0, toSafeFiniteNumber(item.amount, 0)),
-      percent: String(item.percent || "").trim().slice(0, 12),
-      count: Math.max(0, Math.floor(Number(item.count) || 0)),
-    }));
-
-  const topAccounts = (Array.isArray(data.topAccounts) ? data.topAccounts : [])
-    .slice(0, 5)
-    .filter((item) => item && typeof item.name === "string" && item.name.trim())
-    .map((item) => ({
-      name: item.name.trim().slice(0, 24),
-      amount: Math.max(0, toSafeFiniteNumber(item.amount, 0)),
-      percent: String(item.percent || "").trim().slice(0, 12),
-    }));
-
-  const topRecords = (Array.isArray(data.topRecords) ? data.topRecords : [])
-    .slice(0, 3)
-    .filter((item) => item && Number(item.amount) > 0)
-    .map((item) => ({
-      categoryName: String(item.categoryName || "其他").trim().slice(0, 24),
-      amount: Math.max(0, toSafeFiniteNumber(item.amount, 0)),
-      date: isValidCalendarDate(item.date) ? item.date.trim() : "",
-    }));
-
-  return {
-    mode,
-    type,
-    periodLabel,
-    totalAmount,
-    previousAmount,
-    totalCount,
-    expenseTotal,
-    incomeTotal,
-    budgetAmount,
-    topCategories,
-    topAccounts,
-    topRecords,
-  };
-}
-
 function sanitizeInsightResult(raw) {
   if (!raw || typeof raw !== "object") {
     throw createCodeError("AI_PARSE_FAILED", "AI 简报格式异常，请重试");
@@ -481,153 +418,53 @@ function sanitizeInsightResult(raw) {
   };
 }
 
-function normalizeInsightAnchor(mode, rawAnchor) {
-  const text = String(rawAnchor || "").trim();
-  if (mode === "all") return "all";
-  if (mode === "year") {
-    return /^\d{4}$/.test(text) ? text : getBeijingTodayYMD().slice(0, 4);
-  }
-  return /^\d{4}-\d{2}$/.test(text) ? text : getBeijingTodayYMD().slice(0, 7);
-}
-
-async function defaultLoadInsight({ ledgerId, mode, anchor, type }) {
-  try {
-    const res = await db
-      .collection("aiInsights")
-      .where({ ledgerId, mode, anchor, type })
-      .limit(1)
-      .get();
-    const list = (res && res.data) || [];
-    return list[0] || null;
-  } catch (err) {
-    console.warn("defaultLoadInsight failed:", err && err.message);
-    return null;
-  }
-}
-
-async function defaultSaveInsight(record) {
-  try {
-    const existingRes = await db
-      .collection("aiInsights")
-      .where({
-        ledgerId: record.ledgerId,
-        mode: record.mode,
-        anchor: record.anchor,
-        type: record.type,
-      })
-      .limit(1)
-      .get();
-    const existing = ((existingRes && existingRes.data) || [])[0];
-    if (existing && existing._id) {
-      await db
-        .collection("aiInsights")
-        .doc(existing._id)
-        .update({ data: record });
-    } else {
-      await db.collection("aiInsights").add({ data: record });
-    }
-    return true;
-  } catch (err) {
-    console.warn("defaultSaveInsight failed:", err && err.message);
-    return false;
-  }
+async function defaultLoadInsight({ ledgerId, mode, anchor, type, id }) {
+  const { readDoc } = require("../shared/financial-brief-store");
+  const collection = db.collection("aiInsights");
+  const current = await readDoc(collection.doc(id));
+  if (current && current.headline) return current;
+  const res = await collection.where({ ledgerId, mode, anchor, type }).limit(100).get();
+  const legacy = (res.data || []).filter(item => item.headline).sort((a, b) => Number(b.generatedAt || 0) - Number(a.generatedAt || 0))[0];
+  return legacy ? { ...legacy, generationState: current && current.generationState } : current;
 }
 
 async function getAnalysisInsight(openid, data = {}, deps = {}) {
-  const getLedgerForUserFn = deps.getLedgerForUser || getLedgerForUser;
-  const assertLedgerActiveFn = deps.assertLedgerActive || assertLedgerActive;
-  const getLedgerRoleFn = deps.getLedgerRole || getLedgerRole;
-  const assertReadableFn = deps.assertReadable || assertReadable;
-  const loadInsightFn = deps.loadInsight || defaultLoadInsight;
-
-  const ledger = await getLedgerForUserFn(openid, data.ledgerId);
-  assertLedgerActiveFn(ledger);
-  const role = getLedgerRoleFn(openid, ledger);
-  assertReadableFn(role);
-
-  const mode = ["month", "year", "all"].includes(data.mode) ? data.mode : "month";
-  const type = ["expense", "income", "balance"].includes(data.type) ? data.type : "expense";
-  const anchor = normalizeInsightAnchor(mode, data.anchor);
-
-  const doc = await loadInsightFn({
-    ledgerId: ledger._id,
-    mode,
-    anchor,
-    type,
-  });
-  if (!doc) {
-    return ok({ insight: null });
+  const { identity, publicBrief } = require("../shared/financial-brief-store");
+  const ledger = await (deps.getLedgerForUser || getLedgerForUser)(openid, data.ledgerId);
+  (deps.assertLedgerActive || assertLedgerActive)(ledger);
+  const role = (deps.getLedgerRole || getLedgerRole)(openid, ledger);
+  (deps.assertReadable || assertReadable)(role);
+  const { id, period, type } = identity(ledger._id, data, getBeijingTodayYMD());
+  const doc = await (deps.loadInsight || defaultLoadInsight)({ ledgerId: ledger._id, mode: period.mode, anchor: period.anchor, type, id });
+  const latest = await (deps.getLedgerForUser || getLedgerForUser)(openid, ledger._id);
+  (deps.assertLedgerActive || assertLedgerActive)(latest);
+  const latestRole = (deps.getLedgerRole || getLedgerRole)(openid, latest);
+  (deps.assertReadable || assertReadable)(latestRole);
+  let insight = publicBrief(doc, latest, period);
+  if (insight && insight.schemaVersion !== 2) {
+    try {
+      insight = { ...sanitizeInsightResult(insight), isStale: true,
+        generatedAt: Number(insight.generatedAt) || 0, syncRevision: Number(insight.syncRevision) || 0 };
+    } catch (_) {
+      insight = null;
+    }
   }
-
-  let sanitized;
-  try {
-    sanitized = sanitizeInsightResult(doc);
-  } catch (err) {
-    return ok({ insight: null });
-  }
-
-  const currentRevision = Number(ledger.syncRevision) || 0;
-  const savedRevision = Number(doc.syncRevision) || 0;
-  const isStale = currentRevision > 0 && savedRevision !== currentRevision;
-
-  return ok({
-    insight: {
-      ...sanitized,
-      model: String(doc.model || ""),
-      anchor,
-      syncRevision: savedRevision,
-      isStale,
-      generatedAt: Number(doc.generatedAt) || 0,
-    },
-  });
+  return ok({ insight: data.schemaVersion === 2 || (insight && !insight.isStale) ? insight : null,
+    canGenerate: latestRole === "owner" || latestRole === "member",
+    generating: Boolean(doc && doc.generationState && doc.generationState.expiresAt > Date.now()) });
 }
 
 async function generateAnalysisInsight(openid, data = {}, deps = {}) {
-  const getLedgerForUserFn = deps.getLedgerForUser || getLedgerForUser;
-  const assertLedgerActiveFn = deps.assertLedgerActive || assertLedgerActive;
-  const getLedgerRoleFn = deps.getLedgerRole || getLedgerRole;
-  const assertReadableFn = deps.assertReadable || assertReadable;
-  const generateInsightWithGeminiFn =
-    deps.generateAnalysisInsightWithGemini || generateAnalysisInsightWithGemini;
-  const saveInsightFn = deps.saveInsight || defaultSaveInsight;
-
-  const ledger = await getLedgerForUserFn(openid, data.ledgerId);
-  assertLedgerActiveFn(ledger);
-  const role = getLedgerRoleFn(openid, ledger);
-  assertReadableFn(role);
-
-  const summaryInput = sanitizeInsightInput(data);
-  if (summaryInput.totalCount <= 0 && summaryInput.expenseTotal <= 0 && summaryInput.incomeTotal <= 0) {
-    throw createCodeError("INVALID_INSIGHT_INPUT", "当前周期暂无收支数据，无法生成简报");
-  }
-
-  const anchor = normalizeInsightAnchor(summaryInput.mode, data.anchor);
-  const syncRevision = Number(ledger.syncRevision) || 0;
-  const generatedAt = Date.now();
-
-  const { parsed, model } = await generateInsightWithGeminiFn({ summaryInput });
-  const sanitized = sanitizeInsightResult(parsed);
-
-  await saveInsightFn({
-    ledgerId: ledger._id,
-    mode: summaryInput.mode,
-    anchor,
-    type: summaryInput.type,
-    ...sanitized,
-    model,
-    syncRevision,
-    generatedAt,
-    generatedBy: openid,
-  });
-
-  return ok({
-    ...sanitized,
-    model,
-    anchor,
-    syncRevision,
-    isStale: false,
-    generatedAt,
-  });
+  const { createBriefStore } = require("../shared/financial-brief-store");
+  const ledger = await (deps.getLedgerForUser || getLedgerForUser)(openid, data.ledgerId);
+  (deps.assertLedgerActive || assertLedgerActive)(ledger);
+  const role = (deps.getLedgerRole || getLedgerRole)(openid, ledger);
+  if (!["owner", "member"].includes(role)) throw createCodeError("READONLY_LEDGER", "访客仅可查看简报");
+  const store = deps.store || createBriefStore({ db, getLedgerRole });
+  const loadSnapshot = deps.loadSnapshot || require("./analysis.handler").loadFinancialBriefSnapshot;
+  const brief = await store.generate(openid, ledger, data, getBeijingTodayYMD(), loadSnapshot,
+    deps.chooseFinancialBrief || chooseFinancialBriefWithGemini);
+  return ok(brief);
 }
 
 module.exports = {
@@ -642,10 +479,8 @@ module.exports = {
   normalizeImageInput,
   isValidCalendarDate,
   getBeijingTodayYMD,
-  normalizeInsightAnchor,
   sanitizeReceiptResult,
   sanitizeVoiceResult,
-  sanitizeInsightInput,
   sanitizeInsightResult,
   parseReceipt,
   parseVoice,
