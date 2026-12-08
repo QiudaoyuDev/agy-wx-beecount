@@ -111,6 +111,7 @@ const routes = {
   "feedback/create": feedback.create,
   "feedback/list": feedback.list,
   "ai/receipt/parse": wrap(aiHandler.parseReceipt),
+  "ai/voice/parse": wrap(aiHandler.parseVoice),
 };
 
 function logRequest(fields) {
@@ -187,7 +188,7 @@ exports.main = async (event = {}) => {
       code: "ROUTE_NOT_FOUND",
       message: "Unknown route",
       durationMs: Date.now() - startedAt,
-      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
+      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" || route === "ai/voice/parse" ? {} : { payload: sanitizePayload(payload) }),
     });
     return failure("ROUTE_NOT_FOUND", "Unknown route");
   }
@@ -215,7 +216,7 @@ exports.main = async (event = {}) => {
         code,
         message,
         durationMs: Date.now() - startedAt,
-        ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
+        ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" || route === "ai/voice/parse" ? {} : { payload: sanitizePayload(payload) }),
       });
       return failure(code, message);
     }
@@ -257,7 +258,7 @@ exports.main = async (event = {}) => {
       code: normalized.code,
       message: normalized.message,
       durationMs: Date.now() - startedAt,
-      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" ? {} : { payload: sanitizePayload(payload) }),
+      ...(route === "record/batch-create-v2" || route === "ai/receipt/parse" || route === "ai/voice/parse" ? {} : { payload: sanitizePayload(payload) }),
       ...(typeof error.stack === "string" ? { stack: error.stack.slice(0, 4000) } : {}),
     });
     return failure(normalized.code, normalized.message);

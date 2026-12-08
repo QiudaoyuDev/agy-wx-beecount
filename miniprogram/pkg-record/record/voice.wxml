@@ -102,8 +102,11 @@
       <view class="bee-card transcript-pill-bar">
         <view class="transcript-collapsed">
           <text class="transcript-preview-txt">{{hideAmounts ? '原文已隐藏' : '原文：' + (transcript || '手动添加')}}</text>
-          <view wx:if="{{!hideAmounts}}" class="chip-action" hover-class="touch-active" bindtap="toggleTranscriptExpand" role="button">
-            {{transcriptExpanded ? '收起' : '查看原文'}}
+          <view wx:if="{{!hideAmounts}}" class="transcript-actions">
+            <view wx:if="{{transcript}}" class="chip-action chip-action--primary" hover-class="touch-active" bindtap="onTapAiParse" role="button">AI 解析</view>
+            <view class="chip-action" hover-class="touch-active" bindtap="toggleTranscriptExpand" role="button">
+              {{transcriptExpanded ? '收起' : '查看原文'}}
+            </view>
           </view>
         </view>
         <view wx:if="{{transcriptExpanded && !hideAmounts}}" class="transcript-expanded">
@@ -116,6 +119,7 @@
             />
           </view>
           <view class="transcript-reparse-row">
+            <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="onTapAiParse" role="button">AI 重新解析</view>
             <view class="reparse-btn" hover-class="action-btn-hover" bindtap="reparseFromPreview" role="button">重新解析</view>
           </view>
         </view>
@@ -354,11 +358,16 @@
   </scroll-view>
 
   <!-- 底部 Dock：语音/文本快捷触发 -->
-  <view wx:if="{{!isReadonly && stage === 'input'}}" class="bottom-dock mic-dock">
+  <view wx:if="{{!isReadonly && stage === 'input' && !transcript}}" class="bottom-dock mic-dock">
     <view class="hold-talk-btn" hover-class="action-btn-hover" bindtap="onTapBottomInputAction" role="button">
-      <image class="hold-mic-svg bee-icon-on-primary" src="{{transcript ? '/icons/ui/Sparkles.svg' : '/icons/ui/Mic.svg'}}" mode="aspectFit" aria-hidden="true"></image>
-      <text class="hold-talk-text">{{transcript ? '解析并预览' : '语音记一笔'}}</text>
+      <image class="hold-mic-svg bee-icon-on-primary" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true"></image>
+      <text class="hold-talk-text">语音记一笔</text>
     </view>
+  </view>
+
+  <view wx:elif="{{!isReadonly && stage === 'input' && transcript}}" class="bottom-dock confirm-dock">
+    <view class="action-btn-secondary {{aiParsing ? 'voice-submit-disabled' : ''}}" hover-class="touch-active" bindtap="onTapAiParse" role="button">{{aiParsing ? 'AI 解析中…' : 'AI 智能解析'}}</view>
+    <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="onTapParse" role="button">解析并预览</view>
   </view>
 
   <!-- 底部 Dock：确认提交栏 -->
@@ -422,4 +431,13 @@
       </scroll-view>
     </view>
   </view>
+
+  <bee-loading
+    variant="overlay"
+    show="{{aiParsing}}"
+    text="AI 正在理解语音内容…"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+    animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"
+  />
 </view>

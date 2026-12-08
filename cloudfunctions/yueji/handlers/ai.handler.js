@@ -8,12 +8,19 @@ const {
   assertWritable,
 } = require("../shared/helpers");
 const { isAccountAllowedInLedger } = require("../shared/asset-accounts");
-const { createCodeError, parseReceiptWithGemini } = require("../shared/gemini-client");
+const {
+  createCodeError,
+  parseReceiptWithGemini,
+  parseVoiceWithGemini,
+} = require("../shared/gemini-client");
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BASE64_LENGTH = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_AMOUNT = 99999999;
+const MAX_VOICE_TRANSCRIPT_LENGTH = 400;
+const MAX_VOICE_RECORDS = 30;
+const ALLOWED_NOTICE_CODES = new Set(["NOT_COMPLETED", "TRANSFER_UNSUPPORTED"]);
 
 function isReceiptFileForUser(fileID, openid) {
   if (!openid || typeof fileID !== "string") return false;
@@ -217,6 +224,7 @@ async function defaultLoadAccounts(openid, ledgerId) {
     deduped.push({
       id: String(acc.id || acc._id || ""),
       name: String(acc.name || ""),
+      scope: String(acc.scope || "personal"),
     });
   }
   return deduped;
@@ -270,10 +278,117 @@ async function parseReceipt(openid, data = {}, deps = {}) {
   });
 }
 
+function sanitizeVoiceResult(raw, { categories = [], accounts = [] } = {}) {
+  const rawRecords = raw && Array.isArray(raw.records) ? raw.records : [];
+  const rawNotices = raw && Array.isArray(raw.notices) ? raw.notices : [];
+
+  const records = rawRecords.slice(0, MAX_VOICE_RECORDS).map((item) => {
+    const entry = item && typeof item === "object" ? item : {};
+    const type = entry.type === "income" ? "income" : "expense";
+    const parsedAmount = Number(entry.amount);
+    const amount =
+      Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= MAX_AMOUNT
+        ? Math.round(parsedAmount * 100) / 100
+        : null;
+
+    const dateText = typeof entry.date === "string" ? entry.date.trim() : "";
+    const date = isValidCalendarDate(dateText) ? dateText : "";
+
+    const typedCategories = (Array.isArray(categories) ? categories : []).filter(
+      (c) => c && c.type === type
+    );
+    const matchedCategory = findBestNamedMatch(typedCategories, entry.categoryName);
+    const matchedAccount = findBestNamedMatch(accounts, entry.accountName);
+
+    const issues = [];
+    if (!amount) issues.push("MISSING_AMOUNT");
+    if (!date) issues.push("INVALID_DATE");
+    if (entry.needsAmountReview && amount) issues.push("AMBIGUOUS_AMOUNT");
+    if (entry.needsTypeReview) issues.push("AMBIGUOUS_TYPE");
+
+    return {
+      type,
+      amount,
+      date,
+      categoryId: matchedCategory ? String(matchedCategory._id || matchedCategory.id || "") : "",
+      categoryName: matchedCategory ? String(matchedCategory.name || "") : "",
+      accountId: matchedAccount ? String(matchedAccount.id || matchedAccount._id || "") : "",
+      accountName: matchedAccount ? String(matchedAccount.name || "") : "",
+      accountScope: matchedAccount ? String(matchedAccount.scope || "personal") : "",
+      note: String(entry.note || "").trim().slice(0, 80),
+      sourceText: String(entry.sourceText || "").trim().slice(0, 120),
+      issues,
+    };
+  });
+
+  const notices = rawNotices
+    .slice(0, 10)
+    .filter((n) => n && ALLOWED_NOTICE_CODES.has(n.code))
+    .map((n) => ({
+      code: n.code,
+      sourceText: String(n.sourceText || "").trim().slice(0, 120),
+    }));
+
+  return { records, notices };
+}
+
+async function parseVoice(openid, data = {}, deps = {}) {
+  const getLedgerForUserFn = deps.getLedgerForUser || getLedgerForUser;
+  const assertLedgerActiveFn = deps.assertLedgerActive || assertLedgerActive;
+  const getLedgerRoleFn = deps.getLedgerRole || getLedgerRole;
+  const assertWritableFn = deps.assertWritable || assertWritable;
+  const loadCategoriesFn = deps.loadCategories || defaultLoadCategories;
+  const loadAccountsFn = deps.loadAccounts || defaultLoadAccounts;
+  const parseVoiceWithGeminiFn = deps.parseVoiceWithGemini || parseVoiceWithGemini;
+
+  const ledger = await getLedgerForUserFn(openid, data.ledgerId);
+  assertLedgerActiveFn(ledger);
+  const role = getLedgerRoleFn(openid, ledger);
+  assertWritableFn(role);
+
+  const transcript = typeof data.transcript === "string" ? data.transcript.trim() : "";
+  if (!transcript) {
+    throw createCodeError("INVALID_VOICE_TRANSCRIPT", "请先输入或说出需要解析的记账内容");
+  }
+  if (transcript.length > MAX_VOICE_TRANSCRIPT_LENGTH) {
+    throw createCodeError("INVALID_VOICE_TRANSCRIPT", "语音文本超过 400 字，请拆开后解析");
+  }
+
+  const [categories, accounts] = await Promise.all([
+    loadCategoriesFn(ledger._id),
+    loadAccountsFn(openid, ledger._id),
+  ]);
+
+  const expenseCategories = categories
+    .filter((c) => c && c.type === "expense" && c.name)
+    .map((c) => String(c.name));
+  const incomeCategories = categories
+    .filter((c) => c && c.type === "income" && c.name)
+    .map((c) => String(c.name));
+  const accountNames = accounts.filter((a) => a && a.name).map((a) => String(a.name));
+  const today = isValidCalendarDate(data.today) ? data.today.trim() : getBeijingTodayYMD();
+
+  const { parsed, model } = await parseVoiceWithGeminiFn({
+    transcript,
+    expenseCategories,
+    incomeCategories,
+    accounts: accountNames,
+    today,
+  });
+
+  const sanitized = sanitizeVoiceResult(parsed, { categories, accounts });
+  return ok({
+    ...sanitized,
+    model,
+  });
+}
+
 module.exports = {
   ALLOWED_MIME_TYPES,
   MAX_BASE64_LENGTH,
   MAX_IMAGE_BYTES,
+  MAX_VOICE_TRANSCRIPT_LENGTH,
+  MAX_VOICE_RECORDS,
   isReceiptFileForUser,
   detectMimeFromBuffer,
   resolveReceiptImageInput,
@@ -281,5 +396,7 @@ module.exports = {
   isValidCalendarDate,
   getBeijingTodayYMD,
   sanitizeReceiptResult,
+  sanitizeVoiceResult,
   parseReceipt,
+  parseVoice,
 };

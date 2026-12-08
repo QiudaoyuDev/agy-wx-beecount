@@ -152,6 +152,32 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-h
     () => parseJsonOutput("not-json"),
     (err) => err && err.code === "AI_PARSE_FAILED"
   );
+
+  // 503 / AI_SERVICE_BUSY 自动降级到 gemini-3.5-flash-lite
+  const fallbackModels = [];
+  const fallbackClient = {
+    interactions: {
+      create: async (args) => {
+        fallbackModels.push(args.model);
+        if (args.model === "gemini-4-hydrogen") {
+          const busy = new Error("busy");
+          busy.code = "AI_SERVICE_BUSY";
+          throw busy;
+        }
+        return {
+          output_text: '{"readable":true,"type":"expense","amount":9.55,"date":"2026-12-08","categoryName":"餐饮","accountName":"上海银行信用卡","note":"瑞幸咖啡","confidence":"high"}',
+        };
+      },
+    },
+  };
+  const fallbackRes = await parseReceiptWithGemini({
+    imageBase64: "AAAA",
+    mimeType: "image/jpeg",
+    client: fallbackClient,
+  });
+  assert.deepEqual(fallbackModels, ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+  assert.equal(fallbackRes.model, "gemini-3.5-flash-lite");
+  assert.equal(fallbackRes.parsed.amount, 9.55);
 });
 
 test("ai.handler: normalizeImageInput 与 isValidCalendarDate 校验边界", () => {

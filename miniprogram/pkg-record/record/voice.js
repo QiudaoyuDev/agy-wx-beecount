@@ -267,6 +267,7 @@ Page({
     savedCount: 0,
     submitErrorMessage: "",
     isSubmitting: false,
+    aiParsing: false,
 
     // 底部半屏选择器
     sheetVisible: false,
@@ -281,6 +282,8 @@ Page({
   onLoad() {
     this._unsubHideAmounts = null;
     this._contextRequestSeq = 0;
+    this._aiParseSeq = 0;
+    this._previewSource = "local";
 
     if (typeof app.getHideAmounts === "function") {
       this.setData({ hideAmounts: Boolean(app.getHideAmounts()) });
@@ -310,6 +313,7 @@ Page({
   onUnload() {
     this._closed = true;
     this._contextRequestSeq += 1;
+    this._aiParseSeq = (this._aiParseSeq || 0) + 1;
     if (typeof this._unsubHideAmounts === "function") {
       this._unsubHideAmounts();
       this._unsubHideAmounts = null;
@@ -326,6 +330,8 @@ Page({
     if (scopeChanged) {
       this._previewText = "";
       this._previewKey = "";
+      this._previewSource = "local";
+      this._aiParseSeq = (this._aiParseSeq || 0) + 1;
       this._contextKey = key;
       this._contextOpenid = openid;
       this._pendingBatch = null;
@@ -334,6 +340,7 @@ Page({
         records: [],
         notices: [],
         pendingCount: 0,
+        aiParsing: false,
         transcript: accountChanged ? "" : this.data.transcript,
         transcriptDirty: false,
         transcriptExpanded: false,
@@ -401,6 +408,22 @@ Page({
 
   refreshDraftMetadata() {
     const { expenseCategories, incomeCategories, records, accounts } = this.data;
+    if (this._previewSource === "ai") {
+      const nextAi = records.map((record) => {
+        let updated = record;
+        if (record._accountManuallyPicked && record.accountId &&
+            !accounts.some((a) => a.id === record.accountId && a.scope === record.accountScope)) {
+          updated = { ...updated, issues: [...updated.issues, "ACCOUNT_UNRESOLVED"] };
+        }
+        const decorated = decorateDraft(updated, expenseCategories, incomeCategories);
+        if (record._categoryManuallyPicked && record.categoryId && decorated.categoryId !== record.categoryId) {
+          decorated.issues = [...decorated.issues, "CATEGORY_UNRESOLVED"];
+        }
+        return decorated;
+      });
+      this.setRecords(nextAi);
+      return;
+    }
     const parsed = this.parseTranscript(this._previewText).drafts;
     const next = records.map((record) => {
       const fresh = parsed[record._sourceIndex];
@@ -541,6 +564,7 @@ Page({
     );
     this._previewText = String(rawText || "").trim();
     this._previewKey = context.key;
+    this._previewSource = "local";
     this.setRecords(decorated, {
       stage: "confirm",
       transcriptExpanded: false,
@@ -549,6 +573,115 @@ Page({
       contextChanged: false,
       notices: parsed.notices.map((notice, index) => ({ ...notice, id: index, label: NOTICE_LABELS[notice.code] })),
     });
+  },
+
+  onTapAiParse() {
+    this.setData({ inputFocus: false });
+    this.parseWithAi(this.data.transcript);
+  },
+
+  async parseWithAi(rawText) {
+    if (this.data.isReadonly || this._pendingBatch || this._sending || this.data.aiParsing) return;
+    const text = String(rawText || "").trim();
+    if (!text) {
+      wx.showToast({ title: "请先输入或说出需要记账的内容", icon: "none" });
+      return;
+    }
+    if (text.length > 400) {
+      wx.showToast({ title: "原文超过 400 字，请拆开后解析", icon: "none" });
+      return;
+    }
+    const context = getVoiceContext();
+    if (!context.key || context.key !== this._contextKey) {
+      this.syncLedgerContext();
+      return;
+    }
+
+    const seq = (this._aiParseSeq = (this._aiParseSeq || 0) + 1);
+    this.setData({ aiParsing: true, inputFocus: false });
+    try {
+      const res = await callCloud(
+        "ai/voice/parse",
+        {
+          ledgerId: context.ledgerId,
+          transcript: text,
+          today: getTodayYMD(),
+        },
+        { showError: false, timeoutMs: 18000 }
+      );
+      if (this._closed || seq !== this._aiParseSeq || getVoiceContext().key !== context.key) {
+        return;
+      }
+
+      const rawRecords = res && Array.isArray(res.records) ? res.records : [];
+      const rawNotices = res && Array.isArray(res.notices) ? res.notices : [];
+      if (!rawRecords.length && !rawNotices.length) {
+        wx.showToast({ title: "AI 未识别出可入账内容，请换个说法", icon: "none" });
+        return;
+      }
+
+      const today = getTodayYMD();
+      const yesterday = getOffsetYMD(-1);
+      const decorated = rawRecords.map((item, index) => {
+        const date = item.date || "";
+        const dateLabel = date === today ? "今天" : (date === yesterday ? "昨天" : date);
+        const draft = {
+          localId: `ai_${index}_${Date.now()}`,
+          _sourceIndex: index,
+          type: item.type === "income" ? "income" : "expense",
+          amount:
+            typeof item.amount === "number" && Number.isFinite(item.amount) && item.amount > 0
+              ? String(Math.round(item.amount * 100) / 100)
+              : "",
+          categoryId: item.categoryId || "",
+          categoryName: item.categoryName || "",
+          categoryFallback: !item.categoryId && !item.categoryName,
+          account: item.accountName || "",
+          accountId: item.accountId || "",
+          accountScope: item.accountScope || "",
+          date,
+          dateLabel,
+          note: item.note || "",
+          sourceText: item.sourceText || "",
+          issues: Array.isArray(item.issues) ? [...item.issues] : [],
+        };
+        return decorateDraft(draft, this.data.expenseCategories, this.data.incomeCategories);
+      });
+
+      this._previewText = text;
+      this._previewKey = context.key;
+      this._previewSource = "ai";
+      this.setRecords(decorated, {
+        stage: "confirm",
+        transcriptExpanded: false,
+        inputFocus: false,
+        transcriptDirty: false,
+        contextChanged: false,
+        notices: rawNotices.map((notice, index) => ({
+          ...notice,
+          id: index,
+          label: NOTICE_LABELS[notice.code] || notice.sourceText || "暂不入账",
+        })),
+      });
+    } catch (error) {
+      if (this._closed || seq !== this._aiParseSeq) return;
+      const code = (error && error.code) || "";
+      let title = (error && error.message) || "AI 解析失败，请重试或改用本地解析";
+      if (code === "AI_NOT_CONFIGURED") {
+        title = "AI 语音解析未配置，请先设置 GEMINI_API_KEY";
+      } else if (code === "AI_SERVICE_BUSY") {
+        title = "AI 服务繁忙，可先用本地解析或稍后重试";
+      } else if (code === "TIMEOUT" || /timeout/i.test(title)) {
+        title = "AI 解析超时，可先用本地解析或重试";
+      } else if (code === "READONLY_LEDGER" || code === "FORBIDDEN") {
+        title = "当前账本为只读，无法记账";
+      }
+      wx.showToast({ title, icon: "none" });
+    } finally {
+      if (!this._closed && seq === this._aiParseSeq) {
+        this.setData({ aiParsing: false });
+      }
+    }
   },
 
   toggleTranscriptExpand() {

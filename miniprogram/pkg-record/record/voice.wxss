@@ -302,9 +302,18 @@
   border-top: 1rpx solid var(--bee-divider, #ECEEEF);
 }
 
+.transcript-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
 .transcript-reparse-row {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12rpx;
   margin-top: 14rpx;
 }
 

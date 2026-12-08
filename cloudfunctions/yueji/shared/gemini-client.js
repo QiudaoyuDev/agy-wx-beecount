@@ -1,4 +1,5 @@
 const DEFAULT_RECEIPT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 const RECEIPT_SYSTEM_INSTRUCTION =
   "你是蜜记账本的票据与支付截图识别助手。请从图片中提取最主要的一笔个人收支交易，严格按 JSON Schema 返回。若图片模糊、非账单或无法识别有效交易，将 readable 设为 false 并给出简短中文 reason。";
@@ -28,13 +29,63 @@ const RECEIPT_RESPONSE_SCHEMA = {
   ],
 };
 
+const VOICE_SYSTEM_INSTRUCTION = [
+  "你是蜜记账本的语音记账批量语义解析助手。请将用户的口语记账文字拆分为结构化收支条目（最多30条），严格按 JSON Schema 返回：",
+  "1. 只提取已发生的支出(expense)或收入(income)。",
+  "2. 区分实付/实收金额与原价、优惠、单价、合计或更正：如“原价50优惠10实付40”仅记40；“25不对是28”仅记28；只说单价或含糊约数时将 needsAmountReview 设为 true。",
+  "3. 若原文出现“取消订单 / 退款未到账 / 待付款 / 没花钱”等未完成交易，不生成 records，放入 notices（code 为 NOT_COMPLETED）。",
+  "4. 若原文是自己账户间转账、充值、提现或还信用卡，不生成 records，放入 notices（code 为 TRANSFER_UNSUPPORTED）。",
+  "5. date 按今天日期推算相对日期（今天/昨天/前天/上周五等）并输出 YYYY-MM-DD；完全无法确定日期时填 \"\"。",
+  "6. categoryName 必须严格从对应 type 的可选分类列表中选一个最贴切的名称；无法匹配填 \"\"。",
+  "7. accountName 必须严格从可选支付账户列表中选一个最贴切的名称；无法匹配填 \"\"。",
+  "8. note 为简明消费摘要（不超过40字），sourceText 为对应的原句片段。",
+].join("\n");
+
+const VOICE_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    records: {
+      type: "array",
+      maxItems: 30,
+      items: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["expense", "income"] },
+          amount: { type: ["number", "null"] },
+          date: { type: "string" },
+          categoryName: { type: "string" },
+          accountName: { type: "string" },
+          note: { type: "string" },
+          sourceText: { type: "string" },
+          needsAmountReview: { type: "boolean" },
+          needsTypeReview: { type: "boolean" },
+        },
+        required: ["type", "amount", "date", "categoryName", "accountName", "note"],
+      },
+    },
+    notices: {
+      type: "array",
+      maxItems: 10,
+      items: {
+        type: "object",
+        properties: {
+          code: { type: "string", enum: ["NOT_COMPLETED", "TRANSFER_UNSUPPORTED"] },
+          sourceText: { type: "string" },
+        },
+        required: ["code", "sourceText"],
+      },
+    },
+  },
+  required: ["records", "notices"],
+};
+
 // 微信云函数默认 Node 运行时低于 18，缺少全局 fetch / ReadableStream，
 // 无法加载 @google/genai SDK，因此这里直接用 Node 内置 https 调用 Interactions REST 接口。
 const http = require("http");
 const https = require("https");
 
 const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
-const DEFAULT_API_VERSION = "v1";
+const DEFAULT_API_VERSION = "v1beta";
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 
 function createCodeError(code, message) {
@@ -211,6 +262,51 @@ function parseJsonOutput(rawText) {
   }
 }
 
+function buildVoicePrompt({
+  transcript = "",
+  expenseCategories = [],
+  incomeCategories = [],
+  accounts = [],
+  today = "",
+} = {}) {
+  const expText = expenseCategories.length ? expenseCategories.join("、") : "餐饮、购物、交通、其他";
+  const incText = incomeCategories.length ? incomeCategories.join("、") : "工资、兼职、理财、其他";
+  const accText = accounts.length ? accounts.join("、") : "（无预设账户）";
+
+  return [
+    `今天日期：${today || "未知"}`,
+    `可选支出分类：${expText}`,
+    `可选收入分类：${incText}`,
+    `可选支付账户：${accText}`,
+    "请解析以下语音记账原文：",
+    String(transcript || "").trim(),
+  ].join("\n");
+}
+
+async function createInteractionWithFallback(ai, { targetModel, fallbackModel, requestBody }) {
+  let usedModel = targetModel;
+  let interaction;
+  try {
+    interaction = await ai.interactions.create({
+      model: targetModel,
+      ...requestBody,
+    });
+  } catch (error) {
+    const canFallback =
+      error &&
+      error.code === "AI_SERVICE_BUSY" &&
+      fallbackModel &&
+      fallbackModel !== targetModel;
+    if (!canFallback) throw error;
+    usedModel = fallbackModel;
+    interaction = await ai.interactions.create({
+      model: fallbackModel,
+      ...requestBody,
+    });
+  }
+  return { interaction, model: usedModel };
+}
+
 async function parseReceiptWithGemini({
   imageBase64,
   mimeType,
@@ -219,6 +315,7 @@ async function parseReceiptWithGemini({
   accounts = [],
   today = "",
   model,
+  fallbackModel,
   client,
   apiKey,
 } = {}) {
@@ -226,9 +323,13 @@ async function parseReceiptWithGemini({
   const targetModel = String(
     model || process.env.GEMINI_RECEIPT_MODEL || DEFAULT_RECEIPT_MODEL
   ).trim();
+  const resolvedFallback = String(
+    fallbackModel !== undefined
+      ? fallbackModel
+      : (process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL)
+  ).trim();
 
-  const interaction = await ai.interactions.create({
-    model: targetModel,
+  const requestBody = {
     store: false,
     system_instruction: RECEIPT_SYSTEM_INSTRUCTION,
     input: [
@@ -247,21 +348,81 @@ async function parseReceiptWithGemini({
       mime_type: "application/json",
       schema: RECEIPT_RESPONSE_SCHEMA,
     },
+  };
+
+  const { interaction, model: usedModel } = await createInteractionWithFallback(ai, {
+    targetModel,
+    fallbackModel: resolvedFallback,
+    requestBody,
   });
 
   const rawText = extractInteractionText(interaction);
   const parsed = parseJsonOutput(rawText);
-  return { parsed, model: targetModel };
+  return { parsed, model: usedModel };
+}
+
+async function parseVoiceWithGemini({
+  transcript = "",
+  expenseCategories = [],
+  incomeCategories = [],
+  accounts = [],
+  today = "",
+  model,
+  fallbackModel,
+  client,
+  apiKey,
+} = {}) {
+  const ai = client || getGeminiClient({ apiKey });
+  const targetModel = String(
+    model || process.env.GEMINI_RECEIPT_MODEL || DEFAULT_RECEIPT_MODEL
+  ).trim();
+  const resolvedFallback = String(
+    fallbackModel !== undefined
+      ? fallbackModel
+      : (process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL)
+  ).trim();
+
+  const requestBody = {
+    store: false,
+    system_instruction: VOICE_SYSTEM_INSTRUCTION,
+    input: buildVoicePrompt({
+      transcript,
+      expenseCategories,
+      incomeCategories,
+      accounts,
+      today,
+    }),
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: VOICE_RESPONSE_SCHEMA,
+    },
+  };
+
+  const { interaction, model: usedModel } = await createInteractionWithFallback(ai, {
+    targetModel,
+    fallbackModel: resolvedFallback,
+    requestBody,
+  });
+
+  const rawText = extractInteractionText(interaction);
+  const parsed = parseJsonOutput(rawText);
+  return { parsed, model: usedModel };
 }
 
 module.exports = {
   DEFAULT_RECEIPT_MODEL,
+  DEFAULT_FALLBACK_MODEL,
   RECEIPT_RESPONSE_SCHEMA,
   RECEIPT_SYSTEM_INSTRUCTION,
+  VOICE_SYSTEM_INSTRUCTION,
+  VOICE_RESPONSE_SCHEMA,
   createCodeError,
   getGeminiClient,
   buildReceiptPrompt,
+  buildVoicePrompt,
   extractInteractionText,
   parseJsonOutput,
   parseReceiptWithGemini,
+  parseVoiceWithGemini,
 };
