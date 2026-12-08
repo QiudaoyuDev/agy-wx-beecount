@@ -130,6 +130,40 @@ test("八类详情均从保存的快照生成且同名账户各自精确筛选",
   assert.deepEqual(buildFinancialBriefSections({ headline: "旧简报" }), []);
 });
 
+test("简报快照视图生成三列 KPI、储蓄率与预算进度条及维度摘要元信息", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const { buildFinancialBriefSections, buildFinancialBriefSnapshotView } = require("../miniprogram/utils/financial-brief-view");
+  const period = getBriefPeriod("month", "2024-03", "2024-03-15");
+  const rows = [
+    { date: "2024-02-01", type: "expense", amount: 100, categoryId: "food" },
+    { date: "2024-03-01", type: "income", amount: 1000, categoryId: "salary" },
+    { date: "2024-03-02", type: "expense", amount: 400, categoryId: "food" },
+  ];
+  const snapshot = buildFinancialMetrics(period, rows, { type: "personal", budgetEnabled: true, monthlyBudget: 500 }, "2024-03-15");
+  const snapView = buildFinancialBriefSnapshotView({ evidenceSnapshot: snapshot });
+  assert.equal(snapView.snapshot.length, 3);
+  assert.equal(snapView.snapshot[0].tone, "income");
+  assert.equal(snapView.snapshot[1].tone, "expense");
+  assert.equal(snapView.snapshot[2].tone, "positive");
+  assert.match(snapView.snapshot[1].deltaText, /^较上期 \+300\.0%$/);
+  assert.equal(snapView.meters.length, 2);
+  assert.equal(snapView.meters[0].id, "savings");
+  assert.equal(snapView.meters[0].valueText, "60.0%");
+  assert.equal(snapView.meters[1].id, "budget");
+  assert.equal(snapView.meters[1].statusText, "使用偏快");
+  assert.equal(snapView.meters[1].barPct, 80);
+  assert.deepEqual(buildFinancialBriefSnapshotView({ headline: "旧简报" }), { snapshot: [], meters: [] });
+
+  const sections = buildFinancialBriefSections({ evidenceSnapshot: snapshot, generationSource: "ai" });
+  assert.equal(sections.length, 7);
+  const cashflow = sections.find(x => x.id === "cashflow");
+  assert.equal(cashflow.summary, "储蓄率 60.0%");
+  assert.equal(cashflow.rows[0].groupLabel, "本期现金流");
+  const budgetSec = sections.find(x => x.id === "budget");
+  assert.equal(budgetSec.badgeText, "使用偏快");
+  assert.equal(budgetSec.rows.find(x => x.label === "使用率").barPct, 80);
+});
+
 test("在途租约阻止重复生成，权限撤销时原子保存被拒绝", async () => {
   const { createBriefStore } = require("../cloudfunctions/yueji/shared/financial-brief-store");
   const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");

@@ -161,6 +161,9 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
   assert.match(analyticsWxml, /bindtap="onOpenAiBriefSheet"/);
   assert.match(analyticsWxml, /class="ai-brief-sheet-mask"/);
   assert.match(analyticsWxml, /class="ai-brief-snapshot-strip"/);
+  assert.match(analyticsWxml, /class="ai-brief-meters"/);
+  assert.match(analyticsWxml, /class="ai-brief-acc-card/);
+  assert.match(analyticsWxml, /class="ai-brief-footnote"/);
   assert.match(analyticsWxml, /class="ai-brief-insight-card/);
   assert.match(analyticsWxml, /class="ai-brief-action-list"/);
   assert.match(analyticsWxml, /ai-brief-num-hl/);
@@ -170,6 +173,7 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
   assert.match(analyticsJs, /_aiBriefRequestId/);
   assert.match(analyticsJs, /splitInsightHighlightSegments/);
   assert.match(analyticsJs, /buildAiBriefView/);
+  assert.match(analyticsJs, /buildFinancialBriefSnapshotView/);
   assert.match(analyticsJs, /aiBrief.evidenceSnapshot.cashflow.balanceCents/);
   assert.match(analyticsJs, /schemaVersion: 2/);
   assert.match(analyticsJs, /onOpenAiBriefSheet/);
@@ -178,6 +182,7 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
   assert.match(analyticsJs, /服务暂不可用，请联系管理员或稍后重试/);
   assert.match(analyticsWxss, /\.ai-brief-section\s*\{[\s\S]*padding:\s*12rpx var\(--bee-page-inset/);
   assert.match(analyticsWxss, /\.ai-brief-sheet-mask/);
+  assert.match(analyticsWxss, /\.ai-brief-acc-card/);
   assert.match(analyticsWxss, /\.ai-brief-insight-card--positive/);
   assert.match(analyticsWxss, /\.ai-brief-action-row/);
   assert.match(analyticsWxss, /\.appearance-skinned \.ai-brief-card/);

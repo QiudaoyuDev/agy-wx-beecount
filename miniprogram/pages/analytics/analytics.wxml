@@ -522,7 +522,7 @@
     </view>
   </scroll-view>
 
-  <!-- 半屏深度复盘抽屉（Unslop 语义分层） -->
+  <!-- 半屏深度复盘抽屉（编辑级周期财务复盘报告） -->
   <view
     wx:if="{{showAiBriefSheet && aiBrief && !hideAmounts}}"
     class="ai-brief-sheet-mask"
@@ -542,22 +542,47 @@
         </view>
       </view>
 
-      <scroll-view class="ai-brief-sheet-scroll" scroll-y show-scrollbar="{{false}}">
-        <text class="ai-brief-sheet-headline">{{aiBrief.headline}}</text>
-        <text class="ai-brief-sheet-context">{{aiBrief.asOf ? ('截至 ' + aiBrief.asOf) : '旧版简报，建议更新'}} {{aiBrief.generationSource === 'rules' ? '· 基础分析' : ''}}</text>
+      <scroll-view class="ai-brief-sheet-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+        <!-- 报告元信息与主标题 -->
+        <view class="ai-brief-masthead">
+          <view class="ai-brief-meta-row">
+            <text class="ai-brief-meta-pill">{{aiBrief.asOf ? ('截至 ' + aiBrief.asOf) : '旧版简报，建议更新'}}</text>
+            <text class="ai-brief-meta-pill ai-brief-meta-pill--source">{{aiBrief.generationSource === 'rules' ? '基础分析' : 'AI 证据选择'}}</text>
+          </view>
+          <text class="ai-brief-sheet-headline">{{aiBrief.headline}}</text>
+        </view>
 
-        <!-- 第 1 层：账期快照指标条 -->
-        <view wx:if="{{aiBriefView && aiBriefView.snapshot && aiBriefView.snapshot.length > 0}}" class="ai-brief-snapshot-strip">
-          <view wx:for="{{aiBriefView.snapshot}}" wx:key="label" class="ai-brief-snap-cell">
-            <text class="ai-brief-snap-label">{{item.label}}</text>
-            <text class="ai-brief-snap-val tabular-nums {{item.tone ? ('ai-brief-snap-val--' + item.tone) : ''}}">{{item.val}}</text>
-            <view wx:if="{{item.barPct !== undefined}}" class="ai-brief-snap-bar" aria-hidden="true">
-              <view class="ai-brief-snap-bar-fill {{item.tone === 'warn' ? 'is-warn' : ''}}" style="width: {{item.barPct}}%;"></view>
+        <!-- 第 1 层：双段式账期财务快照卡（3 列收支 + 储蓄率/预算进度条） -->
+        <view wx:if="{{aiBriefView && aiBriefView.snapshot && aiBriefView.snapshot.length > 0}}" class="ai-brief-snapshot-card">
+          <view class="ai-brief-snapshot-strip">
+            <view wx:for="{{aiBriefView.snapshot}}" wx:key="label" class="ai-brief-snap-cell">
+              <text class="ai-brief-snap-label">{{item.label}}</text>
+              <text class="ai-brief-snap-val tabular-nums {{item.tone ? ('ai-brief-snap-val--' + item.tone) : ''}}">{{item.val}}</text>
+              <text wx:if="{{item.deltaText}}" class="ai-brief-snap-delta tabular-nums">{{item.deltaText}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{aiBriefView.snapshotMeters && aiBriefView.snapshotMeters.length > 0}}" class="ai-brief-meters">
+            <view wx:for="{{aiBriefView.snapshotMeters}}" wx:key="id" class="ai-brief-meter-item">
+              <view class="ai-brief-meter-head">
+                <view class="ai-brief-meter-title-wrap">
+                  <text class="ai-brief-meter-label">{{item.label}}</text>
+                  <text wx:if="{{item.statusText}}" class="ai-brief-meter-status ai-brief-meter-status--{{item.tone}}">{{item.statusText}}</text>
+                </view>
+                <view class="ai-brief-meter-nums">
+                  <text wx:if="{{item.subText}}" class="ai-brief-meter-sub tabular-nums">{{item.subText}}</text>
+                  <text class="ai-brief-meter-val tabular-nums ai-brief-meter-val--{{item.tone}}">{{item.valueText}}</text>
+                </view>
+              </view>
+              <view class="ai-brief-meter-track" aria-hidden="true">
+                <view class="ai-brief-meter-fill ai-brief-meter-fill--{{item.tone}}" style="width: {{item.barPct}}%;"></view>
+                <view wx:if="{{item.markerPct !== null && item.markerPct !== undefined}}" class="ai-brief-meter-marker" style="left: {{item.markerPct}}%;"></view>
+              </view>
             </view>
           </view>
         </view>
 
-        <!-- 第 2 层：无框总结段落 + 行内数字高亮 -->
+        <!-- 第 2 层：编辑引言总结段落 + 行内数字高亮 -->
         <view class="ai-brief-sheet-summary">
           <block wx:for="{{aiBriefView ? aiBriefView.summarySegments : []}}" wx:key="index">
             <text class="{{item.hl ? 'ai-brief-num-hl tabular-nums' : ''}}">{{item.text}}</text>
@@ -586,7 +611,7 @@
           </view>
         </view>
 
-        <!-- 第 4 层：当前周期行动建议（无灰盒极简手账编号清单） -->
+        <!-- 第 4 层：当前周期行动建议（手账编号清单卡） -->
         <view wx:if="{{aiBriefView && aiBriefView.suggestions && aiBriefView.suggestions.length > 0}}" class="ai-brief-sheet-group">
           <text class="ai-brief-sheet-sec-label">当前周期行动建议</text>
           <view class="ai-brief-action-list">
@@ -600,28 +625,93 @@
             </view>
           </view>
         </view>
-        <view wx:if="{{aiBriefView.sections.length}}" class="ai-brief-sheet-group">
+
+        <!-- 第 5 层：完整财务分析（8 维独立可折叠卡片 + 证据下钻） -->
+        <view wx:if="{{aiBriefView && aiBriefView.sections && aiBriefView.sections.length}}" class="ai-brief-sheet-group">
           <text class="ai-brief-sheet-sec-label">完整财务分析</text>
-          <view wx:for="{{aiBriefView.sections}}" wx:key="id" wx:for-item="section" class="ai-brief-section-detail">
-            <view class="ai-brief-section-heading" bindtap="toggleBriefSection" data-id="{{section.id}}" role="button" aria-label="{{section.title}}">
-              <text>{{section.title}}</text>
-              <text>{{expandedBriefSection === section.id ? '−' : '+'}}</text>
-            </view>
-            <view wx:if="{{expandedBriefSection === section.id}}">
-              <view wx:for="{{section.rows}}" wx:key="id" class="ai-brief-evidence-row" bindtap="onOpenBriefEvidence" data-section="{{section.id}}" data-index="{{index}}">
-                <text class="ai-brief-evidence-name">{{item.label}}</text>
-                <text class="ai-brief-evidence-value tabular-nums">{{item.value}}{{item.filter ? ' ›' : ''}}</text>
+          <view class="ai-brief-acc-list">
+            <view
+              wx:for="{{aiBriefView.sections}}"
+              wx:key="id"
+              wx:for-item="section"
+              class="ai-brief-acc-card {{expandedBriefSection === section.id ? 'is-expanded' : ''}}"
+            >
+              <view
+                class="ai-brief-section-heading"
+                hover-class="touch-active"
+                bindtap="toggleBriefSection"
+                data-id="{{section.id}}"
+                role="button"
+                aria-expanded="{{expandedBriefSection === section.id}}"
+                aria-label="{{section.title}}"
+              >
+                <view class="ai-brief-acc-left">
+                  <view class="ai-brief-acc-dot ai-brief-acc-dot--{{section.accent}}" aria-hidden="true"></view>
+                  <text class="ai-brief-acc-title">{{section.title}}</text>
+                </view>
+                <view class="ai-brief-acc-right">
+                  <text wx:if="{{section.badgeText}}" class="ai-brief-acc-badge ai-brief-acc-badge--{{section.badgeTone}}">{{section.badgeText}}</text>
+                  <text wx:elif="{{section.summary}}" class="ai-brief-acc-summary tabular-nums">{{section.summary}}</text>
+                  <image
+                    class="ai-brief-acc-chevron {{expandedBriefSection === section.id ? 'is-rotated' : ''}}"
+                    src="/icons/ui/ChevronDown.svg"
+                    mode="aspectFit"
+                    aria-hidden="true"
+                  ></image>
+                </view>
+              </view>
+
+              <view wx:if="{{expandedBriefSection === section.id}}" class="ai-brief-acc-body">
+                <block wx:for="{{section.rows}}" wx:key="id">
+                  <text wx:if="{{item.groupLabel}}" class="ai-brief-evidence-group-label">{{item.groupLabel}}</text>
+                  <view
+                    class="ai-brief-evidence-row {{item.filter ? 'ai-brief-evidence-row--link' : ''}}"
+                    hover-class="{{item.filter ? 'touch-active' : 'none'}}"
+                    bindtap="onOpenBriefEvidence"
+                    data-section="{{section.id}}"
+                    data-index="{{index}}"
+                    role="{{item.filter ? 'button' : 'text'}}"
+                  >
+                    <view class="ai-brief-evidence-main">
+                      <text class="ai-brief-evidence-name">{{item.label}}</text>
+                      <view class="ai-brief-evidence-right">
+                        <text class="ai-brief-evidence-value tabular-nums {{item.tone ? ('ai-brief-evidence-value--' + item.tone) : ''}}">{{item.value}}</text>
+                        <image
+                          wx:if="{{item.filter}}"
+                          class="ai-brief-evidence-chevron"
+                          src="/icons/ui/ChevronRight.svg"
+                          mode="aspectFit"
+                          aria-hidden="true"
+                        ></image>
+                      </view>
+                    </view>
+                    <view wx:if="{{item.barPct !== null && item.barPct !== undefined}}" class="ai-brief-evidence-bar" aria-hidden="true">
+                      <view class="ai-brief-evidence-bar-fill {{item.tone ? ('is-' + item.tone) : ''}}" style="width: {{item.barPct}}%;"></view>
+                    </view>
+                  </view>
+                </block>
               </view>
             </view>
           </view>
-          <text class="ai-brief-sheet-context">明细以当前账单为准，账单变动后可能与生成时快照存在差异。</text>
+          <text class="ai-brief-footnote">明细以当前账单为准，账单变动后可能与生成时快照存在差异。</text>
         </view>
+        <view class="ai-brief-scroll-spacer" aria-hidden="true"></view>
       </scroll-view>
 
       <view wx:if="{{aiBriefCanGenerate}}" class="ai-brief-sheet-footer">
-        <view class="ai-brief-sheet-regen-btn" hover-class="touch-active" bindtap="onGenerateAiBrief" role="button">
-          <image class="ai-brief-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
-          <text>重新生成简报</text>
+        <view
+          class="ai-brief-sheet-regen-btn {{aiBrief.isStale ? 'ai-brief-sheet-regen-btn--primary' : ''}}"
+          hover-class="touch-active"
+          bindtap="onGenerateAiBrief"
+          role="button"
+        >
+          <image
+            class="ai-brief-icon-svg {{aiBrief.isStale ? 'bee-icon-on-primary' : ''}}"
+            src="/icons/ui/RefreshCw.svg"
+            mode="aspectFit"
+            aria-hidden="true"
+          ></image>
+          <text>{{aiBrief.isStale ? '更新财务简报' : '重新生成简报'}}</text>
         </view>
       </view>
     </view>

@@ -1885,13 +1885,22 @@ Page({
 
   buildAiBriefView(aiBrief, members = this.data.membersList) {
     if (!aiBrief || typeof aiBrief !== "object") return null;
+    const {
+      buildFinancialBriefSections,
+      buildFinancialBriefSnapshotView,
+    } = require("../../utils/financial-brief-view");
+    const hasCashflowBalance = Boolean(
+      aiBrief.evidenceSnapshot &&
+      aiBrief.evidenceSnapshot.cashflow &&
+      aiBrief.evidenceSnapshot.cashflow.balanceCents !== undefined
+    );
+    const snapshotView = hasCashflowBalance
+      ? buildFinancialBriefSnapshotView(aiBrief)
+      : { snapshot: [], meters: [] };
     return {
-      snapshot: aiBrief.evidenceSnapshot ? [
-        { label: "收入", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.incomeCents / 100).toFixed(2) },
-        { label: "支出", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.expenseCents / 100).toFixed(2) },
-        { label: "结余", val: "¥" + (aiBrief.evidenceSnapshot.cashflow.balanceCents / 100).toFixed(2) },
-      ] : [],
-      sections: require("../../utils/financial-brief-view").buildFinancialBriefSections(aiBrief, members),
+      snapshot: snapshotView.snapshot,
+      snapshotMeters: snapshotView.meters,
+      sections: buildFinancialBriefSections(aiBrief, members),
       summarySegments: splitInsightHighlightSegments(aiBrief.summary),
       highlights: (Array.isArray(aiBrief.highlights) ? aiBrief.highlights : []).map((item) => ({
         ...item,
