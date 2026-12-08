@@ -34,6 +34,7 @@ function loadAiHandler() {
 }
 
 const {
+  isReceiptFileForUser,
   normalizeImageInput,
   isValidCalendarDate,
   sanitizeReceiptResult,
@@ -167,6 +168,86 @@ test("ai.handler: normalizeImageInput 与 isValidCalendarDate 校验边界", () 
   assert.equal(isValidCalendarDate("2026/12/08"), false);
 });
 
+test("ai.handler: isReceiptFileForUser 与 fileID 云存储拉取识别", async () => {
+  assert.equal(
+    isReceiptFileForUser("cloud://env-1/receipts/openid_1/ledger_1_123.jpg", "openid_1"),
+    true
+  );
+  assert.equal(
+    isReceiptFileForUser("cloud://env-1/receipts/other_user/ledger_1_123.jpg", "openid_1"),
+    false
+  );
+  assert.equal(
+    isReceiptFileForUser("cloud://env-1/receipts/openid_1/../secret.jpg", "openid_1"),
+    false
+  );
+  assert.equal(
+    isReceiptFileForUser("https://example.com/receipts/openid_1/a.jpg", "openid_1"),
+    false
+  );
+
+  // PNG magic bytes
+  const pngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+  const res = await parseReceipt(
+    "openid_1",
+    {
+      ledgerId: "ledger_1",
+      fileID: "cloud://env-1/receipts/openid_1/ledger_1_123.png",
+      today: "2026-12-08",
+    },
+    {
+      getLedgerForUser: async () => ({ _id: "ledger_1" }),
+      assertLedgerActive: () => {},
+      getLedgerRole: () => "owner",
+      assertWritable: () => {},
+      downloadFile: async ({ fileID }) => {
+        assert.equal(fileID, "cloud://env-1/receipts/openid_1/ledger_1_123.png");
+        return { fileContent: pngBuffer };
+      },
+      loadCategories: async () => [{ _id: "cat_1", name: "餐饮", type: "expense" }],
+      loadAccounts: async () => [{ id: "acc_1", name: "微信零钱" }],
+      parseReceiptWithGemini: async (args) => {
+        assert.equal(args.mimeType, "image/png");
+        assert.equal(args.imageBase64, pngBuffer.toString("base64"));
+        return {
+          model: "gemini-4-hydrogen",
+          parsed: {
+            readable: true,
+            type: "expense",
+            amount: 28,
+            date: "2026-12-08",
+            categoryName: "餐饮",
+            accountName: "微信零钱",
+            note: "午饭",
+            confidence: "high",
+          },
+        };
+      },
+    }
+  );
+  assert.equal(res.success, true);
+  assert.equal(res.data.amount, 28);
+
+  // 拒绝越权 fileID
+  await assert.rejects(
+    () =>
+      parseReceipt(
+        "openid_1",
+        {
+          ledgerId: "ledger_1",
+          fileID: "cloud://env-1/receipts/other_user/a.jpg",
+        },
+        {
+          getLedgerForUser: async () => ({ _id: "ledger_1" }),
+          assertLedgerActive: () => {},
+          getLedgerRole: () => "owner",
+          assertWritable: () => {},
+        }
+      ),
+    (err) => err && err.code === "INVALID_RECEIPT_IMAGE"
+  );
+});
+
 test("ai.handler: sanitizeReceiptResult 匹配真实分类与账户并过滤非法金额日期", () => {
   const categories = [
     { _id: "cat_food", name: "餐饮", type: "expense" },
@@ -294,9 +375,10 @@ test("ai.handler: parseReceipt 校验只读权限并返回结构化识别结果"
   assert.equal(res.data.model, "gemini-4-hydrogen");
 });
 
-function createReceiptScanPage({ callCloudImpl, base64 = "QUJDRA==", ledgerId = "ledger_1" } = {}) {
+function createReceiptScanPage({ callCloudImpl, ledgerId = "ledger_1" } = {}) {
   const toasts = [];
   const invalidated = [];
+  const uploads = [];
   let pageConfig = null;
   const savedGlobals = {
     wx: global.wx,
@@ -318,11 +400,12 @@ function createReceiptScanPage({ callCloudImpl, base64 = "QUJDRA==", ledgerId = 
   });
   global.wx = {
     showToast: (opts) => toasts.push(opts),
-    getFileSystemManager: () => ({
-      readFile: ({ success }) => success({ data: base64 }),
-    }),
+    compressImage: ({ src, success }) => success({ tempFilePath: `${src}.compressed.jpg` }),
     cloud: {
-      uploadFile: async ({ cloudPath }) => ({ fileID: `cloud://test/${cloudPath}` }),
+      uploadFile: async ({ cloudPath, filePath }) => {
+        uploads.push({ cloudPath, filePath });
+        return { fileID: `cloud://test/${cloudPath}` };
+      },
     },
   };
 
@@ -375,15 +458,17 @@ function createReceiptScanPage({ callCloudImpl, base64 = "QUJDRA==", ledgerId = 
     global.getApp = savedGlobals.getApp;
     delete require.cache[modulePath];
   };
-  return { instance, toasts, invalidated, restore };
+  return { instance, toasts, invalidated, uploads, restore };
 }
 
-test("receipt-scan: 选图后停留在当前页展示识别结果、支持微调后保存并处理异常", async () => {
+test("receipt-scan: 选图先压缩上传云存储传 fileID 识别、微调保存复用 fileID 且不重复上传", async () => {
   const calls = [];
-  const { instance, invalidated, restore } = createReceiptScanPage({
+  const { instance, invalidated, uploads, restore } = createReceiptScanPage({
     callCloudImpl: async (route, payload) => {
       calls.push({ route, payload });
       if (route === "ai/receipt/parse") {
+        assert.equal(payload.imageBase64, undefined);
+        assert.match(payload.fileID, /^cloud:\/\/test\/receipts\/openid_1\//);
         return {
           readable: true,
           type: "expense",
@@ -406,6 +491,8 @@ test("receipt-scan: 选图后停留在当前页展示识别结果、支持微调
 
   try {
     await instance.scanImage("wxfile://tmp_receipt.png");
+    assert.equal(uploads.length, 1);
+    assert.match(uploads[0].cloudPath, /^receipts\/openid_1\//);
     assert.equal(instance.data.stage, "confirm");
     assert.equal(instance.data.isScanning, false);
     assert.equal(instance.data.canSubmit, true);
@@ -414,17 +501,18 @@ test("receipt-scan: 选图后停留在当前页展示识别结果、支持微调
     assert.equal(instance.data.draft.accountId, "acc_wx");
     assert.equal(instance.data.draft.note, "星巴克");
 
-    // 用户微调金额与备注后提交
+    // 用户微调金额与备注后提交，直接复用已上传的 fileID，不重复 uploadFile
     instance.onAmountInput({ detail: { value: "45" } });
     instance.onNoteInput({ detail: { value: "星巴克早餐" } });
     await instance.submitRecord();
 
+    assert.equal(uploads.length, 1);
     assert.equal(instance.data.stage, "done");
     const createCall = calls.find((c) => c.route === "record/create");
     assert.ok(createCall);
     assert.equal(createCall.payload.amount, 45);
     assert.equal(createCall.payload.note, "星巴克早餐");
-    assert.match(createCall.payload.attachmentUrl, /^cloud:\/\/test\/receipts\//);
+    assert.equal(createCall.payload.attachmentUrl, instance.data.uploadedFileID);
     assert.deepEqual(invalidated, [
       { domain: "ledger", id: "ledger_1" },
       { domain: "asset", id: "openid_1" },

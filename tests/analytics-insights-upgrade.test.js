@@ -352,12 +352,14 @@ test('analysis.handler.js: 返回 previousAmount、categoryBudgets、多模式 t
   assert.equal(res.data.topIncomeRecords[0].categoryName, '工资');
 });
 
-test('结构守卫：移除洞察页顶部重复预算，合并构成卡并接入双抽屉与左侧色条联动', () => {
+test('结构守卫：隐藏蜜记洞察展示，大额独立置底并修复长分类名双行防换行结构', () => {
   const analyticsWxml = read('miniprogram/pages/analytics/analytics.wxml');
+  const analyticsWxss = read('miniprogram/pages/analytics/analytics.wxss');
   const analyticsJs = read('miniprogram/pages/analytics/analytics.js');
   const searchJs = read('miniprogram/pkg-record/record/search.js');
 
   assert.match(analyticsWxml, /class="structure-card bee-card"/);
+  assert.doesNotMatch(analyticsWxml, /class="insight-section/);
   assert.doesNotMatch(analyticsWxml, /class="pie-section/);
   assert.doesNotMatch(analyticsWxml, /class="ranking-section/);
   assert.doesNotMatch(analyticsWxml, /class="pace-box/);
@@ -365,10 +367,13 @@ test('结构守卫：移除洞察页顶部重复预算，合并构成卡并接�
   assert.doesNotMatch(analyticsWxml, /结余 = 收入 − 支出/);
   assert.match(analyticsWxml, /class="ranking-active-bar"/);
   assert.doesNotMatch(analyticsWxml, /ranking-item--highlighted/);
-  assert.match(analyticsWxml, /<bee-sheet[\s\S]*visible="\{\{showReportSheet\}\}"[\s\S]*use-slot="\{\{true\}\}"/);
-  assert.match(analyticsWxml, /<bee-sheet[\s\S]*visible="\{\{showTopRecordsSheet\}\}"[\s\S]*use-slot="\{\{true\}\}"/);
-  assert.match(analyticsWxml, /class="report-finding-cat-icon"/);
-  assert.match(analyticsWxml, /class="report-plan-cat-icon"/);
+  assert.doesNotMatch(analyticsWxml, /dimTab === 'top'/);
+  assert.match(analyticsWxml, /class="top-records-section/);
+  assert.match(analyticsWxml, /class="top-records-card bee-card"/);
+  assert.match(analyticsWxml, /class="ranking-info-meta"/);
+  assert.match(analyticsWxml, /class="ranking-meta-tags"/);
+  assert.match(analyticsWxss, /\.ranking-cat-name\s*\{[\s\S]*text-overflow:\s*ellipsis;/);
+  assert.doesNotMatch(analyticsJs, /\{\s*id:\s*"top",\s*label:\s*"大额"\s*\}/);
   assert.doesNotMatch(analyticsWxml, /trend-sub-pills/);
   assert.match(analyticsJs, /require\("\.\.\/\.\.\/utils\/analytics-insights"\)/);
   assert.match(analyticsJs, /autoTrend:\s*true/);

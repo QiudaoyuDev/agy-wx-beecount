@@ -28,12 +28,10 @@
 
     <!-- 1. 上传选图态 -->
     <block wx:elif="{{stage === 'input'}}">
-      <view class="bee-card voice-input-card">
+      <!-- 无图态：引导上传或拍照 -->
+      <view wx:if="{{!imagePath}}" class="bee-card voice-input-card">
         <view class="voice-card-header">
           <text class="voice-card-title">上传小票或支付截图</text>
-          <view wx:if="{{imagePath && !isScanning}}" class="header-actions">
-            <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="retryScan" role="button">重新识别</view>
-          </view>
         </view>
 
         <view class="textarea-divider"></view>
@@ -42,25 +40,31 @@
           <view class="receipt-upload-icon-box">
             <image class="receipt-upload-icon" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
-          <text class="receipt-upload-title">{{isScanning ? 'AI 正在识别票据…' : '点击拍照或从相册选择'}}</text>
+          <text class="receipt-upload-title">点击拍照或从相册选择</text>
           <text class="receipt-upload-desc">支持微信支付、支付宝账单、餐饮与商超小票，识别后可先核对再入账</text>
         </view>
       </view>
 
-      <view wx:if="{{scanError}}" class="bee-card voice-review-banner">
-        <text>{{scanError}}</text>
-        <view wx:if="{{imagePath && !isScanning}}" class="chip-action voice-review-action" bindtap="retryScan" role="button">重试识别</view>
-      </view>
-
-      <view wx:if="{{imagePath}}" class="bee-card receipt-preview-card">
-        <view class="receipt-thumb-row" bindtap="onPreviewImage" role="button" aria-label="查看已选图片">
-          <image class="receipt-thumb" src="{{imagePath}}" mode="aspectFill"></image>
-          <view class="receipt-thumb-meta">
-            <text class="receipt-thumb-title">已选择票据图片</text>
-            <text class="receipt-upload-desc">点击缩略图可放大核对</text>
+      <!-- 已选图 / 待重新识别态：统一预览与错误提示主卡 -->
+      <view wx:else class="bee-card receipt-retry-card">
+        <view class="voice-card-header">
+          <text class="voice-card-title">已上传票据</text>
+          <view class="header-actions">
+            <view class="chip-action" hover-class="touch-active" bindtap="onPreviewImage" role="button">查看大图</view>
           </view>
         </view>
-        <view class="chip-action" hover-class="touch-active" bindtap="onChooseImage" role="button">换一张</view>
+
+        <view class="receipt-stage-box" hover-class="touch-active" bindtap="onPreviewImage" role="button" aria-label="查看票据大图">
+          <image class="receipt-stage-img" src="{{imagePath}}" mode="aspectFit"></image>
+        </view>
+
+        <view wx:if="{{scanError}}" class="receipt-error-strip" role="alert">
+          <image class="receipt-error-icon" src="/icons/ui/TriangleAlert.svg" mode="aspectFit" aria-hidden="true"></image>
+          <view class="receipt-error-body">
+            <text class="receipt-error-title">识别未成功</text>
+            <text class="receipt-error-msg">{{scanError}}</text>
+          </view>
+        </view>
       </view>
 
       <view class="dock-spacer"></view>
@@ -207,8 +211,8 @@
 
   </scroll-view>
 
-  <!-- 底部 Dock：选图触发 -->
-  <view wx:if="{{!isReadonly && stage === 'input'}}" class="bottom-dock mic-dock">
+  <!-- 底部 Dock：无图态选图 / 已选图态更换与重试 -->
+  <view wx:if="{{!isReadonly && stage === 'input' && !imagePath}}" class="bottom-dock mic-dock">
     <view
       class="hold-talk-btn {{isScanning ? 'voice-submit-disabled' : ''}}"
       hover-class="action-btn-hover"
@@ -218,6 +222,18 @@
       <image class="hold-mic-svg bee-icon-on-primary" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
       <text class="hold-talk-text">{{isScanning ? '正在识别票据…' : '拍照 / 选择票据图片'}}</text>
     </view>
+  </view>
+
+  <view wx:elif="{{!isReadonly && stage === 'input' && imagePath}}" class="bottom-dock confirm-dock">
+    <view class="action-btn-secondary" hover-class="touch-active" bindtap="onChooseImage" role="button">更换图片</view>
+    <view
+      wx:if="{{!isScanning}}"
+      class="action-btn-primary"
+      hover-class="action-btn-hover"
+      bindtap="retryScan"
+      role="button"
+    >重新识别</view>
+    <view wx:else class="action-btn-primary voice-submit-disabled" aria-disabled="true" role="button">正在识别…</view>
   </view>
 
   <!-- 底部 Dock：确认提交栏 -->

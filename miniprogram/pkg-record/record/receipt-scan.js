@@ -138,6 +138,7 @@ Page({
     canSubmit: false,
 
     imagePath: "",
+    uploadedFileID: "",
     isScanning: false,
     isSubmitting: false,
     scanError: "",
@@ -307,43 +308,45 @@ Page({
 
   retryScan() {
     if (!this.data.imagePath || this.data.isScanning) return;
-    this.scanImage(this.data.imagePath);
+    this.scanImage(this.data.imagePath, this.data.uploadedFileID);
   },
 
-  readFileAsBase64(filePath) {
-    return new Promise((resolve, reject) => {
-      const fs = wx.getFileSystemManager();
-      fs.readFile({
-        filePath,
-        encoding: "base64",
-        success: (res) => resolve(res && res.data ? res.data : ""),
-        fail: (err) => reject(err || new Error("READ_FILE_FAILED")),
+  compressImageIfPossible(filePath) {
+    if (typeof wx === "undefined" || typeof wx.compressImage !== "function") {
+      return Promise.resolve(filePath);
+    }
+    return new Promise((resolve) => {
+      wx.compressImage({
+        src: filePath,
+        quality: 75,
+        success: (res) => resolve((res && res.tempFilePath) || filePath),
+        fail: () => resolve(filePath),
       });
     });
   },
 
-  async scanImage(tempPath) {
+  async uploadReceiptToCloud(filePath, { openid, ledgerId }) {
+    const extMatch = String(filePath || "").toLowerCase().match(/\.(jpg|jpeg|png|webp)(?:$|\?)/);
+    const ext = extMatch ? (extMatch[1] === "jpeg" ? "jpg" : extMatch[1]) : "jpg";
+    const cloudPath = `receipts/${openid}/${ledgerId}_${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2, 7)}.${ext}`;
+    const uploadRes = await wx.cloud.uploadFile({
+      cloudPath,
+      filePath,
+    });
+    const fileID = uploadRes && uploadRes.fileID;
+    if (!fileID) {
+      throw new Error("UPLOAD_FAILED");
+    }
+    return fileID;
+  },
+
+  async scanImage(tempPath, existingFileID = "") {
     if (!tempPath || this.data.isReadonly || this.data.isScanning) return;
     const context = getReceiptContext();
-    if (!context.ledgerId) {
-      wx.showToast({ title: "请先选择账本", icon: "none" });
-      return;
-    }
-
-    let imageBase64 = "";
-    try {
-      imageBase64 = await this.readFileAsBase64(tempPath);
-    } catch (err) {
-      wx.showToast({ title: "读取图片失败，请重试", icon: "none" });
-      return;
-    }
-
-    if (!imageBase64) {
-      wx.showToast({ title: "图片内容为空，请重新选择", icon: "none" });
-      return;
-    }
-    if (imageBase64.length > 3.8 * 1024 * 1024) {
-      wx.showToast({ title: "图片过大，请裁剪或更换后重试", icon: "none" });
+    if (!context.ledgerId || !context.openid) {
+      wx.showToast({ title: "请先登录并选择账本", icon: "none" });
       return;
     }
 
@@ -352,17 +355,40 @@ Page({
 
     this.setData({
       imagePath: tempPath,
+      uploadedFileID: existingFileID || "",
       isScanning: true,
       scanError: "",
     });
 
     try {
-      const mimeType = detectImageMimeType(tempPath);
+      let fileID = existingFileID;
+      let uploadSourcePath = tempPath;
+      if (!fileID) {
+        uploadSourcePath = await this.compressImageIfPossible(tempPath);
+        if (
+          this._closed ||
+          scanSeq !== this._scanRequestSeq ||
+          getReceiptContext().key !== context.key
+        ) {
+          return;
+        }
+        fileID = await this.uploadReceiptToCloud(uploadSourcePath, context);
+        if (
+          this._closed ||
+          scanSeq !== this._scanRequestSeq ||
+          getReceiptContext().key !== context.key
+        ) {
+          return;
+        }
+        this.setData({ uploadedFileID: fileID });
+      }
+
+      const mimeType = detectImageMimeType(uploadSourcePath);
       const res = await callCloud(
         "ai/receipt/parse",
         {
           ledgerId: context.ledgerId,
-          imageBase64,
+          fileID,
           mimeType,
           today: getTodayYMD(),
         },
@@ -552,23 +578,18 @@ Page({
     this.setData({ isSubmitting: true });
     try {
       let attachmentUrl = "";
-      if (
-        draft.attachReceipt &&
-        imagePath &&
-        (imagePath.startsWith("wxfile://") || imagePath.startsWith("http://tmp"))
-      ) {
-        try {
-          const ext = imagePath.split(".").pop() || "jpg";
-          const cloudPath = `receipts/${context.ledgerId}_${Date.now()}_${Math.random()
-            .toString(36)
-            .slice(2, 7)}.${ext}`;
-          const uploadRes = await wx.cloud.uploadFile({
-            cloudPath,
-            filePath: imagePath,
-          });
-          attachmentUrl = (uploadRes && uploadRes.fileID) || "";
-        } catch (uploadErr) {
-          console.warn("[ReceiptScan] upload receipt failed:", uploadErr);
+      if (draft.attachReceipt) {
+        if (this.data.uploadedFileID && this.data.uploadedFileID.startsWith("cloud://")) {
+          attachmentUrl = this.data.uploadedFileID;
+        } else if (
+          imagePath &&
+          (imagePath.startsWith("wxfile://") || imagePath.startsWith("http://tmp"))
+        ) {
+          try {
+            attachmentUrl = await this.uploadReceiptToCloud(imagePath, context);
+          } catch (uploadErr) {
+            console.warn("[ReceiptScan] upload receipt failed:", uploadErr);
+          }
         }
       }
 
@@ -623,6 +644,7 @@ Page({
     this.setData({
       stage: "input",
       imagePath: "",
+      uploadedFileID: "",
       draft: null,
       scanError: "",
       canSubmit: false,

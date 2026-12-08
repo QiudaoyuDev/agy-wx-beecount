@@ -35,7 +35,7 @@
     bind:touchcancel="{{tabSwipe.onTouchCancel}}"
     data-tab-index="{{modeIndex}}"
     data-tab-count="3"
-    data-disabled="{{(showReportSheet || showTopRecordsSheet) ? '1' : '0'}}"
+    data-disabled="0"
     data-animate="{{appearance.animationEnabled ? '1' : '0'}}"
     data-threshold="{{tabSwipeThreshold}}"
   >
@@ -146,45 +146,7 @@
       </view>
     </view>
 
-    <!-- 模块 2：蜜记智能洞察卡（零成本秒出规则诊断 + 深度复盘入口） -->
-    <view class="insight-section fade-in" wx:if="{{hasData && diagnosticItems.length > 0}}">
-      <view class="insight-card bee-card">
-        <view class="insight-card-header">
-          <view class="insight-title-group">
-            <text class="section-title">蜜记洞察</text>
-            <text class="insight-count-badge tabular-nums">{{totalCount}} 笔诊断</text>
-          </view>
-          <view class="deep-report-btn" hover-class="touch-active" bindtap="onOpenReportSheet" role="button" aria-label="打开智能复盘与预算规划">
-            <image class="deep-report-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true"></image>
-            <text class="deep-report-text">深度复盘</text>
-          </view>
-        </view>
-
-        <view class="insight-list">
-          <view
-            wx:for="{{diagnosticItems}}"
-            wx:key="id"
-            class="insight-item"
-            hover-class="touch-active"
-            bindtap="onDiagnosticTap"
-            data-action-type="{{item.actionType}}"
-            data-action-value="{{item.actionValue}}"
-            role="button"
-          >
-            <view class="insight-icon-box insight-icon-box--{{item.kind}}">
-              <image class="insight-item-svg" src="{{item.icon}}" mode="aspectFit" aria-hidden="true"></image>
-            </view>
-            <view class="insight-item-body">
-              <text class="insight-item-text tabular-nums">{{item.text}}</text>
-              <text class="insight-item-sub tabular-nums">{{item.sub}}</text>
-            </view>
-            <view class="insight-cta-pill" wx:if="{{item.cta}}">
-              <text>{{item.cta}}</text>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
+    <!-- 模块 2：「蜜记洞察」前端展示已隐藏，总览卡下方直接衔接趋势图 -->
 
     <!-- 模块 3：收支趋势波动曲线图（月=当月每日，年=当年每月，全部=跨期汇总） -->
     <view class="trend-section fade-in" wx:if="{{trendBars.length > 0}}">
@@ -228,13 +190,12 @@
           </view>
         </view>
 
-        <!-- 底部周期翻页与交互提示 -->
+        <!-- 底部周期翻页 -->
         <view class="trend-nav-footer">
           <view class="trend-nav-btn {{mode === 'all' ? 'disabled' : ''}}" hover-class="touch-active" bindtap="onPrevPeriod" role="button" aria-label="上一周期">
             <image class="trend-nav-arrow" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
             <text>上一期</text>
           </view>
-          <text class="trend-nav-hint">点击节点，查看对应收支</text>
           <view class="trend-nav-btn {{mode === 'all' || !canGoNext ? 'disabled' : ''}}" hover-class="{{canGoNext ? 'touch-active' : 'none'}}" bindtap="onNextPeriod" role="button" aria-label="下一周期" aria-disabled="{{!canGoNext}}">
             <text>下一期</text>
             <image class="trend-nav-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
@@ -332,16 +293,16 @@
 
                 <view class="ranking-info-col">
                   <view class="ranking-info-top">
-                    <view class="name-box">
-                      <text class="ranking-cat-name">{{item.name}}</text>
+                    <text class="ranking-cat-name">{{item.name}}</text>
+                    <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}}</text>
+                  </view>
+                  <view class="ranking-info-meta">
+                    <view class="ranking-meta-tags">
                       <text class="ranking-cat-count">{{item.count}}笔</text>
                       <text wx:if="{{item.deltaText}}" class="cat-delta-pill cat-delta-pill--{{item.deltaTone}} tabular-nums">{{item.deltaText}}</text>
                       <text wx:if="{{item.budgetTag}}" class="cat-budget-pill {{item.budgetOver ? 'is-over' : ''}} tabular-nums">{{item.budgetTag}}</text>
                     </view>
-                    <view class="amount-box">
-                      <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}}</text>
-                      <text class="ranking-percent amount-font tabular-nums" style="{{selectedPieItem && selectedPieItem.key === item.key ? 'color:' + item.color + ';font-weight:700;' : ''}}">{{item.percent}}</text>
-                    </view>
+                    <text class="ranking-percent amount-font tabular-nums" style="{{selectedPieItem && selectedPieItem.key === item.key ? 'color:' + item.color + ';font-weight:700;' : ''}}">{{item.percent}}</text>
                   </view>
                   <view class="cat-progress-track">
                     <view class="cat-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
@@ -352,43 +313,7 @@
           </view>
         </block>
 
-        <!-- 维度 B：大额 Top 5 单笔明细 -->
-        <block wx:elif="{{dimTab === 'top'}}">
-          <view class="subview-empty" wx:if="{{topRecordsList.length === 0}}">
-            <text class="subview-empty-text">当前周期暂无单笔大额记录</text>
-          </view>
-          <view class="top-records-list" wx:else>
-            <view
-              wx:for="{{topRecordsList}}"
-              wx:key="_id"
-              class="top-record-row"
-              hover-class="touch-active"
-              bindtap="onTopRecordClick"
-              data-index="{{index}}"
-              role="button"
-            >
-              <view class="top-record-rank"><text class="tabular-nums">{{item.rank}}</text></view>
-              <bee-category-icon
-                class="ranking-cat-badge"
-                icon="{{item.icon || item.categoryName}}"
-                src="{{item.iconPath}}"
-                family="{{item.colorFamily}}"
-                size="sm"
-                appearance-style="{{appearance.style}}"
-              />
-              <view class="top-record-mid">
-                <text class="top-record-title">{{item.displayTitle}}</text>
-                <text class="top-record-meta">{{item.categoryName}} · {{item.date}} · {{item.account}}</text>
-              </view>
-              <view class="top-record-right">
-                <text class="top-record-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                <text class="top-record-share tabular-nums">占当期 {{item.sharePct}}%</text>
-              </view>
-            </view>
-          </view>
-        </block>
-
-        <!-- 维度 C：资金账户分布 -->
+        <!-- 维度 B：资金账户分布 -->
         <block wx:elif="{{dimTab === 'account'}}">
           <view class="subview-empty" wx:if="{{accountsList.length === 0}}">
             <text class="subview-empty-text">当前周期暂无账户分布数据</text>
@@ -405,14 +330,14 @@
             >
               <view class="ranking-info-col">
                 <view class="ranking-info-top">
-                  <view class="name-box">
-                    <text class="ranking-cat-name">{{item.name}}</text>
+                  <text class="ranking-cat-name">{{item.name}}</text>
+                  <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                </view>
+                <view class="ranking-info-meta">
+                  <view class="ranking-meta-tags">
                     <text class="ranking-cat-count" wx:if="{{item.count > 0}}">{{item.count}}笔</text>
                   </view>
-                  <view class="amount-box">
-                    <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                    <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
-                  </view>
+                  <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
                 </view>
                 <view class="cat-progress-track">
                   <view class="cat-progress-fill" style="width: {{item.barWidth}}%; background-color: {{item.color}};"></view>
@@ -422,7 +347,7 @@
           </view>
         </block>
 
-        <!-- 维度 D：共享账本成员分布 -->
+        <!-- 维度 C：共享账本成员分布 -->
         <block wx:elif="{{dimTab === 'member'}}">
           <view class="shared-public-banner" wx:if="{{familyPublicBanner}}">
             <text class="shared-public-label">共享家庭公共/多人支出占比 <text class="shared-public-strong">{{familyPublicBanner.pct}}%</text></text>
@@ -442,14 +367,14 @@
             >
               <view class="ranking-info-col">
                 <view class="ranking-info-top">
-                  <view class="name-box">
-                    <text class="ranking-cat-name">{{item.name}}</text>
+                  <text class="ranking-cat-name">{{item.name}}</text>
+                  <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                </view>
+                <view class="ranking-info-meta">
+                  <view class="ranking-meta-tags">
                     <text class="ranking-cat-count">{{item.count}}笔</text>
                   </view>
-                  <view class="amount-box">
-                    <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                    <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
-                  </view>
+                  <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
                 </view>
                 <view class="cat-progress-track">
                   <view class="cat-progress-fill" style="width: {{item.barWidth}}%; background-color: {{item.color}};"></view>
@@ -461,138 +386,14 @@
       </view>
     </view>
 
-    </block>
-
-    <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
-    <view class="bottom-padding"></view>
-
-    </view>
-  </scroll-view>
-
-  <!-- 智能复盘与预算规划底部抽屉（复用 bee-sheet：图 + 短文字 + 分类图标） -->
-  <bee-sheet
-    visible="{{showReportSheet}}"
-    use-slot="{{true}}"
-    title="智能复盘与预算规划"
-    subtitle="基于当期真实账单本地规则测算"
-    show-cancel="{{false}}"
-    appearance-style="{{appearance.style}}"
-    dark="{{darkMode}}"
-    bind:cancel="onCloseReportSheet"
-  >
-    <scroll-view wx:if="{{deepReport}}" scroll-y class="report-sheet-scroll" enhanced="{{true}}" show-scrollbar="{{false}}">
-      <view class="report-sheet-body">
-        <!-- 3 格核心指标卡片 -->
-        <view class="report-kpi-grid" wx:if="{{deepReport.kpiCards.length > 0}}">
-          <view wx:for="{{deepReport.kpiCards}}" wx:key="label" class="report-kpi-card">
-            <text class="report-kpi-label">{{item.label}}</text>
-            <text class="report-kpi-val amount-font tabular-nums">{{item.value}}</text>
-            <text class="report-kpi-sub tabular-nums">{{item.sub}}</text>
-          </view>
+    <!-- 模块 5：大额支出 / 大额收入独立底部卡片 -->
+    <view class="top-records-section fade-in" wx:if="{{type !== 'balance' && hasData && topRecordsList.length > 0}}">
+      <view class="top-records-card bee-card">
+        <view class="top-records-header">
+          <text class="section-title">{{type === 'income' ? '大额收入' : '大额支出'}}</text>
+          <text class="top-records-subtag tabular-nums">单笔 Top {{topRecordsList.length}}</text>
         </view>
 
-        <!-- 一句话总结 -->
-        <view class="report-headline-box">
-          <image class="report-headline-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true"></image>
-          <text class="report-headline-text tabular-nums">{{deepReport.headline}}</text>
-        </view>
-
-        <!-- 分类结构水平堆叠图 -->
-        <view class="report-sec" wx:if="{{deepReport.stackSegments.length > 0}}">
-          <text class="report-sec-title">分类构成概览</text>
-          <view class="report-stack-bar">
-            <view
-              wx:for="{{deepReport.stackSegments}}"
-              wx:key="key"
-              class="report-stack-seg"
-              style="width: {{item.widthPct}}%; background-color: {{item.color}};"
-            ></view>
-          </view>
-          <view class="report-stack-legend">
-            <view wx:for="{{deepReport.stackSegments}}" wx:key="key" class="report-stack-legend-item">
-              <view class="report-stack-dot" style="background-color: {{item.color}};"></view>
-              <text class="report-stack-name">{{item.name}}</text>
-              <text class="report-stack-pct tabular-nums">{{item.percent}}</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 视觉化归因卡片（带分类图标或线性图标） -->
-        <view class="report-sec" wx:if="{{deepReport.findings.length > 0}}">
-          <text class="report-sec-title">核心归因</text>
-          <view class="report-findings-list">
-            <view wx:for="{{deepReport.findings}}" wx:key="id" class="report-finding-card">
-              <bee-category-icon
-                wx:if="{{item.useCategoryIcon}}"
-                class="report-finding-cat-icon"
-                icon="{{item.icon}}"
-                src="{{item.iconPath}}"
-                family="{{item.colorFamily}}"
-                size="sm"
-                appearance-style="{{appearance.style}}"
-              />
-              <view wx:else class="report-finding-icon-box report-finding-icon-box--{{item.kind}}">
-                <image class="report-finding-svg" src="{{item.icon}}" mode="aspectFit" aria-hidden="true"></image>
-              </view>
-              <view class="report-finding-mid">
-                <view class="report-finding-top">
-                  <text class="report-finding-title">{{item.title}}</text>
-                  <text class="report-finding-metric tabular-nums">{{item.metric}}</text>
-                </view>
-                <text class="report-finding-desc tabular-nums">{{item.desc}}</text>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <!-- 下期分类预算参考（带分类图标） -->
-        <view class="report-sec" wx:if="{{deepReport.budgetPlans.length > 0}}">
-          <text class="report-sec-title">下期分类预算参考</text>
-          <view class="report-plans">
-            <view wx:for="{{deepReport.budgetPlans}}" wx:key="name" class="report-plan-row">
-              <bee-category-icon
-                class="report-plan-cat-icon"
-                icon="{{item.icon || item.name}}"
-                src="{{item.iconPath}}"
-                family="{{item.colorFamily}}"
-                size="sm"
-                appearance-style="{{appearance.style}}"
-              />
-              <view class="report-plan-left">
-                <view class="report-plan-title-row">
-                  <text class="report-plan-cat">{{item.name}}</text>
-                  <text class="report-plan-tag report-plan-tag--{{item.tagTone}}">{{item.tag}}</text>
-                </view>
-                <text class="report-plan-note tabular-nums">本期 {{item.currentText}}</text>
-              </view>
-              <view class="report-plan-right">
-                <text class="report-plan-val amount-font tabular-nums">{{item.suggestedText}}</text>
-                <text class="report-plan-val-sub">建议上限</text>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <button wx:if="{{deepReport.canManageBudget}}" class="report-budget-cta" hover-class="touch-active" bindtap="goToBudget">
-          <text>前往预算管理</text>
-        </button>
-      </view>
-    </scroll-view>
-  </bee-sheet>
-
-  <!-- 本期大额单笔明细底部抽屉（复用 bee-sheet） -->
-  <bee-sheet
-    visible="{{showTopRecordsSheet}}"
-    use-slot="{{true}}"
-    title="{{type === 'income' ? '本期大额收入' : '本期大额支出'}}"
-    subtitle="点击任意一笔可查看账单详情"
-    show-cancel="{{false}}"
-    appearance-style="{{appearance.style}}"
-    dark="{{darkMode}}"
-    bind:cancel="onCloseTopRecordsSheet"
-  >
-    <scroll-view scroll-y class="report-sheet-scroll" enhanced="{{true}}" show-scrollbar="{{false}}">
-      <view class="report-sheet-body">
         <view class="top-sheet-summary" wx:if="{{topRecordsSummary}}">
           <view class="top-sheet-summary-head">
             <text class="top-sheet-summary-label">前 {{topRecordsSummary.count}} 笔合计 <text class="top-sheet-summary-val tabular-nums">{{topRecordsSummary.sumText}}</text></text>
@@ -603,7 +404,7 @@
           </view>
         </view>
 
-        <view class="top-records-list">
+        <view class="top-records-list top-records-list--standalone">
           <view
             wx:for="{{topRecordsList}}"
             wx:key="_id"
@@ -634,7 +435,14 @@
           </view>
         </view>
       </view>
-    </scroll-view>
-  </bee-sheet>
+    </view>
+
+    </block>
+
+    <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
+    <view class="bottom-padding"></view>
+
+    </view>
+  </scroll-view>
 
 </view>

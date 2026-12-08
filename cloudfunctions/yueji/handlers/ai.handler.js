@@ -1,3 +1,4 @@
+const cloud = require("wx-server-sdk");
 const { assertLedgerActive } = require("../shared/ledger-state");
 const {
   db,
@@ -11,7 +12,58 @@ const { createCodeError, parseReceiptWithGemini } = require("../shared/gemini-cl
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BASE64_LENGTH = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_AMOUNT = 99999999;
+
+function isReceiptFileForUser(fileID, openid) {
+  if (!openid || typeof fileID !== "string") return false;
+  const trimmed = fileID.trim();
+  if (!trimmed || trimmed.length > 512 || !trimmed.startsWith("cloud://")) return false;
+  const pathStart = trimmed.indexOf("/", "cloud://".length);
+  if (pathStart <= "cloud://".length) return false;
+  const cloudPath = trimmed.slice(pathStart + 1);
+  if (!cloudPath || cloudPath.includes("..")) return false;
+  const parts = cloudPath.split("/");
+  return parts.length === 3 && parts[0] === "receipts" && parts[1] === openid && Boolean(parts[2]);
+}
+
+function detectMimeFromBuffer(buf, fallbackMime) {
+  if (Buffer.isBuffer(buf) && buf.length >= 12) {
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      return "image/jpeg";
+    }
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      return "image/png";
+    }
+    if (buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP") {
+      return "image/webp";
+    }
+  }
+  const normalized = normalizeMimeType(fallbackMime);
+  if (ALLOWED_MIME_TYPES.has(normalized)) return normalized;
+  throw createCodeError("INVALID_RECEIPT_IMAGE", "仅支持 JPG、PNG 或 WebP 图片");
+}
+
+async function resolveReceiptImageInput(openid, data = {}, deps = {}) {
+  const fileID = typeof data.fileID === "string" ? data.fileID.trim() : "";
+  if (fileID) {
+    if (!isReceiptFileForUser(fileID, openid)) {
+      throw createCodeError("INVALID_RECEIPT_IMAGE", "票据文件无效或无权访问");
+    }
+    const downloadFileFn = deps.downloadFile || ((opts) => cloud.downloadFile(opts));
+    const res = await downloadFileFn({ fileID });
+    const fileContent = res && res.fileContent;
+    if (!Buffer.isBuffer(fileContent) || fileContent.length === 0) {
+      throw createCodeError("INVALID_RECEIPT_IMAGE", "票据图片读取失败，请重新上传");
+    }
+    if (fileContent.length > MAX_IMAGE_BYTES) {
+      throw createCodeError("INVALID_RECEIPT_IMAGE", "图片过大，请压缩或裁剪后重试");
+    }
+    const mimeType = detectMimeFromBuffer(fileContent, data.mimeType);
+    return { base64: fileContent.toString("base64"), mimeType };
+  }
+  return normalizeImageInput(data.imageBase64, data.mimeType);
+}
 
 function normalizeMimeType(mimeType) {
   const lower = String(mimeType || "").trim().toLowerCase();
@@ -184,7 +236,9 @@ async function parseReceipt(openid, data = {}, deps = {}) {
   const role = getLedgerRoleFn(openid, ledger);
   assertWritableFn(role);
 
-  const { base64, mimeType } = normalizeImageInput(data.imageBase64, data.mimeType);
+  const { base64, mimeType } = await resolveReceiptImageInput(openid, data, {
+    downloadFile: deps.downloadFile,
+  });
 
   const [categories, accounts] = await Promise.all([
     loadCategoriesFn(ledger._id),
@@ -219,6 +273,10 @@ async function parseReceipt(openid, data = {}, deps = {}) {
 module.exports = {
   ALLOWED_MIME_TYPES,
   MAX_BASE64_LENGTH,
+  MAX_IMAGE_BYTES,
+  isReceiptFileForUser,
+  detectMimeFromBuffer,
+  resolveReceiptImageInput,
   normalizeImageInput,
   isValidCalendarDate,
   getBeijingTodayYMD,

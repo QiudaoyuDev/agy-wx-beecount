@@ -144,7 +144,6 @@ Page({
     dimTab: "category",
     dimTabs: [
       { id: "category", label: "分类" },
-      { id: "top", label: "大额" },
       { id: "account", label: "账户" },
     ],
     topRecordsList: [],
@@ -1343,12 +1342,11 @@ Page({
     }
 
     let dimTab = this.data.dimTab || "category";
-    if (!isSharedLedger && dimTab === "member") {
+    if (dimTab === "top" || (!isSharedLedger && dimTab === "member")) {
       dimTab = "category";
     }
     const dimTabs = [
       { id: "category", label: "分类" },
-      { id: "top", label: "大额" },
       { id: "account", label: "账户" },
       ...(isSharedLedger ? [{ id: "member", label: "成员" }] : []),
     ];

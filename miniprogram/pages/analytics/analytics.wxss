@@ -1048,7 +1048,46 @@
    ======================================================= */
 
 .structure-section {
+  padding: 12rpx var(--bee-page-inset, 34rpx);
+}
+
+/* =======================================================
+   5.5 底部独立「大额支出 / 大额收入」卡片
+   ======================================================= */
+.top-records-section {
   padding: 12rpx var(--bee-page-inset, 34rpx) 40rpx;
+}
+
+.top-records-card {
+  background-color: var(--bee-surface, #FFFFFF);
+  border-radius: var(--bee-radius-card, 44rpx);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  padding: 28rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.top-records-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.top-records-subtag {
+  font-size: 21rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary, #6B7280);
+  background-color: var(--bee-soft, #F3F4F5);
+  padding: 6rpx 14rpx;
+  border-radius: 9999rpx;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.top-records-list--standalone {
+  padding-bottom: 0;
 }
 
 .structure-card {
@@ -1177,6 +1216,8 @@
   border-radius: 8rpx;
   font-size: 19rpx;
   font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .cat-delta-pill--up {
@@ -1196,6 +1237,8 @@
   font-weight: 600;
   background-color: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-secondary, #6B7280);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .cat-budget-pill.is-over {
@@ -1835,6 +1878,8 @@
   color: var(--bee-text-primary, #111827);
   min-width: 72rpx;
   text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .pie-legend-amount {
@@ -1932,45 +1977,62 @@
 .ranking-info-top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 10rpx;
-}
-
-.name-box {
-  display: flex;
-  align-items: baseline;
-  gap: 12rpx;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 6rpx;
 }
 
 .ranking-cat-name {
+  flex: 1;
+  min-width: 0;
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ranking-info-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 10rpx;
+}
+
+.ranking-meta-tags {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .ranking-cat-count {
   font-size: 22rpx;
   color: var(--bee-text-secondary, #6B7280);
-}
-
-.amount-box {
-  display: flex;
-  align-items: baseline;
-  gap: 14rpx;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .ranking-amount {
   font-size: 28rpx;
   font-weight: 700;
   color: var(--bee-text-primary, #111827);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .ranking-percent {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--bee-text-secondary, #6B7280);
-  font-weight: 500;
+  font-weight: 600;
   min-width: 76rpx;
   text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .cat-progress-track {
@@ -2031,6 +2093,7 @@
 .appearance-skinned .composition-card,
 .appearance-skinned .trend-chart-box,
 .appearance-skinned .structure-card,
+.appearance-skinned .top-records-card,
 .appearance-skinned .bee-empty {
   background: var(--bee-surface, #FFFFFF);
   -webkit-backdrop-filter: var(--bee-card-blur, blur(0px));
