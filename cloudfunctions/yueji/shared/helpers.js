@@ -53,6 +53,7 @@ const REQUIRED_COLLECTIONS = [
   "ledgerOperations",
   "errorLogs",
   "feedbacks",
+  "aiInsights",
 ];
 
 let _collectionsEnsured = false;

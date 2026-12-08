@@ -45,6 +45,14 @@ const DEFAULT_ICON_BY_LOWER = new Map();
   if (item.name) DEFAULT_ICON_BY_LOWER.set(String(item.name).trim().toLowerCase(), item.icon);
 });
 
+function formatAiBriefErrorMessage(error) {
+  const code = String((error && error.code) || "").trim();
+  if (code === "INVALID_INSIGHT_INPUT") {
+    return "当前周期暂无收支数据，无法生成简报";
+  }
+  return "服务暂不可用，请联系管理员或稍后重试";
+}
+
 function readPrivacySetting() {
   try {
     return !!readMigratedStorage("hideAmounts");
@@ -137,6 +145,11 @@ Page({
     deepReport: null,
     showTopRecordsSheet: false,
     topRecordsSummary: null,
+
+    // AI 周期财务简报（Gemini 按需生成）
+    aiBriefLoading: false,
+    aiBriefError: "",
+    aiBrief: null,
 
     // 分类排行榜 & 环形图合并结构卡
     categoriesList: [],
@@ -239,6 +252,7 @@ Page({
     const cache = this.getAnalysisCache();
     if (!ledgerId) {
       cache.clear();
+      if (this._aiBriefCache) this._aiBriefCache.clear();
       return;
     }
     for (const [key, value] of cache.entries()) {
@@ -246,6 +260,31 @@ Page({
         cache.delete(key);
       }
     }
+    if (this._aiBriefCache) {
+      for (const key of this._aiBriefCache.keys()) {
+        if (key.includes(`:${ledgerId}:`)) {
+          this._aiBriefCache.delete(key);
+        }
+      }
+    }
+  },
+
+  getAiBriefCache() {
+    if (!this._aiBriefCache) {
+      this._aiBriefCache = new Map();
+    }
+    return this._aiBriefCache;
+  },
+
+  getAiBriefCacheKey() {
+    return `${this.getCacheKey()}:${this.data.type || "expense"}`;
+  },
+
+  getCurrentInsightAnchor() {
+    const { mode, currentYear, currentMonth } = this.data;
+    if (mode === "year") return String(currentYear);
+    if (mode === "all") return "all";
+    return `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
   },
 
   getTodayParts() {
@@ -1391,12 +1430,64 @@ Page({
       hideAmounts,
     });
 
+    const anchor = this.getCurrentInsightAnchor();
+    const currentSyncRevision = Number(
+      res.snapshotRevision || (this.data.currentLedger && this.data.currentLedger.syncRevision) || 0
+    );
+    const aiBriefKey = this.getAiBriefCacheKey();
+    const rawCachedAiBrief = this.getAiBriefCache().get(aiBriefKey) || null;
+    const cachedAiBrief = rawCachedAiBrief
+      ? {
+          ...rawCachedAiBrief,
+          isStale: Boolean(
+            rawCachedAiBrief.isStale ||
+              (currentSyncRevision > 0 && Number(rawCachedAiBrief.syncRevision || 0) !== currentSyncRevision)
+          ),
+        }
+      : null;
+    const nextHasData = type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0;
+    this._latestAiBriefContext = {
+      ledgerId,
+      mode: this.data.mode,
+      anchor,
+      type,
+      periodLabel: this.data.mode === "all" ? allRangeLabel : this.data.displayPeriod,
+      totalAmount: totalNum,
+      previousAmount:
+        res.comparison && res.comparison.previousAmount !== undefined && res.comparison.previousAmount !== null
+          ? Number(res.comparison.previousAmount)
+          : null,
+      totalCount,
+      expenseTotal: expenseSum,
+      incomeTotal: incomeSum,
+      budgetAmount: res.budget ? Number(res.budget.monthlyBudget || res.budget.amount || 0) : 0,
+      topCategories: categoriesList.slice(0, 6).map((c) => ({
+        name: c.name,
+        amount: c.amount,
+        percent: c.percent,
+        count: c.count,
+      })),
+      topAccounts: accountsList.slice(0, 5).map((a) => ({
+        name: a.name,
+        amount: a.amount,
+        percent: a.percent,
+      })),
+      topRecords: topRecordsList.slice(0, 3).map((r) => ({
+        categoryName: r.categoryName,
+        amount: r.amount,
+        date: r.date,
+      })),
+    };
+
     if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
       loading: false,
       periodSwitching: false,
       refreshing: false,
       loadError: false,
+      aiBriefLoading: false,
+      aiBriefError: "",
+      aiBrief: cachedAiBrief,
       allRangeLabel,
       isSharedLedger,
       isOwner,
@@ -1419,7 +1510,7 @@ Page({
       deepReport,
       topRecordsSummary,
       categoriesList,
-      hasData: type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0,
+      hasData: nextHasData,
       dimTab,
       dimTabs,
       topRecordsList,
@@ -1440,6 +1531,15 @@ Page({
       pieGradientStyle,
       hasPieData,
     }, () => {
+      if (!cachedAiBrief && nextHasData && !hideAmounts) {
+        this.loadPersistedAiBrief({
+          ledgerId,
+          mode: this.data.mode,
+          anchor,
+          type,
+          cacheKey: aiBriefKey,
+        });
+      }
       this.drawTrendWaveChart();
     });
   },
@@ -1758,6 +1858,72 @@ Page({
 
   retryAnalysis() {
     this.loadAnalysisData();
+  },
+
+  async loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey }) {
+    if (!ledgerId || !cacheKey) return;
+    const reqId = (this._aiBriefRequestId || 0) + 1;
+    this._aiBriefRequestId = reqId;
+    try {
+      const res = await callCloud(
+        "ai/analysis/insight/get",
+        { ledgerId, mode, anchor, type },
+        { showError: false }
+      );
+      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+        return;
+      }
+      const insight = res && res.insight ? res.insight : null;
+      if (insight) {
+        this.getAiBriefCache().set(cacheKey, insight);
+        this.setData({ aiBrief: insight });
+      }
+    } catch (_) {
+      // 落库读取失败静默降级为未生成状态，不影响主统计图表展示
+    }
+  },
+
+  async onGenerateAiBrief() {
+    if (this.data.aiBriefLoading || !this.data.hasData) return;
+    if (this.data.hideAmounts) {
+      wx.showToast({ title: "隐私模式下已隐藏 AI 简报", icon: "none" });
+      return;
+    }
+    const ctx = this._latestAiBriefContext;
+    if (!ctx || !ctx.ledgerId) return;
+
+    const reqId = (this._aiBriefRequestId || 0) + 1;
+    this._aiBriefRequestId = reqId;
+    const cacheKey = this.getAiBriefCacheKey();
+
+    this.setData({
+      aiBriefLoading: true,
+      aiBriefError: "",
+    });
+
+    try {
+      const res = await callCloud("ai/analysis/insight", ctx, {
+        showError: false,
+        timeoutMs: 20000,
+      });
+      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+        return;
+      }
+      this.getAiBriefCache().set(cacheKey, res);
+      this.setData({
+        aiBriefLoading: false,
+        aiBriefError: "",
+        aiBrief: res,
+      });
+    } catch (error) {
+      if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+        return;
+      }
+      this.setData({
+        aiBriefLoading: false,
+        aiBriefError: formatAiBriefErrorMessage(error),
+      });
+    }
   },
 
   /**

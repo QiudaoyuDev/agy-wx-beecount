@@ -146,7 +146,66 @@
       </view>
     </view>
 
-    <!-- 模块 2：「蜜记洞察」前端展示已隐藏，总览卡下方直接衔接趋势图 -->
+    <!-- 模块 2：「蜜记洞察」前端展示已隐藏，总览卡下方衔接按需 AI 周期财务简报与趋势图 -->
+    <view class="ai-brief-section fade-in" wx:if="{{hasData}}">
+      <view class="ai-brief-card bee-card">
+        <view class="ai-brief-header">
+          <view class="ai-brief-title-wrap">
+            <text class="ai-brief-badge">AI</text>
+            <text class="section-title">周期财务简报</text>
+          </view>
+          <view
+            wx:if="{{!hideAmounts && !aiBriefLoading}}"
+            class="ai-brief-action-pill"
+            hover-class="touch-active"
+            bindtap="onGenerateAiBrief"
+            role="button"
+            aria-label="{{aiBrief ? '重新生成 AI 简报' : '生成 AI 简报'}}"
+          >
+            <text>{{aiBrief ? '重新生成' : '生成简报'}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{hideAmounts}}" class="ai-brief-empty-note">
+          <text>隐私模式已开启，暂不展示 AI 财务简报内容</text>
+        </view>
+        <view wx:elif="{{aiBriefLoading}}" class="ai-brief-loading-wrap">
+          <bee-loading variant="inline" text="正在智能分析本期收支…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        </view>
+        <view wx:elif="{{aiBriefError}}" class="ai-brief-error-row">
+          <text class="ai-brief-error-text">{{aiBriefError}}</text>
+          <text class="ai-brief-retry-link" bindtap="onGenerateAiBrief" role="button">重试</text>
+        </view>
+        <block wx:elif="{{aiBrief}}">
+          <view wx:if="{{aiBrief.isStale}}" class="ai-brief-stale-tag">
+            <text>账单已更新，可点击右上角重新生成</text>
+          </view>
+          <text class="ai-brief-headline">{{aiBrief.headline}}</text>
+          <text class="ai-brief-summary">{{aiBrief.summary}}</text>
+          <view class="ai-brief-highlights" wx:if="{{aiBrief.highlights && aiBrief.highlights.length > 0}}">
+            <view
+              wx:for="{{aiBrief.highlights}}"
+              wx:key="label"
+              class="ai-brief-highlight-item ai-brief-highlight-item--{{item.tone}}"
+            >
+              <view class="ai-brief-highlight-dot" aria-hidden="true"></view>
+              <text class="ai-brief-highlight-label">{{item.label}}</text>
+              <text class="ai-brief-highlight-detail">{{item.detail}}</text>
+            </view>
+          </view>
+          <view class="ai-brief-suggestions" wx:if="{{aiBrief.suggestions && aiBrief.suggestions.length > 0}}">
+            <text class="ai-brief-suggestions-title">下期建议</text>
+            <view wx:for="{{aiBrief.suggestions}}" wx:key="*this" class="ai-brief-suggestion-row">
+              <text class="ai-brief-suggestion-dot">•</text>
+              <text class="ai-brief-suggestion-text">{{item}}</text>
+            </view>
+          </view>
+        </block>
+        <view wx:else class="ai-brief-empty-note">
+          <text>点击「生成简报」，结合本期分类、账户与大额明细智能生成财务复盘</text>
+        </view>
+      </view>
+    </view>
 
     <!-- 模块 3：收支趋势波动曲线图（月=当月每日，年=当年每月，全部=跨期汇总） -->
     <view class="trend-section fade-in" wx:if="{{trendBars.length > 0}}">

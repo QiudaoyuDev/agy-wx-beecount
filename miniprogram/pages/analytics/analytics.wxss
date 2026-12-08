@@ -2090,6 +2090,7 @@
 /* 仅页面内容卡片使用场景材质，不影响弹窗与警告。 */
 .appearance-skinned .analytics-summary-card,
 .appearance-skinned .insight-card,
+.appearance-skinned .ai-brief-card,
 .appearance-skinned .composition-card,
 .appearance-skinned .trend-chart-box,
 .appearance-skinned .structure-card,
@@ -2292,4 +2293,226 @@
   width: 100%;
   height: 12rpx;
   border-radius: 9999rpx;
+}
+
+/* =======================================================
+   AI 周期财务简报卡片
+   ======================================================= */
+
+.ai-brief-section {
+  padding: 12rpx var(--bee-page-inset, 34rpx);
+  box-sizing: border-box;
+}
+
+.ai-brief-card {
+  padding: 28rpx 30rpx;
+  border-radius: var(--bee-radius-card, 44rpx);
+  background-color: var(--bee-surface, #FFFFFF);
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+}
+
+.ai-brief-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.ai-brief-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.ai-brief-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36rpx;
+  padding: 0 12rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-primary, #F8C91C);
+  color: var(--bee-on-primary, #111827);
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  flex-shrink: 0;
+}
+
+.ai-brief-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 54rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-soft, #F3F4F5);
+  color: var(--bee-text-primary, #111827);
+  font-size: 24rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ai-brief-empty-note {
+  margin-top: 18rpx;
+  padding: 18rpx 22rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background-color: var(--bee-soft, #F3F4F5);
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ai-brief-loading-wrap {
+  margin-top: 12rpx;
+}
+
+.ai-brief-error-row {
+  margin-top: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 22rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+.ai-brief-error-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ai-brief-retry-link {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  background-color: var(--bee-surface, #FFFFFF);
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+}
+
+.ai-brief-headline {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--bee-text-primary, #111827);
+}
+
+.ai-brief-summary {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  line-height: 1.65;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ai-brief-highlights {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.ai-brief-highlight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background-color: var(--bee-soft, #F3F4F5);
+}
+
+.ai-brief-highlight-item--warning {
+  background-color: var(--bee-liability-soft, rgba(217, 119, 6, 0.10));
+}
+
+.ai-brief-highlight-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  margin-top: 12rpx;
+  flex-shrink: 0;
+  background-color: var(--bee-text-muted, #9CA3AF);
+}
+
+.ai-brief-highlight-item--positive .ai-brief-highlight-dot {
+  background-color: var(--bee-expense, #22C55E);
+}
+
+.ai-brief-highlight-item--warning .ai-brief-highlight-dot {
+  background-color: var(--bee-liability, #D97706);
+}
+
+.ai-brief-highlight-label {
+  flex-shrink: 0;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--bee-text-primary, #111827);
+  line-height: 1.5;
+}
+
+.ai-brief-highlight-item--warning .ai-brief-highlight-label {
+  color: var(--bee-liability, #D97706);
+}
+
+.ai-brief-highlight-detail {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ai-brief-suggestions {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--bee-divider, #ECEEEF);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.ai-brief-suggestions-title {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--bee-text-muted, #9CA3AF);
+  margin-bottom: 2rpx;
+}
+
+.ai-brief-suggestion-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+}
+
+.ai-brief-suggestion-dot {
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--bee-accent-ink, #854D0E);
+}
+
+.ai-brief-suggestion-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: var(--bee-text-secondary, #6B7280);
+}
+
+.ai-brief-stale-tag {
+  margin-top: 16rpx;
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background-color: var(--bee-liability-soft, rgba(217, 119, 6, 0.10));
+  color: var(--bee-liability, #D97706);
+  font-size: 22rpx;
+  font-weight: 500;
 }
