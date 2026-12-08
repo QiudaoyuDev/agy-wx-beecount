@@ -57,7 +57,7 @@ test("gemini-client: parseVoiceWithGemini 使用 VOICE_RESPONSE_SCHEMA、store:f
     interactions: {
       create: async (args) => {
         calls.push(args);
-        if (args.model === "gemini-4-hydrogen") {
+        if (args.model === "gemini-3.5-flash-lite") {
           const err = new Error("busy");
           err.code = "AI_SERVICE_BUSY";
           throw err;
@@ -92,14 +92,14 @@ test("gemini-client: parseVoiceWithGemini 使用 VOICE_RESPONSE_SCHEMA、store:f
   });
 
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].model, "gemini-4-hydrogen");
+  assert.equal(calls[0].model, "gemini-3.5-flash-lite");
   assert.equal(calls[0].store, false);
   assert.deepEqual(calls[0].response_format, {
     type: "text",
     mime_type: "application/json",
     schema: VOICE_RESPONSE_SCHEMA,
   });
-  assert.equal(res.model, "gemini-3.5-flash-lite");
+  assert.equal(res.model, "gemini-4-hydrogen");
   assert.equal(res.parsed.records.length, 1);
   assert.equal(res.parsed.notices[0].code, "NOT_COMPLETED");
 });

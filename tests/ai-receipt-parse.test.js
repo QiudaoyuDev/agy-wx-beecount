@@ -102,7 +102,7 @@ test("gemini-client: 缺少 GEMINI_API_KEY 抛出 AI_NOT_CONFIGURED 且不依赖
   assert.equal(text, '{"readable":true}');
 });
 
-test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-hydrogen、store:false 与 JSON Schema", async () => {
+test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-3.5-flash-lite、store:false 与 JSON Schema", async () => {
   const calls = [];
   const fakeClient = {
     interactions: {
@@ -128,7 +128,7 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-h
   assert.equal(calls.length, 1);
   const req = calls[0];
   assert.equal(req.model, DEFAULT_RECEIPT_MODEL);
-  assert.equal(req.model, "gemini-4-hydrogen");
+  assert.equal(req.model, "gemini-3.5-flash-lite");
   assert.equal(req.store, false);
   assert.equal(req.input[0].type, "text");
   assert.match(req.input[0].text, /餐饮、交通/);
@@ -144,7 +144,7 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-h
     schema: RECEIPT_RESPONSE_SCHEMA,
   });
 
-  assert.equal(result.model, "gemini-4-hydrogen");
+  assert.equal(result.model, "gemini-3.5-flash-lite");
   assert.equal(result.parsed.amount, 38.5);
   assert.equal(result.parsed.note, "瑞幸咖啡");
 
@@ -153,13 +153,13 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-h
     (err) => err && err.code === "AI_PARSE_FAILED"
   );
 
-  // 503 / AI_SERVICE_BUSY 自动降级到 gemini-3.5-flash-lite
+  // 503 / AI_SERVICE_BUSY 自动降级到 gemini-4-hydrogen
   const fallbackModels = [];
   const fallbackClient = {
     interactions: {
       create: async (args) => {
         fallbackModels.push(args.model);
-        if (args.model === "gemini-4-hydrogen") {
+        if (args.model === "gemini-3.5-flash-lite") {
           const busy = new Error("busy");
           busy.code = "AI_SERVICE_BUSY";
           throw busy;
@@ -175,8 +175,8 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-4-h
     mimeType: "image/jpeg",
     client: fallbackClient,
   });
-  assert.deepEqual(fallbackModels, ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
-  assert.equal(fallbackRes.model, "gemini-3.5-flash-lite");
+  assert.deepEqual(fallbackModels, ["gemini-3.5-flash-lite", "gemini-4-hydrogen"]);
+  assert.equal(fallbackRes.model, "gemini-4-hydrogen");
   assert.equal(fallbackRes.parsed.amount, 9.55);
 });
 
