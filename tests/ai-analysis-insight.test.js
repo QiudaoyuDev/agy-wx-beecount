@@ -49,7 +49,7 @@ test("cloudfunctions/yueji/index.js 注册 ai/analysis/insight 与 ai/analysis/i
   assert.match(content, /route === "ai\/analysis\/insight\/get"/);
 });
 
-test("gemini-client: generateAnalysisInsightWithGemini 使用 gemini-4-hydrogen、store:false、INSIGHT_RESPONSE_SCHEMA 与 503 降级", async () => {
+test("gemini-client: generateAnalysisInsightWithGemini 使用 gemini-3.5-flash-lite、store:false、INSIGHT_RESPONSE_SCHEMA 与 503 降级", async () => {
   const calls = [];
   const client = {
     interactions: {
@@ -90,15 +90,15 @@ test("gemini-client: generateAnalysisInsightWithGemini 使用 gemini-4-hydrogen�
   });
 
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].model, "gemini-4-hydrogen");
+  assert.equal(calls[0].model, "gemini-3.5-flash-lite");
   assert.equal(calls[0].store, false);
   assert.deepEqual(calls[0].response_format, {
     type: "text",
     mime_type: "application/json",
     schema: INSIGHT_RESPONSE_SCHEMA,
   });
-  assert.equal(calls[1].model, "gemini-3.5-flash-lite");
-  assert.equal(res.model, "gemini-3.5-flash-lite");
+  assert.equal(calls[1].model, "gemini-4-hydrogen");
+  assert.equal(res.model, "gemini-4-hydrogen");
   assert.equal(res.parsed.headline, "本月支出稳健，餐饮占比偏高");
   assert.equal(res.parsed.highlights.length, 2);
 });
@@ -246,15 +246,33 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
     "utf8"
   );
 
-  assert.match(analyticsWxml, /class="ai-brief-card bee-card"/);
+  assert.match(analyticsWxml, /class="ai-brief-card bee-card/);
   assert.match(analyticsWxml, /bindtap="onGenerateAiBrief"/);
   assert.match(analyticsWxml, /wx:if="\{\{hideAmounts\}\}"/);
+  assert.doesNotMatch(analyticsWxml, /Sparkles\.svg/);
+  assert.doesNotMatch(analyticsWxml, /ai-brief-accent/);
   assert.match(analyticsWxml, /aiBrief\.isStale/);
+  assert.match(analyticsWxml, /bindtap="onOpenAiBriefSheet"/);
+  assert.match(analyticsWxml, /class="ai-brief-sheet-mask"/);
+  assert.match(analyticsWxml, /class="ai-brief-snapshot-strip"/);
+  assert.match(analyticsWxml, /class="ai-brief-insight-card/);
+  assert.match(analyticsWxml, /class="ai-brief-action-list"/);
+  assert.match(analyticsWxml, /ai-brief-num-hl/);
+  assert.match(analyticsWxml, /class="ai-brief-chips"/);
   assert.match(analyticsJs, /callCloud\("ai\/analysis\/insight"/);
   assert.match(analyticsJs, /"ai\/analysis\/insight\/get"/);
   assert.match(analyticsJs, /_aiBriefRequestId/);
+  assert.match(analyticsJs, /splitInsightHighlightSegments/);
+  assert.match(analyticsJs, /buildAiBriefView/);
+  assert.match(analyticsJs, /mode === "month" && type === "expense" && budgetAmount > 0/);
+  assert.match(analyticsJs, /较上年\|较上月\|较上期/);
+  assert.match(analyticsJs, /onOpenAiBriefSheet/);
+  assert.match(analyticsJs, /onCloseAiBriefSheet/);
   assert.match(analyticsJs, /formatAiBriefErrorMessage/);
   assert.match(analyticsJs, /服务暂不可用，请联系管理员或稍后重试/);
   assert.match(analyticsWxss, /\.ai-brief-section\s*\{[\s\S]*padding:\s*12rpx var\(--bee-page-inset/);
+  assert.match(analyticsWxss, /\.ai-brief-sheet-mask/);
+  assert.match(analyticsWxss, /\.ai-brief-insight-card--positive/);
+  assert.match(analyticsWxss, /\.ai-brief-action-row/);
   assert.match(analyticsWxss, /\.appearance-skinned \.ai-brief-card/);
 });

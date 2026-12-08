@@ -146,63 +146,80 @@
       </view>
     </view>
 
-    <!-- 模块 2：「蜜记洞察」前端展示已隐藏，总览卡下方衔接按需 AI 周期财务简报与趋势图 -->
+    <!-- 模块 2：「蜜记洞察」前端展示已隐藏，总览卡下方衔接极简 AI 周期财务简报卡（Unslop：去 AI 装饰 + 语义分层抽屉） -->
     <view class="ai-brief-section fade-in" wx:if="{{hasData}}">
-      <view class="ai-brief-card bee-card">
+      <view
+        class="ai-brief-card bee-card {{aiBrief && !hideAmounts && !aiBriefLoading && !aiBriefError ? 'ai-brief-card--ready' : ''}}"
+        hover-class="{{aiBrief && !hideAmounts && !aiBriefLoading && !aiBriefError ? 'touch-active' : 'none'}}"
+        bindtap="onOpenAiBriefSheet"
+        role="button"
+        aria-label="{{aiBrief ? '查看周期财务简报详情' : '周期财务简报'}}"
+      >
         <view class="ai-brief-header">
           <view class="ai-brief-title-wrap">
-            <text class="ai-brief-badge">AI</text>
-            <text class="section-title">周期财务简报</text>
+            <text class="ai-brief-kicker">{{aiBrief && !hideAmounts && !aiBriefLoading && !aiBriefError ? ((mode === 'all' ? allRangeLabel : displayPeriod) + ' · 财务简报') : '周期财务简报'}}</text>
+            <text wx:if="{{aiBrief && aiBrief.isStale && !hideAmounts && !aiBriefLoading}}" class="ai-brief-stale-pill">有新账单</text>
           </view>
-          <view
-            wx:if="{{!hideAmounts && !aiBriefLoading}}"
-            class="ai-brief-action-pill"
-            hover-class="touch-active"
-            bindtap="onGenerateAiBrief"
-            role="button"
-            aria-label="{{aiBrief ? '重新生成 AI 简报' : '生成 AI 简报'}}"
-          >
-            <text>{{aiBrief ? '重新生成' : '生成简报'}}</text>
+
+          <view wx:if="{{!hideAmounts && !aiBriefLoading}}" class="ai-brief-actions">
+            <block wx:if="{{aiBrief && !aiBriefError}}">
+              <view
+                class="ai-brief-refresh-btn"
+                hover-class="touch-active"
+                catchtap="onGenerateAiBrief"
+                role="button"
+                aria-label="重新生成简报"
+              >
+                <image class="ai-brief-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
+              </view>
+              <view class="ai-brief-detail-link">
+                <text>详情</text>
+                <image class="ai-brief-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+              </view>
+            </block>
+            <view
+              wx:elif="{{!aiBriefError}}"
+              class="ai-brief-gen-pill"
+              hover-class="touch-active"
+              catchtap="onGenerateAiBrief"
+              role="button"
+              aria-label="生成简报"
+            >
+              <text>生成简报</text>
+            </view>
           </view>
         </view>
 
-        <view wx:if="{{hideAmounts}}" class="ai-brief-empty-note">
-          <text>隐私模式已开启，暂不展示 AI 财务简报内容</text>
+        <view wx:if="{{hideAmounts}}" class="ai-brief-state-row">
+          <text class="ai-brief-state-text">隐私模式已开启，暂不展示简报内容</text>
         </view>
         <view wx:elif="{{aiBriefLoading}}" class="ai-brief-loading-wrap">
           <bee-loading variant="inline" text="正在智能分析本期收支…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
         </view>
-        <view wx:elif="{{aiBriefError}}" class="ai-brief-error-row">
-          <text class="ai-brief-error-text">{{aiBriefError}}</text>
-          <text class="ai-brief-retry-link" bindtap="onGenerateAiBrief" role="button">重试</text>
+        <view wx:elif="{{aiBriefError}}" class="ai-brief-state-row">
+          <text class="ai-brief-state-text">{{aiBriefError}}</text>
+          <view class="ai-brief-retry-pill" hover-class="touch-active" catchtap="onGenerateAiBrief" role="button">
+            <text>重试</text>
+          </view>
         </view>
         <block wx:elif="{{aiBrief}}">
-          <view wx:if="{{aiBrief.isStale}}" class="ai-brief-stale-tag">
-            <text>账单已更新，可点击右上角重新生成</text>
-          </view>
           <text class="ai-brief-headline">{{aiBrief.headline}}</text>
-          <text class="ai-brief-summary">{{aiBrief.summary}}</text>
-          <view class="ai-brief-highlights" wx:if="{{aiBrief.highlights && aiBrief.highlights.length > 0}}">
+          <view class="ai-brief-chips">
             <view
               wx:for="{{aiBrief.highlights}}"
               wx:key="label"
-              class="ai-brief-highlight-item ai-brief-highlight-item--{{item.tone}}"
+              class="ai-brief-chip ai-brief-chip--{{item.tone}}"
             >
-              <view class="ai-brief-highlight-dot" aria-hidden="true"></view>
-              <text class="ai-brief-highlight-label">{{item.label}}</text>
-              <text class="ai-brief-highlight-detail">{{item.detail}}</text>
+              <view class="ai-brief-chip-dot" aria-hidden="true"></view>
+              <text class="ai-brief-chip-text">{{item.label}}</text>
             </view>
-          </view>
-          <view class="ai-brief-suggestions" wx:if="{{aiBrief.suggestions && aiBrief.suggestions.length > 0}}">
-            <text class="ai-brief-suggestions-title">下期建议</text>
-            <view wx:for="{{aiBrief.suggestions}}" wx:key="*this" class="ai-brief-suggestion-row">
-              <text class="ai-brief-suggestion-dot">•</text>
-              <text class="ai-brief-suggestion-text">{{item}}</text>
+            <view wx:if="{{aiBrief.suggestions && aiBrief.suggestions.length > 0}}" class="ai-brief-chip">
+              <text class="ai-brief-chip-text">{{aiBrief.suggestions.length}} 条建议</text>
             </view>
           </view>
         </block>
-        <view wx:else class="ai-brief-empty-note">
-          <text>点击「生成简报」，结合本期分类、账户与大额明细智能生成财务复盘</text>
+        <view wx:else class="ai-brief-state-row">
+          <text class="ai-brief-state-text">结合本期分类、账户与大额明细智能生成财务复盘</text>
         </view>
       </view>
     </view>
@@ -503,5 +520,93 @@
 
     </view>
   </scroll-view>
+
+  <!-- 半屏深度复盘抽屉（Unslop 语义分层） -->
+  <view
+    wx:if="{{showAiBriefSheet && aiBrief && !hideAmounts}}"
+    class="ai-brief-sheet-mask"
+    bindtap="onCloseAiBriefSheet"
+    catchtouchmove="noop"
+  >
+    <view class="ai-brief-sheet-body" catchtap="noop">
+      <view class="ai-brief-sheet-handle" aria-hidden="true"></view>
+
+      <view class="ai-brief-sheet-top">
+        <view class="ai-brief-sheet-title-wrap">
+          <text class="ai-brief-sheet-context">{{mode === 'all' ? allRangeLabel : displayPeriod}} · 财务简报</text>
+          <text wx:if="{{aiBrief.isStale}}" class="ai-brief-stale-pill">有新账单</text>
+        </view>
+        <view class="ai-brief-sheet-close" hover-class="touch-active" bindtap="onCloseAiBriefSheet" role="button" aria-label="关闭简报详情">
+          <image class="ai-brief-icon-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+      </view>
+
+      <scroll-view class="ai-brief-sheet-scroll" scroll-y show-scrollbar="{{false}}">
+        <text class="ai-brief-sheet-headline">{{aiBrief.headline}}</text>
+
+        <!-- 第 1 层：账期快照指标条 -->
+        <view wx:if="{{aiBriefView && aiBriefView.snapshot && aiBriefView.snapshot.length > 0}}" class="ai-brief-snapshot-strip">
+          <view wx:for="{{aiBriefView.snapshot}}" wx:key="label" class="ai-brief-snap-cell">
+            <text class="ai-brief-snap-label">{{item.label}}</text>
+            <text class="ai-brief-snap-val tabular-nums {{item.tone ? ('ai-brief-snap-val--' + item.tone) : ''}}">{{item.val}}</text>
+            <view wx:if="{{item.barPct !== undefined}}" class="ai-brief-snap-bar" aria-hidden="true">
+              <view class="ai-brief-snap-bar-fill {{item.tone === 'warn' ? 'is-warn' : ''}}" style="width: {{item.barPct}}%;"></view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 第 2 层：无框总结段落 + 行内数字高亮 -->
+        <view class="ai-brief-sheet-summary">
+          <block wx:for="{{aiBriefView ? aiBriefView.summarySegments : []}}" wx:key="index">
+            <text class="{{item.hl ? 'ai-brief-num-hl tabular-nums' : ''}}">{{item.text}}</text>
+          </block>
+        </view>
+
+        <!-- 第 3 层：关键发现（语义色分化卡片） -->
+        <view wx:if="{{aiBriefView && aiBriefView.highlights && aiBriefView.highlights.length > 0}}" class="ai-brief-sheet-group">
+          <text class="ai-brief-sheet-sec-label">关键发现</text>
+          <view class="ai-brief-insight-list">
+            <view
+              wx:for="{{aiBriefView.highlights}}"
+              wx:key="label"
+              class="ai-brief-insight-card ai-brief-insight-card--{{item.tone}}"
+            >
+              <view class="ai-brief-insight-head">
+                <text class="ai-brief-insight-badge">{{item.badgeText}}</text>
+                <text class="ai-brief-insight-title">{{item.label}}</text>
+              </view>
+              <view class="ai-brief-insight-desc">
+                <block wx:for="{{item.detailSegments}}" wx:for-item="seg" wx:key="index">
+                  <text class="{{seg.hl ? 'ai-brief-num-hl tabular-nums' : ''}}">{{seg.text}}</text>
+                </block>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 第 4 层：下期建议（无灰盒极简手账编号清单） -->
+        <view wx:if="{{aiBriefView && aiBriefView.suggestions && aiBriefView.suggestions.length > 0}}" class="ai-brief-sheet-group">
+          <text class="ai-brief-sheet-sec-label">下期建议</text>
+          <view class="ai-brief-action-list">
+            <view wx:for="{{aiBriefView.suggestions}}" wx:key="indexLabel" class="ai-brief-action-row">
+              <text class="ai-brief-action-idx tabular-nums">{{item.indexLabel}}</text>
+              <view class="ai-brief-action-text">
+                <block wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index">
+                  <text class="{{seg.hl ? 'ai-brief-num-hl tabular-nums' : ''}}">{{seg.text}}</text>
+                </block>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="ai-brief-sheet-footer">
+        <view class="ai-brief-sheet-regen-btn" hover-class="touch-active" bindtap="onGenerateAiBrief" role="button">
+          <image class="ai-brief-icon-svg" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
+          <text>重新生成简报</text>
+        </view>
+      </view>
+    </view>
+  </view>
 
 </view>

@@ -53,6 +53,32 @@ function formatAiBriefErrorMessage(error) {
   return "服务暂不可用，请联系管理员或稍后重试";
 }
 
+function splitInsightHighlightSegments(text) {
+  const str = String(text || "");
+  if (!str) return [];
+  const pattern = /(¥\s?[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s?(?:元|%|笔))/g;
+  const segments = [];
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(str)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ text: str.slice(lastIndex, match.index), hl: false });
+    }
+    segments.push({ text: match[0], hl: true });
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < str.length) {
+    segments.push({ text: str.slice(lastIndex), hl: false });
+  }
+  return segments;
+}
+
+function formatInsightToneBadge(tone) {
+  if (tone === "positive") return "健康";
+  if (tone === "warning") return "关注";
+  return "结构";
+}
+
 function readPrivacySetting() {
   try {
     return !!readMigratedStorage("hideAmounts");
@@ -146,10 +172,12 @@ Page({
     showTopRecordsSheet: false,
     topRecordsSummary: null,
 
-    // AI 周期财务简报（Gemini 按需生成）
+    // AI 周期财务简报（按需生成 + 半屏深度复盘抽屉）
     aiBriefLoading: false,
     aiBriefError: "",
     aiBrief: null,
+    aiBriefView: null,
+    showAiBriefSheet: false,
 
     // 分类排行榜 & 环形图合并结构卡
     categoriesList: [],
@@ -1460,7 +1488,7 @@ Page({
       totalCount,
       expenseTotal: expenseSum,
       incomeTotal: incomeSum,
-      budgetAmount: res.budget ? Number(res.budget.monthlyBudget || res.budget.amount || 0) : 0,
+      budgetAmount: this.data.mode === "month" && res.budget ? Number(res.budget.monthlyBudget || res.budget.amount || 0) : 0,
       topCategories: categoriesList.slice(0, 6).map((c) => ({
         name: c.name,
         amount: c.amount,
@@ -1479,6 +1507,22 @@ Page({
       })),
     };
 
+    const cachedAiBriefView = cachedAiBrief
+      ? this.buildAiBriefView(cachedAiBrief, {
+          mode: this.data.mode,
+          type,
+          totalAmount,
+          balanceSign,
+          totalCount,
+          comparisonBadge,
+          averageLabel,
+          averageAmount: averageDisplay,
+          savingsRate,
+          budgetAmount: this._latestAiBriefContext.budgetAmount,
+          totalNum,
+        })
+      : null;
+
     if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
       loading: false,
@@ -1488,6 +1532,8 @@ Page({
       aiBriefLoading: false,
       aiBriefError: "",
       aiBrief: cachedAiBrief,
+      aiBriefView: cachedAiBriefView,
+      showAiBriefSheet: false,
       allRangeLabel,
       isSharedLedger,
       isOwner,
@@ -1860,6 +1906,93 @@ Page({
     this.loadAnalysisData();
   },
 
+  buildAiBriefView(aiBrief, overrides = {}) {
+    if (!aiBrief || typeof aiBrief !== "object") return null;
+    const ctx = this._latestAiBriefContext || {};
+    const mode = overrides.mode || this.data.mode || "month";
+    const type = overrides.type || this.data.type || "expense";
+    const totalAmount = overrides.totalAmount !== undefined ? overrides.totalAmount : this.data.totalAmount;
+    const balanceSign = overrides.balanceSign !== undefined ? overrides.balanceSign : this.data.balanceSign;
+    const totalCount = overrides.totalCount !== undefined ? overrides.totalCount : this.data.totalCount;
+    const comparisonBadge = overrides.comparisonBadge || this.data.comparisonBadge;
+    const averageLabel = overrides.averageLabel || this.data.averageLabel;
+    const averageAmount = overrides.averageAmount !== undefined ? overrides.averageAmount : this.data.averageAmount;
+    const savingsRate = overrides.savingsRate || this.data.savingsRate;
+    const budgetAmount = Number(overrides.budgetAmount !== undefined ? overrides.budgetAmount : ctx.budgetAmount) || 0;
+    const totalNum = Number(overrides.totalNum !== undefined ? overrides.totalNum : ctx.totalAmount) || 0;
+
+    const periodPrefix = mode === "year" ? "年度" : mode === "all" ? "累计" : "本期";
+    const cell1Label =
+      type === "income"
+        ? `${periodPrefix}收入`
+        : type === "balance"
+          ? (mode === "month" ? "当期结余" : `${periodPrefix}结余`)
+          : `${periodPrefix}支出`;
+    const cell1 = {
+      label: cell1Label,
+      val: `${balanceSign || ""}¥${totalAmount || "0.00"}`,
+      tone: "",
+    };
+
+    const rawDeltaText =
+      comparisonBadge && comparisonBadge.show && comparisonBadge.text
+        ? String(comparisonBadge.text).replace(/^(?:较上年|较上月|较上期)\s*/, "").trim()
+        : "";
+    const cell2 = rawDeltaText
+      ? {
+          label: mode === "year" ? "较上年" : "较上期",
+          val: rawDeltaText,
+          tone:
+            comparisonBadge.tone === "good" || comparisonBadge.tone === "positive"
+              ? "good"
+              : comparisonBadge.tone === "warn" || comparisonBadge.tone === "warning"
+                ? "warn"
+                : "",
+        }
+      : {
+          label: "记账笔数",
+          val: `${totalCount || 0} 笔`,
+          tone: "",
+        };
+
+    let cell3;
+    if (mode === "month" && type === "expense" && budgetAmount > 0) {
+      const pct = Math.round((totalNum / budgetAmount) * 1000) / 10;
+      cell3 = {
+        label: "预算使用",
+        val: `${pct}%`,
+        tone: pct > 100 ? "warn" : pct <= 80 ? "good" : "",
+        barPct: Math.min(100, Math.max(0, pct)),
+      };
+    } else if (type === "balance") {
+      cell3 = {
+        label: "储蓄率",
+        val: savingsRate || "0.0%",
+        tone: "",
+      };
+    } else {
+      cell3 = {
+        label: averageLabel || (mode === "year" ? "月均支出" : "日均支出"),
+        val: `¥${averageAmount || "0.00"}`,
+        tone: "",
+      };
+    }
+
+    return {
+      snapshot: [cell1, cell2, cell3],
+      summarySegments: splitInsightHighlightSegments(aiBrief.summary),
+      highlights: (Array.isArray(aiBrief.highlights) ? aiBrief.highlights : []).map((item) => ({
+        ...item,
+        badgeText: formatInsightToneBadge(item.tone),
+        detailSegments: splitInsightHighlightSegments(item.detail),
+      })),
+      suggestions: (Array.isArray(aiBrief.suggestions) ? aiBrief.suggestions : []).map((text, idx) => ({
+        indexLabel: String(idx + 1).padStart(2, "0"),
+        segments: splitInsightHighlightSegments(text),
+      })),
+    };
+  },
+
   async loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey }) {
     if (!ledgerId || !cacheKey) return;
     const reqId = (this._aiBriefRequestId || 0) + 1;
@@ -1876,11 +2009,26 @@ Page({
       const insight = res && res.insight ? res.insight : null;
       if (insight) {
         this.getAiBriefCache().set(cacheKey, insight);
-        this.setData({ aiBrief: insight });
+        this.setData({
+          aiBrief: insight,
+          aiBriefView: this.buildAiBriefView(insight),
+        });
       }
     } catch (_) {
       // 落库读取失败静默降级为未生成状态，不影响主统计图表展示
     }
+  },
+
+  noop() {},
+
+  onOpenAiBriefSheet() {
+    if (this.data.hideAmounts || this.data.aiBriefLoading || !this.data.aiBrief) return;
+    this.setData({ showAiBriefSheet: true });
+  },
+
+  onCloseAiBriefSheet() {
+    if (!this.data.showAiBriefSheet) return;
+    this.setData({ showAiBriefSheet: false });
   },
 
   async onGenerateAiBrief() {
@@ -1899,6 +2047,7 @@ Page({
     this.setData({
       aiBriefLoading: true,
       aiBriefError: "",
+      showAiBriefSheet: false,
     });
 
     try {
@@ -1914,6 +2063,8 @@ Page({
         aiBriefLoading: false,
         aiBriefError: "",
         aiBrief: res,
+        aiBriefView: this.buildAiBriefView(res),
+        showAiBriefSheet: true,
       });
     } catch (error) {
       if (this._unloaded || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {

@@ -1,6 +1,6 @@
 const DEFAULT_RECEIPT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_FALLBACK_MODEL = "gemini-4-hydrogen";
-const DEFAULT_INSIGHT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_INSIGHT_MODEL = "gemini-3.5-flash-lite";
 
 const RECEIPT_SYSTEM_INSTRUCTION =
   "你是蜜记账本的票据与支付截图识别助手。请从图片中提取最主要的一笔个人收支交易，严格按 JSON Schema 返回。若图片模糊、非账单或无法识别有效交易，将 readable 设为 false 并给出简短中文 reason。";
@@ -512,7 +512,7 @@ async function generateAnalysisInsightWithGemini({
   const resolvedFallback = String(
     fallbackModel !== undefined
       ? fallbackModel
-      : (process.env.GEMINI_INSIGHT_FALLBACK_MODEL || DEFAULT_RECEIPT_MODEL)
+      : (process.env.GEMINI_INSIGHT_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL)
   ).trim();
 
   const requestBody = {
