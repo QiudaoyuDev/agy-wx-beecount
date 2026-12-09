@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "洞察",
-  "enablePullDownRefresh": true,
+  "enablePullDownRefresh": false,
   "usingComponents": {
     "appearance": "/components/appearance/appearance"
   }

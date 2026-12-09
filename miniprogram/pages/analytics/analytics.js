@@ -3,7 +3,6 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
-const { getAppearance } = require("../../utils/appearance");
 const {
   BEE_LINE_ICONS,
   DEFAULT_EXPENSE_CATEGORIES,
@@ -12,26 +11,18 @@ const {
 } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const { getPeriodStaleTimeMs } = require("../../utils/data-cache");
-const {
-  computeTabSwipeThreshold,
-  triggerTabSwipeThresholdHaptic,
-  runTabSwipeTransition,
-  clearTabSwipeTimers,
-} = require("../../utils/tab-swipe-helper");
 const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
 const {
   formatCompactYuan,
   maskMoney,
   buildComparisonBadge,
   buildBudgetPace,
-  buildSmartDiagnostics,
-  buildDeepReport,
   buildTopRecordsSummary,
   buildTrendSeries,
 } = require("../../utils/analytics-insights");
 
+const PANEL_MODES = ["month", "year", "all"];
 const ACCOUNT_PROGRESS_COLORS = ["#22C55E", "#3B82F6", "#F59E0B", "#8B5CF6", "#EC4899", "#64748B"];
-
 const PLACEHOLDER_CATEGORY_ICONS = new Set(["price-tag-3-line", "more-2-line"]);
 const MAX_PIE_SLICES = 6;
 
@@ -45,49 +36,6 @@ const DEFAULT_ICON_BY_LOWER = new Map();
   DEFAULT_ICON_BY_LOWER.set(item.icon.replace(/^category-/, "").toLowerCase(), item.icon);
   if (item.name) DEFAULT_ICON_BY_LOWER.set(String(item.name).trim().toLowerCase(), item.icon);
 });
-
-function formatAiBriefErrorMessage(error) {
-  const code = String((error && error.code) || "").trim();
-  if (code === "INVALID_INSIGHT_INPUT") {
-    return "简报参数无效，请刷新页面重试";
-  }
-  if (code === "INVALID_ANALYSIS_RANGE") return "所选周期暂不支持生成简报";
-  if (code === "INVALID_ANALYSIS_AMOUNT") return "账单金额数据异常，请核对后重试";
-  if (code === "BRIEF_STATISTICS_TIMEOUT") return "账单数据较多，统计超时，请稍后重试或缩小周期";
-  if (code === "BRIEF_GENERATION_EXPIRED") return "简报生成超时，请重新尝试";
-  if (code === "BRIEF_SNAPSHOT_TOO_LARGE") return "当前周期账单过多，暂无法生成完整简报";
-  if (code === "BRIEF_GENERATING") return "简报正在生成，请稍后刷新";
-  if (code === "ANALYSIS_SNAPSHOT_CHANGED") return "账单已更新，请重新生成";
-  if (code === "READONLY_LEDGER") return "当前账本仅可查看简报";
-  if (code === "BRIEF_SAVE_FAILED") return "保存失败，已保留原简报";
-  return "服务暂不可用，请联系管理员或稍后重试";
-}
-
-function splitInsightHighlightSegments(text) {
-  const str = String(text || "");
-  if (!str) return [];
-  const pattern = /(¥\s?[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s?(?:元|%|笔))/g;
-  const segments = [];
-  let lastIndex = 0;
-  let match;
-  while ((match = pattern.exec(str)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push({ text: str.slice(lastIndex, match.index), hl: false });
-    }
-    segments.push({ text: match[0], hl: true });
-    lastIndex = pattern.lastIndex;
-  }
-  if (lastIndex < str.length) {
-    segments.push({ text: str.slice(lastIndex), hl: false });
-  }
-  return segments;
-}
-
-function formatInsightToneBadge(tone) {
-  if (tone === "positive") return "健康";
-  if (tone === "warning") return "关注";
-  return "结构";
-}
 
 function readPrivacySetting() {
   try {
@@ -130,43 +78,35 @@ function resolveAnalyticsCategoryMeta(item) {
   };
 }
 
-Page({
-  data: {
-    currentLedger: null,
-    hideAmounts: false,
-    mode: "month", // "month" | "year" | "all"
-    type: "expense", // "expense" | "income" | "balance"
-    currentYear: 2026,
-    currentMonth: 11,
-    displayPeriod: "2026年11月",
-    pickerValue: "2026-11",
-    maxPickerDate: "2026-11-30",
-    isCurrentPeriod: true,
+function getTypeIndex(type) {
+  if (type === "income") return 1;
+  if (type === "balance") return 2;
+  return 0;
+}
+
+function createEmptyPanelState(mode, year, month) {
+  const displayPeriod = mode === "year" ? `${year}年` : mode === "all" ? "全部历史" : `${year}年${month}月`;
+  const pickerValue = mode === "year" ? String(year) : `${year}-${String(month).padStart(2, "0")}`;
+  return {
+    loaded: false,
+    periodSwitching: false,
+    currentYear: year,
+    currentMonth: month,
+    displayPeriod,
+    pickerValue,
+    isCurrentPeriod: mode !== "all",
     canGoNext: false,
     showBackToCurrent: false,
-    backToCurrentLabel: "本月",
+    backToCurrentLabel: mode === "year" ? "今年" : "本月",
     allRangeLabel: "全部历史",
-    modeIndex: 0,
-    tabSwipeThreshold: computeTabSwipeThreshold(),
-    tabSwipeSignal: "",
-    loading: true,
-    periodSwitching: false,
-    refreshing: false,
-    loadError: false,
-
-    // 统计总览卡片
     totalAmount: "0.00",
     totalCount: 0,
     averageAmount: "0.00",
     averageLabel: "日均支出",
     isNegativeBalance: false,
     balanceSign: "",
-    isSharedLedger: false,
-    isOwner: false,
     comparisonBadge: { show: false, text: "", tone: "neutral" },
     budgetPace: { show: false },
-
-    // 结余构成专用字段
     incomeTotal: "0.00",
     expenseTotal: "0.00",
     balanceTotal: "0.00",
@@ -174,45 +114,18 @@ Page({
     incomeRatioPct: 50,
     expenseRatioPct: 50,
     balanceTakeaway: "",
-
-    // 蜜记智能洞察与深度复盘抽屉
-    diagnosticItems: [],
-    showReportSheet: false,
-    deepReport: null,
-    showTopRecordsSheet: false,
     topRecordsSummary: null,
-
-    // AI 周期财务简报（按需生成 + 半屏深度复盘抽屉）
-    aiBriefLoading: false,
-    aiBriefCanGenerate: false,
-    aiBriefGenerating: false,
-    aiBriefError: "",
-    aiBrief: null,
-    aiBriefView: null,
-    showAiBriefSheet: false,
-    expandedBriefSection: "",
-
-    // 分类排行榜 & 环形图合并结构卡
     categoriesList: [],
     hasData: false,
-    dimTab: "category",
-    dimTabs: [
-      { id: "category", label: "分类" },
-      { id: "account", label: "账户" },
-    ],
     topRecordsList: [],
     accountsList: [],
     membersList: [],
     familyPublicBanner: null,
-
-    // 分类占比环形图 (Donut Chart)
     pieCategories: [],
     pieSelectedIndex: 0,
     selectedPieItem: null,
     pieGradientStyle: "",
     hasPieData: false,
-
-    // 趋势波动曲线图
     trendXLabels: [],
     trendGranularityLabel: "",
     trendBars: [],
@@ -221,6 +134,53 @@ Page({
     trendAverageVal: 0,
     trendAverageFormatted: "0.00",
     maxTrendVal: 1,
+    aiBriefLoading: false,
+    aiBriefCanGenerate: false,
+    aiBriefGenerating: false,
+    aiBriefError: "",
+    aiBrief: null,
+    aiBriefTitle: "",
+  };
+}
+
+const initNow = new Date();
+const INIT_YEAR = initNow.getFullYear();
+const INIT_MONTH = initNow.getMonth() + 1;
+
+Page({
+  data: {
+    panelModes: PANEL_MODES,
+    currentLedger: null,
+    hideAmounts: false,
+    mode: "month", // "month" | "year" | "all"
+    modeIndex: 0,
+    type: "expense", // "expense" | "income" | "balance"
+    typeIndex: 0,
+    currentYear: INIT_YEAR,
+    currentMonth: INIT_MONTH,
+    maxPickerDate: `${INIT_YEAR}-${String(INIT_MONTH).padStart(2, "0")}-${String(initNow.getDate()).padStart(2, "0")}`,
+    loading: true,
+    refreshing: false,
+    loadError: false,
+    isSharedLedger: false,
+    isOwner: false,
+    dimTab: "category",
+    dimIndex: 0,
+    dimTabs: [
+      { id: "category", label: "分类" },
+      { id: "account", label: "账户" },
+    ],
+    rateLimitModal: {
+      visible: false,
+      title: "",
+      content: "",
+      confirmText: "知道了",
+    },
+    panels: {
+      month: createEmptyPanelState("month", INIT_YEAR, INIT_MONTH),
+      year: createEmptyPanelState("year", INIT_YEAR, INIT_MONTH),
+      all: createEmptyPanelState("all", INIT_YEAR, INIT_MONTH),
+    },
   },
 
   getAnalysisCache() {
@@ -230,17 +190,49 @@ Page({
     return this._analysisCache;
   },
 
-  getCacheKey() {
+  getAiBriefCache() {
+    if (!this._aiBriefCache) {
+      this._aiBriefCache = new Map();
+    }
+    return this._aiBriefCache;
+  },
+
+  getPanelPeriod(mode = this.data.mode) {
+    if (!this._panelPeriods) {
+      const today = this.getTodayParts();
+      this._panelPeriods = {
+        month: { year: today.year, month: today.month },
+        year: { year: today.year, month: today.month },
+        all: { year: today.year, month: today.month },
+      };
+    }
+    return this._panelPeriods[mode] || this._panelPeriods.month;
+  },
+
+  getInsightAnchorFor(mode = this.data.mode, period = this.getPanelPeriod(mode)) {
+    if (mode === "year") return String(period.year);
+    if (mode === "all") return "all";
+    return `${period.year}-${String(period.month).padStart(2, "0")}`;
+  },
+
+  getCurrentInsightAnchor(mode = this.data.mode) {
+    return this.getInsightAnchorFor(mode, this.getPanelPeriod(mode));
+  },
+
+  getCacheKey(mode = this.data.mode, period = this.getPanelPeriod(mode)) {
     const openid = app.globalData.openid || "";
-    const { currentLedger, mode, currentYear, currentMonth } = this.data;
-    const ledgerId = currentLedger ? currentLedger._id : "";
-    const anchor = mode === "year" ? String(currentYear) : mode === "all" ? "all" : `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+    const ledgerId = this.data.currentLedger ? this.data.currentLedger._id : "";
+    const anchor = this.getInsightAnchorFor(mode, period);
     return `${openid}:${ledgerId}:${mode}:${anchor}`;
   },
 
-  getCachedAnalysisEntry() {
+  getAiBriefCacheKey(mode = this.data.mode, period = this.getPanelPeriod(mode)) {
+    return this.getCacheKey(mode, period);
+  },
+
+  getCachedAnalysisEntry(mode = this.data.mode, period = this.getPanelPeriod(mode)) {
     const cache = this.getAnalysisCache();
-    const key = this.getCacheKey();
+    const key = this.getCacheKey(mode, period);
     const entry = cache.get(key);
     if (!entry || !entry.res) return null;
     const ledgerId = this.data.currentLedger ? this.data.currentLedger._id : "";
@@ -253,21 +245,15 @@ Page({
       cache.delete(key);
       return null;
     }
-    const { mode, currentYear, currentMonth } = this.data;
-    const monthStr = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
-    const staleTimeMs = getPeriodStaleTimeMs({ mode, month: monthStr, year: currentYear });
+    const monthStr = `${period.year}-${String(period.month).padStart(2, "0")}`;
+    const staleTimeMs = getPeriodStaleTimeMs({ mode, month: monthStr, year: period.year });
     const fresh = Boolean(entry.timestamp && Date.now() - entry.timestamp <= staleTimeMs);
     return { res: entry.res, fresh, entry };
   },
 
-  getCachedAnalysis() {
-    const item = this.getCachedAnalysisEntry();
-    return item ? item.res : null;
-  },
-
-  setCachedAnalysis(res) {
+  setCachedAnalysis(res, mode = this.data.mode, period = this.getPanelPeriod(mode)) {
     const cache = this.getAnalysisCache();
-    const key = this.getCacheKey();
+    const key = this.getCacheKey(mode, period);
     const ledgerId = this.data.currentLedger ? this.data.currentLedger._id : "";
     const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
     if (cache.has(key)) {
@@ -289,8 +275,9 @@ Page({
   },
 
   invalidateCache(ledgerId) {
-    this._currentAnalysisRes = null;
-    this._loadedAiBriefKey = "";
+    this._panelAnalysisRes = { month: null, year: null, all: null };
+    this._loadedAiBriefKeys = {};
+    this._latestAiBriefContexts = {};
     const cache = this.getAnalysisCache();
     if (!ledgerId) {
       cache.clear();
@@ -309,24 +296,6 @@ Page({
         }
       }
     }
-  },
-
-  getAiBriefCache() {
-    if (!this._aiBriefCache) {
-      this._aiBriefCache = new Map();
-    }
-    return this._aiBriefCache;
-  },
-
-  getAiBriefCacheKey() {
-    return this.getCacheKey();
-  },
-
-  getCurrentInsightAnchor() {
-    const { mode, currentYear, currentMonth } = this.data;
-    if (mode === "year") return String(currentYear);
-    if (mode === "all") return "all";
-    return `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
   },
 
   getTodayParts() {
@@ -357,14 +326,43 @@ Page({
     const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(recordRange.start));
     const endMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(recordRange.end));
     if (!startMatch || !endMatch) return "全部历史";
-
     const startMs = Date.UTC(Number(startMatch[1]), Number(startMatch[2]) - 1, Number(startMatch[3]));
     const endExclusiveMs = Date.UTC(Number(endMatch[1]), Number(endMatch[2]) - 1, Number(endMatch[3]));
-    // 后端 analysis.handler.js 返回的 recordRange.end 为开区间（末笔日期 +1 天），展示需回退一天
     const endInclusiveDate = new Date(endExclusiveMs > startMs ? endExclusiveMs - 86400000 : startMs);
     const startYM = `${startMatch[1]}.${startMatch[2]}`;
     const endYM = `${endInclusiveDate.getUTCFullYear()}.${String(endInclusiveDate.getUTCMonth() + 1).padStart(2, "0")}`;
     return startYM === endYM ? `全部 · ${startYM}` : `全部 · ${startYM}–${endYM}`;
+  },
+
+  getPeriodMeta(mode, year, month) {
+    const today = this.getTodayParts();
+    let displayPeriod = "全部历史";
+    if (mode === "month") displayPeriod = `${year}年${month}月`;
+    else if (mode === "year") displayPeriod = `${year}年`;
+
+    const pickerValue = mode === "year" ? String(year) : `${year}-${String(month).padStart(2, "0")}`;
+    const isCurrentPeriod =
+      mode === "month"
+        ? year === today.year && month === today.month
+        : mode === "year"
+          ? year === today.year
+          : false;
+    const canGoNext =
+      mode === "month"
+        ? year < today.year || (year === today.year && month < today.month)
+        : mode === "year"
+          ? year < today.year
+          : false;
+    return {
+      currentYear: year,
+      currentMonth: month,
+      displayPeriod,
+      pickerValue,
+      isCurrentPeriod,
+      canGoNext,
+      showBackToCurrent: mode !== "all" && !isCurrentPeriod,
+      backToCurrentLabel: mode === "year" ? "今年" : "本月",
+    };
   },
 
   onLoad() {
@@ -372,19 +370,45 @@ Page({
     const today = this.getTodayParts();
     this._savedYear = today.year;
     this._savedMonth = today.month;
+    this._panelPeriods = {
+      month: { year: today.year, month: today.month },
+      year: { year: today.year, month: today.month },
+      all: { year: today.year, month: today.month },
+    };
+    this._panelAnalysisRes = { month: null, year: null, all: null };
+    this._panelRanges = { month: null, year: null, all: null };
+    this._analysisSeqByMode = {};
+    this._aiBriefRequestIds = {};
+    this._loadedAiBriefKeys = {};
+    this._latestAiBriefContexts = {};
+    this._briefPollTimers = {};
+    this._trendCanvasCache = {};
+    this._prevTrendValues = {};
+    this._trendAnimFrames = {};
 
     this.setData({
       currentYear: today.year,
       currentMonth: today.month,
+      maxPickerDate: today.dateText,
       hideAmounts: readPrivacySetting(),
     });
-    this.updateDisplayPeriod();
-    this._unsubscribeBriefPrivacy = app.subscribeHideAmounts(hidden => {
-      this._aiBriefRequestId = (this._aiBriefRequestId || 0) + 1;
-      clearTimeout(this._briefPollTimer);
-      this.setData({ hideAmounts: hidden, showAiBriefSheet: false, aiBriefLoading: false, aiBriefGenerating: false });
-      if (!hidden && !this._hidden && this._latestAiBriefContext) {
-        this.loadPersistedAiBrief({ ...this._latestAiBriefContext, cacheKey: this.getAiBriefCacheKey() });
+
+    this._unsubscribeBriefPrivacy = app.subscribeHideAmounts((hidden) => {
+      Object.values(this._briefPollTimers || {}).forEach((t) => clearTimeout(t));
+      this._briefPollTimers = {};
+      this._aiBriefRequestIds = { month: Date.now(), year: Date.now(), all: Date.now() };
+      const patch = { hideAmounts: hidden };
+      PANEL_MODES.forEach((m) => {
+        patch[`panels.${m}.aiBriefLoading`] = false;
+        patch[`panels.${m}.aiBriefGenerating`] = false;
+      });
+      this.setData(patch);
+      if (!hidden && !this._hidden) {
+        const activeMode = this.data.mode;
+        const ctx = this._latestAiBriefContexts && this._latestAiBriefContexts[activeMode];
+        if (ctx) {
+          this.loadPersistedAiBrief({ ...ctx, cacheKey: this.getAiBriefCacheKey(activeMode) });
+        }
       }
     });
 
@@ -393,20 +417,26 @@ Page({
       if (loginData.currentLedger) {
         this.setData({ currentLedger: loginData.currentLedger });
       }
-      this.loadAnalysisData();
+      this.loadAnalysisData({ mode: this.data.mode });
     });
+
     const appearanceUtil = require("../../utils/appearance");
     const initApp = appearanceUtil.getResolvedAppearance ? appearanceUtil.getResolvedAppearance() : null;
-    this._lastChartAppearanceKey = `${Boolean(this.data.darkMode)}|${initApp ? initApp.primaryColor : ''}|${initApp ? initApp.incomeColor : ''}|${initApp ? initApp.expenseColor : ''}`;
+    this._lastChartAppearanceKey = `${Boolean(this.data.darkMode)}|${initApp ? initApp.primaryColor : ""}|${initApp ? initApp.incomeColor : ""}|${initApp ? initApp.expenseColor : ""}`;
     this._unsubscribeChartAppearance = appearanceUtil.subscribe((val) => {
       const nextDark = Boolean(val && val.darkMode);
-      const nextKey = `${nextDark}|${val ? val.primaryColor : ''}|${val ? val.incomeColor : ''}|${val ? val.expenseColor : ''}`;
+      const nextKey = `${nextDark}|${val ? val.primaryColor : ""}|${val ? val.incomeColor : ""}|${val ? val.expenseColor : ""}`;
       if (this._lastChartAppearanceKey === nextKey) return;
       this._lastChartAppearanceKey = nextKey;
-      if (this._currentAnalysisRes && !this.data.loading) {
+      const activeRes = this._panelAnalysisRes && this._panelAnalysisRes[this.data.mode];
+      if (activeRes && !this.data.loading) {
         this.setData({ darkMode: nextDark }, () => {
-          this.renderAnalysisData(this._currentAnalysisRes);
-          this.drawTrendWaveChart();
+          PANEL_MODES.forEach((m) => {
+            const res = this._panelAnalysisRes[m];
+            if (res) {
+              this.renderAnalysisData(res, this.data.type, m);
+            }
+          });
         });
       }
     });
@@ -416,76 +446,99 @@ Page({
     this._hidden = false;
     const nextHideAmounts = readPrivacySetting();
     const hideAmountsChanged = this.data.hideAmounts !== nextHideAmounts;
-    if (hideAmountsChanged) {
-      this.setData({ hideAmounts: nextHideAmounts });
-    }
-    this.updateDisplayPeriod();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
     }
+
     const skipFirst = Boolean(this._skipNextOnShow);
     this._skipNextOnShow = false;
-    if (app.globalData.isLoggedIn) {
-      const currentLedger = app.globalData.currentLedger || null;
-      const ledgerId = currentLedger ? currentLedger._id : undefined;
-      const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
-      const isDashRevChanged = this._lastDashboardRevision !== undefined && this._lastDashboardRevision !== currentDashRev;
-      const isSyncRevChanged = this._lastSyncRevision !== undefined && currentLedger && currentLedger.syncRevision && this._lastSyncRevision !== currentLedger.syncRevision;
-      const isLedgerChanged = (this._lastLedgerId !== undefined && this._lastLedgerId !== ledgerId) ||
-        (this.data.currentLedger && this.data.currentLedger._id !== ledgerId);
+    if (!app.globalData.isLoggedIn) {
+      if (hideAmountsChanged) this.setData({ hideAmounts: nextHideAmounts });
+      return;
+    }
 
-      if (isDashRevChanged || isSyncRevChanged || isLedgerChanged) {
-        this.invalidateCache(ledgerId);
-      }
-      if (isLedgerChanged && this.data.allRangeLabel !== "全部历史") {
-        this.setData({ allRangeLabel: "全部历史" });
-      }
+    const currentLedger = app.globalData.currentLedger || null;
+    const ledgerId = currentLedger ? currentLedger._id : undefined;
+    const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+    const isDashRevChanged = this._lastDashboardRevision !== undefined && this._lastDashboardRevision !== currentDashRev;
+    const isSyncRevChanged = this._lastSyncRevision !== undefined && currentLedger && currentLedger.syncRevision && this._lastSyncRevision !== currentLedger.syncRevision;
+    const isLedgerChanged = (this._lastLedgerId !== undefined && this._lastLedgerId !== ledgerId) ||
+      (this.data.currentLedger && this.data.currentLedger._id !== ledgerId);
 
-      this._lastDashboardRevision = currentDashRev;
-      this._lastSyncRevision = currentLedger ? currentLedger.syncRevision : null;
-      this._lastLedgerId = ledgerId;
+    const patch = {};
+    if (hideAmountsChanged) patch.hideAmounts = nextHideAmounts;
+    if (this.data.currentLedger !== currentLedger) patch.currentLedger = currentLedger;
 
-      this.setData({ currentLedger });
-      if (skipFirst && !isDashRevChanged && !isSyncRevChanged && !isLedgerChanged) {
-        if (hideAmountsChanged && this._currentAnalysisRes) {
-          this.renderAnalysisData(this._currentAnalysisRes, this.data.type);
-        }
-        return;
+    if (isDashRevChanged || isSyncRevChanged || isLedgerChanged) {
+      this.invalidateCache(ledgerId);
+      PANEL_MODES.forEach((m) => {
+        patch[`panels.${m}.loaded`] = false;
+        patch[`panels.${m}.periodSwitching`] = true;
+        if (isLedgerChanged) patch[`panels.${m}.allRangeLabel`] = "全部历史";
+      });
+    }
+
+    this._lastDashboardRevision = currentDashRev;
+    this._lastSyncRevision = currentLedger ? currentLedger.syncRevision : null;
+    this._lastLedgerId = ledgerId;
+
+    if (Object.keys(patch).length > 0) {
+      this.setData(patch);
+    }
+
+    // 仅当详情页实际触发过生成/更新时才在返回洞察页时刷新对应简报
+    const updatedCtx = app.globalData && app.globalData.briefUpdatedContext;
+    if (updatedCtx && updatedCtx.ledgerId === ledgerId) {
+      app.globalData.briefUpdatedContext = null;
+      const uMode = updatedCtx.mode;
+      if (PANEL_MODES.includes(uMode)) {
+        this._loadedAiBriefKeys[uMode] = "";
       }
-      const cachedEntry = this.getCachedAnalysisEntry();
-      if (cachedEntry && cachedEntry.res) {
-        this._currentAnalysisRes = cachedEntry.res;
-        this.renderAnalysisData(cachedEntry.res, this.data.type);
-        if (!cachedEntry.fresh) {
-          this.loadAnalysisData({ silent: true });
-        }
-      } else {
-        this.loadAnalysisData();
+    }
+
+    if (skipFirst && !isDashRevChanged && !isSyncRevChanged && !isLedgerChanged) {
+      if (hideAmountsChanged && this._panelAnalysisRes[this.data.mode]) {
+        this.renderAnalysisData(this._panelAnalysisRes[this.data.mode], this.data.type, this.data.mode);
       }
+      return;
+    }
+
+    const activeMode = this.data.mode;
+    const cachedEntry = this.getCachedAnalysisEntry(activeMode);
+    if (cachedEntry && cachedEntry.res) {
+      this._panelAnalysisRes[activeMode] = cachedEntry.res;
+      this.renderAnalysisData(cachedEntry.res, this.data.type, activeMode);
+      if (!cachedEntry.fresh) {
+        this.loadAnalysisData({ mode: activeMode, silent: true });
+      }
+    } else {
+      this.loadAnalysisData({ mode: activeMode });
     }
   },
 
   onHide() {
     this._hidden = true;
-    clearTimeout(this._briefPollTimer);
-    this._aiBriefRequestId = (this._aiBriefRequestId || 0) + 1;
-    this.setData({ aiBriefLoading: false, aiBriefGenerating: false, showAiBriefSheet: false });
-    this.cancelPrevMonthPrefetch();
-    this.clearPeriodSwitchLoading();
-    clearTabSwipeTimers(this);
-    this._analysisSequence = (this._analysisSequence || 0) + 1;
-    if (this.data.showReportSheet || this.data.showTopRecordsSheet) {
-      this.setData({ showReportSheet: false, showTopRecordsSheet: false });
-    }
+    Object.values(this._briefPollTimers || {}).forEach((t) => clearTimeout(t));
+    this._briefPollTimers = {};
+    Object.keys(this._trendAnimFrames || {}).forEach((m) => this.cancelTrendAnim(m));
+    this.cancelAdjacentPrefetch();
+    this._analysisSeqByMode = { month: Date.now(), year: Date.now(), all: Date.now() };
+    this._aiBriefRequestIds = { month: Date.now(), year: Date.now(), all: Date.now() };
+    const patch = {};
+    PANEL_MODES.forEach((m) => {
+      if (this.data.panels[m].aiBriefLoading) patch[`panels.${m}.aiBriefLoading`] = false;
+      if (this.data.panels[m].aiBriefGenerating) patch[`panels.${m}.aiBriefGenerating`] = false;
+    });
+    if (Object.keys(patch).length > 0) this.setData(patch);
   },
 
   onUnload() {
     this._unloaded = true;
-    clearTimeout(this._briefPollTimer);
-    this.cancelPrevMonthPrefetch();
-    this.clearPeriodSwitchLoading();
-    clearTabSwipeTimers(this);
-    this._analysisSequence = (this._analysisSequence || 0) + 1;
+    Object.values(this._briefPollTimers || {}).forEach((t) => clearTimeout(t));
+    this._briefPollTimers = {};
+    Object.keys(this._trendAnimFrames || {}).forEach((m) => this.cancelTrendAnim(m));
+    this.cancelAdjacentPrefetch();
+    this._analysisSeqByMode = { month: Date.now(), year: Date.now(), all: Date.now() };
     if (this._cancelLoginWait) this._cancelLoginWait();
     if (this._unsubscribeBriefPrivacy) this._unsubscribeBriefPrivacy();
     if (this._unsubscribeChartAppearance) {
@@ -494,397 +547,340 @@ Page({
     }
   },
 
-  clearPeriodSwitchLoading() {
-    if (this._periodSwitchTimer) {
-      clearTimeout(this._periodSwitchTimer);
-      this._periodSwitchTimer = null;
-    }
-    if (this.data.periodSwitching) {
-      this.setData({ periodSwitching: false });
-    }
-  },
-
-  cancelPrevMonthPrefetch() {
+  cancelAdjacentPrefetch() {
     if (this._prefetchTimer) {
       clearTimeout(this._prefetchTimer);
       this._prefetchTimer = null;
     }
+    if (this._prefetchYearTimer) {
+      clearTimeout(this._prefetchYearTimer);
+      this._prefetchYearTimer = null;
+    }
   },
 
-  schedulePrevMonthPrefetch() {
-    this.cancelPrevMonthPrefetch();
+  /**
+   * 静默预取：在月视图停留后预取「上一个月」及「当年」数据，让高频切换直接命中缓存 (L0)
+   */
+  scheduleAdjacentPrefetch() {
+    this.cancelAdjacentPrefetch();
     if (this._unloaded || this._hidden || this.data.mode !== "month") return;
     const currentLedger = this.data.currentLedger;
     const ledgerId = currentLedger ? currentLedger._id : "";
     const openid = (app.globalData && app.globalData.openid) || "";
     if (!ledgerId || !openid) return;
 
-    const { currentYear, currentMonth } = this.data;
-    let prevM = currentMonth - 1;
-    let prevY = currentYear;
+    const { year: curY, month: curM } = this.getPanelPeriod("month");
+    let prevM = curM - 1;
+    let prevY = curY;
     if (prevM < 1) {
       prevM = 12;
       prevY -= 1;
     }
     const prevAnchor = `${prevY}-${String(prevM).padStart(2, "0")}`;
-    const prevKey = `${openid}:${ledgerId}:month:${prevAnchor}`;
+    const prevPeriod = { year: prevY, month: prevM };
     const cache = this.getAnalysisCache();
     const currentDashRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
-    const existing = cache.get(prevKey);
-    if (existing && existing.dashboardRevision === currentDashRev && existing.timestamp &&
-        Date.now() - existing.timestamp <= getPeriodStaleTimeMs({ mode: "month", month: prevAnchor })) {
-      return;
-    }
-    const loadedRecent = Array.isArray(this.data.recentMonths)
-      ? this.data.recentMonths.find((item) => item && item.key === prevAnchor)
-      : null;
-    if (loadedRecent && Number(loadedRecent.income || 0) === 0 && Number(loadedRecent.expense || 0) === 0) {
-      return;
+    const prevEntry = this.getCachedAnalysisEntry("month", prevPeriod);
+
+    if (!prevEntry || !prevEntry.fresh) {
+      this._prefetchTimer = setTimeout(() => {
+        this._prefetchTimer = null;
+        if (this._unloaded || this._hidden || this.data.mode !== "month") return;
+        if (!this.data.currentLedger || this.data.currentLedger._id !== ledgerId) return;
+        callCloud(
+          "ledger/analysis/get",
+          { ledgerId, mode: "month", anchor: prevAnchor, analysisView: true, analysisType: "expense" },
+          { showError: false }
+        ).then((res) => {
+          if (this._unloaded || !res || res.noLedger) return;
+          const latestRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+          if (latestRev !== currentDashRev) return;
+          this.setCachedAnalysis(res, "month", prevPeriod);
+        }).catch(() => {});
+      }, 1200);
     }
 
-    this._prefetchTimer = setTimeout(() => {
-      this._prefetchTimer = null;
-      if (this._unloaded || this._hidden || this.data.mode !== "month") return;
-      if (!this.data.currentLedger || this.data.currentLedger._id !== ledgerId) return;
-      if (this.data.currentYear !== currentYear || this.data.currentMonth !== currentMonth) return;
+    const yearPeriod = { year: curY, month: curM };
+    const yearEntry = this.getCachedAnalysisEntry("year", yearPeriod);
+    if (!yearEntry || !yearEntry.fresh) {
+      this._prefetchYearTimer = setTimeout(() => {
+        this._prefetchYearTimer = null;
+        if (this._unloaded || this._hidden || this.data.mode !== "month") return;
+        if (!this.data.currentLedger || this.data.currentLedger._id !== ledgerId) return;
+        callCloud(
+          "ledger/analysis/get",
+          { ledgerId, mode: "year", anchor: String(curY), analysisView: true, analysisType: "expense" },
+          { showError: false }
+        ).then((res) => {
+          if (this._unloaded || !res || res.noLedger) return;
+          const latestRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
+          if (latestRev !== currentDashRev) return;
+          this.setCachedAnalysis(res, "year", yearPeriod);
+        }).catch(() => {});
+      }, 1500);
+    }
+  },
 
-      callCloud(
-        "ledger/analysis/get",
-        {
-          ledgerId,
-          mode: "month",
-          anchor: prevAnchor,
-          analysisView: true,
-          analysisType: "expense",
-        },
-        { showError: false }
-      ).then((res) => {
-        if (this._unloaded || !res || res.noLedger) return;
-        const latestRev = app.getDashboardCacheRevision ? app.getDashboardCacheRevision(ledgerId) : 0;
-        if (latestRev !== currentDashRev) return;
-        cache.set(prevKey, {
-          res,
-          ledgerId,
-          syncRevision: res.snapshotRevision || (currentLedger && currentLedger.syncRevision),
-          dashboardRevision: currentDashRev,
-          timestamp: Date.now(),
-        });
-      }).catch(() => {});
-    }, 1200);
+  clearPanelCanvas(panelMode) {
+    const cached = this._trendCanvasCache && this._trendCanvasCache[panelMode];
+    if (cached && cached.ctx && cached.width && cached.height) {
+      cached.ctx.clearRect(0, 0, cached.width, cached.height);
+    }
+  },
+
+  cancelTrendAnim(panelMode) {
+    const id = this._trendAnimFrames && this._trendAnimFrames[panelMode];
+    const cached = this._trendCanvasCache && this._trendCanvasCache[panelMode];
+    if (id && cached && cached.canvas && typeof cached.canvas.cancelAnimationFrame === "function") {
+      cached.canvas.cancelAnimationFrame(id);
+    }
+    if (this._trendAnimFrames) this._trendAnimFrames[panelMode] = null;
   },
 
   /**
-   * 更新当前周期文本描述与边界控制态
+   * 切换指定面板的时间范围（点击 < / > / 日期选择器 / 回到当前期）
    */
-  updateDisplayPeriod() {
-    const { mode, currentYear, currentMonth } = this.data;
-    const today = this.getTodayParts();
-    let display = "";
-    if (mode === "month") {
-      display = `${currentYear}年${currentMonth}月`;
-    } else if (mode === "year") {
-      display = `${currentYear}年`;
-    } else {
-      display = "全部历史";
-    }
-    const pickerValue =
-      mode === "year"
-        ? String(currentYear)
-        : `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
-    const modeIndex = mode === "month" ? 0 : mode === "year" ? 1 : 2;
-    const isCurrentPeriod =
-      mode === "month"
-        ? currentYear === today.year && currentMonth === today.month
-        : mode === "year"
-          ? currentYear === today.year
-          : false;
-    const canGoNext =
-      mode === "month"
-        ? currentYear < today.year || (currentYear === today.year && currentMonth < today.month)
-        : mode === "year"
-          ? currentYear < today.year
-          : false;
-    const showBackToCurrent = mode !== "all" && !isCurrentPeriod;
-    const backToCurrentLabel = mode === "year" ? "今年" : "本月";
+  switchPeriod(targetMode, nextYear, nextMonth) {
+    const period = this.getPanelPeriod(targetMode);
+    period.year = nextYear;
+    period.month = nextMonth;
+    const meta = this.getPeriodMeta(targetMode, nextYear, nextMonth);
+    const cachedEntry = this.getCachedAnalysisEntry(targetMode, period);
 
-    this.setData({
-      displayPeriod: display,
-      pickerValue,
-      maxPickerDate: today.dateText,
-      modeIndex,
-      isCurrentPeriod,
-      canGoNext,
-      showBackToCurrent,
-      backToCurrentLabel,
-    });
-  },
+    const patch = {
+      ...(targetMode === this.data.mode ? { currentYear: nextYear, currentMonth: nextMonth } : {}),
+      [`panels.${targetMode}.currentYear`]: meta.currentYear,
+      [`panels.${targetMode}.currentMonth`]: meta.currentMonth,
+      [`panels.${targetMode}.displayPeriod`]: meta.displayPeriod,
+      [`panels.${targetMode}.pickerValue`]: meta.pickerValue,
+      [`panels.${targetMode}.isCurrentPeriod`]: meta.isCurrentPeriod,
+      [`panels.${targetMode}.canGoNext`]: meta.canGoNext,
+      [`panels.${targetMode}.showBackToCurrent`]: meta.showBackToCurrent,
+      [`panels.${targetMode}.backToCurrentLabel`]: meta.backToCurrentLabel,
+      [`panels.${targetMode}.pieSelectedIndex`]: 0,
+    };
 
-  /**
-   * 周期切换核心调度 (stale-while-revalidate 机制)
-   */
-  switchPeriod(updateState) {
-    this.setData(updateState, () => {
-      this.updateDisplayPeriod();
-      const cachedEntry = this.getCachedAnalysisEntry();
-      if (cachedEntry && cachedEntry.res) {
-        this.clearPeriodSwitchLoading();
-        this._currentAnalysisRes = cachedEntry.res;
-        this.renderAnalysisData(cachedEntry.res, this.data.type);
+    if (cachedEntry && cachedEntry.res) {
+      this._panelAnalysisRes[targetMode] = cachedEntry.res;
+      this.setData(patch, () => {
+        this.renderAnalysisData(cachedEntry.res, this.data.type, targetMode);
         if (!cachedEntry.fresh) {
-          this.loadAnalysisData({ silent: true });
+          this.loadAnalysisData({ mode: targetMode, silent: true });
         }
-      } else {
-        this.loadAnalysisData({ silent: false });
-      }
-    });
+      });
+    } else {
+      // 未命中缓存：立即切入局部骨架，绝不残留上一周期数据或旧 Canvas
+      patch[`panels.${targetMode}.periodSwitching`] = true;
+      this.clearPanelCanvas(targetMode);
+      this.setData(patch, () => {
+        this.loadAnalysisData({ mode: targetMode, silent: false });
+      });
+    }
   },
 
   /**
-   * 切换时间维度 (月 / 年 / 全部)，记忆跨粒度上下文并钳位未来账期
+   * 切换顶部「月 / 年 / 全部」维度
    */
-  onModeChange(e) {
-    const mode = e.currentTarget.dataset.mode;
-    if (!["month", "year", "all"].includes(mode) || mode === this.data.mode) return;
+  switchToMode(mode) {
+    if (!PANEL_MODES.includes(mode) || mode === this.data.mode) return;
     const prevMode = this.data.mode;
+    const prevPeriod = this.getPanelPeriod(prevMode);
     if (prevMode === "month") {
-      this._savedYear = this.data.currentYear;
-      this._savedMonth = this.data.currentMonth;
+      this._savedYear = prevPeriod.year;
+      this._savedMonth = prevPeriod.month;
     } else if (prevMode === "year") {
-      this._savedYear = this.data.currentYear;
+      this._savedYear = prevPeriod.year;
     }
 
     const today = this.getTodayParts();
-    let nextYear = this.data.currentYear;
-    let nextMonth = this.data.currentMonth;
+    const targetPeriod = this.getPanelPeriod(mode);
+    let nextYear = targetPeriod.year;
+    let nextMonth = targetPeriod.month;
 
     if (mode === "month") {
-      const targetYear = this._savedYear !== undefined ? this._savedYear : this.data.currentYear;
-      const targetMonth = this._savedMonth !== undefined ? this._savedMonth : this.data.currentMonth;
-      const clamped = this.clampPeriodToToday(targetYear, targetMonth);
+      const clamped = this.clampPeriodToToday(
+        this._savedYear !== undefined ? this._savedYear : targetPeriod.year,
+        this._savedMonth !== undefined ? this._savedMonth : targetPeriod.month
+      );
       nextYear = clamped.year;
       nextMonth = clamped.month;
     } else if (mode === "year") {
-      const targetYear = this._savedYear !== undefined ? this._savedYear : this.data.currentYear;
-      nextYear = Math.min(targetYear, today.year);
+      nextYear = Math.min(this._savedYear !== undefined ? this._savedYear : targetPeriod.year, today.year);
     }
 
-    this.switchPeriod({
-      mode,
-      currentYear: nextYear,
-      currentMonth: nextMonth,
-      pieSelectedIndex: 0,
+    const modeIndex = PANEL_MODES.indexOf(mode);
+    this.setData({ mode, modeIndex, currentYear: nextYear, currentMonth: nextMonth }, () => {
+      this.switchPeriod(mode, nextYear, nextMonth);
     });
   },
 
-  onTabSwipeThresholdReach() {
-    triggerTabSwipeThresholdHaptic();
+  onModeChange(e) {
+    const mode = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode;
+    this.switchToMode(mode);
   },
 
-  onTabSwipeSwitch(payload = {}) {
-    const MODES = ["month", "year", "all"];
-    const nextMode = MODES[Number(payload.toIndex)];
-    if (!nextMode || nextMode === this.data.mode) return;
-    const animated = Boolean(
-      payload.animated && this.data.appearance && this.data.appearance.animationEnabled
-    );
-    runTabSwipeTransition(this, {
-      direction: payload.direction,
-      animated,
-      applySwitch: () => {
-        this.onModeChange({ currentTarget: { dataset: { mode: nextMode } } });
-      },
-      onSettled: () => {
-        this.refreshTrendCanvasRect();
-      },
-    });
-  },
-
-  refreshTrendCanvasRect() {
-    if (this._unloaded || this._hidden || this.data.loading) return;
-    const bars = this.data.trendBars || [];
-    if (bars.length === 0) return;
-    if (typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") return;
-    const query = typeof this.createSelectorQuery === "function"
-      ? this.createSelectorQuery()
-      : wx.createSelectorQuery().in(this);
-    if (!query || typeof query.select !== "function") return;
-    query
-      .select("#trendWaveCanvas")
-      .fields({ rect: true })
-      .exec((res) => {
-        const target = res && res[0];
-        if (target && typeof target.left === "number") {
-          this._trendCanvasLeft = target.left;
-        }
-      });
+  onSwiperChange(e) {
+    const current = Number(e && e.detail && e.detail.current);
+    const nextMode = PANEL_MODES[current];
+    if (nextMode && nextMode !== this.data.mode) {
+      this.switchToMode(nextMode);
+    }
   },
 
   /**
    * 切换类型 (支出 / 收入 / 结余)
-   * 同一周期内在内存中即时 (0ms) 切换，不触发全屏 loading 与额外网络请求
    */
+  applyTypeSwitch(type) {
+    if (!["expense", "income", "balance"].includes(type) || type === this.data.type) return;
+    const typeIndex = getTypeIndex(type);
+    const patch = { type, typeIndex };
+    PANEL_MODES.forEach((m) => {
+      patch[`panels.${m}.pieSelectedIndex`] = 0;
+    });
+    this.setData(patch, () => {
+      const activeMode = this.data.mode;
+      const activeRes = this._panelAnalysisRes[activeMode];
+      if (activeRes) {
+        this.renderAnalysisData(activeRes, type, activeMode);
+        PANEL_MODES.forEach((m) => {
+          if (m !== activeMode && this._panelAnalysisRes[m]) {
+            this.renderAnalysisData(this._panelAnalysisRes[m], type, m);
+          }
+        });
+      } else {
+        this.loadAnalysisData({ mode: activeMode });
+      }
+    });
+  },
+
   onTypeChange(e) {
-    const type = e.currentTarget.dataset.type;
-    if (type === this.data.type) return;
-    this.setData({ type, pieSelectedIndex: 0 });
-    if (this._currentAnalysisRes) {
-      this.renderAnalysisData(this._currentAnalysisRes, type);
-    } else {
-      this.loadAnalysisData();
-    }
+    const type = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type;
+    this.applyTypeSwitch(type);
   },
 
   onSelectIncome() {
-    if (this.data.type === "income") return;
-    this.setData({ type: "income", pieSelectedIndex: 0 });
-    if (this._currentAnalysisRes) {
-      this.renderAnalysisData(this._currentAnalysisRes, "income");
-    } else {
-      this.loadAnalysisData();
-    }
+    this.applyTypeSwitch("income");
   },
 
   onSelectExpense() {
-    if (this.data.type === "expense") return;
-    this.setData({ type: "expense", pieSelectedIndex: 0 });
-    if (this._currentAnalysisRes) {
-      this.renderAnalysisData(this._currentAnalysisRes, "expense");
-    } else {
-      this.loadAnalysisData();
-    }
+    this.applyTypeSwitch("expense");
   },
 
-  /**
-   * 前一个周期 (<)
-   */
-  onPrevPeriod() {
-    const { mode, currentYear, currentMonth } = this.data;
+  onPrevPeriod(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const { year, month } = this.getPanelPeriod(mode);
     if (mode === "month") {
-      let nextM = currentMonth - 1;
-      let nextY = currentYear;
+      let nextM = month - 1;
+      let nextY = year;
       if (nextM < 1) {
         nextM = 12;
         nextY -= 1;
       }
       this._savedYear = nextY;
       this._savedMonth = nextM;
-      this.switchPeriod({ currentYear: nextY, currentMonth: nextM, pieSelectedIndex: 0 });
+      this.switchPeriod(mode, nextY, nextM);
     } else if (mode === "year") {
-      const nextY = currentYear - 1;
+      const nextY = year - 1;
       this._savedYear = nextY;
-      this.switchPeriod({ currentYear: nextY, pieSelectedIndex: 0 });
+      this.switchPeriod(mode, nextY, month);
     }
   },
 
-  /**
-   * 后一个周期 (>) —— 到达自然当期时禁止继续向未来翻页
-   */
-  onNextPeriod() {
-    const { mode, currentYear, currentMonth } = this.data;
+  onNextPeriod(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const { year, month } = this.getPanelPeriod(mode);
     const today = this.getTodayParts();
     if (mode === "month") {
-      if (currentYear > today.year || (currentYear === today.year && currentMonth >= today.month)) {
-        return;
-      }
-      let nextM = currentMonth + 1;
-      let nextY = currentYear;
+      if (year > today.year || (year === today.year && month >= today.month)) return;
+      let nextM = month + 1;
+      let nextY = year;
       if (nextM > 12) {
         nextM = 1;
         nextY += 1;
       }
       this._savedYear = nextY;
       this._savedMonth = nextM;
-      this.switchPeriod({ currentYear: nextY, currentMonth: nextM, pieSelectedIndex: 0 });
+      this.switchPeriod(mode, nextY, nextM);
     } else if (mode === "year") {
-      if (currentYear >= today.year) return;
-      const nextY = currentYear + 1;
+      if (year >= today.year) return;
+      const nextY = year + 1;
       this._savedYear = nextY;
-      this.switchPeriod({ currentYear: nextY, pieSelectedIndex: 0 });
+      this.switchPeriod(mode, nextY, month);
     }
   },
 
-  /**
-   * 原生日期选择器直达指定年月/年份
-   */
   onPickerChange(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
     const value = String((e && e.detail && e.detail.value) || "").trim();
-    if (!value || this.data.mode === "all") return;
+    if (!value || mode === "all") return;
     const today = this.getTodayParts();
+    const period = this.getPanelPeriod(mode);
 
-    if (this.data.mode === "year") {
+    if (mode === "year") {
       const match = /^(\d{4})/.exec(value);
       if (!match) return;
       const nextYear = Math.min(Number(match[1]), today.year);
-      if (nextYear === this.data.currentYear) return;
+      if (nextYear === period.year) return;
       this._savedYear = nextYear;
-      this.switchPeriod({ currentYear: nextYear, pieSelectedIndex: 0 });
+      this.switchPeriod(mode, nextYear, period.month);
       return;
     }
 
     const match = /^(\d{4})-(\d{1,2})/.exec(value);
     if (!match) return;
     const clamped = this.clampPeriodToToday(Number(match[1]), Number(match[2]));
-    if (clamped.year === this.data.currentYear && clamped.month === this.data.currentMonth) return;
+    if (clamped.year === period.year && clamped.month === period.month) return;
     this._savedYear = clamped.year;
     this._savedMonth = clamped.month;
-    this.switchPeriod({
-      currentYear: clamped.year,
-      currentMonth: clamped.month,
-      pieSelectedIndex: 0,
-    });
+    this.switchPeriod(mode, clamped.year, clamped.month);
   },
 
-  /**
-   * 历史期一键回到本月 / 今年
-   */
-  onBackToCurrentPeriod() {
-    if (this.data.mode === "all" || this.data.isCurrentPeriod) return;
+  onBackToCurrentPeriod(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    if (mode === "all") return;
     const today = this.getTodayParts();
     this._savedYear = today.year;
     this._savedMonth = today.month;
-    this.switchPeriod({
-      currentYear: today.year,
-      currentMonth: today.month,
-      pieSelectedIndex: 0,
-    });
+    this.switchPeriod(mode, today.year, today.month);
   },
 
-  /**
-   * 选中分类占比切片
-   */
   onSelectPieSlice(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const { pieCategories } = this.data;
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const mode = ds.mode || this.data.mode;
+    const index = Number(ds.index);
+    const panel = this.data.panels[mode];
+    const pieCategories = (panel && panel.pieCategories) || [];
     if (index >= 0 && index < pieCategories.length) {
       this.setData({
-        pieSelectedIndex: index,
-        selectedPieItem: pieCategories[index],
+        [`panels.${mode}.pieSelectedIndex`]: index,
+        [`panels.${mode}.selectedPieItem`]: pieCategories[index],
       });
     }
   },
 
-  /**
-   * 点击分类排行榜单项，下钻跳转至账单搜索页
-   */
   onCategoryClick(e) {
-    const categoryName = e.currentTarget.dataset.category || "";
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const mode = ds.mode || this.data.mode;
+    const categoryName = ds.category || "";
     if (!categoryName || categoryName === "其余分类" || /^其余\d+类$/.test(categoryName)) return;
-    const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
+    const { currentLedger, type } = this.data;
     const ledgerId = currentLedger ? currentLedger._id : "";
+    const { year, month } = this.getPanelPeriod(mode);
+    const range = this._panelRanges && this._panelRanges[mode];
 
     let start = "";
     let end = "";
-    if (this._currentRange && this._currentRange.start && this._currentRange.end) {
-      start = this._currentRange.start;
-      end = this._currentRange.end;
+    if (range && range.start && range.end) {
+      start = range.start;
+      end = range.end;
     } else if (mode === "month") {
-      const nextY = currentMonth === 12 ? currentYear + 1 : currentYear;
-      const nextM = currentMonth === 12 ? 1 : currentMonth + 1;
-      start = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      const nextY = month === 12 ? year + 1 : year;
+      const nextM = month === 12 ? 1 : month + 1;
+      start = `${year}-${String(month).padStart(2, "0")}-01`;
       end = `${nextY}-${String(nextM).padStart(2, "0")}-01`;
     } else if (mode === "year") {
-      start = `${currentYear}-01-01`;
-      end = `${currentYear + 1}-01-01`;
+      start = `${year}-01-01`;
+      end = `${year + 1}-01-01`;
     }
 
     const queryParts = [
@@ -902,34 +898,39 @@ Page({
   },
 
   /**
-   * 加载分析数据 (支持 stale-while-revalidate 缓存策略)
+   * 加载分析数据 (按面板隔离请求序号，无延迟立即展示局部骨架防残存)
    */
-  async loadAnalysisData({ silent = false } = {}) {
-    const sequence = (this._analysisSequence = (this._analysisSequence || 0) + 1);
+  async loadAnalysisData({ mode: targetMode = this.data.mode, silent = false } = {}) {
+    if (!this._analysisSeqByMode) this._analysisSeqByMode = {};
+    const sequence = (this._analysisSeqByMode[targetMode] = (this._analysisSeqByMode[targetMode] || 0) + 1);
     const openid = app.globalData.openid;
-    const { currentLedger, mode, currentYear, currentMonth } = this.data;
+    const { currentLedger } = this.data;
     const ledgerId = currentLedger ? currentLedger._id : undefined;
-    const anchor = mode === "year" ? String(currentYear) : mode === "all" ? "all" : `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+    const period = { ...this.getPanelPeriod(targetMode) };
+    const anchor = this.getInsightAnchorFor(targetMode, period);
 
-    const isCurrent = () =>
-      !this._unloaded &&
-      !this._hidden &&
-      sequence === this._analysisSequence &&
-      openid === app.globalData.openid &&
-      ledgerId === (this.data.currentLedger ? this.data.currentLedger._id : undefined) &&
-      (!app.globalData.currentLedger || ledgerId === app.globalData.currentLedger._id) &&
-      mode === this.data.mode &&
-      currentYear === this.data.currentYear &&
-      currentMonth === this.data.currentMonth;
+    const isCurrent = () => {
+      const curP = this.getPanelPeriod(targetMode);
+      return (
+        !this._unloaded &&
+        !this._hidden &&
+        sequence === this._analysisSeqByMode[targetMode] &&
+        openid === app.globalData.openid &&
+        ledgerId === (this.data.currentLedger ? this.data.currentLedger._id : undefined) &&
+        (!app.globalData.currentLedger || ledgerId === app.globalData.currentLedger._id) &&
+        curP.year === period.year &&
+        curP.month === period.month
+      );
+    };
 
-    const hasExistingData = Boolean(this._currentAnalysisRes);
+    const hasAnyPanel = PANEL_MODES.some((m) => Boolean(this._panelAnalysisRes && this._panelAnalysisRes[m]));
     if (!silent) {
-      if (hasExistingData) {
-        if (this._periodSwitchTimer) clearTimeout(this._periodSwitchTimer);
-        this.setData({ loadError: false });
-        this._periodSwitchTimer = setTimeout(() => {
-          if (isCurrent()) this.setData({ periodSwitching: true });
-        }, 150);
+      if (hasAnyPanel) {
+        this.clearPanelCanvas(targetMode);
+        this.setData({
+          loadError: false,
+          [`panels.${targetMode}.periodSwitching`]: true,
+        });
       } else {
         this.setData({ loading: true, loadError: false });
       }
@@ -940,11 +941,11 @@ Page({
         "ledger/analysis/get",
         {
           ledgerId,
-          mode,
-          anchor: mode === "all" ? undefined : anchor,
+          mode: targetMode,
+          anchor: targetMode === "all" ? undefined : anchor,
           analysisView: true,
           analysisType: "expense",
-          ...(mode === "all" ? { autoTrend: true } : {}),
+          ...(targetMode === "all" ? { autoTrend: true } : {}),
         },
         { showError: false }
       );
@@ -955,24 +956,24 @@ Page({
         throw new Error("统计数据不可用");
       }
 
-      this.setCachedAnalysis(res);
-      this._currentAnalysisRes = res;
-      if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
-      this.renderAnalysisData(res, this.data.type);
-      this.schedulePrevMonthPrefetch();
+      this.setCachedAnalysis(res, targetMode, period);
+      this._panelAnalysisRes[targetMode] = res;
+      this.renderAnalysisData(res, this.data.type, targetMode);
+      if (targetMode === "month") {
+        this.scheduleAdjacentPrefetch();
+      }
     } catch (err) {
       if (!isCurrent()) return;
       console.error("loadAnalysisData error:", err);
       if (!silent) {
-        if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
-        const hasFallback = Boolean(this._currentAnalysisRes);
+        const hasFallback = Boolean(this._panelAnalysisRes && this._panelAnalysisRes[targetMode]);
         this.setData({
           loading: false,
-          periodSwitching: false,
           refreshing: false,
-          loadError: !hasFallback,
+          [`panels.${targetMode}.periodSwitching`]: false,
+          loadError: !hasAnyPanel && !hasFallback,
         });
-        if (hasFallback && wx.showToast) {
+        if ((hasAnyPanel || hasFallback) && wx.showToast) {
           wx.showToast({ title: "刷新失败，请稍后重试", icon: "none" });
         }
       } else {
@@ -982,19 +983,20 @@ Page({
   },
 
   /**
-   * 将分析响应渲染至视图状态 (同步执行，0ms 响应)
+   * 将分析响应渲染至指定面板状态
    */
-  renderAnalysisData(res, type) {
+  renderAnalysisData(res, type, targetMode = this.data.mode) {
     if (!res || res.noLedger || (!res.overview && res.income === undefined && res.expense === undefined)) {
       throw new Error("统计数据不可用");
     }
     const overview = res.overview || {};
     const dashboard = (res && res.dashboard) || {};
+    const period = this.getPanelPeriod(targetMode);
+    const periodMeta = this.getPeriodMeta(targetMode, period.year, period.month);
 
     const rawExpenseCategories = (res && res.categories) || (dashboard.type === "expense" ? dashboard.categories : []) || [];
     const rawIncomeCategories = (res && res.incomeCategories) || (dashboard.type === "income" ? dashboard.categories : []) || [];
 
-    // 提取支出与收入金额
     let expenseSum = 0;
     let expenseRecordCount = 0;
     if (overview.expense !== undefined && overview.expense !== null) {
@@ -1051,27 +1053,26 @@ Page({
     }
     const totalAmount = totalNum.toFixed(2);
 
-    // 计算平均值
     let averageAmount = "0.00";
     let averageLabel = "";
     if (type === "expense") {
-      averageLabel = this.data.mode === "month" ? "日均支出" : this.data.mode === "year" ? "月均支出" : "笔均支出";
+      averageLabel = targetMode === "month" ? "日均支出" : targetMode === "year" ? "月均支出" : "笔均支出";
     } else if (type === "income") {
-      averageLabel = this.data.mode === "month" ? "日均收入" : this.data.mode === "year" ? "月均收入" : "笔均收入";
+      averageLabel = targetMode === "month" ? "日均收入" : targetMode === "year" ? "月均收入" : "笔均收入";
     } else {
-      averageLabel = this.data.mode === "month" ? "日均结余" : this.data.mode === "year" ? "月均结余" : "笔均结余";
+      averageLabel = targetMode === "month" ? "日均结余" : targetMode === "year" ? "月均结余" : "笔均结余";
     }
 
-    if (this.data.mode === "month") {
+    if (targetMode === "month") {
       const now = new Date();
       let days = 30;
-      if (this.data.currentYear === now.getFullYear() && this.data.currentMonth === now.getMonth() + 1) {
+      if (period.year === now.getFullYear() && period.month === now.getMonth() + 1) {
         days = Math.max(1, now.getDate());
       } else {
-        days = new Date(this.data.currentYear, this.data.currentMonth, 0).getDate();
+        days = new Date(period.year, period.month, 0).getDate();
       }
       averageAmount = (totalNum / days).toFixed(2);
-    } else if (this.data.mode === "year") {
+    } else if (targetMode === "year") {
       averageAmount = (totalNum / 12).toFixed(2);
     } else {
       averageAmount = totalCount > 0 ? (totalNum / totalCount).toFixed(2) : "0.00";
@@ -1080,7 +1081,6 @@ Page({
     const isNegativeAvg = type === "balance" && isNegativeBalance && Number(averageAmount) !== 0;
     const averageDisplay = (isNegativeAvg ? "-¥" : "¥") + Math.abs(Number(averageAmount || 0)).toFixed(2);
 
-    // 结余构成
     const incomeTotal = incomeSum.toFixed(2);
     const expenseTotal = expenseSum.toFixed(2);
     const balanceTotal = (isNegativeBalance ? "-" : "") + Math.abs(balanceNet).toFixed(2);
@@ -1089,7 +1089,6 @@ Page({
         ? (Math.round((balanceNet / incomeSum) * 1000) / 10).toFixed(1) + "%"
         : "不可计算";
 
-    // 分类列表构建（图标标识优先于分类名，并与 dashboard.categories 互补兼容旧云函数）
     const dashboardMetaById = new Map();
     const dashboardMetaByKey = new Map();
     if (dashboard && dashboard.type === type && Array.isArray(dashboard.categories)) {
@@ -1103,14 +1102,14 @@ Page({
     const hideAmounts = Boolean(this.data.hideAmounts);
     const isSharedLedger = Boolean(res.ledger && res.ledger.type === "shared");
     const isOwner = res.role === "owner";
-    const isCurrentPeriod = Boolean(this.data.isCurrentPeriod);
+    const isCurrentPeriod = Boolean(periodMeta.isCurrentPeriod);
     const today = this.getTodayParts();
 
     const catBudgetById = new Map();
     const catBudgetByName = new Map();
     if (
       type === "expense" &&
-      this.data.mode === "month" &&
+      targetMode === "month" &&
       isCurrentPeriod &&
       res.budget &&
       Array.isArray(res.budget.categoryBudgets)
@@ -1154,7 +1153,7 @@ Page({
           let deltaPct = 0;
           let deltaText = "";
           let deltaTone = "";
-          if (this.data.mode !== "all" && previousAmount > 0 && Math.abs(amt - previousAmount) >= 0.01) {
+          if (targetMode !== "all" && previousAmount > 0 && Math.abs(amt - previousAmount) >= 0.01) {
             deltaPct = Math.round(((amt - previousAmount) * 100) / previousAmount);
             if (deltaPct !== 0) {
               deltaTone = deltaPct > 0 ? "up" : "down";
@@ -1218,8 +1217,6 @@ Page({
         });
     }
 
-    // 分类占比环形图：分类总数 <= MAX_PIE_SLICES 时全量展示真实分类，不把单个尾部分类强行归为“其他”；
-    // 超过 MAX_PIE_SLICES 时保留前 (MAX_PIE_SLICES - 1) 项，其余多项归并为“其余N类”，避免与真实“其他”分类重名冲突。
     let pieCategories = [];
     let pieGradientStyle = "";
     let selectedPieItem = null;
@@ -1301,16 +1298,12 @@ Page({
       }
       pieGradientStyle = `background: conic-gradient(${gradientStops.join(", ")});`;
 
-      pieSelectedIndex = Math.min(this.data.pieSelectedIndex || 0, pieCategories.length - 1);
+      const prevSel = (this.data.panels[targetMode] && this.data.panels[targetMode].pieSelectedIndex) || 0;
+      pieSelectedIndex = Math.min(prevSel, pieCategories.length - 1);
       selectedPieItem = pieCategories[pieSelectedIndex] || pieCategories[0];
     }
 
-    // 趋势图数据 (月: 当月每日；年: 当年每月；全部: 全历史自动分桶)
-    const trendData = buildTrendSeries({
-      res,
-      mode: this.data.mode,
-      type,
-    });
+    const trendData = buildTrendSeries({ res, mode: targetMode, type });
     const trendBars = trendData.bars;
     const maxTrend = trendData.maxTrendVal;
     const trendSelectedIndex = trendData.selectedIndex;
@@ -1318,24 +1311,25 @@ Page({
     const trendAverageFormatted = trendData.averageFormatted;
     const selectedTrendPoint = trendBars[trendSelectedIndex] || null;
 
-    this._currentRange = res.range || null;
+    if (!this._panelRanges) this._panelRanges = {};
+    this._panelRanges[targetMode] = res.range || null;
     const allRangeLabel =
-      this.data.mode === "all" ? this.formatAllRangeLabel(res.recordRange) : this.data.allRangeLabel;
+      targetMode === "all" ? this.formatAllRangeLabel(res.recordRange) : "全部历史";
 
     const comparisonBadge = buildComparisonBadge({
       comparison: res.comparison,
-      mode: this.data.mode,
+      mode: targetMode,
       type,
       hideAmounts,
     });
     const budgetPace = buildBudgetPace({
       budget: res.budget,
       recentMonths: res.recentMonths,
-      mode: this.data.mode,
+      mode: targetMode,
       type,
       isCurrentPeriod,
-      currentYear: this.data.currentYear,
-      currentMonth: this.data.currentMonth,
+      currentYear: period.year,
+      currentMonth: period.month,
       todayDay: today.day,
       isOwner,
       hideAmounts,
@@ -1444,6 +1438,7 @@ Page({
       { id: "account", label: "账户" },
       ...(isSharedLedger ? [{ id: "member", label: "成员" }] : []),
     ];
+    const dimIndex = Math.max(0, dimTabs.findIndex((t) => t.id === dimTab));
 
     const totalFlow = incomeSum + expenseSum;
     const incomeRatioPct = totalFlow > 0 ? Math.round((incomeSum * 100) / totalFlow) : 50;
@@ -1455,41 +1450,17 @@ Page({
           : "本期支出超出收入，建议关注消费节奏"
         : "本期暂无收入记录";
 
-    const diagnosticItems = buildSmartDiagnostics({
-      mode: this.data.mode,
-      type,
-      overview: { ...overview, dayCount: overview.dayCount || 30 },
-      comparison: res.comparison,
-      categoriesList,
-      topRecords: topRecordsList,
-      budgetPace,
-      isOwner,
-      hideAmounts,
-    });
-    const deepReport = buildDeepReport({
-      mode: this.data.mode,
-      type,
-      periodLabel: this.data.mode === "all" ? allRangeLabel : this.data.displayPeriod,
-      overview,
-      comparison: res.comparison,
-      comparisonBadge,
-      categoriesList,
-      topRecords: topRecordsList,
-      budgetPace,
-      isOwner,
-      hideAmounts,
-    });
     const topRecordsSummary = buildTopRecordsSummary({
       topRecords: topRecordsList,
       periodTotal: periodBaseTotal,
       hideAmounts,
     });
 
-    const anchor = this.getCurrentInsightAnchor();
+    const anchor = this.getInsightAnchorFor(targetMode, period);
     const currentSyncRevision = Number(
       res.snapshotRevision || (this.data.currentLedger && this.data.currentLedger.syncRevision) || 0
     );
-    const aiBriefKey = this.getAiBriefCacheKey();
+    const aiBriefKey = this.getAiBriefCacheKey(targetMode, period);
     const rawCachedAiBrief = this.getAiBriefCache().get(aiBriefKey) || null;
     const cachedAiBrief = rawCachedAiBrief
       ? {
@@ -1501,28 +1472,16 @@ Page({
         }
       : null;
     const nextHasData = type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0;
-    const isBriefGeneratingHere = Boolean(this._loadingAiBriefKey === aiBriefKey && this.data.aiBriefLoading);
-    const alreadyLoadedBrief = Boolean(this._loadedAiBriefKey === aiBriefKey && cachedAiBrief);
-    this._latestAiBriefContext = { ledgerId, mode: this.data.mode, anchor, type: "all" };
-    const cachedAiBriefView = cachedAiBrief ? this.buildAiBriefView(cachedAiBrief, membersList, type) : null;
+    const alreadyLoadedBrief = this._loadedAiBriefKeys && this._loadedAiBriefKeys[targetMode] === aiBriefKey;
+    if (!this._latestAiBriefContexts) this._latestAiBriefContexts = {};
+    this._latestAiBriefContexts[targetMode] = { ledgerId, mode: targetMode, anchor, type: "all" };
 
-    if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
-    this.setData({
-      loading: false,
+    const existingPanel = this.data.panels[targetMode] || {};
+    const panelState = {
+      ...periodMeta,
+      loaded: true,
       periodSwitching: false,
-      refreshing: false,
-      loadError: false,
-      aiBriefLoading: isBriefGeneratingHere,
-      aiBriefCanGenerate: false,
-      aiBriefGenerating: false,
-      aiBriefError: "",
-      aiBrief: cachedAiBrief,
-      aiBriefView: cachedAiBriefView,
-      showAiBriefSheet: false,
-      expandedBriefSection: "",
       allRangeLabel,
-      isSharedLedger,
-      isOwner,
       totalAmount,
       totalCount,
       averageAmount: averageDisplay,
@@ -1538,13 +1497,9 @@ Page({
       incomeRatioPct,
       expenseRatioPct,
       balanceTakeaway,
-      diagnosticItems,
-      deepReport,
       topRecordsSummary,
       categoriesList,
       hasData: nextHasData,
-      dimTab,
-      dimTabs,
       topRecordsList,
       accountsList,
       membersList,
@@ -1562,71 +1517,177 @@ Page({
       selectedPieItem,
       pieGradientStyle,
       hasPieData,
-    }, () => {
-      if (ledgerId && !hideAmounts && !this.data.aiBriefLoading && !alreadyLoadedBrief) {
-        this.loadPersistedAiBrief({
-          ledgerId,
-          mode: this.data.mode,
-          anchor,
-          type: "all",
-          cacheKey: aiBriefKey,
-        });
+      aiBriefLoading: !alreadyLoadedBrief && !hideAmounts && !cachedAiBrief,
+      aiBriefCanGenerate: alreadyLoadedBrief && Boolean(existingPanel.aiBriefCanGenerate),
+      aiBriefGenerating: false,
+      aiBriefError: "",
+      aiBrief: cachedAiBrief,
+      aiBriefTitle: this.getBriefTitle(cachedAiBrief),
+    };
+
+    this.setData(
+      {
+        loading: false,
+        refreshing: false,
+        loadError: false,
+        isSharedLedger,
+        isOwner,
+        dimTab,
+        dimIndex,
+        dimTabs,
+        [`panels.${targetMode}`]: panelState,
+      },
+      () => {
+        if (ledgerId && !hideAmounts && !alreadyLoadedBrief) {
+          this.loadPersistedAiBrief({
+            ledgerId,
+            mode: targetMode,
+            anchor,
+            type: "all",
+            cacheKey: aiBriefKey,
+          });
+        }
+        this.drawTrendWaveChart(targetMode);
       }
-      this.drawTrendWaveChart();
-    });
+    );
   },
 
-  /**
-   * 选择趋势曲线节点
-   */
   onSelectTrendPoint(e) {
-    const idx = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
-    const bars = this.data.trendBars || [];
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const mode = ds.mode || this.data.mode;
+    const idx = Number(ds.index);
+    const panel = this.data.panels[mode];
+    const bars = (panel && panel.trendBars) || [];
     if (!Number.isInteger(idx) || idx < 0 || idx >= bars.length) return;
-    if (idx === this.data.trendSelectedIndex) return;
-    this.setData({
-      trendSelectedIndex: idx,
-      selectedTrendPoint: bars[idx],
-    }, () => {
-      this.drawTrendWaveChart();
-    });
+    if (idx === panel.trendSelectedIndex) return;
+    this.setData(
+      {
+        [`panels.${mode}.trendSelectedIndex`]: idx,
+        [`panels.${mode}.selectedTrendPoint`]: bars[idx],
+      },
+      () => {
+        this.drawTrendWaveChart(mode, { animate: false });
+      }
+    );
   },
 
-  /**
-   * 点击曲线画布自动吸附最近节点
-   */
-  onTrendCanvasTap(e) {
-    const pts = this._trendCanvasPoints;
-    if (!Array.isArray(pts) || pts.length === 0) return;
-    const detailX = e && e.detail && typeof e.detail.x === "number" ? e.detail.x : null;
-    if (detailX === null || typeof this._trendCanvasLeft !== 'number') return;
-    const localX = detailX - this._trendCanvasLeft;
+  resolveNearestTrendIndex(mode, clientX) {
+    const cached = this._trendCanvasCache && this._trendCanvasCache[mode];
+    if (!cached || !Array.isArray(cached.points) || cached.points.length === 0) return -1;
+    if (typeof clientX !== "number" || typeof cached.left !== "number") return -1;
+    const localX = clientX - cached.left;
     let bestIdx = 0;
     let bestDist = Infinity;
-    pts.forEach((pt, idx) => {
+    cached.points.forEach((pt, idx) => {
       const dist = Math.abs(pt.x - localX);
       if (dist < bestDist) {
         bestDist = dist;
         bestIdx = idx;
       }
     });
-    const bars = this.data.trendBars || [];
-    if (bars[bestIdx]) {
-      this.setData({
-        trendSelectedIndex: bestIdx,
-        selectedTrendPoint: bars[bestIdx],
-      }, () => {
-        this.drawTrendWaveChart();
-      });
+    return bestIdx;
+  },
+
+  applyScrubIndex(mode, bestIdx, { haptic = false } = {}) {
+    if (bestIdx < 0) return;
+    const panel = this.data.panels[mode];
+    const bars = (panel && panel.trendBars) || [];
+    if (!bars[bestIdx] || bestIdx === panel.trendSelectedIndex) return;
+    if (haptic && typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
+      try {
+        wx.vibrateShort({ type: "light" });
+      } catch (_) {}
     }
+    this.setData(
+      {
+        [`panels.${mode}.trendSelectedIndex`]: bestIdx,
+        [`panels.${mode}.selectedTrendPoint`]: bars[bestIdx],
+      },
+      () => {
+        this.drawTrendWaveChart(mode, { animate: false });
+      }
+    );
+  },
+
+  onTrendCanvasTap(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const detailX = e && e.detail && typeof e.detail.x === "number" ? e.detail.x : null;
+    if (detailX === null) return;
+    const bestIdx = this.resolveNearestTrendIndex(mode, detailX);
+    this.applyScrubIndex(mode, bestIdx, { haptic: false });
+  },
+
+  onTrendCanvasTouchStart(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const touch = e && e.touches && e.touches[0];
+    if (!touch) return;
+    const bestIdx = this.resolveNearestTrendIndex(mode, touch.clientX);
+    this.applyScrubIndex(mode, bestIdx, { haptic: false });
+  },
+
+  onTrendCanvasTouchMove(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const touch = e && e.touches && e.touches[0];
+    if (!touch) return;
+    const bestIdx = this.resolveNearestTrendIndex(mode, touch.clientX);
+    this.applyScrubIndex(mode, bestIdx, { haptic: true });
   },
 
   /**
-   * Canvas 2D 绘制平滑波动趋势曲线与柔和面积渐变
+   * Canvas 2D 绘制平滑波动趋势曲线（带实例缓存与 200ms 曲线插值过渡）
    */
-  drawTrendWaveChart() {
-    const bars = this.data.trendBars || [];
+  drawTrendWaveChart(panelMode = this.data.mode, { animate = true } = {}) {
+    const panel = this.data.panels[panelMode];
+    const bars = (panel && panel.trendBars) || [];
     if (bars.length === 0) return;
+    if (!this._trendCanvasCache) this._trendCanvasCache = {};
+    if (!this._prevTrendValues) this._prevTrendValues = {};
+    if (!this._trendAnimFrames) this._trendAnimFrames = {};
+
+    const paintWithCache = (cacheEntry) => {
+      const { canvas, ctx, width, height, dpr } = cacheEntry;
+      const targetValues = bars.map((b) => Number(b.value || 0));
+      const prevValues = this._prevTrendValues[panelMode];
+      const animEnabled = Boolean(
+        animate &&
+        this.data.appearance &&
+        this.data.appearance.animationEnabled &&
+        Array.isArray(prevValues) &&
+        prevValues.length === targetValues.length &&
+        typeof canvas.requestAnimationFrame === "function"
+      );
+
+      this.cancelTrendAnim(panelMode);
+      if (!animEnabled) {
+        this.paintTrendWave(cacheEntry, targetValues, panel.trendSelectedIndex || 0, panelMode);
+        this._prevTrendValues[panelMode] = targetValues.slice();
+        return;
+      }
+
+      const startTime = Date.now();
+      const duration = 200;
+      const step = () => {
+        if (this._unloaded || this._hidden) return;
+        const t = Math.min(1, (Date.now() - startTime) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const curValues = targetValues.map((v, i) => prevValues[i] + (v - prevValues[i]) * ease);
+        this.paintTrendWave(cacheEntry, curValues, panel.trendSelectedIndex || 0, panelMode);
+        if (t < 1) {
+          this._trendAnimFrames[panelMode] = canvas.requestAnimationFrame(step);
+        } else {
+          this._prevTrendValues[panelMode] = targetValues.slice();
+          this._trendAnimFrames[panelMode] = null;
+        }
+      };
+      this._trendAnimFrames[panelMode] = canvas.requestAnimationFrame(step);
+    };
+
+    const existing = this._trendCanvasCache[panelMode];
+    if (existing && existing.canvas && existing.ctx && existing.width && existing.height) {
+      paintWithCache(existing);
+      return;
+    }
+
     if (typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") return;
     const query = typeof this.createSelectorQuery === "function"
       ? this.createSelectorQuery()
@@ -1634,12 +1695,11 @@ Page({
     if (!query || typeof query.select !== "function") return;
 
     query
-      .select("#trendWaveCanvas")
+      .select(`#trendWaveCanvas-${panelMode}`)
       .fields({ node: true, size: true, rect: true })
       .exec((res) => {
         const target = res && res[0];
         if (!target || !target.node || !target.width || !target.height) return;
-
         const canvas = target.node;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
@@ -1652,168 +1712,128 @@ Page({
 
         const width = target.width;
         const height = target.height;
-        this._trendCanvasLeft = target.left || 0;
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, width, height);
-
-        const appState = this.data.appearance || {};
-        const type = this.data.type;
-        const strokeColor =
-          type === "income"
-            ? (appState.incomeColor || "#EF4444")
-            : type === "balance"
-              ? (appState.primaryColor || "#F8C91C")
-              : (appState.expenseColor || "#22C55E");
-
-        const values = bars.map((b) => Number(b.value || 0));
-        const minVal = Math.min(0, ...values);
-        const maxVal = Math.max(1, ...values);
-        const span = Math.max(1, maxVal - minVal);
-
-        const padL = 18;
-        const padR = 18;
-        const padT = 18;
-        const padB = 14;
-        const plotW = Math.max(1, width - padL - padR);
-        const plotH = Math.max(1, height - padT - padB);
-
-        const points = values.map((val, idx) => {
-          const ratioX = values.length === 1 ? 0.5 : idx / (values.length - 1);
-          const ratioY = (val - minVal) / (span * 1.12);
-          return {
-            x: padL + plotW * ratioX,
-            y: padT + plotH * (1 - Math.max(0, Math.min(1, ratioY))),
-          };
-        });
-        this._trendCanvasPoints = points;
-
-        // 1. 均值虚线参考线
-        const avgVal = Number(this.data.trendAverageVal || 0);
-        const avgRatioY = (avgVal - minVal) / (span * 1.12);
-        const avgY = padT + plotH * (1 - Math.max(0, Math.min(1, avgRatioY)));
-        ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = this.data.darkMode ? "rgba(148, 163, 184, 0.35)" : "rgba(156, 163, 175, 0.45)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL, avgY);
-        ctx.lineTo(width - padR, avgY);
-        ctx.stroke();
-        ctx.restore();
-
-        // 2. 平滑三次贝塞尔波动曲线路径
-        const traceCurve = () => {
-          ctx.beginPath();
-          ctx.moveTo(points[0].x, points[0].y);
-          if (points.length === 1) {
-            ctx.lineTo(points[0].x + 0.1, points[0].y);
-            return;
-          }
-          for (let i = 0; i < points.length - 1; i++) {
-            const p0 = points[i];
-            const p1 = points[i + 1];
-            const midX = (p0.x + p1.x) / 2;
-            ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
-          }
-        };
-
-        // 3. 曲线下方柔和垂直渐变面积填充
-        traceCurve();
-        ctx.lineTo(points[points.length - 1].x, height - padB);
-        ctx.lineTo(points[0].x, height - padB);
-        ctx.closePath();
-        const grad = ctx.createLinearGradient(0, padT, 0, height - padB);
-        grad.addColorStop(0, `${strokeColor}40`);
-        grad.addColorStop(1, `${strokeColor}03`);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // 4. 绘制主曲线
-        traceCurve();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke();
-
-        // 5. 绘制节点圆点与当前选中态光晕
-        const selectedIdx = this.data.trendSelectedIndex || 0;
-        points.forEach((pt, idx) => {
-          const isSel = idx === selectedIdx;
-          if (isSel) {
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
-            ctx.fillStyle = `${strokeColor}28`;
-            ctx.fill();
-          }
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, isSel ? 4.8 : 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = isSel ? strokeColor : (this.data.darkMode ? "#181C23" : "#FFFFFF");
-          ctx.fill();
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        });
+        const cacheEntry = { canvas, ctx, width, height, dpr, left: target.left || 0, points: [] };
+        this._trendCanvasCache[panelMode] = cacheEntry;
+        paintWithCache(cacheEntry);
       });
+  },
+
+  paintTrendWave(cacheEntry, values, selectedIdx, panelMode) {
+    const { ctx, width, height, dpr } = cacheEntry;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const appState = this.data.appearance || {};
+    const type = this.data.type;
+    const strokeColor =
+      type === "income"
+        ? (appState.incomeColor || "#EF4444")
+        : type === "balance"
+          ? (appState.primaryColor || "#F8C91C")
+          : (appState.expenseColor || "#22C55E");
+
+    const minVal = Math.min(0, ...values);
+    const maxVal = Math.max(1, ...values);
+    const span = Math.max(1, maxVal - minVal);
+    const padL = 18;
+    const padR = 18;
+    const padT = 18;
+    const padB = 14;
+    const plotW = Math.max(1, width - padL - padR);
+    const plotH = Math.max(1, height - padT - padB);
+
+    const points = values.map((val, idx) => {
+      const ratioX = values.length === 1 ? 0.5 : idx / (values.length - 1);
+      const ratioY = (val - minVal) / (span * 1.12);
+      return {
+        x: padL + plotW * ratioX,
+        y: padT + plotH * (1 - Math.max(0, Math.min(1, ratioY))),
+      };
+    });
+    cacheEntry.points = points;
+
+    const panel = this.data.panels[panelMode] || {};
+    const avgVal = Number(panel.trendAverageVal || 0);
+    const avgRatioY = (avgVal - minVal) / (span * 1.12);
+    const avgY = padT + plotH * (1 - Math.max(0, Math.min(1, avgRatioY)));
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = this.data.darkMode ? "rgba(148, 163, 184, 0.35)" : "rgba(156, 163, 175, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, avgY);
+    ctx.lineTo(width - padR, avgY);
+    ctx.stroke();
+    ctx.restore();
+
+    const traceCurve = () => {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      if (points.length === 1) {
+        ctx.lineTo(points[0].x + 0.1, points[0].y);
+        return;
+      }
+      for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[i];
+        const p1 = points[i + 1];
+        const midX = (p0.x + p1.x) / 2;
+        ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
+      }
+    };
+
+    traceCurve();
+    ctx.lineTo(points[points.length - 1].x, height - padB);
+    ctx.lineTo(points[0].x, height - padB);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, padT, 0, height - padB);
+    grad.addColorStop(0, `${strokeColor}40`);
+    grad.addColorStop(1, `${strokeColor}03`);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    traceCurve();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    points.forEach((pt, idx) => {
+      const isSel = idx === selectedIdx;
+      if (isSel) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = `${strokeColor}28`;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, isSel ? 4.8 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? strokeColor : (this.data.darkMode ? "#181C23" : "#FFFFFF");
+      ctx.fill();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+    ctx.restore();
   },
 
   onSwitchDimTab(e) {
     const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
     if (!tab || tab === this.data.dimTab) return;
-    this.setData({ dimTab: tab });
-  },
-
-  onDiagnosticTap(e) {
-    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
-    const actionType = ds.actionType || "";
-    const actionValue = ds.actionValue || "";
-    if (actionType === "budget") {
-      this.goToBudget();
-    } else if (actionType === "category" && actionValue) {
-      this.onCategoryClick({ currentTarget: { dataset: { category: actionValue } } });
-    } else if (actionType === "top-sheet") {
-      this.onOpenTopRecordsSheet();
-    } else if (actionType === "dim" && actionValue) {
-      this.setData({ dimTab: actionValue });
-    } else if (actionType === "type" && actionValue) {
-      this.onTypeChange({ currentTarget: { dataset: { type: actionValue } } });
-    }
-  },
-
-  onOpenReportSheet() {
-    if (!this.data.deepReport) return;
-    this.setData({ showReportSheet: true, showTopRecordsSheet: false });
-  },
-
-  onCloseReportSheet() {
-    this.setData({ showReportSheet: false });
-  },
-
-  onOpenTopRecordsSheet() {
-    if (!this.data.topRecordsList || !this.data.topRecordsList.length) return;
-    this.setData({ showTopRecordsSheet: true, showReportSheet: false });
-  },
-
-  onCloseTopRecordsSheet() {
-    this.setData({ showTopRecordsSheet: false });
-  },
-
-  goToBudget() {
-    if (this.data.showReportSheet || this.data.showTopRecordsSheet) {
-      this.setData({ showReportSheet: false, showTopRecordsSheet: false });
-    }
-    wx.navigateTo({ url: "/pkg-ledger/budget/budget" });
+    const dimIndex = Math.max(0, (this.data.dimTabs || []).findIndex((t) => t.id === tab));
+    this.setData({ dimTab: tab, dimIndex });
   },
 
   onTopRecordClick(e) {
-    const idx = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
-    const item = (this.data.topRecordsList || [])[idx];
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const mode = ds.mode || this.data.mode;
+    const idx = Number(ds.index);
+    const panel = this.data.panels[mode];
+    const item = ((panel && panel.topRecordsList) || [])[idx];
     if (!item || !item._id) return;
-    if (this.data.showTopRecordsSheet) {
-      this.setData({ showTopRecordsSheet: false });
-    }
     const ledger = this.data.currentLedger || {};
     navigateToRecordDetail({
       app,
@@ -1828,23 +1848,27 @@ Page({
   },
 
   onAccountClick(e) {
-    const accountName = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.account;
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const mode = ds.mode || this.data.mode;
+    const accountName = ds.account;
     if (!accountName) return;
-    const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
+    const { currentLedger, type } = this.data;
     const ledgerId = currentLedger ? currentLedger._id : "";
+    const { year, month } = this.getPanelPeriod(mode);
+    const range = this._panelRanges && this._panelRanges[mode];
     let start = "";
     let end = "";
-    if (this._currentRange && this._currentRange.start && this._currentRange.end) {
-      start = this._currentRange.start;
-      end = this._currentRange.end;
+    if (range && range.start && range.end) {
+      start = range.start;
+      end = range.end;
     } else if (mode === "month") {
-      const nextY = currentMonth === 12 ? currentYear + 1 : currentYear;
-      const nextM = currentMonth === 12 ? 1 : currentMonth + 1;
-      start = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      const nextY = month === 12 ? year + 1 : year;
+      const nextM = month === 12 ? 1 : month + 1;
+      start = `${year}-${String(month).padStart(2, "0")}-01`;
       end = `${nextY}-${String(nextM).padStart(2, "0")}-01`;
     } else if (mode === "year") {
-      start = `${currentYear}-01-01`;
-      end = `${currentYear + 1}-01-01`;
+      start = `${year}-01-01`;
+      end = `${year + 1}-01-01`;
     }
     const queryParts = [
       ledgerId ? `ledgerId=${encodeURIComponent(ledgerId)}` : "",
@@ -1859,22 +1883,25 @@ Page({
     });
   },
 
-  onMemberClick() {
-    const { currentLedger, type, mode, currentYear, currentMonth } = this.data;
+  onMemberClick(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const { currentLedger, type } = this.data;
     const ledgerId = currentLedger ? currentLedger._id : "";
+    const { year, month } = this.getPanelPeriod(mode);
+    const range = this._panelRanges && this._panelRanges[mode];
     let start = "";
     let end = "";
-    if (this._currentRange && this._currentRange.start && this._currentRange.end) {
-      start = this._currentRange.start;
-      end = this._currentRange.end;
+    if (range && range.start && range.end) {
+      start = range.start;
+      end = range.end;
     } else if (mode === "month") {
-      const nextY = currentMonth === 12 ? currentYear + 1 : currentYear;
-      const nextM = currentMonth === 12 ? 1 : currentMonth + 1;
-      start = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+      const nextY = month === 12 ? year + 1 : year;
+      const nextM = month === 12 ? 1 : month + 1;
+      start = `${year}-${String(month).padStart(2, "0")}-01`;
       end = `${nextY}-${String(nextM).padStart(2, "0")}-01`;
     } else if (mode === "year") {
-      start = `${currentYear}-01-01`;
-      end = `${currentYear + 1}-01-01`;
+      start = `${year}-01-01`;
+      end = `${year + 1}-01-01`;
     }
     const queryParts = [
       ledgerId ? `ledgerId=${encodeURIComponent(ledgerId)}` : "",
@@ -1889,194 +1916,225 @@ Page({
   },
 
   retryAnalysis() {
-    this.loadAnalysisData();
-  },
-
-  buildAiBriefView(aiBrief, members = this.data.membersList, activeType = this.data.type) {
-    if (!aiBrief || typeof aiBrief !== "object") return null;
-    const {
-      buildFinancialBriefSections,
-      buildFinancialBriefSnapshotView,
-    } = require("../../utils/financial-brief-view");
-    const hasCashflowBalance = Boolean(
-      aiBrief.evidenceSnapshot &&
-      aiBrief.evidenceSnapshot.cashflow &&
-      aiBrief.evidenceSnapshot.cashflow.balanceCents !== undefined
-    );
-    const snapshotView = hasCashflowBalance
-      ? buildFinancialBriefSnapshotView(aiBrief)
-      : { snapshot: [], meters: [] };
-    const rawHighlights = Array.isArray(aiBrief.highlights) ? aiBrief.highlights : [];
-    const orderedHighlights = activeType
-      ? [
-          ...rawHighlights.filter(item => item && item.dimension === activeType),
-          ...rawHighlights.filter(item => !item || item.dimension !== activeType),
-        ]
-      : rawHighlights;
-    return {
-      snapshot: snapshotView.snapshot,
-      snapshotMeters: snapshotView.meters,
-      sections: buildFinancialBriefSections(aiBrief, members),
-      summarySegments: splitInsightHighlightSegments(aiBrief.summary),
-      highlights: orderedHighlights.map((item) => ({
-        ...item,
-        badgeText: formatInsightToneBadge(item.tone),
-        detailSegments: splitInsightHighlightSegments(item.detail),
-      })),
-      suggestions: (Array.isArray(aiBrief.suggestions) ? aiBrief.suggestions : []).map((text, idx) => ({
-        indexLabel: String(idx + 1).padStart(2, "0"),
-        segments: splitInsightHighlightSegments(text),
-      })),
-    };
+    this.loadAnalysisData({ mode: this.data.mode });
   },
 
   async loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey }) {
     if (!ledgerId || !cacheKey || this.data.hideAmounts || this._hidden) return;
-    clearTimeout(this._briefPollTimer);
-    const reqId = (this._aiBriefRequestId || 0) + 1;
-    this._aiBriefRequestId = reqId;
+    if (!this._briefPollTimers) this._briefPollTimers = {};
+    if (!this._aiBriefRequestIds) this._aiBriefRequestIds = {};
+    clearTimeout(this._briefPollTimers[mode]);
+    const reqId = (this._aiBriefRequestIds[mode] = (this._aiBriefRequestIds[mode] || 0) + 1);
+    const hasBrief = Boolean(this.data.panels[mode] && this.data.panels[mode].aiBrief);
+    if (!hasBrief) {
+      this.setData({ [`panels.${mode}.aiBriefLoading`]: true, [`panels.${mode}.aiBriefError`]: "" });
+    }
     try {
       const res = await callCloud(
         "ai/analysis/insight/get",
         { ledgerId, mode, anchor, type, schemaVersion: 2 },
-        { showError: false }
+        { showError: false, timeoutMs: 8000 }
       );
-      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestIds[mode] || this.getAiBriefCacheKey(mode) !== cacheKey) {
         return;
       }
-      this.setData({ aiBriefCanGenerate: Boolean(res && res.canGenerate),
-        aiBriefGenerating: Boolean(res && res.generating), aiBriefError: "" });
+      const patch = {
+        [`panels.${mode}.aiBriefCanGenerate`]: Boolean(res && res.canGenerate),
+        [`panels.${mode}.aiBriefLoading`]: false,
+        [`panels.${mode}.aiBriefGenerating`]: Boolean(res && res.generating),
+        [`panels.${mode}.aiBriefError`]: "",
+      };
       if (res && res.generating) {
-        this._briefPollTimer = setTimeout(() => {
-          if (!this._hidden && this.getAiBriefCacheKey() === cacheKey && !this.data.hideAmounts) {
+        this._briefPollTimers[mode] = setTimeout(() => {
+          if (!this._hidden && this.getAiBriefCacheKey(mode) === cacheKey && !this.data.hideAmounts) {
             this.loadPersistedAiBrief({ ledgerId, mode, anchor, type, cacheKey });
           }
         }, 2500);
       }
       const insight = res && res.insight ? res.insight : null;
-      this._loadedAiBriefKey = cacheKey;
+      if (!this._loadedAiBriefKeys) this._loadedAiBriefKeys = {};
+      this._loadedAiBriefKeys[mode] = cacheKey;
+      if (insight) {
+        this.getAiBriefCache().set(cacheKey, insight);
+        if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
+        patch[`panels.${mode}.aiBrief`] = insight;
+        patch[`panels.${mode}.aiBriefTitle`] = this.getBriefTitle(insight);
+      } else {
+        this.getAiBriefCache().delete(cacheKey);
+        patch[`panels.${mode}.aiBrief`] = null;
+        patch[`panels.${mode}.aiBriefTitle`] = "";
+      }
+      this.setData(patch);
+    } catch (error) {
+      if (!this._unloaded && !this._hidden && !this.data.hideAmounts &&
+        reqId === this._aiBriefRequestIds[mode] && this.getAiBriefCacheKey(mode) === cacheKey) {
+        const denied = ["NO_LEDGER_ACCESS", "LEDGER_NOT_FOUND", "LEDGER_DELETION_IN_PROGRESS"];
+        const patch = {
+          [`panels.${mode}.aiBriefLoading`]: false,
+          [`panels.${mode}.aiBriefError`]: "简报读取失败",
+          [`panels.${mode}.aiBriefCanGenerate`]: false,
+        };
+        if (denied.includes(error.code) || denied.includes(error.message)) {
+          this.getAiBriefCache().delete(cacheKey);
+          patch[`panels.${mode}.aiBrief`] = null;
+          patch[`panels.${mode}.aiBriefTitle`] = "";
+        }
+        if (this._loadedAiBriefKeys) this._loadedAiBriefKeys[mode] = "";
+        this.setData(patch);
+      }
+    }
+  },
+
+  getBriefTitle(brief) {
+    if (!brief) return "";
+    const report = brief.topicReport;
+    if (!report) return brief.headline;
+    if (report.topics.length) return report.topics[0].title;
+    return report.status === "quiet" ? "暂未发现值得处理的变化" : "记录不足，暂无法比较";
+  },
+
+  retryAiBriefRead(e) {
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const ctx = this._latestAiBriefContexts && this._latestAiBriefContexts[mode];
+    if (ctx) {
+      this.loadPersistedAiBrief({ ...ctx, cacheKey: this.getAiBriefCacheKey(mode) });
+    }
+  },
+
+  showBriefRateLimitModal(code) {
+    if (code === "BRIEF_RATE_LIMITED_DAY") {
+      this.setData({
+        rateLimitModal: {
+          visible: true,
+          title: "今日简报次数已采满",
+          content: "今天已为你生成 100 次财务简报啦！蜜记小蜜蜂明天继续陪你一起精打细算～",
+          confirmText: "明天再来",
+        },
+      });
+      return;
+    }
+    this.setData({
+      rateLimitModal: {
+        visible: true,
+        title: "小蜜蜂采蜜太勤快啦",
+        content: "1 分钟内最多可生成 5 次财务简报，让小蜜蜂歇口气，稍等片刻再来整理账本吧～",
+        confirmText: "知道了",
+      },
+    });
+  },
+
+  onCloseRateLimitModal() {
+    this.setData({ "rateLimitModal.visible": false });
+  },
+
+  async onRegenerateAiBrief(e) {
+    if (this.data.hideAmounts) return;
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    if (mode === "all") return;
+    const panel = this.data.panels[mode];
+    if (!panel || !panel.aiBriefCanGenerate || panel.aiBriefGenerating) return;
+    const context = this._latestAiBriefContexts && this._latestAiBriefContexts[mode];
+    const ledger = app.globalData.currentLedger;
+    if (!context || !ledger || context.ledgerId !== ledger._id ||
+      context.anchor !== this.getCurrentInsightAnchor(mode)) return;
+
+    const cacheKey = this.getAiBriefCacheKey(mode);
+    if (!this._aiBriefRequestIds) this._aiBriefRequestIds = {};
+    const reqId = (this._aiBriefRequestIds[mode] = (this._aiBriefRequestIds[mode] || 0) + 1);
+    this.setData({
+      [`panels.${mode}.aiBriefGenerating`]: true,
+      [`panels.${mode}.aiBriefError`]: "",
+    });
+
+    try {
+      const tone = (this.data.appearance && this.data.appearance.briefTone) || "gentle";
+      const insight = await callCloud(
+        "ai/analysis/insight",
+        {
+          ledgerId: context.ledgerId,
+          mode,
+          anchor: context.anchor,
+          type: "all",
+          schemaVersion: 2,
+          topicVersion: 1,
+          force: true,
+          tone,
+        },
+        { showError: false, timeoutMs: 20000 }
+      );
+      if (this._unloaded || this._hidden || this.data.hideAmounts ||
+        reqId !== this._aiBriefRequestIds[mode] || this.getAiBriefCacheKey(mode) !== cacheKey) {
+        return;
+      }
+      if (!this._loadedAiBriefKeys) this._loadedAiBriefKeys = {};
+      this._loadedAiBriefKeys[mode] = cacheKey;
       if (insight) {
         this.getAiBriefCache().set(cacheKey, insight);
         if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
         this.setData({
-          aiBrief: insight,
-          aiBriefView: this.buildAiBriefView(insight, this.data.membersList, this.data.type),
+          [`panels.${mode}.aiBrief`]: insight,
+          [`panels.${mode}.aiBriefTitle`]: this.getBriefTitle(insight),
+          [`panels.${mode}.aiBriefGenerating`]: false,
+          [`panels.${mode}.aiBriefError`]: "",
         });
       } else {
-        this.getAiBriefCache().delete(cacheKey);
-        this.setData({ aiBrief: null, aiBriefView: null });
+        this.setData({ [`panels.${mode}.aiBriefGenerating`]: false });
       }
-    } catch (_) {
-      // 落库读取失败时保留当前已有的快照，不影响主统计图表展示
-    }
-  },
-
-  noop() {},
-
-  onOpenAiBriefSheet() {
-    if (this.data.hideAmounts || this.data.aiBriefLoading || !this.data.aiBrief) return;
-    this.setData({ showAiBriefSheet: true });
-  },
-
-  toggleBriefSection(e) {
-    const id = e.currentTarget.dataset.id;
-    this.setData({ expandedBriefSection: this.data.expandedBriefSection === id ? "" : id });
-  },
-
-  onOpenBriefEvidence(e) {
-    if (this.data.hideAmounts || !this.data.aiBrief || !this.data.aiBrief.evidenceSnapshot) return;
-    const { section, index } = e.currentTarget.dataset;
-    const item = this.data.aiBriefView.sections.find(entry => entry.id === section);
-    const filter = item && item.rows[index] && item.rows[index].filter;
-    const brief = this.data.aiBrief;
-    if (!filter || !brief.periodRange || !brief.periodRange.start || !this.data.currentLedger || brief.ledgerId !== this.data.currentLedger._id) return;
-    if (filter.budgetPage) {
-      wx.navigateTo({ url: "/pkg-ledger/budget/budget" });
-      return;
-    }
-    if (filter.recordId) {
-      wx.navigateTo({ url: "/pkg-record/record/detail?id=" + encodeURIComponent(filter.recordId) + "&ledgerId=" + encodeURIComponent(brief.ledgerId) });
-      return;
-    }
-    const params = { ledgerId: brief.ledgerId, start: brief.periodRange.start, end: brief.periodRange.end, ...filter };
-    const query = Object.keys(params).map(key => key + "=" + encodeURIComponent(params[key])).join("&");
-    wx.navigateTo({ url: "/pkg-record/record/search?" + query });
-  },
-
-  onCloseAiBriefSheet() {
-    if (!this.data.showAiBriefSheet) return;
-    this.setData({ showAiBriefSheet: false });
-  },
-
-  async onGenerateAiBrief() {
-    if (this.data.aiBriefLoading || this.data.aiBriefGenerating || !this.data.aiBriefCanGenerate) return;
-    if (this.data.hideAmounts) {
-      wx.showToast({ title: "隐私模式下已隐藏 AI 简报", icon: "none" });
-      return;
-    }
-    const ctx = this._latestAiBriefContext;
-    if (!ctx || !ctx.ledgerId) return;
-
-    const reqId = (this._aiBriefRequestId || 0) + 1;
-    this._aiBriefRequestId = reqId;
-    const cacheKey = this.getAiBriefCacheKey();
-    this._loadingAiBriefKey = cacheKey;
-    const briefTone = (getAppearance() && getAppearance().briefTone) || "gentle";
-
-    this.setData({
-      aiBriefLoading: true,
-      aiBriefError: "",
-      showAiBriefSheet: false,
-      expandedBriefSection: "",
-    });
-
-    try {
-      const res = await callCloud("ai/analysis/insight", {
-        ledgerId: ctx.ledgerId,
-        mode: ctx.mode,
-        anchor: ctx.anchor,
-        type: "all",
-        tone: briefTone,
-        schemaVersion: 2,
-        force: Boolean(this.data.aiBrief),
-      }, {
-        showError: false,
-        timeoutMs: 20000,
-      });
-      if (this._loadingAiBriefKey === cacheKey) this._loadingAiBriefKey = "";
-      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
-        return;
-      }
-      this._loadedAiBriefKey = cacheKey;
-      this.getAiBriefCache().set(cacheKey, res);
-      if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
-      this.setData({
-        aiBriefLoading: false,
-        aiBriefError: "",
-        aiBrief: res,
-        aiBriefView: this.buildAiBriefView(res, this.data.membersList, this.data.type),
-        showAiBriefSheet: true,
-      });
     } catch (error) {
-      if (this._loadingAiBriefKey === cacheKey) this._loadingAiBriefKey = "";
-      if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
+      if (this._unloaded || this._hidden || this.data.hideAmounts ||
+        reqId !== this._aiBriefRequestIds[mode] || this.getAiBriefCacheKey(mode) !== cacheKey) {
         return;
       }
-      this.setData({
-        aiBriefLoading: false,
-        aiBriefError: formatAiBriefErrorMessage(error),
-      });
-      if (error.code === "BRIEF_GENERATING") this.loadPersistedAiBrief({ ...ctx, cacheKey });
+      this.setData({ [`panels.${mode}.aiBriefGenerating`]: false });
+      const code = (error && error.code) || "";
+      if (code === "BRIEF_RATE_LIMITED_MINUTE" || code === "BRIEF_RATE_LIMITED_DAY") {
+        this.showBriefRateLimitModal(code);
+        return;
+      }
+      if (code === "BRIEF_GENERATING") {
+        this.loadPersistedAiBrief({ ...context, cacheKey });
+        return;
+      }
+      if (wx.showToast) {
+        wx.showToast({ title: "简报生成失败，请稍后重试", icon: "none" });
+      }
     }
   },
 
-  /**
-   * 下拉刷新
-   */
+  onOpenAiBrief(e) {
+    if (this.data.hideAmounts || this._openingBrief) return;
+    const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) || this.data.mode;
+    const panel = this.data.panels[mode];
+    if (!panel || (!panel.aiBrief && (!panel.aiBriefCanGenerate || mode === "all"))) return;
+    const context = this._latestAiBriefContexts && this._latestAiBriefContexts[mode];
+    const ledger = app.globalData.currentLedger;
+    if (!context || !ledger || context.ledgerId !== ledger._id ||
+      context.anchor !== this.getCurrentInsightAnchor(mode)) return;
+
+    if (app.globalData) {
+      app.globalData.pendingBriefSnapshot = {
+        ledgerId: context.ledgerId,
+        mode: context.mode,
+        anchor: context.anchor,
+        insight: panel.aiBrief || null,
+        canGenerate: Boolean(panel.aiBriefCanGenerate),
+        capturedAt: Date.now(),
+      };
+    }
+
+    const query = ["ledgerId", "mode", "anchor"].map((key) => `${key}=${encodeURIComponent(context[key])}`).join("&");
+    this._openingBrief = true;
+    wx.navigateTo({
+      url: `/pkg-report/report/financial_brief?${query}`,
+      complete: () => { this._openingBrief = false; },
+      fail: () => wx.showToast({ title: "暂时无法打开财务简报", icon: "none" }),
+    });
+  },
+
   async onPullDownRefresh() {
+    const activeMode = this.data.mode;
     this.setData({ refreshing: true });
     this.invalidateCache(this.data.currentLedger ? this.data.currentLedger._id : undefined);
-    await this.loadAnalysisData({ silent: false });
-    wx.stopPullDownRefresh();
+    await this.loadAnalysisData({ mode: activeMode, silent: false });
   },
 });

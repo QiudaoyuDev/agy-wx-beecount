@@ -843,6 +843,17 @@
   box-shadow: 0 8rpx 24rpx rgba(248, 201, 28, 0.32);
 }
 
+.hold-talk-btn--recording {
+  background-color: var(--bee-expense, #D92D20);
+  color: #FFFFFF;
+  box-shadow: 0 8rpx 24rpx rgba(217, 45, 32, 0.28);
+}
+
+.chip-action--recording {
+  background-color: var(--bee-expense, #D92D20);
+  color: #FFFFFF;
+}
+
 .hold-talk-text {
   font-size: 30rpx;
   font-weight: 700;
@@ -866,6 +877,17 @@
   gap: 18rpx;
 }
 
+.confirm-dock--equal .action-btn-secondary,
+.confirm-dock--equal .action-btn-primary {
+  flex: 1;
+}
+
+.dock-btn-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+}
+
 .action-btn-secondary,
 .action-btn-primary {
   height: var(--bee-button-height, 88rpx);
@@ -875,6 +897,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 10rpx;
   white-space: nowrap;
 }
 
@@ -1023,7 +1046,8 @@
 .theme-dark .cat-chevron,
 .theme-dark .delete-svg,
 .theme-dark .sheet-close-svg,
-.theme-dark .sheet-check-svg {
+.theme-dark .sheet-check-svg,
+.theme-dark .dock-btn-icon--secondary {
   filter: brightness(0) invert(0.84);
 }
 

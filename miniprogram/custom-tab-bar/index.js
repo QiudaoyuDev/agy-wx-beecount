@@ -65,27 +65,56 @@ Component({
 
   pageLifetimes: {
     show() {
-      this.syncAuthState();
-      this.syncUserInfo();
-      this.syncAppearance();
+      this.syncShowState();
+    },
+    hide() {
+      if (this.data.pageVisible !== false) {
+        this.setData({ pageVisible: false });
+      }
+    }
+  },
+
+  methods: {
+    syncShowState() {
       const app = getApp();
+      const patch = {};
+      const isLoggedIn = Boolean(app && app.globalData && app.globalData.isLoggedIn);
+      if (this.data.isLoggedIn !== isLoggedIn) {
+        patch.isLoggedIn = isLoggedIn;
+      }
+      try {
+        const user = (app && app.globalData && app.globalData.userInfo) || readMigratedStorage('userInfo');
+        if (user && user.avatarUrl && user.avatarUrl !== this.data.avatarUrl) {
+          patch.avatarUrl = user.avatarUrl;
+        }
+      } catch (e) {
+        // Safe fallback
+      }
+      const resolved = appearance.getResolvedAppearance();
+      const darkMode = typeof resolved.darkMode === 'boolean'
+        ? resolved.darkMode
+        : (typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false);
+      if (this.data.appearanceStyle !== resolved.style) patch.appearanceStyle = resolved.style;
+      if (this.data.primaryColor !== resolved.primaryColor) patch.primaryColor = resolved.primaryColor;
+      if (this.data.skinId !== resolved.skinId) patch.skinId = resolved.skinId;
+      if (this.data.animationEnabled !== resolved.animationEnabled) patch.animationEnabled = resolved.animationEnabled;
+      if (this.data.darkMode !== darkMode) patch.darkMode = darkMode;
+      if (this.data.pageVisible !== true) patch.pageVisible = true;
+
       const pendingReturn = app && app.globalData && app.globalData.pendingAccountDetailReturn;
       const isPendingReturnActive = Boolean(
         pendingReturn &&
         pendingReturn.targetUrl &&
         (!pendingReturn.createdAt || Date.now() - Number(pendingReturn.createdAt) <= 5000)
       );
-      this.setData({
-        pageVisible: true,
-        ...(isPendingReturnActive ? { modalHidden: true } : {}),
-      });
+      if (isPendingReturnActive && this.data.modalHidden !== true) {
+        patch.modalHidden = true;
+      }
+      if (Object.keys(patch).length > 0) {
+        this.setData(patch);
+      }
     },
-    hide() {
-      this.setData({ pageVisible: false });
-    }
-  },
 
-  methods: {
     syncAuthState() {
       const app = getApp();
       const isLoggedIn = Boolean(app && app.globalData && app.globalData.isLoggedIn);

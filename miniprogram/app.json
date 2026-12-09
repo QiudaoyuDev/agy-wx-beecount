@@ -27,7 +27,8 @@
       "name": "pkgReport",
       "pages": [
         "report/share_card",
-        "report/annual_report"
+        "report/annual_report",
+        "report/financial_brief"
       ]
     },
     {
@@ -64,7 +65,7 @@
     },
     "pages/analytics/analytics": {
       "network": "all",
-      "packages": ["pkg-record"]
+      "packages": ["pkg-record", "pkg-report"]
     },
     "pages/account/account": {
       "network": "all",
@@ -124,6 +125,12 @@
     ]
   },
   "style": "v2",
+  "plugins": {
+    "WechatSI": {
+      "version": "0.3.10",
+      "provider": "wx069ba97219f66d99"
+    }
+  },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {

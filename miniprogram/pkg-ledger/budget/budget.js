@@ -158,15 +158,25 @@ Page({
     tabSwipeSignal: "",
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     this._loadSeq = 0;
     this._skipNextOnShow = true;
     const ym = getCurrentBeijingYM();
+    const ledger = app && app.globalData && app.globalData.currentLedger;
+    const requestedYear = options.mode === "year" && /^\d{4}$/.test(options.anchor);
+    const requestedMonth = options.mode === "month" && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.anchor);
+    if (ledger && options.ledgerId === ledger._id && (requestedYear || requestedMonth)) {
+      this._linkedLedgerId = ledger._id;
+    }
+    const selectedYear = this._linkedLedgerId ? Number(options.anchor.slice(0, 4)) : ym.year;
+    const selectedMonth = this._linkedLedgerId && requestedMonth ? Number(options.anchor.slice(5)) : ym.month;
+    const period = this._linkedLedgerId && requestedYear ? "year" : "month";
     this.setData({
       hideAmounts: readHideAmountsFlag(),
-      selectedYear: ym.year,
-      selectedMonth: ym.month,
-      periodLabel: `${ym.year}年${ym.month}月`,
+      period,
+      selectedYear,
+      selectedMonth,
+      periodLabel: period === "year" ? `${selectedYear}年` : `${selectedYear}年${selectedMonth}月`,
     });
     this.initSafeArea();
     this.initLedgerAndLoad();
@@ -224,11 +234,15 @@ Page({
 
   applyCurrentLedger(currentLedger, showLoading) {
     const ledgerId = currentLedger._id || "";
+    if (this._linkedLedgerId && this._linkedLedgerId !== ledgerId) {
+      this.setData({ loading: false, hideAmounts: true, isOwner: false });
+      wx.navigateBack();
+      return;
+    }
     const isOwner =
-      !currentLedger.type ||
-      currentLedger.type !== "shared" ||
-      currentLedger.role === "owner" ||
-      currentLedger.myRole === "owner";
+      currentLedger.role === "owner" || currentLedger.myRole === "owner" ||
+      ((currentLedger.role || currentLedger.myRole) !== "readonly" &&
+        (!currentLedger.type || currentLedger.type !== "shared"));
     const isShared = currentLedger.type === "shared";
     const showOnHome = wx.getStorageSync(`bee_show_budget_home_${ledgerId}`) !== false;
 

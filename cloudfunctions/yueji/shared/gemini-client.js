@@ -1,6 +1,8 @@
 const DEFAULT_RECEIPT_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_VOICE_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_FALLBACK_MODEL = "gemini-4-hydrogen";
 const DEFAULT_INSIGHT_MODEL = "gemini-3.5-flash-lite";
+const LOCAL_VOICE_REGEX_MODEL = "local-regex";
 
 const RECEIPT_SYSTEM_INSTRUCTION = [
   "你是蜜记账本的票据与支付截图识别助手。请从图片中提取所有独立的已发生个人收支交易，严格按 JSON Schema 返回：",
@@ -91,6 +93,31 @@ const https = require("https");
 const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
 const DEFAULT_API_VERSION = "v1beta";
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+
+// 命中以下任一模式时，直接放行给大模型，不在本地硬猜
+const COMPLEX_VOICE_PATTERNS = [
+  /[;；。！？!?、]/, // 多句或并列分隔（单笔内 ASR 停顿逗号允许继续校验单金额）
+  /(还有|另外|以及|顺便|然后|接着|再买|又买|又花)/, // 多笔连接词
+  /(不对|改一下|改成|其实是|原价|优惠|立减|满减|抵扣|券|打折|凑单|单价|每个|每份|一斤|大概|左右|约)/, // 更正/优惠/约数
+  /(取消|退款|退货|待付|没花|没付|未付|转账|充值|提现|还信用卡|还款|借给|借了)/, // 未完成或转账（需走 notices）
+  /(上周|下周|这周|星期|礼拜|上个月|月初|月底|\d+月|\d+日|\d+号)/, // 复杂日期
+  /[一二三四五六七八九十百千万两]+(?:块|元|毛|角)/, // 中文数字金额
+];
+
+const INCOME_KEYWORDS = /(收入|收款|进账|发工资|工资|奖金|红包|报销|兼职|理财收益|分红|赚了|收到|退税)/;
+
+// 常见口语词到分类关键词的轻量映射（仅在命中用户传入的可选分类列表时生效）
+const CATEGORY_KEYWORD_HINTS = [
+  { keywords: /(早饭|早餐|午饭|午餐|晚饭|晚餐|夜宵|吃饭|外卖|奶茶|咖啡|火锅|烧烤|点餐|食堂|零食|水果|买菜|牛肉面|拉面|米线|盖饭|炒饭|快餐|饺子|包子|豆浆|油条|中午吃|晚上吃|早上吃)/, candidates: ["餐饮", "饮食", "美食", "三餐", "买菜"] },
+  { keywords: /(打车|滴滴|出租车|地铁|公交|高铁|火车|机票|加油|停车|高速|骑车|共享单车)/, candidates: ["交通", "出行"] },
+  { keywords: /(超市|淘宝|京东|拼多多|网购|买衣服|日用品|护肤|化妆品|快递)/, candidates: ["购物", "日用", "百货"] },
+  { keywords: /(电影|游戏|充值会员|KTV|旅游|门票|演出|看展)/, candidates: ["娱乐", "休闲", "旅行"] },
+  { keywords: /(看病|买药|挂号|体检|医院|牙科)/, candidates: ["医疗", "健康"] },
+  { keywords: /(房租|水费|电费|燃气|物业|宽带|话费)/, candidates: ["居住", "居家", "通讯", "水电"] },
+  { keywords: /(工资|薪水|发薪|奖金|年终奖)/, candidates: ["工资", "薪资"] },
+  { keywords: /(兼职|外快|副业|稿费)/, candidates: ["兼职", "副业"] },
+  { keywords: /(理财|利息|分红|基金|股票)/, candidates: ["理财", "投资"] },
+];
 
 function createCodeError(code, message) {
   const error = new Error(message);
@@ -204,6 +231,31 @@ function getGeminiClient({ apiKey, baseUrl, timeoutMs } = {}) {
   };
 }
 
+// 兼容通过环境变量切换到 Gemma 4 时自动关闭 Thinking，避免输出长推理过程触发云函数 15s 超时。
+function buildGenerationConfig(modelName) {
+  const normalized = String(modelName || "").toLowerCase();
+  if (normalized.startsWith("gemma-4")) {
+    return {
+      thinking_config: {
+        thinking_budget: 0,
+      },
+    };
+  }
+  return undefined;
+}
+
+function attachModelGenerationConfig(requestBody, modelName) {
+  const generationConfig = buildGenerationConfig(modelName);
+  if (!generationConfig) return requestBody;
+  return {
+    ...requestBody,
+    generation_config: {
+      ...(requestBody.generation_config || {}),
+      ...generationConfig,
+    },
+  };
+}
+
 function buildReceiptPrompt({
   expenseCategories = [],
   incomeCategories = [],
@@ -288,13 +340,147 @@ function buildVoicePrompt({
   ].join("\n");
 }
 
+function shiftDateYmd(today, offsetDays) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today || ""))) return "";
+  const [y, m, d] = today.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function matchFromList(text, list = []) {
+  if (!Array.isArray(list) || !list.length) return "";
+  // 按名称长度降序匹配，避免“微信”抢先匹配掉“微信零钱”
+  const sorted = [...list]
+    .map((item) => String(item || "").trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (text.includes(sorted[i])) return sorted[i];
+  }
+  return "";
+}
+
+function matchCategoryName(text, categories = []) {
+  // 1. 优先直接命中用户分类原名
+  const direct = matchFromList(text, categories);
+  if (direct) return direct;
+
+  // 2. 其次通过口语词映射到用户已有的分类列表
+  for (let i = 0; i < CATEGORY_KEYWORD_HINTS.length; i += 1) {
+    const hint = CATEGORY_KEYWORD_HINTS[i];
+    if (!hint.keywords.test(text)) continue;
+    for (let j = 0; j < hint.candidates.length; j += 1) {
+      const hit = categories.find((cat) => String(cat || "").includes(hint.candidates[j]));
+      if (hit) return hit;
+    }
+  }
+  return "";
+}
+
+/**
+ * 尝试纯离线正则解析简单单笔语音记账。
+ * 命中时返回与 VOICE_RESPONSE_SCHEMA 完全一致的对象；不命中返回 null（交由大模型处理）。
+ */
+function tryParseSimpleVoiceLocally({
+  transcript = "",
+  expenseCategories = [],
+  incomeCategories = [],
+  accounts = [],
+  today = "",
+} = {}) {
+  const raw = String(transcript || "").trim();
+  if (!raw || raw.length > 24) return null;
+
+  const normalized = raw.replace(/^[，,。！？!\s]+|[，,。！？!\s]+$/g, "");
+  if (!normalized) return null;
+
+  for (let i = 0; i < COMPLEX_VOICE_PATTERNS.length; i += 1) {
+    if (COMPLEX_VOICE_PATTERNS[i].test(normalized)) return null;
+  }
+
+  // 支持“28块5 / 28元5毛”口语小数，且整句必须只包含唯一一笔金额
+  const colloquialMatch = normalized.match(/(\d+)\s*(?:块钱|块|元)\s*(\d)(?:\s*(?:毛|角))?/);
+  let amount = 0;
+  let amountRegex = null;
+  if (colloquialMatch) {
+    const withoutColloquial = normalized.replace(colloquialMatch[0], " ");
+    if (/\d/.test(withoutColloquial)) return null;
+    amount = Number(`${colloquialMatch[1]}.${colloquialMatch[2]}`);
+    const escapedToken = colloquialMatch[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    amountRegex = new RegExp(escapedToken);
+  } else {
+    const numberMatches = normalized.match(/\d+(?:\.\d{1,2})?/g);
+    if (!numberMatches || numberMatches.length !== 1) return null;
+    amount = Number(numberMatches[0]);
+    const escapedAmount = numberMatches[0].replace(".", "\\.");
+    amountRegex = new RegExp(`${escapedAmount}(?:\\s*(?:块钱|块|元|rmb|RMB|人民币))?`);
+    const invalidUnitRegex = new RegExp(`${escapedAmount}\\s*(?:个|杯|份|斤|瓶|张|次|天|小时|公里|号|月|日)`);
+    if (invalidUnitRegex.test(normalized)) return null;
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  // 解析相对日期（今天/昨天/前天）
+  let date = shiftDateYmd(today, 0);
+  let rest = normalized;
+  if (/前天/.test(rest)) {
+    date = shiftDateYmd(today, -2);
+    rest = rest.replace(/前天/g, "");
+  } else if (/昨天/.test(rest)) {
+    date = shiftDateYmd(today, -1);
+    rest = rest.replace(/昨天/g, "");
+  } else if (/今天/.test(rest)) {
+    date = shiftDateYmd(today, 0);
+    rest = rest.replace(/今天/g, "");
+  }
+
+  const type = INCOME_KEYWORDS.test(normalized) ? "income" : "expense";
+  const categoryList = type === "income" ? incomeCategories : expenseCategories;
+
+  const accountName = matchFromList(normalized, accounts);
+  if (accountName) {
+    rest = rest.replace(accountName, "");
+  }
+  const categoryName = matchCategoryName(normalized, categoryList);
+
+  let note = rest
+    .replace(amountRegex, "")
+    .replace(/(花了|消费了|消费|付了|支付了|支付|用了|买了|支出|收入|收到|收款|进账|用|给|一共|总共)/g, "")
+    .replace(/[，,\s]+/g, " ")
+    .trim()
+    .slice(0, 40);
+
+  if (!note && !categoryName) return null;
+  if (!note) note = categoryName;
+
+  return {
+    records: [
+      {
+        type,
+        amount,
+        date,
+        categoryName,
+        accountName,
+        note,
+        sourceText: raw,
+        needsAmountReview: false,
+        needsTypeReview: false,
+      },
+    ],
+    notices: [],
+  };
+}
+
 async function createInteractionWithFallback(ai, { targetModel, fallbackModel, requestBody }) {
   let usedModel = targetModel;
   let interaction;
   try {
     interaction = await ai.interactions.create({
       model: targetModel,
-      ...requestBody,
+      ...attachModelGenerationConfig(requestBody, targetModel),
     });
   } catch (error) {
     const canFallback =
@@ -306,7 +492,7 @@ async function createInteractionWithFallback(ai, { targetModel, fallbackModel, r
     usedModel = fallbackModel;
     interaction = await ai.interactions.create({
       model: fallbackModel,
-      ...requestBody,
+      ...attachModelGenerationConfig(requestBody, fallbackModel),
     });
   }
   return { interaction, model: usedModel };
@@ -339,13 +525,13 @@ async function parseReceiptWithGemini({
     system_instruction: RECEIPT_SYSTEM_INSTRUCTION,
     input: [
       {
-        type: "text",
-        text: buildReceiptPrompt({ expenseCategories, incomeCategories, accounts, today }),
-      },
-      {
         type: "image",
         data: imageBase64,
         mime_type: mimeType,
+      },
+      {
+        type: "text",
+        text: buildReceiptPrompt({ expenseCategories, incomeCategories, accounts, today }),
       },
     ],
     response_format: {
@@ -376,10 +562,36 @@ async function parseVoiceWithGemini({
   fallbackModel,
   client,
   apiKey,
+  enableLocalFastPath = true,
 } = {}) {
+  // 1. 简单单笔口语优先走纯离线正则分流（零延迟、零 Token 消耗）
+  const transcriptLength = String(transcript || "").length;
+  if (enableLocalFastPath) {
+    const localParsed = tryParseSimpleVoiceLocally({
+      transcript,
+      expenseCategories,
+      incomeCategories,
+      accounts,
+      today,
+    });
+    if (localParsed) {
+      console.info("[VoiceParse][gemini-client]", {
+        stage: "ai_entry",
+        matchedBy: "local_regex",
+        model: LOCAL_VOICE_REGEX_MODEL,
+        transcriptLength,
+      });
+      return { parsed: localParsed, model: LOCAL_VOICE_REGEX_MODEL };
+    }
+  }
+
+  // 2. 复杂长句、多笔交易或含糊表达，放行给大模型
   const ai = client || getGeminiClient({ apiKey });
   const targetModel = String(
-    model || process.env.GEMINI_RECEIPT_MODEL || DEFAULT_RECEIPT_MODEL
+    model ||
+      process.env.GEMINI_VOICE_MODEL ||
+      process.env.GEMINI_RECEIPT_MODEL ||
+      DEFAULT_VOICE_MODEL
   ).trim();
   const resolvedFallback = String(
     fallbackModel !== undefined
@@ -404,10 +616,25 @@ async function parseVoiceWithGemini({
     },
   };
 
+  console.info("[VoiceParse][gemini-client]", {
+    stage: "ai_entry",
+    matchedBy: "gemini_request",
+    targetModel,
+    fallbackModel: resolvedFallback,
+    transcriptLength,
+  });
+
   const { interaction, model: usedModel } = await createInteractionWithFallback(ai, {
     targetModel,
     fallbackModel: resolvedFallback,
     requestBody,
+  });
+
+  console.info("[VoiceParse][gemini-client]", {
+    stage: "ai_done",
+    matchedBy: "gemini_response",
+    model: usedModel,
+    transcriptLength,
   });
 
   const rawText = extractInteractionText(interaction);
@@ -466,20 +693,54 @@ async function chooseFinancialBriefWithGemini(candidates, timeoutMs, client = ge
     toneGuide,
   ].join("");
   const model = process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL;
-  const interaction = await client.interactions.create({
-    model,
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
+  const requestBody = {
     store: false,
     system_instruction: systemInstruction,
     input: JSON.stringify(input),
     response_format: { type: "text", mime_type: "application/json", schema },
+  };
+  const { interaction, model: usedModel } = await createInteractionWithFallback(client, {
+    targetModel: model,
+    fallbackModel,
+    requestBody,
   });
-  return { parsed: parseJsonOutput(extractInteractionText(interaction)), model };
+  return { parsed: parseJsonOutput(extractInteractionText(interaction)), model: usedModel };
+}
+
+async function prioritizeFinancialBriefWithGemini(input, timeoutMs, client = getGeminiClient({ timeoutMs })) {
+  const model = process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL;
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
+  const requestBody = {
+    store: false,
+    system_instruction: [
+      "排序匿名的同账本周期复盘主题，使用户优先处理最有实际影响且可操作的一项。",
+      "考虑主因、一次性大额、预算余量、数据缺口。仅使用输入给出的证据和选项。",
+      "order 必须包含全部主题 slot 且各一次，首项必须 eligible。priority 必须取首主题的 priorities 中的一项。",
+      "action 必须是首主题内与 priority 对应的操作 slot。仅返回规定的 JSON 字段。",
+    ].join(" "),
+    input: JSON.stringify(input),
+    response_format: { type: "text", mime_type: "application/json", schema: {
+      type: "object",
+      properties: { order: { type: "array", items: { type: "integer" } },
+        priority: { type: "string" }, action: { type: "integer" } },
+      required: ["order", "priority", "action"],
+    } },
+  };
+  const { interaction, model: usedModel } = await createInteractionWithFallback(client, {
+    targetModel: model,
+    fallbackModel,
+    requestBody,
+  });
+  return { parsed: parseJsonOutput(extractInteractionText(interaction)), model: usedModel };
 }
 
 module.exports = {
   DEFAULT_RECEIPT_MODEL,
+  DEFAULT_VOICE_MODEL,
   DEFAULT_FALLBACK_MODEL,
   DEFAULT_INSIGHT_MODEL,
+  LOCAL_VOICE_REGEX_MODEL,
   RECEIPT_RESPONSE_SCHEMA,
   RECEIPT_SYSTEM_INSTRUCTION,
   VOICE_SYSTEM_INSTRUCTION,
@@ -490,7 +751,9 @@ module.exports = {
   buildVoicePrompt,
   extractInteractionText,
   parseJsonOutput,
+  tryParseSimpleVoiceLocally,
   parseReceiptWithGemini,
   parseVoiceWithGemini,
   chooseFinancialBriefWithGemini,
+  prioritizeFinancialBriefWithGemini,
 };

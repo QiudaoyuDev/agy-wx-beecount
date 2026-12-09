@@ -24,7 +24,6 @@
         <text class="context-ledger-name">{{ledgerName}}</text>
         <text class="ledger-type-tag {{ledgerTypeLabel === '共享' ? 'ledger-type-tag--shared' : ''}}">{{ledgerTypeLabel}}</text>
       </view>
-      <text class="beta-pill">Beta</text>
     </view>
 
     <!-- 访客只读拦截 -->
@@ -45,7 +44,6 @@
           <text class="voice-card-title">说一笔，或一次说多笔</text>
           <view class="header-actions">
             <view wx:if="{{transcript}}" class="chip-action chip-action--ghost" hover-class="touch-active" bindtap="clearTranscript" role="button">清空</view>
-            <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="pasteFromClipboard" role="button">粘贴</view>
           </view>
         </view>
 
@@ -358,16 +356,28 @@
   </scroll-view>
 
   <!-- 底部 Dock：语音/文本快捷触发 -->
-  <view wx:if="{{!isReadonly && stage === 'input' && !transcript}}" class="bottom-dock mic-dock">
-    <view class="hold-talk-btn" hover-class="action-btn-hover" bindtap="onTapBottomInputAction" role="button">
+  <view wx:if="{{!isReadonly && stage === 'input' && (!transcript || isRecording || isRecognizing)}}" class="bottom-dock mic-dock">
+    <view
+      class="hold-talk-btn {{isRecording ? 'hold-talk-btn--recording' : ''}} {{isRecognizing ? 'voice-submit-disabled' : ''}}"
+      hover-class="action-btn-hover"
+      bindtap="onTapBottomInputAction"
+      role="button"
+    >
       <image class="hold-mic-svg bee-icon-on-primary" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true"></image>
-      <text class="hold-talk-text">语音记一笔</text>
+      <text class="hold-talk-text">{{isRecording ? ('正在聆听 ' + recordDurationText + ' · 点击结束') : (isRecognizing ? '正在识别语音…' : '语音记一笔')}}</text>
     </view>
+    <text wx:if="{{isRecording}}" class="mic-sub-tip">支持最长 60 秒普通话语音识别</text>
   </view>
 
-  <view wx:elif="{{!isReadonly && stage === 'input' && transcript}}" class="bottom-dock confirm-dock">
-    <view class="action-btn-secondary {{aiParsing ? 'voice-submit-disabled' : ''}}" hover-class="touch-active" bindtap="onTapAiParse" role="button">{{aiParsing ? 'AI 解析中…' : 'AI 智能解析'}}</view>
-    <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="onTapParse" role="button">解析并预览</view>
+  <view wx:elif="{{!isReadonly && stage === 'input' && transcript}}" class="bottom-dock confirm-dock confirm-dock--equal">
+    <view class="action-btn-secondary {{aiParsing ? 'voice-submit-disabled' : ''}}" hover-class="touch-active" bindtap="onTapAiParse" role="button">
+      <image class="dock-btn-icon dock-btn-icon--secondary" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true"></image>
+      <text>{{aiParsing ? 'AI 解析中…' : 'AI 智能解析'}}</text>
+    </view>
+    <view class="action-btn-primary" hover-class="action-btn-hover" bindtap="onTapParse" role="button">
+      <image class="dock-btn-icon bee-icon-on-primary" src="/icons/ui/Zap.svg" mode="aspectFit" aria-hidden="true"></image>
+      <text>本地解析</text>
+    </view>
   </view>
 
   <!-- 底部 Dock：确认提交栏 -->
@@ -431,6 +441,27 @@
       </scroll-view>
     </view>
   </view>
+
+  <bee-confirm
+    visible="{{showMicPermissionModal}}"
+    title="需要麦克风权限"
+    content="请在系统设置中开启“麦克风”权限，开启后即可使用语音记账。"
+    confirmText="去设置"
+    cancelText="取消"
+    showCancel="{{true}}"
+    appearanceStyle="{{appearance.style}}"
+    dark="{{darkMode}}"
+    bind:confirm="onConfirmMicPermission"
+    bind:cancel="closeMicPermissionModal"
+  ></bee-confirm>
+
+  <bee-toast
+    show="{{toastState.show}}"
+    text="{{toastState.text}}"
+    variant="{{toastState.variant}}"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+  />
 
   <bee-loading
     variant="overlay"

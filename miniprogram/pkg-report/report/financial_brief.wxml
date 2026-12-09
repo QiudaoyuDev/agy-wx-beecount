@@ -1,0 +1,76 @@
+<view class="brief-page appearance-root {{darkMode ? 'theme-dark' : ''}} {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}}" style="{{appearance.style}}">
+  <view class="brief-background" aria-hidden="true">
+    <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
+  </view>
+  <view wx:if="{{hiddenAmounts}}" class="brief-card"><text>金额已隐藏</text></view>
+  <block wx:else>
+    <bee-loading wx:if="{{reading || generating}}" variant="inline" text="{{generating ? '正在整理账单…' : '正在读取简报…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+    <bee-error wx:if="{{errorText}}" variant="inline" message="{{errorText}}" retry-text="重新读取" bind:retry="loadBrief" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
+    <block wx:if="{{brief}}">
+      <view wx:if="{{brief.isStale}}" class="brief-meta-bar">
+        <text class="brief-stale-badge">账单或预算已更新，明细可能不同</text>
+      </view>
+      <view wx:if="{{brief.legacyText || message}}" class="brief-card">
+        <text>{{brief.legacyText || message}}</text>
+      </view>
+      <view wx:for="{{topics}}" wx:key="key" class="brief-card">
+        <text wx:if="{{item.priorityReason}}" class="brief-priority-tag">{{item.priorityReason}}</text>
+        <text class="brief-heading">{{item.title}}</text>
+        <text class="brief-explanation">{{item.explanation}}</text>
+        <view class="brief-actions-group">
+          <button wx:for="{{item.actions}}" wx:for-item="action" wx:for-index="actionIndex" wx:key="label"
+            class="brief-button {{index === 0 && actionIndex === 0 ? 'brief-primary' : ''}}"
+            hover-class="touch-active"
+            bindtap="openAction" data-topic-index="{{index}}" data-action-index="{{actionIndex}}">{{action.label}}</button>
+        </view>
+        <button wx:if="{{item.rows.length}}" class="brief-text-button" hover-class="touch-active" bindtap="toggleEvidence"
+          data-key="{{item.key}}" aria-expanded="{{expanded[item.key] ? true : false}}">
+          <text>{{expanded[item.key] ? '收起比较依据' : '查看比较依据'}}</text>
+          <image class="brief-fold-chevron {{expanded[item.key] ? 'is-open' : ''}}" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true" />
+        </button>
+        <view class="brief-fold-panel {{expanded[item.key] ? 'is-open' : ''}}">
+          <view class="brief-fold-inner">
+            <view class="brief-evidence-box">
+              <view class="brief-evidence" wx:for="{{item.rows}}" wx:key="label" wx:for-item="row">
+                <text class="brief-evidence-label">{{row.label}}</text><text class="brief-value">{{row.value}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+        <text wx:if="{{item.budgetText}}" class="brief-budget-note">{{item.budgetText}}</text>
+        <view wx:if="{{item.questions.length}}" class="brief-questions">
+          <view class="brief-q-chips">
+            <button wx:for="{{item.questions}}" wx:for-item="question" wx:key="id"
+              class="brief-q-chip {{openedQuestion && openedQuestion.topicKey === item.key && openedQuestion.questionId === question.id ? 'is-active' : ''}}"
+              hover-class="touch-active"
+              bindtap="toggleQuestion" data-topic-key="{{item.key}}" data-question-id="{{question.id}}"
+              aria-expanded="{{openedQuestion && openedQuestion.topicKey === item.key && openedQuestion.questionId === question.id}}">{{question.label}}</button>
+          </view>
+          <block wx:if="{{openedQuestion && openedQuestion.topicKey === item.key}}">
+            <block wx:for="{{item.questions}}" wx:for-item="question" wx:key="id">
+              <text wx:if="{{openedQuestion.questionId === question.id}}" class="brief-answer">{{question.answer}}</text>
+            </block>
+          </block>
+        </view>
+      </view>
+    </block>
+    <view wx:elif="{{!reading && !generating && !errorText}}" class="brief-card">
+      <text>本期暂无已保存的简报</text>
+    </view>
+    <button wx:if="{{canGenerate && !reading && !generating}}"
+      class="brief-button brief-primary" hover-class="touch-active" bindtap="generateBrief">{{!brief ? '生成简报' : ((brief.isStale || brief.needsUpgrade) ? '更新简报' : '重新生成简报')}}</button>
+  </block>
+
+  <bee-confirm
+    visible="{{rateLimitModal.visible}}"
+    title="{{rateLimitModal.title}}"
+    content="{{rateLimitModal.content}}"
+    confirm-text="{{rateLimitModal.confirmText}}"
+    show-cancel="{{false}}"
+    icon="/images/logo_216.png"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+    bind:confirm="onCloseRateLimitModal"
+    bind:cancel="onCloseRateLimitModal"
+  />
+</view>

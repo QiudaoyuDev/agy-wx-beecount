@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "财务简报",
+  "usingComponents": {
+    "appearance": "/components/appearance/appearance"
+  }
+}

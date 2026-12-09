@@ -81,14 +81,14 @@ test('icons.js: 全色族与默认色族自定义分支均透出 darkBg 与 dark
   assert.equal(emptyAmber.darkInk, CATEGORY_COLOR_FAMILIES.amber.darkInk);
 });
 
-test('全量 28 个页面 .json 已移除浅色导航栏/背景硬编码', () => {
+test('所有已注册页面 .json 已移除浅色导航栏/背景硬编码', () => {
   const appJsonPath = path.resolve(root, 'miniprogram/app.json');
   const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
   const pages = [...appJson.pages];
   for (const pkg of appJson.subpackages) {
     for (const p of pkg.pages) pages.push(`${pkg.root}/${p}`);
   }
-  assert.equal(pages.length, 30);
+  assert.equal(new Set(pages).size, pages.length);
   const forbiddenKeys = ['navigationBarBackgroundColor', 'navigationBarTextStyle', 'backgroundColor', 'backgroundTextStyle'];
   for (const p of pages) {
     const obj = JSON.parse(fs.readFileSync(path.resolve(root, 'miniprogram', `${p}.json`), 'utf8'));

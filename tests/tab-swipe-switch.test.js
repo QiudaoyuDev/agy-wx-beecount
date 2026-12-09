@@ -340,18 +340,15 @@ test('tab-swipe.wxs: 左滑右滑轻扫即切 + 按住跟手拖动 + 友好切�
   }
 });
 
-test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护与动效开关', () => {
+test('目标页面已按架构规范接入三面板 swiper 或 tab-swipe 公共模块', () => {
   const analyticsWxml = read('miniprogram/pages/analytics/analytics.wxml');
   const analyticsJs = read('miniprogram/pages/analytics/analytics.js');
-  assert.match(analyticsWxml, /<wxs src="\.\.\/\.\.\/utils\/tab-swipe\.wxs" module="tabSwipe" \/>/);
-  assert.match(analyticsWxml, /id="tabSwipeTrack"/);
-  assert.match(analyticsWxml, /data-tab-count="3"/);
-  assert.match(analyticsWxml, /data-animate="\{\{appearance\.animationEnabled \? '1' : '0'\}\}"/);
-  assert.match(analyticsJs, /computeTabSwipeThreshold/);
-  assert.match(analyticsJs, /onTabSwipeThresholdReach/);
-  assert.match(analyticsJs, /onTabSwipeSwitch/);
-  assert.match(analyticsJs, /this\.onModeChange\(/);
-  assert.match(analyticsJs, /refreshTrendCanvasRect/);
+  assert.match(analyticsWxml, /<swiper[\s\S]*class="analytics-swiper"[\s\S]*bindchange="onSwiperChange"/);
+  assert.match(analyticsWxml, /wx:for="\{\{panelModes\}\}"/);
+  assert.match(analyticsWxml, /id="trendWaveCanvas-\{\{panelMode\}\}"/);
+  assert.match(analyticsJs, /onSwiperChange/);
+  assert.match(analyticsJs, /switchToMode/);
+  assert.match(analyticsJs, /scheduleAdjacentPrefetch/);
 
   const budgetWxml = read('miniprogram/pkg-ledger/budget/budget.wxml');
   const budgetJs = read('miniprogram/pkg-ledger/budget/budget.js');
@@ -389,7 +386,7 @@ test('4 个目标页面均已正确接入 tab-swipe 公共模块、冲突保护�
   assert.match(migJs, /onTabSwipeSwitch/);
   assert.match(migJs, /this\.changeType\(/);
 
-  for (const wxml of [analyticsWxml, budgetWxml, catWxml, migWxml]) {
+  for (const wxml of [budgetWxml, catWxml, migWxml]) {
     assert.doesNotMatch(wxml, /change:swipe-signal/);
     assert.match(wxml, /id="tabSwipeTrack"[\s\S]*?swipesignal="\{\{tabSwipeSignal\}\}"[\s\S]*?change:swipesignal="\{\{tabSwipe\.onSwipeSignalChange\}\}"/);
   }

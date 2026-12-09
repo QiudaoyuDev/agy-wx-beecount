@@ -130,14 +130,14 @@ test("gemini-client: parseReceiptWithGemini 使用 Interactions API、gemini-3.5
   assert.equal(req.model, DEFAULT_RECEIPT_MODEL);
   assert.equal(req.model, "gemini-3.5-flash-lite");
   assert.equal(req.store, false);
-  assert.equal(req.input[0].type, "text");
-  assert.match(req.input[0].text, /餐饮、交通/);
-  assert.match(req.input[0].text, /微信零钱、招商银行/);
-  assert.deepEqual(req.input[1], {
+  assert.deepEqual(req.input[0], {
     type: "image",
     data: "AAAA",
     mime_type: "image/jpeg",
   });
+  assert.equal(req.input[1].type, "text");
+  assert.match(req.input[1].text, /餐饮、交通/);
+  assert.match(req.input[1].text, /微信零钱、招商银行/);
   assert.deepEqual(req.response_format, {
     type: "text",
     mime_type: "application/json",

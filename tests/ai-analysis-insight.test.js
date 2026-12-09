@@ -142,60 +142,29 @@ test("ai.handler: getAnalysisInsight 读取落库简报并依据 syncRevision �
   assert.equal(staleRes.data.insight.syncRevision, 7);
 });
 
-test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落库回显与过期提示", () => {
-  const analyticsWxml = fs.readFileSync(
-    path.join(__dirname, "../miniprogram/pages/analytics/analytics.wxml"),
-    "utf8"
-  );
-  const analyticsJs = fs.readFileSync(
-    path.join(__dirname, "../miniprogram/pages/analytics/analytics.js"),
-    "utf8"
-  );
-  const analyticsWxss = fs.readFileSync(
-    path.join(__dirname, "../miniprogram/pages/analytics/analytics.wxss"),
-    "utf8"
-  );
+test("财务简报入口保留落库读取，主题和操作由独立分包详情展示", () => {
+  const read = filename => fs.readFileSync(path.join(__dirname, "../miniprogram/", filename), "utf8");
+  const analytics = read("pages/analytics/analytics.wxml");
+  const entry = read("pages/analytics/analytics.js");
+  const detail = read("pkg-report/report/financial_brief.wxml");
+  const detailJs = read("pkg-report/report/financial_brief.js");
+  const packages = JSON.parse(read("app.json")).subpackages;
 
-  assert.match(analyticsWxml, /class="ai-brief-card bee-card/);
-  assert.match(analyticsWxml, /bindtap="onGenerateAiBrief"/);
-  assert.match(analyticsWxml, /wx:if="\{\{hideAmounts\}\}"/);
-  assert.doesNotMatch(analyticsWxml, /Sparkles\.svg/);
-  assert.doesNotMatch(analyticsWxml, /ai-brief-accent/);
-  assert.match(analyticsWxml, /aiBrief\.isStale/);
-  assert.match(analyticsWxml, /bindtap="onOpenAiBriefSheet"/);
-  assert.match(analyticsWxml, /class="ai-brief-sheet-mask"/);
-  assert.match(analyticsWxml, /class="ai-brief-snapshot-strip"/);
-  assert.match(analyticsWxml, /class="ai-brief-meters"/);
-  assert.match(analyticsWxml, /class="ai-brief-acc-card/);
-  assert.match(analyticsWxml, /class="ai-brief-footnote"/);
-  assert.match(analyticsWxml, /class="ai-brief-privacy-note"/);
-  assert.match(analyticsWxml, /不用于训练/);
-  assert.match(analyticsWxml, /class="ai-brief-insight-card/);
-  assert.match(analyticsWxml, /class="ai-brief-action-list"/);
-  assert.match(analyticsWxml, /ai-brief-num-hl/);
-  assert.match(analyticsWxml, /class="ai-brief-chips"/);
-  assert.match(analyticsJs, /callCloud\("ai\/analysis\/insight"/);
-  assert.match(analyticsJs, /"ai\/analysis\/insight\/get"/);
-  assert.match(analyticsJs, /_aiBriefRequestId/);
-  assert.match(analyticsJs, /splitInsightHighlightSegments/);
-  assert.match(analyticsJs, /buildAiBriefView/);
-  assert.match(analyticsJs, /buildFinancialBriefSnapshotView/);
-  assert.match(analyticsJs, /aiBrief.evidenceSnapshot.cashflow.balanceCents/);
-  assert.match(analyticsJs, /schemaVersion: 2/);
-  assert.match(analyticsJs, /onOpenAiBriefSheet/);
-  assert.match(analyticsJs, /onCloseAiBriefSheet/);
-  assert.match(analyticsJs, /formatAiBriefErrorMessage/);
-  assert.match(analyticsJs, /BRIEF_STATISTICS_TIMEOUT/);
-  assert.match(analyticsJs, /BRIEF_SNAPSHOT_TOO_LARGE/);
-  assert.match(analyticsJs, /INVALID_ANALYSIS_RANGE/);
-  assert.match(analyticsJs, /服务暂不可用，请联系管理员或稍后重试/);
-  assert.match(analyticsJs, /type:\s*"all"/);
-  assert.match(analyticsWxss, /\.ai-brief-section\s*\{[\s\S]*padding:\s*12rpx var\(--bee-page-inset/);
-  assert.match(analyticsWxss, /\.ai-brief-sheet-mask/);
-  assert.match(analyticsWxss, /\.ai-brief-acc-card/);
-  assert.match(analyticsWxss, /\.ai-brief-insight-card--positive/);
-  assert.match(analyticsWxss, /\.ai-brief-action-row/);
-  assert.match(analyticsWxss, /\.appearance-skinned \.ai-brief-card/);
+  assert.match(analytics, /class="ai-brief-card bee-card/);
+  assert.match(analytics, /bindtap="onOpenAiBrief"/);
+  assert.match(analytics, /hideAmounts/);
+  assert.match(analytics, /aiBrief\.isStale/);
+  assert.doesNotMatch(analytics, /ai-brief-sheet-mask|ai-brief-chips/);
+  assert.match(entry, /"ai\/analysis\/insight\/get"/);
+  assert.match(entry, /_aiBriefRequestId/);
+  assert.ok(packages.find(item => item.root === "pkg-report").pages.includes("report/financial_brief"));
+  assert.match(detail, /wx:if="{{hiddenAmounts}}"/);
+  assert.match(detail, /bindtap="openAction"/);
+  assert.match(detail, /查看比较依据/);
+  assert.doesNotMatch(detail, /不用于训练/);
+  assert.match(detailJs, /topicVersion: 1/);
+  assert.match(detailJs, /BRIEF_STATISTICS_TIMEOUT/);
+  assert.match(detailJs, /subscribeHideAmounts/);
 });
 
 test("appearance 与个性化设置支持 briefTone 白名单同步与入口", () => {

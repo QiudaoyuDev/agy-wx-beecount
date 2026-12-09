@@ -3,6 +3,11 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { parseVoiceTranscript } = require("../../utils/voice-record-parser");
+const {
+  getRecordRecognitionManager,
+  mapRecordErrorMessage,
+  ensureRecordPermission,
+} = require("../../utils/wechat-si");
 
 const VOICE_CATEGORY_MEMORY_LIMIT = 200;
 const MAX_BATCH_SIZE = 30;
@@ -253,6 +258,12 @@ Page({
     transcript: "",
     transcriptExpanded: false,
     inputFocus: false,
+    isRecording: false,
+    isRecognizing: false,
+    recordSeconds: 0,
+    recordDurationText: "00:00",
+    showMicPermissionModal: false,
+    toastState: { show: false, text: "", variant: "info" },
 
     expenseCategories: [],
     incomeCategories: [],
@@ -310,8 +321,26 @@ Page({
     }
   },
 
+  onHide() {
+    if (this.data.isRecording) {
+      this.stopVoiceRecognition();
+    }
+  },
+
   onUnload() {
     this._closed = true;
+    this._voiceSessionToken = (this._voiceSessionToken || 0) + 1;
+    this._clearRecordTimer();
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+    if (this.data.isRecording && this._recoManager && typeof this._recoManager.stop === "function") {
+      try {
+        this._recoManager.stop();
+      } catch (err) {}
+    }
+    this._recoManager = null;
     this._contextRequestSeq += 1;
     this._aiParseSeq = (this._aiParseSeq || 0) + 1;
     if (typeof this._unsubHideAmounts === "function") {
@@ -521,7 +550,6 @@ Page({
     const text = e.currentTarget.dataset.text || "";
     if (!text) return;
     this.setData({ transcript: text, inputFocus: false });
-    this.parseAndPreview(text);
   },
 
   onTapParse() {
@@ -529,11 +557,164 @@ Page({
     this.parseAndPreview(this.data.transcript);
   },
 
-  onTapBottomInputAction() {
-    if (String(this.data.transcript || "").trim()) {
-      this.onTapParse();
+  showBrandToast(text, variant = "info", duration = 2200) {
+    if (!text || this._closed) return;
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+    this.setData({
+      toastState: { show: true, text: String(text), variant: variant || "info" },
+    });
+    this._toastTimer = setTimeout(() => {
+      this._toastTimer = null;
+      if (!this._closed) {
+        this.setData({ "toastState.show": false });
+      }
+    }, duration);
+  },
+
+  _clearRecordTimer() {
+    if (this._recordTimer) {
+      clearInterval(this._recordTimer);
+      this._recordTimer = null;
+    }
+  },
+
+  _startRecordTimer() {
+    this._clearRecordTimer();
+    this._recordStartedAt = Date.now();
+    this.setData({ recordSeconds: 0, recordDurationText: "00:00" });
+    this._recordTimer = setInterval(() => {
+      if (this._closed || !this.data.isRecording) {
+        this._clearRecordTimer();
+        return;
+      }
+      const sec = Math.min(60, Math.floor((Date.now() - this._recordStartedAt) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      this.setData({ recordSeconds: sec, recordDurationText: `${mm}:${ss}` });
+    }, 500);
+  },
+
+  _ensureRecoManager() {
+    const manager = getRecordRecognitionManager();
+    if (!manager) return null;
+    const token = (this._voiceSessionToken = (this._voiceSessionToken || 0) + 1);
+    const isActiveSession = () => !this._closed && token === this._voiceSessionToken;
+
+    manager.onStart = () => {
+      if (!isActiveSession()) return;
+      this._startingVoice = false;
+      this.setData({ isRecording: true, isRecognizing: false, inputFocus: false });
+      this._startRecordTimer();
+    };
+
+    manager.onStop = (res = {}) => {
+      if (!isActiveSession()) return;
+      this._startingVoice = false;
+      this._clearRecordTimer();
+      const recognized = String(res.result || "").trim();
+      this.setData({ isRecording: false, isRecognizing: false, recordSeconds: 0, recordDurationText: "00:00" });
+      if (!recognized) {
+        this.showBrandToast("未识别到语音内容，请再试一次", "info");
+        return;
+      }
+      const current = String(this.data.transcript || "").trim();
+      const combined = current ? `${current}，${recognized}` : recognized;
+      const nextTranscript = combined.length > 400 ? combined.slice(0, 400) : combined;
+      if (combined.length > 400) {
+        this.showBrandToast("内容已截断至 400 字", "info");
+      }
+      this.setData({ transcript: nextTranscript, inputFocus: false });
+      if (!current && !this.data.hideAmounts && this.data.stage === "input") {
+        this.parseAndPreview(nextTranscript);
+      }
+    };
+
+    manager.onError = (res = {}) => {
+      if (!isActiveSession()) return;
+      this._startingVoice = false;
+      this._clearRecordTimer();
+      const retcode = res.retcode;
+      this.setData({ isRecording: false, isRecognizing: false, recordSeconds: 0, recordDurationText: "00:00" });
+      if (retcode === -30011 || retcode === -30012) return;
+      this.showBrandToast(mapRecordErrorMessage(retcode, res.msg), "error");
+    };
+
+    this._recoManager = manager;
+    return manager;
+  },
+
+  async startVoiceRecognition() {
+    if (this.data.isReadonly || this.data.hideAmounts || this._sending || this.data.aiParsing) return;
+    if (this.data.isRecording || this.data.isRecognizing || this._startingVoice) return;
+    this._startingVoice = true;
+    try {
+      const perm = await ensureRecordPermission();
+      if (this._closed) return;
+      if (!perm.granted) {
+        this._startingVoice = false;
+        if (perm.needOpenSetting) {
+          this.setData({ showMicPermissionModal: true });
+        } else {
+          this.showBrandToast("请授权麦克风权限后使用语音记账", "info");
+        }
+        return;
+      }
+      const manager = this._ensureRecoManager();
+      if (!manager) {
+        this._startingVoice = false;
+        this.showBrandToast("当前环境暂不支持语音识别，请直接输入", "info");
+        this.focusInput();
+        return;
+      }
+      manager.start({ duration: 60000, lang: "zh_CN" });
+    } catch (err) {
+      this._startingVoice = false;
+      this._clearRecordTimer();
+      this.setData({ isRecording: false, isRecognizing: false });
+      this.showBrandToast("启动语音识别失败，请重试", "error");
+    }
+  },
+
+  stopVoiceRecognition() {
+    if (!this.data.isRecording || !this._recoManager || typeof this._recoManager.stop !== "function") {
+      return;
+    }
+    this._clearRecordTimer();
+    this.setData({ isRecording: false, isRecognizing: true });
+    try {
+      this._recoManager.stop();
+    } catch (err) {
+      this.setData({ isRecognizing: false });
+    }
+  },
+
+  onTapVoiceButton() {
+    if (this.data.isRecording) {
+      this.stopVoiceRecognition();
     } else {
-      this.focusInput();
+      this.startVoiceRecognition();
+    }
+  },
+
+  closeMicPermissionModal() {
+    this.setData({ showMicPermissionModal: false });
+  },
+
+  onConfirmMicPermission() {
+    this.setData({ showMicPermissionModal: false });
+    if (typeof wx.openSetting === "function") {
+      wx.openSetting({});
+    }
+  },
+
+  onTapBottomInputAction() {
+    if (this.data.isRecording || !String(this.data.transcript || "").trim()) {
+      this.onTapVoiceButton();
+    } else {
+      this.onTapParse();
     }
   },
 
@@ -555,8 +736,16 @@ Page({
       return;
     }
     const parsed = this.parseTranscript(rawText);
+    const trimmedText = String(rawText || "").trim();
+    console.info("[VoiceParse]", {
+      entry: "local_button",
+      matchedBy: "client_local",
+      transcriptLength: trimmedText.length,
+      draftCount: parsed.drafts.length,
+      noticeCount: parsed.notices.length,
+    });
     if (!parsed.drafts.length && !parsed.notices.length) {
-      wx.showToast({ title: "未识别出消费内容，请换个说法", icon: "none" });
+      this.showBrandToast("未识别出消费内容，请换个说法", "info");
       return;
     }
     const decorated = parsed.drafts.map((item, index) =>
@@ -615,6 +804,15 @@ Page({
 
       const rawRecords = res && Array.isArray(res.records) ? res.records : [];
       const rawNotices = res && Array.isArray(res.notices) ? res.notices : [];
+      const modelName = (res && res.model) || "";
+      console.info("[VoiceParse]", {
+        entry: "ai_button",
+        matchedBy: modelName === "local-regex" ? "cloud_regex" : "gemini_ai",
+        model: modelName,
+        transcriptLength: text.length,
+        recordCount: rawRecords.length,
+        noticeCount: rawNotices.length,
+      });
       if (!rawRecords.length && !rawNotices.length) {
         wx.showToast({ title: "AI 未识别出可入账内容，请换个说法", icon: "none" });
         return;
@@ -666,6 +864,12 @@ Page({
     } catch (error) {
       if (this._closed || seq !== this._aiParseSeq) return;
       const code = (error && error.code) || "";
+      console.info("[VoiceParse]", {
+        entry: "ai_button",
+        matchedBy: "error",
+        code: code || "UNKNOWN",
+        transcriptLength: text.length,
+      });
       let title = (error && error.message) || "AI 解析失败，请重试或改用本地解析";
       if (code === "AI_NOT_CONFIGURED") {
         title = "AI 语音解析未配置，请先设置 GEMINI_API_KEY";

@@ -98,7 +98,8 @@
 - `ai/analysis/insight` 和 `ai/analysis/insight/get` 延续原路由，新客户端提交 `schemaVersion: 2`、`ledgerId/mode/anchor/type`（统一传 `type: "all"`，生成时携带 `tone`）；生成接口仅 owner/member 可调用，readonly 可查看。服务端忽略客户端传来的统计值，使用 `analysis.handler.js` 的完整分页及账本 revision fence 读取权威快照。
 - `financial-brief-snapshot.js`、`financial-brief-metrics.js` 负责北京时间截至日、完整期间与未来日期分离、整数分、八类指标及连续记账/周期支出/基线异常/剩余日均可花指标；`financial-brief-evidence.js` 生成确定性证据（含正向 `positive` 证据）、行动建议及占位符字典，Gemini 仅接收匿名指标与可用 `{{...}}` 占位符名并返回候选 ID 与占位符叙述，服务端回填数字/分类名并做防裸数字、长度及合规（禁投资/借贷/攻击成员）校验，无效输出或数据不足时回退基础分析。模型输入不含分类名、成员身份、账户名称、备注或凭证。
 - `financial-brief-store.js` 按账本/模式/锚点统一哈希 ID（三视角合并为一份）写入 `aiInsights`，持久化指标快照、去时间漂移业务指纹 `inputFingerprint`、版本（`METRIC_VERSION=2` / `PROMPT_VERSION=2`）、语气 `tone` 及生成方式；过期仅依据版本与 `syncRevision` 判定（不因跨天 `asOf` 变化标过期），刷新时若业务指纹未变直接复用原简报并跳过模型调用；生成租约 25 秒、同语气手动刷新冷却 30 秒，事务提交复核角色、账本版本、删除/迁移状态及租约。历史预算优先复用该简报已有的已记录预算依据，无可信依据时标注数据不足。
-- 洞察页切换支出/收入/结余仅调整 `highlights` 展示顺序，不重复拉取或生成；详情金额及八类分析均使用保存快照，旧简报不与实时金额拼接，抽屉底部展示隐私说明。隐私模式和请求代次阻断过期响应，账户/分类证据跳转使用稳定 ID、账户作用域与归属及左闭右开的日期范围。历史名称无法唯一识别时不提供精确跳转。账本删除进入 ledger 阶段后先清理 aiInsights（兼容已进入旧末阶段的删除操作）。`briefTone`（`gentle`/`concise`/`sharp`）已接入 `appearance` 云同步白名单并在个性化设置页提供选择。
+- 洞察页保留简报入口，按账本和周期共用简报；详情位于 `pkg-report/report/financial_brief`。新客户端生成请求使用 `topicVersion: 1`，月度和年度生成主题版，全部历史可继续读取已有结果。`financial-brief-topics.js` 按业务主题组合变化、证据和白名单动作，支持从同一快照回答固定问题。金额隐藏与请求代次阻断在途结果；权限和账本校验沿用原路由。详情从保存快照展示，证据跳转使用稳定分类 ID 或账单 ID 与左闭右开日期范围。预算入口带账本和账期，写权限由预算页面和服务端校验。
+- 主题版持续兼容旧快照读取，默认规则解释。`FINANCIAL_BRIEF_AI_SCENARIOS` 只在真实盲评达标后按场景配置。Gemini 只接收匿名主题序号、汇总值、适用原因和操作类型，校验通过的排序和主动作与对应快照指纹绑定。现有 `briefTone` 继续通过外观设置同步。
 
 ### 统一云调用
 

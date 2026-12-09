@@ -108,11 +108,12 @@ function computeRecurring(records, period, months) {
     for (const row of rows) {
       const key = categoryKey(row);
       if (!byCategory.has(key)) {
-        byCategory.set(key, { key, name: categoryName(row), lists: [[], [], []] });
+        byCategory.set(key, { key, name: categoryName(row), lists: [[], [], []], rows: [[], [], []] });
       }
       const entry = byCategory.get(key);
       entry.name = categoryName(row) || entry.name;
       entry.lists[mIdx].push(moneyCents(row.amount));
+      entry.rows[mIdx].push(row);
     }
   });
   const recurring = [];
@@ -127,7 +128,13 @@ function computeRecurring(records, period, months) {
       }
     }
     if (amountCents !== null) {
-      recurring.push({ key: entry.key, name: entry.name, amountCents, months: monthLabels });
+      const matches = entry.rows.every(list => list.length === 1) ? entry.rows.map(list => list[0]) : [];
+      const days = matches.map(row => Number(row.date.slice(8, 10)));
+      const records = matches.length === 3 && matches.every(row => row._id && row.categoryId) &&
+        Math.max(...days) - Math.min(...days) <= 3
+        ? matches.map(row => ({ id: row._id, date: row.date, amountCents: moneyCents(row.amount) }))
+        : [];
+      recurring.push({ key: entry.key, name: entry.name, amountCents, months: monthLabels, records });
     }
   }
   recurring.sort((a, b) => b.amountCents - a.amountCents || a.key.localeCompare(b.key));
@@ -201,7 +208,8 @@ function buildFinancialMetrics(period, records, ledger = {}, today = period.asOf
     const significant = (Math.abs(deltaCents) >= 5000 && (rate === null || Math.abs(rate) >= 0.15)) ||
       (snapshot.cashflow[type + "Cents"] > 0 && Math.abs(deltaCents) >= snapshot.cashflow[type + "Cents"] * 0.05);
     return { key, name: (now || prior).name, currentCents, previousCents, deltaCents, rate,
-      significant, contribution: change.deltaCents && Math.sign(change.deltaCents) === Math.sign(deltaCents)
+      significant, currentCount: now ? now.count : 0, previousCount: prior ? prior.count : 0,
+      contribution: change.deltaCents && Math.sign(change.deltaCents) === Math.sign(deltaCents)
         ? ratio(deltaCents, change.deltaCents) : null,
       state: !previousCents ? "new" : !currentCents ? "zero" : "changed",
       countChange: ((now && now.count) || 0) - ((prior && prior.count) || 0),
@@ -218,7 +226,7 @@ function buildFinancialMetrics(period, records, ledger = {}, today = period.asOf
     medianCents: median(amounts), activeDays: new Set(expense.map(row => row.date)).size,
     withoutLargestCents: total - (amounts[0] || 0),
     largestRecords: [...expense].sort((a,b) => moneyCents(b.amount) - moneyCents(a.amount)).slice(0, 3)
-      .map(row => ({ id: row._id || "", date: row.date, amountCents: moneyCents(row.amount), categoryName: categoryName(row) })),
+      .map(row => ({ id: row._id || "", date: row.date, amountCents: moneyCents(row.amount), categoryName: categoryName(row), categoryKey: categoryKey(row) })),
     frequentCategories: expenseCategories.filter(item => item.count >= 10 && item.averageCents <= 6000),
     accounts: groups(expense, accountKey, row => row.account || "未知账户"),
   };

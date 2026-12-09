@@ -1,6 +1,26 @@
 const crypto = require("crypto");
 const { getBriefPeriod } = require("./financial-brief-snapshot");
 const { BRIEF_TONES, buildBriefCandidates, resolveBrief } = require("./financial-brief-evidence");
+const {
+  buildBriefTopics, buildTopicModelInput, resolveTopicModelChoice, applyTopicModelChoice,
+} = require("./financial-brief-topics");
+
+const TOPIC_AI_VERSION = 1;
+function enabledTopicScenarios() {
+  return (process.env.FINANCIAL_BRIEF_AI_SCENARIOS || "").split(",").map(value => value.trim()).filter(Boolean);
+}
+
+function topicInputFingerprint(input, report) {
+  return crypto.createHash("sha256").update(JSON.stringify([input, report.topics.map(topic => topic.key)])).digest("hex");
+}
+
+function publicTopicReport(doc) {
+  const report = buildBriefTopics(doc.evidenceSnapshot);
+  const input = doc.mode === "month" && doc.topicAiVersion === TOPIC_AI_VERSION
+    ? buildTopicModelInput(report, enabledTopicScenarios(), doc.tone) : null;
+  const matches = input && doc.topicInputFingerprint === topicInputFingerprint(input, report);
+  return applyTopicModelChoice(report, matches ? doc.topicChoice : null, input);
+}
 const { assertLedgerActive } = require("./ledger-state");
 
 const SCHEMA_VERSION = 2;
@@ -88,7 +108,11 @@ function stale(doc, ledger) {
 function publicBrief(doc, ledger, period) {
   if (!doc || !doc.headline) return null;
   const { generationState, generatedBy, _id, ...brief } = doc;
-  return { ...brief, isStale: stale(doc, ledger, period) };
+  return {
+    ...brief,
+    ...(doc.topicVersion === 1 && doc.evidenceSnapshot ? { topicReport: publicTopicReport(doc) } : {}),
+    isStale: stale(doc, ledger, period),
+  };
 }
 async function readDoc(ref) {
   try {
@@ -98,7 +122,7 @@ async function readDoc(ref) {
     throw err;
   }
 }
-function createBriefStore({ db, getLedgerRole }) {
+function createBriefStore({ db, getLedgerRole, prioritizeTopics }) {
   function check(ledger, openid, revision) {
     assertLedgerActive(ledger);
     if (ledger.categoryDeletionId || ledger.categoryRepairState || ledger.accountMigrationId) throw error("ANALYSIS_SNAPSHOT_CHANGED");
@@ -117,17 +141,23 @@ function createBriefStore({ db, getLedgerRole }) {
       check(current, openid, revision);
       const ref = tx.collection("aiInsights").doc(id);
       const old = await readDoc(ref);
-      if (old && old.headline && !stale(old, current, period) &&
-        (!data.force || (Date.now() - old.generatedAt < 30000 && normalizeTone(old.tone) === tone))) {
+      const useTopics = data.topicVersion === 1 || Boolean(old && old.topicVersion === 1);
+      const hasTopics = !useTopics || Boolean(old && old.topicVersion === 1);
+      if (useTopics && period.mode === "all") throw error("INVALID_INSIGHT_INPUT");
+      if (old && old.headline && hasTopics && !stale(old, current, period) && !data.force) {
         return { cached: publicBrief(old, current, period) };
       }
       if (old && old.generationState && old.generationState.expiresAt > Date.now()) throw error("BRIEF_GENERATING");
       const generationState = { token, expiresAt: Date.now() + 25000 };
-      if (old) await ref.update({ data: { generationState } });
-      else await ref.set({ data: { ledgerId: ledger._id, mode: period.mode, anchor: period.anchor, type, generationState } });
+      if (old) {
+        // CloudBase expands plain objects into nested updates. Replace the field when the prior lease is null.
+        await ref.update({ data: { generationState: db.command.set(generationState) } });
+      } else {
+        await ref.set({ data: { ledgerId: ledger._id, mode: period.mode, anchor: period.anchor, type, generationState } });
+      }
       const priorBudget = old && old.schemaVersion === 2 && old.evidenceSnapshot && old.evidenceSnapshot.budget;
       return {
-        acquired: true,
+        useTopics,
         priorDoc: old && old.headline ? old : null,
         knownBudget: priorBudget && ["current_settings", "saved_snapshot"].includes(priorBudget.source)
           ? { ...priorBudget, settingsAsOf: priorBudget.settingsAsOf || old.asOf }
@@ -149,11 +179,14 @@ function createBriefStore({ db, getLedgerRole }) {
         prior.schemaVersion === SCHEMA_VERSION &&
         prior.metricVersion === METRIC_VERSION &&
         prior.promptVersion === PROMPT_VERSION &&
+        (!acquired.useTopics || prior.topicVersion === 1) &&
         prior.inputFingerprint === nextFingerprint
       ) {
         const { generationState: _gs, _id: _docId, ...restPrior } = prior;
         record = {
           ...restPrior,
+          ...(acquired.useTopics ? resolveBrief(buildBriefCandidates(snapshot, type)) : {}),
+          ...(acquired.useTopics ? { generationSource: "rules", model: "" } : {}),
           asOf: period.asOf,
           periodRange: snapshot.periodRange,
           comparisonRange: snapshot.comparisonRange,
@@ -166,7 +199,7 @@ function createBriefStore({ db, getLedgerRole }) {
         let selected;
         let model = "";
         const remaining = 15000 - (Date.now() - started);
-        if (remaining > 1000 && snapshot.cashflow.recordCount >= 5) {
+        if (!acquired.useTopics && remaining > 1000 && snapshot.cashflow.recordCount >= 5) {
           try {
             const result = await choose(candidates, remaining, { tone });
             selected = result.parsed;
@@ -181,6 +214,7 @@ function createBriefStore({ db, getLedgerRole }) {
           type,
           tone,
           schemaVersion: SCHEMA_VERSION,
+          ...(acquired.useTopics ? { topicVersion: 1 } : {}),
           metricVersion: METRIC_VERSION,
           promptVersion: PROMPT_VERSION,
           asOf: period.asOf,
@@ -194,6 +228,30 @@ function createBriefStore({ db, getLedgerRole }) {
           model: resolved.generationSource === "ai" ? model : "",
           generatedAt: Date.now(),
         };
+      }
+
+      if (acquired.useTopics && period.mode === "month") {
+        const report = buildBriefTopics(snapshot);
+        const input = buildTopicModelInput(report, enabledTopicScenarios(), tone);
+        const remaining = 15000 - (Date.now() - started);
+        const fingerprint = input ? topicInputFingerprint(input, report) : "";
+        const alreadyTried = record.topicAiVersion === TOPIC_AI_VERSION && record.topicInputFingerprint === fingerprint;
+        if (input && !alreadyTried && prioritizeTopics && remaining > 1000) {
+          record.topicChoice = null;
+          const modelStarted = Date.now();
+          let outcome = "invalid";
+          try {
+            const result = await prioritizeTopics(input, remaining);
+            record.topicChoice = resolveTopicModelChoice(report, result.parsed, input);
+            outcome = record.topicChoice ? "accepted" : "invalid";
+          } catch (_) {
+            outcome = "provider_error";
+          }
+          record.topicAiVersion = TOPIC_AI_VERSION;
+          record.topicInputFingerprint = fingerprint;
+          console.info("[financial-brief] topic generation", { outcome, elapsedMs: Date.now() - modelStarted,
+            signals: input.topics.map(topic => topic.signal) });
+        }
       }
 
       await db.runTransaction(async tx => {

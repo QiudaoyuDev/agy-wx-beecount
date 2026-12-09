@@ -65,11 +65,23 @@ test("简报事务保存、缓存复用、版本变化拒绝覆盖", async () =>
   const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
   const ledger = { _id: "ledger", syncRevision: 1, ownerOpenid: "owner" };
   const docs = new Map();
-  const db = { runTransaction: async fn => fn({
+  const replaceField = Symbol("CloudBase command.set");
+  const db = { command: { set: value => ({ [replaceField]: value }) }, runTransaction: async fn => fn({
     collection: name => ({ doc: id => ({
       get: async () => ({ data: name === "ledgers" ? { ...ledger } : docs.get(id) }),
       set: async ({ data }) => docs.set(id, data),
-      update: async ({ data }) => docs.set(id, { ...docs.get(id), ...data }),
+      update: async ({ data }) => {
+        const previous = docs.get(id);
+        const state = data.generationState;
+        if (state && replaceField in state) {
+          docs.set(id, { ...previous, generationState: state[replaceField] });
+        } else {
+          if (state && previous.generationState === null) {
+            throw new Error("Cannot create field 'expiresAt' in element {generationState: null}");
+          }
+          docs.set(id, { ...previous, ...data });
+        }
+      },
     }) }),
   }) };
   const store = createBriefStore({ db, getLedgerRole: (who, l) => who === l.ownerOpenid ? "owner" : "readonly" });
@@ -89,6 +101,12 @@ test("简报事务保存、缓存复用、版本变化拒绝覆盖", async () =>
     return {};
   }), { code: "ANALYSIS_SNAPSHOT_CHANGED" });
   assert.equal([...docs.values()][0].generatedAt, first.generatedAt);
+  assert.equal([...docs.values()][0].generationState, null);
+  const retry = await store.generate("owner", { ...ledger }, { ...data, topicVersion: 1 }, today, load);
+  assert.equal(retry.syncRevision, 3);
+  assert.equal(retry.topicVersion, 1);
+  assert.equal([...docs.values()][0].generationState, null);
+  assert.equal(docs.size, 1);
 });
 
 test("年度及分类预算、历史快照复用与未来账单口径", () => {
@@ -170,7 +188,7 @@ test("在途租约阻止重复生成，权限撤销时原子保存被拒绝", as
   const ledger = { _id: "l", ownerOpenid: "owner", syncRevision: 1 };
   const documents = new Map();
   let queue = Promise.resolve();
-  const db = { runTransaction(fn) {
+  const db = { command: { set: value => value }, runTransaction(fn) {
     const result = queue.then(() => fn({ collection: name => ({ doc: id => ({
       get: async () => ({ data: name === "ledgers" ? { ...ledger } : documents.get(id) }),
       set: async ({ data }) => documents.set(id, data),
@@ -348,6 +366,7 @@ test("指纹过期与无变化复用：跨天不标过期，数据不变不调�
   const ledger = { _id: "l1", syncRevision: 1, ownerOpenid: "owner" };
   const docs = new Map();
   const db = {
+    command: { set: value => value },
     runTransaction: async fn => fn({
       collection: name => ({
         doc: id => ({

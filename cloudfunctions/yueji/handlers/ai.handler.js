@@ -14,6 +14,7 @@ const {
   parseReceiptWithGemini,
   parseVoiceWithGemini,
   chooseFinancialBriefWithGemini,
+  prioritizeFinancialBriefWithGemini,
 } = require("../shared/gemini-client");
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -489,10 +490,17 @@ async function getAnalysisInsight(openid, data = {}, deps = {}) {
 
 async function generateAnalysisInsight(openid, data = {}, deps = {}) {
   const { createBriefStore, normalizeTone } = require("../shared/financial-brief-store");
+  const { consumeBriefRateLimit } = require("../shared/financial-brief-rate-limit");
   const ledger = await (deps.getLedgerForUser || getLedgerForUser)(openid, data.ledgerId);
   (deps.assertLedgerActive || assertLedgerActive)(ledger);
   const role = (deps.getLedgerRole || getLedgerRole)(openid, ledger);
   if (!["owner", "member"].includes(role)) throw createCodeError("READONLY_LEDGER", "访客仅可查看简报");
+  const today = getBeijingTodayYMD();
+  if (typeof deps.consumeRateLimit === "function") {
+    await deps.consumeRateLimit({ db, openid, today });
+  } else if (!deps.store) {
+    await consumeBriefRateLimit({ db, openid, today });
+  }
   let tone = data.tone;
   if (!tone && (!deps.store || deps.getUser)) {
     try {
@@ -500,11 +508,11 @@ async function generateAnalysisInsight(openid, data = {}, deps = {}) {
       tone = user && user.appearance && user.appearance.briefTone;
     } catch (_) {}
   }
-  const store = deps.store || createBriefStore({ db, getLedgerRole });
+  const store = deps.store || createBriefStore({ db, getLedgerRole, prioritizeTopics: prioritizeFinancialBriefWithGemini });
   const loadSnapshot = deps.loadSnapshot || require("./analysis.handler").loadFinancialBriefSnapshot;
   const chooseFn = deps.chooseFinancialBrief || ((candidates, remaining, options) =>
     chooseFinancialBriefWithGemini(candidates, remaining, undefined, options));
-  const brief = await store.generate(openid, ledger, { ...data, tone: normalizeTone(tone) }, getBeijingTodayYMD(), loadSnapshot, chooseFn);
+  const brief = await store.generate(openid, ledger, { ...data, tone: normalizeTone(tone) }, today, loadSnapshot, chooseFn);
   return ok(brief);
 }
 
