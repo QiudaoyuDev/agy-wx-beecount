@@ -150,39 +150,30 @@ function findBestNamedMatch(candidates, rawName) {
   );
 }
 
-function sanitizeReceiptResult(raw, { categories = [], accounts = [] } = {}) {
-  if (!raw || raw.readable === false) {
-    return {
-      readable: false,
-      reason: String((raw && raw.reason) || "未能从图片中识别出有效账单信息")
-        .trim()
-        .slice(0, 80),
-    };
-  }
-
-  const type = raw.type === "income" ? "income" : "expense";
-  const parsedAmount = Number(raw.amount);
+function sanitizeSingleReceiptRecord(raw, { categories = [], accounts = [] } = {}) {
+  const entry = raw && typeof raw === "object" ? raw : {};
+  const type = entry.type === "income" ? "income" : "expense";
+  const parsedAmount = Number(entry.amount);
   const amount =
     Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= MAX_AMOUNT
       ? Math.round(parsedAmount * 100) / 100
       : null;
 
-  const dateText = typeof raw.date === "string" ? raw.date.trim() : "";
+  const dateText = typeof entry.date === "string" ? entry.date.trim() : "";
   const date = isValidCalendarDate(dateText) ? dateText : "";
 
   const typedCategories = (Array.isArray(categories) ? categories : []).filter(
     (c) => c && c.type === type
   );
-  const matchedCategory = findBestNamedMatch(typedCategories, raw.categoryName);
-  const matchedAccount = findBestNamedMatch(accounts, raw.accountName);
+  const matchedCategory = findBestNamedMatch(typedCategories, entry.categoryName);
+  const matchedAccount = findBestNamedMatch(accounts, entry.accountName);
 
-  const note = String(raw.note || "").trim().slice(0, 80);
-  const confidence = ["high", "medium", "low"].includes(raw.confidence)
-    ? raw.confidence
+  const note = String(entry.note || "").trim().slice(0, 80);
+  const confidence = ["high", "medium", "low"].includes(entry.confidence)
+    ? entry.confidence
     : "medium";
 
   return {
-    readable: true,
     type,
     amount,
     date,
@@ -190,8 +181,50 @@ function sanitizeReceiptResult(raw, { categories = [], accounts = [] } = {}) {
     categoryName: matchedCategory ? String(matchedCategory.name || "") : "",
     accountId: matchedAccount ? String(matchedAccount.id || matchedAccount._id || "") : "",
     accountName: matchedAccount ? String(matchedAccount.name || "") : "",
+    accountScope: matchedAccount ? String(matchedAccount.scope || "personal") : "",
     note,
     confidence,
+  };
+}
+
+function sanitizeReceiptResult(raw, { categories = [], accounts = [] } = {}) {
+  if (!raw || raw.readable === false) {
+    return {
+      readable: false,
+      records: [],
+      reason: String((raw && raw.reason) || "未能从图片中识别出有效账单信息")
+        .trim()
+        .slice(0, 80),
+    };
+  }
+
+  // 支持新版多单 records 数组，同时向后兼容旧版单对象结构
+  const rawList = Array.isArray(raw.records)
+    ? raw.records
+    : raw.amount !== undefined || raw.type !== undefined || raw.note !== undefined
+    ? [raw]
+    : [];
+
+  const records = rawList
+    .slice(0, MAX_VOICE_RECORDS)
+    .map((item) => sanitizeSingleReceiptRecord(item, { categories, accounts }));
+
+  if (!records.length) {
+    return {
+      readable: false,
+      records: [],
+      reason: String((raw && raw.reason) || "未能从图片中识别出有效账单信息")
+        .trim()
+        .slice(0, 80),
+    };
+  }
+
+  const first = records[0];
+  return {
+    readable: true,
+    records,
+    // 向后兼容旧客户端单笔顶层字段
+    ...first,
   };
 }
 
@@ -418,12 +451,12 @@ function sanitizeInsightResult(raw) {
   };
 }
 
-async function defaultLoadInsight({ ledgerId, mode, anchor, type, id }) {
+async function defaultLoadInsight({ ledgerId, mode, anchor, id }) {
   const { readDoc } = require("../shared/financial-brief-store");
   const collection = db.collection("aiInsights");
   const current = await readDoc(collection.doc(id));
   if (current && current.headline) return current;
-  const res = await collection.where({ ledgerId, mode, anchor, type }).limit(100).get();
+  const res = await collection.where({ ledgerId, mode, anchor }).limit(100).get();
   const legacy = (res.data || []).filter(item => item.headline).sort((a, b) => Number(b.generatedAt || 0) - Number(a.generatedAt || 0))[0];
   return legacy ? { ...legacy, generationState: current && current.generationState } : current;
 }
@@ -455,15 +488,23 @@ async function getAnalysisInsight(openid, data = {}, deps = {}) {
 }
 
 async function generateAnalysisInsight(openid, data = {}, deps = {}) {
-  const { createBriefStore } = require("../shared/financial-brief-store");
+  const { createBriefStore, normalizeTone } = require("../shared/financial-brief-store");
   const ledger = await (deps.getLedgerForUser || getLedgerForUser)(openid, data.ledgerId);
   (deps.assertLedgerActive || assertLedgerActive)(ledger);
   const role = (deps.getLedgerRole || getLedgerRole)(openid, ledger);
   if (!["owner", "member"].includes(role)) throw createCodeError("READONLY_LEDGER", "访客仅可查看简报");
+  let tone = data.tone;
+  if (!tone && (!deps.store || deps.getUser)) {
+    try {
+      const user = await (deps.getUser || require("../shared/helpers").getUser)(openid);
+      tone = user && user.appearance && user.appearance.briefTone;
+    } catch (_) {}
+  }
   const store = deps.store || createBriefStore({ db, getLedgerRole });
   const loadSnapshot = deps.loadSnapshot || require("./analysis.handler").loadFinancialBriefSnapshot;
-  const brief = await store.generate(openid, ledger, data, getBeijingTodayYMD(), loadSnapshot,
-    deps.chooseFinancialBrief || chooseFinancialBriefWithGemini);
+  const chooseFn = deps.chooseFinancialBrief || ((candidates, remaining, options) =>
+    chooseFinancialBriefWithGemini(candidates, remaining, undefined, options));
+  const brief = await store.generate(openid, ledger, { ...data, tone: normalizeTone(tone) }, getBeijingTodayYMD(), loadSnapshot, chooseFn);
   return ok(brief);
 }
 

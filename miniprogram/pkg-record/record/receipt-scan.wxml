@@ -41,7 +41,7 @@
             <image class="receipt-upload-icon" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true"></image>
           </view>
           <text class="receipt-upload-title">点击拍照或从相册选择</text>
-          <text class="receipt-upload-desc">支持微信支付、支付宝账单、餐饮与商超小票，识别后可先核对再入账</text>
+          <text class="receipt-upload-desc">支持单笔小票或包含多笔付款通知的支付截图，识别后可逐笔核对入账</text>
         </view>
       </view>
 
@@ -70,16 +70,16 @@
       <view class="dock-spacer"></view>
     </block>
 
-    <!-- 2. 识别结果确认与微调态 -->
-    <block wx:elif="{{stage === 'confirm' && draft}}">
+    <!-- 2. 识别结果确认与微调态（单条聚焦 vs 多条批量流） -->
+    <block wx:elif="{{stage === 'confirm'}}">
       <!-- 顶部票据缩略图与置信度条 -->
       <view class="bee-card receipt-preview-card">
         <view class="receipt-thumb-row" bindtap="onPreviewImage" role="button" aria-label="查看票据原图">
           <image class="receipt-thumb" src="{{imagePath}}" mode="aspectFill"></image>
           <view class="receipt-thumb-meta">
-            <text class="receipt-thumb-title">已识别，请核对后记账</text>
-            <text class="receipt-confidence-tag receipt-confidence-tag--{{draft.confidence}}">
-              {{draft.confidence === 'high' ? '识别置信度高' : (draft.confidence === 'low' ? '置信度较低，请仔细核对' : '请核对识别结果')}}
+            <text class="receipt-thumb-title">{{records.length > 1 ? '共识别 ' + records.length + ' 笔，请核对后记账' : '已识别，请核对后记账'}}</text>
+            <text class="receipt-confidence-tag receipt-confidence-tag--{{overallConfidence}}">
+              {{overallConfidence === 'high' ? '识别置信度高' : (overallConfidence === 'low' ? '置信度较低，请仔细核对' : '请核对识别结果')}}
             </text>
           </view>
         </view>
@@ -93,28 +93,35 @@
         <text>{{metadataState === 'error' ? '暂时无法核对分类和账户' : '正在核对账本分类和账户'}}</text>
         <view wx:if="{{metadataState === 'error'}}" class="chip-action voice-review-action" bindtap="syncLedgerContext" role="button">重试</view>
       </view>
+      <view wx:if="{{batchLimitExceeded}}" class="bee-card voice-review-banner">一次最多 30 笔，请移除多余条目后再提交。</view>
+      <view wx:if="{{!records.length}}" class="bee-card voice-review-banner">
+        <text>当前没有可确认的账单</text>
+        <view class="chip-action voice-review-action" bindtap="onAddEmptyRecord" role="button">+ 手动加一笔</view>
+      </view>
 
-      <!-- 单条聚焦确认卡（样式对齐语音记账单条确认卡） -->
-      <view class="bee-card single-focus-card">
+      <!-- A. 单条聚焦确认卡 -->
+      <view wx:if="{{records.length === 1}}" class="bee-card single-focus-card">
         <view class="single-top-row">
-          <view class="cat-select-pill" hover-class="touch-active" bindtap="openCategorySheet" role="button">
-            <view class="cat-icon-badge" style="background-color:{{draft.categorySoftBg}};">
-              <image class="cat-svg" src="{{draft.categoryIconPath}}" mode="aspectFit"></image>
+          <view class="cat-select-pill" hover-class="touch-active" data-index="0" bindtap="openCategorySheet" role="button">
+            <view class="cat-icon-badge" style="background-color:{{records[0].categorySoftBg}};">
+              <image class="cat-svg" src="{{records[0].categoryIconPath}}" mode="aspectFit"></image>
             </view>
-            <text class="cat-pill-name">{{draft.categoryName}}</text>
-            <view wx:if="{{draft.categoryFallback}}" class="cat-fallback-dot"></view>
+            <text class="cat-pill-name">{{records[0].categoryName}}</text>
+            <view wx:if="{{records[0].categoryFallback}}" class="cat-fallback-dot"></view>
             <image class="cat-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
           </view>
 
           <view class="type-segment">
             <view
-              class="type-seg-btn {{draft.type === 'expense' ? 'active-expense' : ''}}"
+              class="type-seg-btn {{records[0].type === 'expense' ? 'active-expense' : ''}}"
+              data-index="0"
               data-type="expense"
               bindtap="onSwitchType"
               role="button"
             >支出</view>
             <view
-              class="type-seg-btn {{draft.type === 'income' ? 'active-income' : ''}}"
+              class="type-seg-btn {{records[0].type === 'income' ? 'active-income' : ''}}"
+              data-index="0"
               data-type="income"
               bindtap="onSwitchType"
               role="button"
@@ -122,44 +129,45 @@
           </view>
         </view>
 
-        <view class="single-amount-box {{draft.missingAmount ? 'error' : ''}}">
-          <text class="amount-currency {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}">¥</text>
-          <text wx:if="{{hideAmounts}}" class="single-amount-input tabular-nums {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}">****</text>
+        <view class="single-amount-box {{records[0].missingAmount ? 'error' : ''}}">
+          <text class="amount-currency {{records[0].type === 'expense' ? 'amount-expense' : 'amount-income'}}">¥</text>
+          <text wx:if="{{hideAmounts}}" class="single-amount-input tabular-nums {{records[0].type === 'expense' ? 'amount-expense' : 'amount-income'}}">****</text>
           <input
             wx:else
-            class="single-amount-input tabular-nums {{draft.type === 'expense' ? 'amount-expense' : 'amount-income'}}"
+            class="single-amount-input tabular-nums {{records[0].type === 'expense' ? 'amount-expense' : 'amount-income'}}"
             type="digit"
             placeholder="0.00"
-            value="{{draft.amount}}"
+            value="{{records[0].amount}}"
+            data-index="0"
             bindinput="onAmountInput"
           />
         </view>
 
-        <view wx:if="{{draft.issueText}}" class="voice-review-box">
-          <text class="voice-review-label">{{draft.issueText}}</text>
+        <view wx:if="{{records[0].issueText}}" class="voice-review-box">
+          <text class="voice-review-label">{{records[0].issueText}}</text>
         </view>
 
         <view class="attr-grid">
-          <picker mode="date" value="{{draft.date || todayDate}}" end="{{todayDate}}" bindchange="onDateChange">
+          <picker mode="date" value="{{records[0].date || todayDate}}" end="{{todayDate}}" data-index="0" bindchange="onDateChange">
             <view class="attr-row">
               <view class="attr-label">
                 <image class="attr-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
                 <text>日期</text>
               </view>
               <view class="attr-value">
-                <text>{{draft.dateLabel || '请选择日期'}}</text>
+                <text>{{records[0].dateLabel || '请选择日期'}}</text>
                 <image class="attr-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
               </view>
             </view>
           </picker>
 
-          <view class="attr-row" hover-class="touch-active" bindtap="openAccountSheet" role="button">
+          <view class="attr-row" hover-class="touch-active" data-index="0" bindtap="openAccountSheet" role="button">
             <view class="attr-label">
               <image class="attr-svg" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
               <text>账户</text>
             </view>
             <view class="attr-value">
-              <text>{{draft.account || '不指定账户'}}</text>
+              <text>{{records[0].account || '不指定账户'}}</text>
               <image class="attr-arrow" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
             </view>
           </view>
@@ -176,7 +184,8 @@
               type="text"
               maxlength="80"
               placeholder="添加备注"
-              value="{{draft.note}}"
+              value="{{records[0].note}}"
+              data-index="0"
               bindinput="onNoteInput"
             />
           </view>
@@ -187,11 +196,112 @@
               <text>凭证</text>
             </view>
             <view class="attr-value">
-              <text class="receipt-attach-status {{draft.attachReceipt ? 'receipt-attach-status--on' : ''}}">{{draft.attachReceipt ? '保存并附带原图' : '仅记账不附原图'}}</text>
+              <text class="receipt-attach-status {{attachReceipt ? 'receipt-attach-status--on' : ''}}">{{attachReceipt ? '保存并附带原图' : '仅记账不附原图'}}</text>
             </view>
           </view>
         </view>
       </view>
+
+      <!-- B. 多条批量卡片流 -->
+      <block wx:elif="{{records.length > 1}}">
+        <view class="bee-card batch-summary-card">
+          <view class="summary-left">
+            <view class="summary-title-row">
+              <text class="summary-title">共识别 {{records.length}} 笔</text>
+              <text wx:if="{{summary.issueCount > 0}}" class="issue-count-badge">{{summary.issueCount}} 笔待确认</text>
+            </view>
+            <view class="summary-totals tabular-nums">
+              <text>支出 <text class="amount-expense summary-num">{{hideAmounts ? '****' : '¥' + summary.expenseTotalText}}</text></text>
+              <text>收入 <text class="amount-income summary-num">{{hideAmounts ? '****' : '¥' + summary.incomeTotalText}}</text></text>
+            </view>
+          </view>
+          <view class="receipt-batch-tools">
+            <view class="chip-action" hover-class="touch-active" bindtap="toggleAttachReceipt" role="button">{{attachReceipt ? '附带原图' : '不附原图'}}</view>
+            <view class="chip-action chip-action--primary" hover-class="touch-active" bindtap="onAddEmptyRecord" role="button">+ 加一笔</view>
+          </view>
+        </view>
+
+        <view class="batch-list">
+          <view
+            wx:for="{{records}}"
+            wx:key="localId"
+            class="bee-card batch-item-card {{item.issueText ? 'has-error' : ''}}"
+          >
+            <view class="batch-item-top">
+              <view class="batch-item-left">
+                <text class="seq-dot tabular-nums">{{index + 1}}</text>
+                <view class="batch-cat-btn" data-index="{{index}}" bindtap="openCategorySheet" role="button">
+                  <view class="cat-icon-badge cat-icon-badge--sm" style="background-color:{{item.categorySoftBg}};">
+                    <image class="cat-svg cat-svg--sm" src="{{item.categoryIconPath}}" mode="aspectFit"></image>
+                  </view>
+                  <text class="batch-cat-name">{{item.categoryName}}</text>
+                  <image class="cat-chevron" src="/icons/ui/ChevronDown.svg" mode="aspectFit"></image>
+                </view>
+                <text wx:if="{{item.categoryFallback}}" class="fallback-chip">待确认</text>
+              </view>
+
+              <view class="batch-item-right">
+                <view
+                  class="mini-type-pill {{item.type === 'expense' ? 'expense' : 'income'}}"
+                  data-index="{{index}}"
+                  data-type="{{item.type === 'expense' ? 'income' : 'expense'}}"
+                  bindtap="onSwitchType"
+                  role="button"
+                >{{item.type === 'expense' ? '支出 ⇄' : '收入 ⇄'}}</view>
+                <view class="delete-item-btn" data-index="{{index}}" bindtap="onDeleteRecord" role="button" aria-label="删除">
+                  <image class="delete-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
+                </view>
+              </view>
+            </view>
+
+            <view class="batch-item-mid">
+              <text wx:if="{{hideAmounts}}" class="batch-note-input">****</text>
+              <input
+                wx:else
+                class="batch-note-input"
+                type="text"
+                maxlength="80"
+                placeholder="备注"
+                value="{{item.note}}"
+                data-index="{{index}}"
+                bindinput="onNoteInput"
+              />
+              <view class="batch-amount-wrap {{item.missingAmount ? 'error' : ''}}">
+                <text class="batch-currency {{item.type === 'expense' ? 'amount-expense' : 'amount-income'}}">¥</text>
+                <text wx:if="{{hideAmounts}}" class="batch-amount-input tabular-nums {{item.type === 'expense' ? 'amount-expense' : 'amount-income'}}">****</text>
+                <input
+                  wx:else
+                  class="batch-amount-input tabular-nums {{item.type === 'expense' ? 'amount-expense' : 'amount-income'}}"
+                  type="digit"
+                  placeholder="补金额"
+                  value="{{item.amount}}"
+                  data-index="{{index}}"
+                  bindinput="onAmountInput"
+                />
+              </view>
+            </view>
+
+            <view class="batch-item-bottom">
+              <view class="meta-pill-group">
+                <picker mode="date" value="{{item.date || todayDate}}" end="{{todayDate}}" data-index="{{index}}" bindchange="onDateChange">
+                  <view class="meta-pill">
+                    <image class="meta-svg" src="/icons/ui/Calendar.svg" mode="aspectFit"></image>
+                    <text>{{item.dateLabel || '请选择日期'}}</text>
+                  </view>
+                </picker>
+                <view class="meta-pill" data-index="{{index}}" bindtap="openAccountSheet" role="button">
+                  <image class="meta-svg" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
+                  <text>{{item.account || '不指定账户'}}</text>
+                </view>
+              </view>
+            </view>
+
+            <view wx:if="{{item.issueText}}" class="voice-review-box">
+              <text class="voice-review-label">{{item.issueText}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
 
       <view class="dock-spacer"></view>
     </block>
@@ -201,7 +311,7 @@
       <view class="result-icon-ok">
         <image class="result-svg" src="/icons/ui/Check.svg" mode="aspectFit" aria-hidden="true"></image>
       </view>
-      <text class="result-title">成功记账 1 笔</text>
+      <text class="result-title">成功记账 {{savedCount}} 笔</text>
       <text class="result-desc">已同步写入当前账本并刷新首页与资产缓存。</text>
       <view class="result-actions">
         <view class="action-btn-secondary" hover-class="touch-active" bindtap="scanAnother" role="button">再识一笔</view>
@@ -245,7 +355,7 @@
       hover-class="action-btn-hover"
       bindtap="submitRecord"
       role="button"
-    >确认记账</view>
+    >{{records.length > 1 ? '确认记账 (' + records.length + ' 笔)' : '确认记账'}}</view>
     <view wx:else class="action-btn-primary voice-submit-disabled" aria-disabled="true" role="button">
       {{isSubmitting ? '正在保存…' : '确认记账'}}
     </view>
@@ -267,7 +377,7 @@
           <view
             wx:for="{{sheetCategories}}"
             wx:key="name"
-            class="sheet-cat-cell {{draft && draft.categoryName === item.name ? 'active' : ''}}"
+            class="sheet-cat-cell {{records[sheetTargetIndex] && records[sheetTargetIndex].categoryName === item.name ? 'active' : ''}}"
             data-id="{{item._id}}"
             data-name="{{item.name}}"
             bindtap="onPickCategory"
@@ -286,7 +396,7 @@
           <view
             wx:for="{{sheetAccounts}}"
             wx:key="key"
-            class="sheet-list-item {{(draft && (draft.accountId || '') === item.id && (draft.accountScope || '') === item.scope) ? 'active' : ''}}"
+            class="sheet-list-item {{(records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id && (records[sheetTargetIndex].accountScope || '') === item.scope) ? 'active' : ''}}"
             data-id="{{item.id}}"
             data-name="{{item.name}}"
             data-scope="{{item.scope}}"
@@ -295,7 +405,7 @@
           >
             <text>{{item.name}}{{item.scopeLabel ? ' · ' + item.scopeLabel : ''}}</text>
             <image
-              wx:if="{{draft && (draft.accountId || '') === item.id && (draft.accountScope || '') === item.scope}}"
+              wx:if="{{records[sheetTargetIndex] && (records[sheetTargetIndex].accountId || '') === item.id && (records[sheetTargetIndex].accountScope || '') === item.scope}}"
               class="sheet-check-svg"
               src="/icons/ui/Check.svg"
               mode="aspectFit"

@@ -2,32 +2,37 @@ const DEFAULT_RECEIPT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_FALLBACK_MODEL = "gemini-4-hydrogen";
 const DEFAULT_INSIGHT_MODEL = "gemini-3.5-flash-lite";
 
-const RECEIPT_SYSTEM_INSTRUCTION =
-  "你是蜜记账本的票据与支付截图识别助手。请从图片中提取最主要的一笔个人收支交易，严格按 JSON Schema 返回。若图片模糊、非账单或无法识别有效交易，将 readable 设为 false 并给出简短中文 reason。";
+const RECEIPT_SYSTEM_INSTRUCTION = [
+  "你是蜜记账本的票据与支付截图识别助手。请从图片中提取所有独立的已发生个人收支交易，严格按 JSON Schema 返回：",
+  "1. 如果图片包含多张独立付款通知、账单列表或多张小票（例如同一截图中出现多笔“付款成功”或“支付成功”卡片），请将每一笔独立交易都提取到 records 数组中。",
+  "2. 如果图片是一张包含多个商品明细行与实付合计的小票/订单详情，它属于同一笔消费，只输出 1 条记录（金额取实付总金额），不要把商品行拆成多笔。",
+  "3. 金额始终取实付或实收金额，忽略原价、抵扣优惠金额、立减金额和累计节省金额。",
+  "4. 若图片模糊、非账单或无法识别任何有效交易，将 readable 设为 false，records 设为 []，并给出简短中文 reason。",
+].join("\n");
 
 const RECEIPT_RESPONSE_SCHEMA = {
   type: "object",
   properties: {
     readable: { type: "boolean" },
-    type: { type: "string", enum: ["expense", "income"] },
-    amount: { type: ["number", "null"] },
-    date: { type: "string" },
-    categoryName: { type: "string" },
-    accountName: { type: "string" },
-    note: { type: "string" },
-    confidence: { type: "string", enum: ["high", "medium", "low"] },
     reason: { type: "string" },
+    records: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["expense", "income"] },
+          amount: { type: ["number", "null"] },
+          date: { type: "string" },
+          categoryName: { type: "string" },
+          accountName: { type: "string" },
+          note: { type: "string" },
+          confidence: { type: "string", enum: ["high", "medium", "low"] },
+        },
+        required: ["type", "amount", "date", "categoryName", "accountName", "note", "confidence"],
+      },
+    },
   },
-  required: [
-    "readable",
-    "type",
-    "amount",
-    "date",
-    "categoryName",
-    "accountName",
-    "note",
-    "confidence",
-  ],
+  required: ["readable", "records"],
 };
 
 const VOICE_SYSTEM_INSTRUCTION = [
@@ -214,14 +219,14 @@ function buildReceiptPrompt({
     `可选支出分类：${expText}`,
     `可选收入分类：${incText}`,
     `可选支付账户：${accText}`,
-    "请识别这张小票、发票或支付截图（微信支付/支付宝/银行账单等）中的主要一笔交易：",
+    "请识别这张小票、发票或支付截图（微信支付/支付宝/银行账单等）中的所有独立交易（若有多张付款卡片或账单列表请全部提取，按从上到下顺序放入 records）：",
     "1. type：支出填 expense，收入填 income。",
-    "2. amount：实付或实收总金额（正数，最多两位小数）；无法识别填 null。",
-    "3. date：交易日期，格式 YYYY-MM-DD；若图中只有月日可结合今天日期推断，完全没有日期填 \"\"。",
+    "2. amount：实付或实收金额（正数，最多两位小数，忽略优惠/立减/原价）；无法识别填 null。",
+    "3. date：交易日期，格式 YYYY-MM-DD；若图中只有月日可结合今天日期推断，只有时间（如 20:53）无日期时可结合今天日期推断或填 \"\"。",
     "4. categoryName：必须严格从对应 type 的可选分类列表中选一个最贴切的名称；无法匹配填 \"\"。",
-    "5. accountName：必须严格从可选支付账户列表中选一个最贴切的名称（如微信零钱/银行卡等）；无法匹配填 \"\"。",
+    "5. accountName：必须严格从可选支付账户列表中选一个最贴切的名称（如余额宝/微信零钱/银行卡等）；无法匹配填 \"\"。",
     "6. note：商户名或简明消费内容（不超过40个字）。",
-    "7. 若图片不是账单/小票或完全无法辨认，readable 设为 false，并在 reason 给出简短中文说明。",
+    "7. 若图片不是账单/小票或完全无法辨认，readable 设为 false，records 设为 []，并在 reason 给出简短中文说明。",
   ].join("\n");
 }
 
@@ -410,26 +415,64 @@ async function parseVoiceWithGemini({
   return { parsed, model: usedModel };
 }
 
-async function chooseFinancialBriefWithGemini(candidates, timeoutMs, client = getGeminiClient({ timeoutMs })) {
-  // 只发送候选 ID、优先级和有限的规则标签；不发送账单、成员或账户身份。
+async function chooseFinancialBriefWithGemini(candidates, timeoutMs, client = getGeminiClient({ timeoutMs }), options = {}) {
+  // 只发送候选 ID、优先级、数值和可用占位符名；不发送账单、分类名、成员或账户身份。
+  const tone = ["gentle", "concise", "sharp"].includes(options.tone) ? options.tone : "gentle";
+  const isSharedLedger = Boolean(candidates.isSharedLedger);
+  const byFinding = (candidates.placeholders && candidates.placeholders.byFinding) || {};
   const input = {
-    findings: candidates.findings.map(({ findingId, priority, label, tone }) => {
+    tone,
+    isSharedLedger,
+    globalPlaceholders: ["{{asOf}}"],
+    findings: candidates.findings.map(({ findingId, priority, label, tone: itemTone, dimension }) => {
       const value = candidates.evidence[findingId].value;
       const metrics = typeof value === "number" || typeof value === "string" ? value :
-        Object.fromEntries(["currentCents", "previousCents", "deltaCents", "rate"].filter(key =>
-          typeof value[key] === "number").map(key => [key, value[key]]));
-      return { findingId, priority, label, tone, metrics };
+        Object.fromEntries(["currentCents", "previousCents", "deltaCents", "rate", "baselineMedianCents", "multiple"].filter(key =>
+          value && typeof value[key] === "number").map(key => [key, value[key]]));
+      return {
+        findingId,
+        priority,
+        label,
+        tone: itemTone,
+        dimension,
+        metrics,
+        placeholders: byFinding[findingId] || [],
+      };
     }),
     actions: candidates.actions.map(({ actionId, evidenceIds }) => ({ actionId, evidenceIds })),
   };
-  const schema = { type: "object", properties: {
-    findingIds: { type: "array", items: { type: "string" } },
-    actionIds: { type: "array", items: { type: "string" } },
-  }, required: ["findingIds", "actionIds"] };
+  const schema = {
+    type: "object",
+    properties: {
+      findingIds: { type: "array", items: { type: "string" } },
+      actionIds: { type: "array", items: { type: "string" } },
+      headline: { type: "string" },
+      summary: { type: "string" },
+    },
+    required: ["findingIds", "actionIds", "headline", "summary"],
+  };
+  const toneGuide = tone === "sharp"
+    ? (isSharedLedger
+      ? "语气要求：直率犀利指出超支或异常，但严禁评价、指责或提及任何家庭成员。"
+      : "语气要求：直率犀利指出超支或异常，若整体健康则干脆肯定。")
+    : tone === "concise"
+      ? "语气要求：极简干练，直接给核心结论。"
+      : "语气要求：温和鼓励，好坏都说，延续温暖贴心的小蜜蜂风格。";
+  const systemInstruction = [
+    "从给定候选选择最多3条发现（必须保留全部priority为0的发现）和最多2条对应已选发现的建议。",
+    "用中文撰写headline（4~28字）和summary（8~90字），按「整体→支出→收入」组织。",
+    "严禁在headline和summary中直接写出任何阿拉伯数字、货币符号或百分号；所有数字与分类名称必须使用已选发现提供的placeholders或globalPlaceholders中的{{...}}占位符。",
+    "仅限记账习惯和预算管理建议，严禁提供投资、借贷或理财产品推荐。",
+    toneGuide,
+  ].join("");
   const model = process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL;
-  const interaction = await client.interactions.create({ model, store: false,
-    system_instruction: "从给定候选选择最多3条发现和2条建议，优先保留优先级0。仅返回ID列表。",
-    input: JSON.stringify(input), response_format: { type: "text", mime_type: "application/json", schema } });
+  const interaction = await client.interactions.create({
+    model,
+    store: false,
+    system_instruction: systemInstruction,
+    input: JSON.stringify(input),
+    response_format: { type: "text", mime_type: "application/json", schema },
+  });
   return { parsed: parseJsonOutput(extractInteractionText(interaction)), model };
 }
 

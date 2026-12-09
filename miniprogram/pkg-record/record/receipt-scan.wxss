@@ -208,3 +208,10 @@
   color: var(--bee-text-primary, #E5E7EB);
   opacity: 0.85;
 }
+
+.receipt-batch-tools {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}

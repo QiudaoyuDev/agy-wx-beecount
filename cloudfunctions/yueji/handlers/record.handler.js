@@ -1034,6 +1034,19 @@ async function batchCreateRecordsV2(openid, data = {}) {
     if ((accountId && !["personal", "ledger"].includes(accountScope)) || (!accountId && accountScope)) {
       throw unavailableAccountError();
     }
+    let attachmentUrl;
+    if (item.attachmentUrl !== undefined && item.attachmentUrl !== null && item.attachmentUrl !== "") {
+      if (
+        typeof item.attachmentUrl !== "string" ||
+        item.attachmentUrl.length > 512 ||
+        !/^cloud:\/\//.test(item.attachmentUrl)
+      ) {
+        const error = new Error("账单凭证地址无效");
+        error.code = "INVALID_ATTACHMENT_URL";
+        throw error;
+      }
+      attachmentUrl = item.attachmentUrl;
+    }
     return {
       type: item.type,
       amount: Number(item.amount),
@@ -1047,6 +1060,7 @@ async function batchCreateRecordsV2(openid, data = {}) {
       note: item.note || "",
       accountId,
       accountScope,
+      ...(attachmentUrl ? { attachmentUrl } : {}),
     };
   });
   const digest = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");

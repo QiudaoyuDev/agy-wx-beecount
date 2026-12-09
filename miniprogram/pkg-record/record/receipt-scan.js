@@ -7,12 +7,21 @@ const {
   getCategoryMeta,
 } = require("../../utils/icons");
 
+const MAX_BATCH_SIZE = 30;
+
 function getReceiptContext() {
   const { openid = "", currentLedger } = app.globalData || {};
   const ledger = currentLedger || {};
   const ledgerId = ledger._id || "";
   const key = openid && ledgerId ? `${openid}:${ledgerId}` : "";
   return { openid, ledgerId, ledger, key };
+}
+
+function makeOperationId() {
+  const segments = Array.from({ length: 4 }, () =>
+    Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0")
+  );
+  return `rcpt-${Date.now().toString(36)}-${segments.join("")}`;
 }
 
 function getTodayYMD() {
@@ -126,6 +135,29 @@ function decorateDraft(item, expenseCats, incomeCats) {
   };
 }
 
+function computeSummary(records = []) {
+  let expenseTotal = 0;
+  let incomeTotal = 0;
+  let issueCount = 0;
+  records.forEach((r) => {
+    if (r.issueText) issueCount += 1;
+    if (r.type === "income") incomeTotal += r.amountCents || 0;
+    else expenseTotal += r.amountCents || 0;
+  });
+  return {
+    expenseTotalText: (expenseTotal / 100).toFixed(2),
+    incomeTotalText: (incomeTotal / 100).toFixed(2),
+    issueCount,
+  };
+}
+
+function computeOverallConfidence(records = []) {
+  if (!records.length) return "medium";
+  if (records.some((r) => r.confidence === "low")) return "low";
+  if (records.every((r) => r.confidence === "high")) return "high";
+  return "medium";
+}
+
 Page({
   data: {
     stage: "input", // input | confirm | done
@@ -136,9 +168,11 @@ Page({
     hideAmounts: false,
     metadataState: "idle",
     canSubmit: false,
+    batchLimitExceeded: false,
 
     imagePath: "",
     uploadedFileID: "",
+    attachReceipt: true,
     isScanning: false,
     isSubmitting: false,
     scanError: "",
@@ -147,11 +181,20 @@ Page({
     incomeCategories: [],
     accounts: [],
 
-    draft: null,
+    records: [],
+    draft: null, // 兼容保留第 1 笔引用
+    summary: {
+      expenseTotalText: "0.00",
+      incomeTotalText: "0.00",
+      issueCount: 0,
+    },
+    overallConfidence: "medium",
+    savedCount: 1,
 
     sheetVisible: false,
     sheetType: "",
     sheetTitle: "",
+    sheetTargetIndex: 0,
     sheetCategories: [],
     sheetAccounts: [],
     todayDate: getTodayYMD(),
@@ -261,8 +304,8 @@ Page({
         accounts,
       });
 
-      if (this.data.draft) {
-        this.updateDraft(this.data.draft);
+      if (this.data.records && this.data.records.length) {
+        this.setRecords(this.data.records);
       }
     } catch (error) {
       if (this._closed || requestSeq !== this._contextRequestSeq) return;
@@ -270,20 +313,29 @@ Page({
     }
   },
 
-  updateDraft(nextDraft, extra = {}) {
-    const decorated = decorateDraft(
-      nextDraft,
-      this.data.expenseCategories,
-      this.data.incomeCategories
+  setRecords(rawRecords, extra = {}) {
+    const decorated = (Array.isArray(rawRecords) ? rawRecords : []).map((item, idx) =>
+      decorateDraft(
+        { localId: item.localId || `rcpt_${idx}_${Date.now()}`, ...item },
+        this.data.expenseCategories,
+        this.data.incomeCategories
+      )
     );
+    const summary = computeSummary(decorated);
+    const batchLimitExceeded = decorated.length > MAX_BATCH_SIZE;
     const canSubmit = Boolean(
       !this.data.isReadonly &&
-        decorated.amountCents > 0 &&
-        decorated.date &&
-        this.data.metadataState === "ready"
+        this.data.metadataState === "ready" &&
+        decorated.length > 0 &&
+        !batchLimitExceeded &&
+        summary.issueCount === 0
     );
     this.setData({
-      draft: decorated,
+      records: decorated,
+      draft: decorated[0] || null,
+      summary,
+      overallConfidence: computeOverallConfidence(decorated),
+      batchLimitExceeded,
       canSubmit,
       ...extra,
     });
@@ -413,37 +465,42 @@ Page({
         return;
       }
 
-      const matchedAccount = (this.data.accounts || []).find(
-        (a) =>
-          (res.accountId && a.id === res.accountId) ||
-          (res.accountName && a.name === res.accountName)
-      );
+      const rawList =
+        Array.isArray(res.records) && res.records.length > 0 ? res.records : [res];
+      const today = getTodayYMD();
 
-      const rawDraft = {
-        type: res.type === "income" ? "income" : "expense",
-        amount:
-          typeof res.amount === "number" && Number.isFinite(res.amount) && res.amount > 0
-            ? String(Math.round(res.amount * 100) / 100)
-            : "",
-        date: res.date || getTodayYMD(),
-        categoryId: res.categoryId || "",
-        categoryName: res.categoryName || "",
-        accountId: matchedAccount ? matchedAccount.id : "",
-        accountScope: matchedAccount ? matchedAccount.scope : "",
-        account: matchedAccount ? matchedAccount.name : "",
-        note: res.note || "",
-        confidence: res.confidence || "medium",
-        attachReceipt: true,
-      };
+      const drafts = rawList.map((item, idx) => {
+        const matchedAccount = (this.data.accounts || []).find(
+          (a) =>
+            (item.accountId && a.id === item.accountId) ||
+            (item.accountName && a.name === item.accountName)
+        );
+        return {
+          localId: `rcpt_${idx}_${Date.now()}`,
+          type: item.type === "income" ? "income" : "expense",
+          amount:
+            typeof item.amount === "number" && Number.isFinite(item.amount) && item.amount > 0
+              ? String(Math.round(item.amount * 100) / 100)
+              : "",
+          date: item.date || today,
+          categoryId: item.categoryId || "",
+          categoryName: item.categoryName || "",
+          accountId: matchedAccount ? matchedAccount.id : "",
+          accountScope: matchedAccount ? matchedAccount.scope : "",
+          account: matchedAccount ? matchedAccount.name : "",
+          note: item.note || "",
+          confidence: item.confidence || "medium",
+        };
+      });
 
-      this.updateDraft(rawDraft, { stage: "confirm", scanError: "" });
+      this.setRecords(drafts, { stage: "confirm", scanError: "", attachReceipt: true });
     } catch (error) {
       if (this._closed || scanSeq !== this._scanRequestSeq) return;
       const code = (error && error.code) || "";
       let message = (error && error.message) || "识图失败，请重试";
       if (code === "AI_NOT_CONFIGURED") {
         message = "AI 识图未配置，请先在云函数环境变量设置 GEMINI_API_KEY";
-      } else if (code === "TIMEOUT" || /timeout/i.test(message)) {
+      } else if (code === "TIMEOUT" || /timeout|timed out|TIME_LIMIT_EXCEEDED|-504003/i.test(message)) {
         message = "识别超时，请重试";
       } else if (code === "READONLY_LEDGER" || code === "FORBIDDEN") {
         message = "当前账本为只读，无法记账";
@@ -457,75 +514,126 @@ Page({
     }
   },
 
+  resolveTargetIndex(e) {
+    const raw = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index;
+    const idx = Number(raw);
+    return Number.isInteger(idx) && idx >= 0 ? idx : 0;
+  },
+
   onSwitchType(e) {
-    if (!this.data.draft || this.data.isSubmitting) return;
-    const type = e.currentTarget.dataset.type;
+    if (this.data.isSubmitting) return;
+    const idx = this.resolveTargetIndex(e);
+    const type = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type;
     if (type !== "expense" && type !== "income") return;
-    if (this.data.draft.type === type) return;
-    this.updateDraft({
-      ...this.data.draft,
-      type,
-      categoryId: "",
-      categoryName: "",
-    });
+    const records = [...this.data.records];
+    if (!records[idx] || records[idx].type === type) return;
+    records[idx] = { ...records[idx], type, categoryId: "", categoryName: "" };
+    this.setRecords(records);
   },
 
   onAmountInput(e) {
-    if (!this.data.draft) return;
+    const idx = this.resolveTargetIndex(e);
     const amount = e && e.detail ? e.detail.value : "";
-    this.updateDraft({ ...this.data.draft, amount });
+    const records = [...this.data.records];
+    if (!records[idx]) return;
+    records[idx] = { ...records[idx], amount };
+    this.setRecords(records);
   },
 
   onDateChange(e) {
-    if (!this.data.draft) return;
+    const idx = this.resolveTargetIndex(e);
     const date = e && e.detail ? e.detail.value : "";
     if (!date) return;
-    this.updateDraft({ ...this.data.draft, date });
+    const records = [...this.data.records];
+    if (!records[idx]) return;
+    records[idx] = { ...records[idx], date };
+    this.setRecords(records);
   },
 
   onNoteInput(e) {
-    if (!this.data.draft) return;
+    const idx = this.resolveTargetIndex(e);
     const note = e && e.detail ? e.detail.value : "";
-    this.updateDraft({ ...this.data.draft, note });
+    const records = [...this.data.records];
+    if (!records[idx]) return;
+    records[idx] = { ...records[idx], note };
+    this.setRecords(records);
+  },
+
+  onDeleteRecord(e) {
+    if (this.data.isSubmitting) return;
+    const idx = this.resolveTargetIndex(e);
+    const records = [...this.data.records];
+    if (!records[idx]) return;
+    records.splice(idx, 1);
+    this.setRecords(records);
+  },
+
+  onAddEmptyRecord() {
+    if (this.data.isSubmitting) return;
+    if (this.data.records.length >= MAX_BATCH_SIZE) {
+      wx.showToast({ title: `一次最多 ${MAX_BATCH_SIZE} 笔`, icon: "none" });
+      return;
+    }
+    const base = this.data.records[this.data.records.length - 1] || {};
+    const next = [
+      ...this.data.records,
+      {
+        localId: `rcpt_manual_${Date.now()}`,
+        type: "expense",
+        amount: "",
+        date: base.date || getTodayYMD(),
+        categoryId: "",
+        categoryName: "",
+        accountId: base.accountId || "",
+        accountScope: base.accountScope || "",
+        account: base.account || "",
+        note: "",
+        confidence: "medium",
+      },
+    ];
+    this.setRecords(next);
   },
 
   toggleAttachReceipt() {
-    if (!this.data.draft || this.data.isSubmitting) return;
-    this.updateDraft({
-      ...this.data.draft,
-      attachReceipt: !this.data.draft.attachReceipt,
-    });
+    if (this.data.isSubmitting) return;
+    this.setData({ attachReceipt: !this.data.attachReceipt });
   },
 
-  openCategorySheet() {
-    if (!this.data.draft || this.data.isSubmitting) return;
+  openCategorySheet(e) {
+    if (this.data.isSubmitting) return;
+    const idx = this.resolveTargetIndex(e);
+    const target = this.data.records[idx];
+    if (!target) return;
     const pool =
-      this.data.draft.type === "income"
+      target.type === "income"
         ? this.data.incomeCategories
         : this.data.expenseCategories;
     this.setData({
       sheetVisible: true,
       sheetType: "category",
       sheetTitle: "选择分类",
+      sheetTargetIndex: idx,
       sheetCategories: pool,
     });
   },
 
   onPickCategory(e) {
-    if (!this.data.draft) return;
+    const idx = this.data.sheetTargetIndex;
+    const records = [...this.data.records];
+    if (!records[idx]) return;
     const { id = "", name = "" } = e.currentTarget.dataset || {};
-    this.updateDraft(
-      { ...this.data.draft, categoryId: id, categoryName: name },
-      { sheetVisible: false }
-    );
+    records[idx] = { ...records[idx], categoryId: id, categoryName: name };
+    this.setRecords(records, { sheetVisible: false });
   },
 
-  openAccountSheet() {
-    if (!this.data.draft || this.data.isSubmitting) return;
+  openAccountSheet(e) {
+    if (this.data.isSubmitting) return;
+    const idx = this.resolveTargetIndex(e);
+    if (!this.data.records[idx]) return;
     const sheetAccounts = [
       { key: "none", id: "", name: "不指定账户", scope: "", scopeLabel: "" },
-      ...(this.data.accounts || []).map((a, idx) => ({
-        key: `${a.id || idx}_${a.scope || ""}`,
+      ...(this.data.accounts || []).map((a, i) => ({
+        key: `${a.id || i}_${a.scope || ""}`,
         id: a.id,
         name: a.name,
         scope: a.scope,
@@ -536,22 +644,23 @@ Page({
       sheetVisible: true,
       sheetType: "account",
       sheetTitle: "选择账户",
+      sheetTargetIndex: idx,
       sheetAccounts,
     });
   },
 
   onPickAccount(e) {
-    if (!this.data.draft) return;
+    const idx = this.data.sheetTargetIndex;
+    const records = [...this.data.records];
+    if (!records[idx]) return;
     const { id = "", name = "", scope = "" } = e.currentTarget.dataset || {};
-    this.updateDraft(
-      {
-        ...this.data.draft,
-        accountId: id,
-        account: id ? name : "",
-        accountScope: scope,
-      },
-      { sheetVisible: false }
-    );
+    records[idx] = {
+      ...records[idx],
+      accountId: id,
+      account: id ? name : "",
+      accountScope: scope,
+    };
+    this.setRecords(records, { sheetVisible: false });
   },
 
   closeSheet() {
@@ -567,8 +676,8 @@ Page({
   },
 
   async submitRecord() {
-    const { canSubmit, isSubmitting, isReadonly, draft, imagePath } = this.data;
-    if (!canSubmit || isSubmitting || isReadonly || !draft) return;
+    const { canSubmit, isSubmitting, isReadonly, records, imagePath, attachReceipt } = this.data;
+    if (!canSubmit || isSubmitting || isReadonly || !records.length) return;
     const context = getReceiptContext();
     if (!context.ledgerId || context.key !== this._contextKey) {
       this.syncLedgerContext();
@@ -578,7 +687,7 @@ Page({
     this.setData({ isSubmitting: true });
     try {
       let attachmentUrl = "";
-      if (draft.attachReceipt) {
+      if (attachReceipt) {
         if (this.data.uploadedFileID && this.data.uploadedFileID.startsWith("cloud://")) {
           attachmentUrl = this.data.uploadedFileID;
         } else if (
@@ -593,27 +702,56 @@ Page({
         }
       }
 
-      const payload = {
-        ledgerId: context.ledgerId,
-        type: draft.type,
-        amount: Number((draft.amountCents / 100).toFixed(2)),
-        categoryId: draft.categoryId || "",
-        categoryName: draft.categoryName,
-        categoryIcon: draft.categoryIcon || "category-other",
-        parentCategory: draft.parentCategory || "",
-        parentIcon: draft.parentIcon || "",
-        account: draft.account || "",
-        accountId: draft.accountId || "",
-        accountScope: draft.accountScope || "",
-        date: draft.date,
-        note: String(draft.note || "").trim().slice(0, 80),
-        attachmentUrl,
-      };
-
-      await callCloud("record/create", payload, {
-        loadingText: "正在保存…",
-        showError: false,
-      });
+      if (records.length === 1) {
+        const draft = records[0];
+        const payload = {
+          ledgerId: context.ledgerId,
+          type: draft.type,
+          amount: Number((draft.amountCents / 100).toFixed(2)),
+          categoryId: draft.categoryId || "",
+          categoryName: draft.categoryName,
+          categoryIcon: draft.categoryIcon || "category-other",
+          parentCategory: draft.parentCategory || "",
+          parentIcon: draft.parentIcon || "",
+          account: draft.account || "",
+          accountId: draft.accountId || "",
+          accountScope: draft.accountScope || "",
+          date: draft.date,
+          note: String(draft.note || "").trim().slice(0, 80),
+          attachmentUrl,
+        };
+        await callCloud("record/create", payload, {
+          loadingText: "正在保存…",
+          showError: false,
+        });
+      } else {
+        const batchPayload = {
+          ledgerId: context.ledgerId,
+          operationId: makeOperationId(),
+          records: records.map((r) => ({
+            type: r.type,
+            amount: Number((r.amountCents / 100).toFixed(2)),
+            categoryId: r.categoryId || "",
+            categoryName: r.categoryName,
+            categoryLabel: r.categoryName,
+            categoryIcon: r.categoryIcon || "category-other",
+            parentCategory: r.parentCategory || "",
+            parentIcon: r.parentIcon || "",
+            note: String(r.note || "").trim().slice(0, 80),
+            accountId: r.accountId || "",
+            accountScope: r.accountScope || "",
+            date: r.date,
+            ...(attachmentUrl ? { attachmentUrl } : {}),
+          })),
+        };
+        const batchRes = await callCloud("record/batch-create-v2", batchPayload, {
+          loadingText: `正在保存 ${records.length} 笔…`,
+          showError: false,
+        });
+        if (!batchRes || batchRes.status !== "committed") {
+          throw new Error((batchRes && batchRes.message) || "批量保存未完成，请核对后重试");
+        }
+      }
 
       if (typeof app.invalidateDomain === "function") {
         app.invalidateDomain("ledger", context.ledgerId);
@@ -623,7 +761,7 @@ Page({
       }
 
       if (!this._closed) {
-        this.setData({ stage: "done", sheetVisible: false });
+        this.setData({ stage: "done", savedCount: records.length, sheetVisible: false });
       }
     } catch (error) {
       if (!this._closed) {
@@ -645,9 +783,11 @@ Page({
       stage: "input",
       imagePath: "",
       uploadedFileID: "",
+      records: [],
       draft: null,
       scanError: "",
       canSubmit: false,
+      batchLimitExceeded: false,
       sheetVisible: false,
     });
   },

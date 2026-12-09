@@ -306,8 +306,9 @@ test("ai.handler: sanitizeReceiptResult 匹配真实分类与账户并过滤非�
     },
     { categories, accounts }
   );
-  assert.deepEqual(valid, {
-    readable: true,
+  assert.equal(valid.readable, true);
+  assert.equal(valid.records.length, 1);
+  assert.deepEqual(valid.records[0], {
     type: "expense",
     amount: 25.68,
     date: "2026-12-08",
@@ -315,9 +316,44 @@ test("ai.handler: sanitizeReceiptResult 匹配真实分类与账户并过滤非�
     categoryName: "餐饮",
     accountId: "acc_wx",
     accountName: "微信零钱",
+    accountScope: "personal",
     note: "午餐外卖",
     confidence: "high",
   });
+  assert.equal(valid.amount, 25.68);
+  assert.equal(valid.categoryId, "cat_food");
+
+  // 多笔订单同时识别清洗（如两张支付宝付款通知）
+  const multi = sanitizeReceiptResult(
+    {
+      readable: true,
+      records: [
+        {
+          type: "expense",
+          amount: 19.54,
+          date: "2026-12-09",
+          categoryName: "餐饮",
+          accountName: "微信零钱",
+          note: "天猫第一店",
+          confidence: "high",
+        },
+        {
+          type: "expense",
+          amount: 22.98,
+          date: "2026-12-09",
+          categoryName: "餐饮",
+          accountName: "微信零钱",
+          note: "天猫第二店",
+          confidence: "high",
+        },
+      ],
+    },
+    { categories, accounts }
+  );
+  assert.equal(multi.readable, true);
+  assert.equal(multi.records.length, 2);
+  assert.equal(multi.records[0].amount, 19.54);
+  assert.equal(multi.records[1].amount, 22.98);
 
   const invalidFields = sanitizeReceiptResult(
     {
@@ -342,7 +378,7 @@ test("ai.handler: sanitizeReceiptResult 匹配真实分类与账户并过滤非�
     { readable: false, reason: "图片过于模糊" },
     { categories, accounts }
   );
-  assert.deepEqual(unreadable, { readable: false, reason: "图片过于模糊" });
+  assert.deepEqual(unreadable, { readable: false, records: [], reason: "图片过于模糊" });
 });
 
 test("ai.handler: parseReceipt 校验只读权限并返回结构化识别结果", async () => {
@@ -570,6 +606,74 @@ test("receipt-scan: 选图先压缩上传云存储传 fileID 识别、微调保�
       assert.equal(badInstance.data.scanError, "图片过于模糊");
     } finally {
       badRestore();
+    }
+  }
+
+  // 一图多单：识别 2 笔，支持单笔微调并走 record/batch-create-v2 共享凭证批量入账
+  {
+    const batchCalls = [];
+    const { instance: multiInstance, uploads: multiUploads, restore: multiRestore } = createReceiptScanPage({
+      callCloudImpl: async (route, payload) => {
+        batchCalls.push({ route, payload });
+        if (route === "ai/receipt/parse") {
+          return {
+            readable: true,
+            records: [
+              {
+                type: "expense",
+                amount: 19.54,
+                date: "2026-12-09",
+                categoryId: "cat_food",
+                categoryName: "餐饮",
+                accountId: "acc_wx",
+                accountName: "微信零钱",
+                note: "天猫 1",
+                confidence: "high",
+              },
+              {
+                type: "expense",
+                amount: 22.98,
+                date: "2026-12-09",
+                categoryId: "cat_food",
+                categoryName: "餐饮",
+                accountId: "acc_wx",
+                accountName: "微信零钱",
+                note: "天猫 2",
+                confidence: "high",
+              },
+            ],
+          };
+        }
+        if (route === "record/batch-create-v2") {
+          return { status: "committed", count: payload.records.length, recordIds: ["r1", "r2"] };
+        }
+        return {};
+      },
+    });
+    try {
+      await multiInstance.scanImage("wxfile://two_orders.jpg");
+      assert.equal(multiInstance.data.stage, "confirm");
+      assert.equal(multiInstance.data.records.length, 2);
+      assert.equal(multiInstance.data.summary.expenseTotalText, "42.52");
+      assert.equal(multiInstance.data.canSubmit, true);
+
+      // 微调第 2 笔备注后批量提交
+      multiInstance.onNoteInput({ currentTarget: { dataset: { index: 1 } }, detail: { value: "天猫第二单" } });
+      await multiInstance.submitRecord();
+
+      assert.equal(multiUploads.length, 1);
+      assert.equal(multiInstance.data.stage, "done");
+      assert.equal(multiInstance.data.savedCount, 2);
+      const batchCall = batchCalls.find((c) => c.route === "record/batch-create-v2");
+      assert.ok(batchCall);
+      assert.equal(batchCall.payload.records.length, 2);
+      assert.equal(batchCall.payload.records[0].amount, 19.54);
+      assert.equal(batchCall.payload.records[1].amount, 22.98);
+      assert.equal(batchCall.payload.records[1].note, "天猫第二单");
+      assert.equal(batchCall.payload.records[0].attachmentUrl, multiInstance.data.uploadedFileID);
+      assert.equal(batchCall.payload.records[1].attachmentUrl, multiInstance.data.uploadedFileID);
+    } finally {
+      multiRestore();
     }
   }
 });
