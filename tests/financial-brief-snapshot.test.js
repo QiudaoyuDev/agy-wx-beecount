@@ -84,7 +84,7 @@ test("简报事务保存、缓存复用、版本变化拒绝覆盖", async () =>
   const cached = await store.generate("owner", { ...ledger }, data, today, async () => { throw new Error("cache missed"); });
   assert.equal(cached.generatedAt, first.generatedAt);
   ledger.syncRevision = 2;
-  await assert.rejects(store.generate("owner", { ...ledger }, data, today, load, async () => {
+  await assert.rejects(store.generate("owner", { ...ledger }, { ...data, tone: "concise" }, today, load, async () => {
     ledger.syncRevision = 3;
     return {};
   }), { code: "ANALYSIS_SNAPSHOT_CHANGED" });
@@ -198,4 +198,192 @@ test("在途租约阻止重复生成，权限撤销时原子保存被拒绝", as
   await assert.rejects(first, { code: "READONLY_LEDGER" });
   assert.equal([...documents.values()][0].headline, undefined);
   assert.equal([...documents.values()][0].generationState, null);
+});
+
+test("新增确定性指标：周期支出、分类异常、剩余日均可花、连续记账与正向证据", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const { buildBriefCandidates } = require("../cloudfunctions/yueji/shared/financial-brief-evidence");
+  const period = getBriefPeriod("month", "2024-06", "2024-06-15");
+  const rows = [
+    // 近6个月历史完整月：餐饮每月100，房租每月1000（周期支出），6月餐饮暴涨到400（异常），收入10000
+    { date: "2024-01-05", type: "expense", amount: 100, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-02-05", type: "expense", amount: 100, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-03-05", type: "expense", amount: 100, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-04-05", type: "expense", amount: 100, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-04-10", type: "expense", amount: 1000, categoryId: "rent", categoryName: "房租" },
+    { date: "2024-05-05", type: "expense", amount: 100, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-05-10", type: "expense", amount: 1020, categoryId: "rent", categoryName: "房租" },
+    { date: "2024-05-12", type: "expense", amount: 5000, categoryId: "travel", categoryName: "旅行" },
+    { date: "2024-06-09", type: "expense", amount: 400, categoryId: "food", categoryName: "餐饮" },
+    { date: "2024-06-10", type: "expense", amount: 980, categoryId: "rent", categoryName: "房租" },
+    { date: "2024-06-11", type: "income", amount: 10000, categoryId: "salary", categoryName: "工资" },
+    { date: "2024-06-12", type: "expense", amount: 10, categoryId: "coffee", categoryName: "饮品" },
+    { date: "2024-06-13", type: "expense", amount: 10, categoryId: "coffee", categoryName: "饮品" },
+    { date: "2024-06-14", type: "expense", amount: 10, categoryId: "coffee", categoryName: "饮品" },
+    { date: "2024-06-15", type: "expense", amount: 10, categoryId: "coffee", categoryName: "饮品" },
+  ];
+  const snapshot = buildFinancialMetrics(period, rows, { type: "personal", budgetEnabled: true, monthlyBudget: 5000 }, "2024-06-15");
+  assert.equal(snapshot.recurring.length, 1);
+  assert.equal(snapshot.recurring[0].name, "房租");
+  assert.equal(snapshot.recurringTotalCents, 100000);
+  assert.equal(snapshot.anomalies.length, 1);
+  assert.equal(snapshot.anomalies[0].name, "餐饮");
+  assert.equal(snapshot.anomalies[0].deltaCents, 30000);
+  assert.equal(snapshot.safeDaily.source, "budget");
+  assert.equal(snapshot.safeDaily.remainingDays, 15);
+  assert.equal(snapshot.streak.days, 7);
+
+  // 无预算时回退近3月中位支出推算 safeDaily
+  const noBudgetSnapshot = buildFinancialMetrics(period, rows, { type: "personal", budgetEnabled: false }, "2024-06-15");
+  assert.equal(noBudgetSnapshot.safeDaily.source, "recent_median");
+  assert.ok(noBudgetSnapshot.safeDaily.amountCents >= 0);
+
+  const candidates = buildBriefCandidates(snapshot, "all");
+  const ids = candidates.findings.map(f => f.findingId);
+  assert.ok(ids.includes("cashflow.positive"));
+  assert.ok(ids.includes("expense.down"));
+  assert.ok(ids.includes("budget.healthy"));
+  assert.ok(ids.includes("streak.record"));
+  assert.ok(ids.includes("recurring.detected"));
+  assert.ok(ids.includes("anomaly.category"));
+  assert.ok(ids.includes("forecast.safeDaily"));
+  assert.equal(candidates.findings.find(f => f.findingId === "cashflow.positive").tone, "positive");
+  assert.equal(candidates.findings.find(f => f.findingId === "budget.healthy").tone, "positive");
+});
+
+test("占位符叙述校验器：合法替换通过，裸数字/未选占位符/超长/违规词/成员攻击均回退规则", () => {
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+  const { buildBriefCandidates, resolveBrief } = require("../cloudfunctions/yueji/shared/financial-brief-evidence");
+  const period = getBriefPeriod("month", "2024-06", "2024-06-15");
+  const rows = [
+    { date: "2024-05-01", type: "income", amount: 10000, categoryId: "salary", categoryName: "工资", accountId: "a", accountScope: "ledger", incomeOwnerOpenid: "u1" },
+    { date: "2024-05-01", type: "expense", amount: 500, categoryId: "food", categoryName: "餐饮", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+    { date: "2024-06-01", type: "income", amount: 10000, categoryId: "salary", categoryName: "工资", accountId: "a", accountScope: "ledger", incomeOwnerOpenid: "u1" },
+    { date: "2024-06-02", type: "expense", amount: 200, categoryId: "food", categoryName: "餐饮", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+    { date: "2024-06-03", type: "expense", amount: 50, categoryId: "traffic", categoryName: "交通", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+    { date: "2024-06-04", type: "expense", amount: 50, categoryId: "traffic", categoryName: "交通", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+    { date: "2024-06-05", type: "expense", amount: 50, categoryId: "traffic", categoryName: "交通", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+    { date: "2024-06-06", type: "expense", amount: 50, categoryId: "traffic", categoryName: "交通", accountId: "a", accountScope: "ledger", familyAttribution: { consumerKind: "public", payerOpenid: "u1" } },
+  ];
+  const snapshot = buildFinancialMetrics(period, rows, { type: "shared", budgetEnabled: true, monthlyBudget: 5000 }, "2024-06-15");
+  const candidates = buildBriefCandidates(snapshot, "all");
+
+  // 合法占位符替换（含 .name 服务端回填）
+  const valid = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive", "category.driver", "budget.healthy"],
+    actionIds: ["budget.keep"],
+    headline: "本月{{category.driver.name}}减少{{category.driver.delta}}",
+    summary: "截至{{asOf}}，储蓄率{{cashflow.positive.saveRate}}，净结余{{cashflow.positive.balance}}，预算进度{{budget.healthy.usage}}。",
+  }, { tone: "gentle" });
+  assert.equal(valid.generationSource, "ai");
+  assert.match(valid.headline, /餐饮/);
+  assert.match(valid.summary, /2024-06-15/);
+
+  // 裸数字或金额符号回退
+  const rawNum = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: [],
+    headline: "本月储蓄率96%很不错",
+    summary: "截至{{asOf}}，储蓄率{{cashflow.positive.saveRate}}，净结余{{cashflow.positive.balance}}。",
+  });
+  assert.equal(rawNum.generationSource, "rules");
+
+  // 使用未选 finding 的占位符回退
+  const unselectedPh = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: [],
+    headline: "储蓄率{{cashflow.positive.saveRate}}很健康",
+    summary: "截至{{asOf}}，{{category.driver.name}}变化明显。",
+  });
+  assert.equal(unselectedPh.generationSource, "rules");
+
+  // 标题超长(>28字)回退
+  const tooLong = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: [],
+    headline: "这是一段非常非常非常非常非常非常非常长的一句话用来测试长度上限",
+    summary: "截至{{asOf}}，储蓄率{{cashflow.positive.saveRate}}，净结余{{cashflow.positive.balance}}。",
+  });
+  assert.equal(tooLong.generationSource, "rules");
+
+  // 金融合规拦截（推荐基金/借贷）
+  const forbidden = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: [],
+    headline: "储蓄率{{cashflow.positive.saveRate}}很健康",
+    summary: "截至{{asOf}}，建议拿结余{{cashflow.positive.balance}}去买基金定投。",
+  });
+  assert.equal(forbidden.generationSource, "rules");
+
+  // 共享账本 sharp 语气攻击成员拦截
+  const sharpShared = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: [],
+    headline: "储蓄率{{cashflow.positive.saveRate}}很健康",
+    summary: "截至{{asOf}}，家人乱花钱但储蓄率还有{{cashflow.positive.saveRate}}。",
+  }, { tone: "sharp" });
+  assert.equal(sharpShared.generationSource, "rules");
+
+  // actionIds 未对应已选 finding 回退
+  const unlinkedAction = resolveBrief(candidates, {
+    findingIds: ["cashflow.positive"],
+    actionIds: ["budget.keep"],
+    headline: "储蓄率{{cashflow.positive.saveRate}}很健康",
+    summary: "截至{{asOf}}，储蓄率{{cashflow.positive.saveRate}}，净结余{{cashflow.positive.balance}}。",
+  });
+  assert.equal(unlinkedAction.generationSource, "rules");
+});
+
+test("指纹过期与无变化复用：跨天不标过期，数据不变不调模型，三视角共用同一文档", async () => {
+  const { identity, stale, createBriefStore } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+
+  // 三视角命中同一文档 ID
+  const idExpense = identity("l1", { mode: "month", anchor: "2024-03", type: "expense" }, "2024-03-10").id;
+  const idIncome = identity("l1", { mode: "month", anchor: "2024-03", type: "income" }, "2024-03-10").id;
+  const idBalance = identity("l1", { mode: "month", anchor: "2024-03", type: "balance" }, "2024-03-10").id;
+  assert.equal(idExpense, idIncome);
+  assert.equal(idIncome, idBalance);
+
+  const ledger = { _id: "l1", syncRevision: 1, ownerOpenid: "owner" };
+  const docs = new Map();
+  const db = {
+    runTransaction: async fn => fn({
+      collection: name => ({
+        doc: id => ({
+          get: async () => ({ data: name === "ledgers" ? { ...ledger } : docs.get(id) }),
+          set: async ({ data }) => docs.set(id, data),
+          update: async ({ data }) => docs.set(id, { ...docs.get(id), ...data }),
+        }),
+      }),
+    }),
+  };
+  const store = createBriefStore({ db, getLedgerRole: (who, l) => who === l.ownerOpenid ? "owner" : "readonly" });
+  const rows = Array.from({ length: 5 }, () => ({ date: "2024-03-01", type: "expense", amount: 10, accountId: "a", accountScope: "ledger" }));
+  let modelCalls = 0;
+  const choose = async () => {
+    modelCalls += 1;
+    return { parsed: { findingIds: ["cashflow.total"], actionIds: [] }, model: "test-model" };
+  };
+  const loadFor = day => async () => ({
+    ...buildFinancialMetrics(getBriefPeriod("month", "2024-03", day), rows, ledger, day),
+    syncRevision: ledger.syncRevision,
+  });
+
+  const first = await store.generate("owner", { ...ledger }, { mode: "month", anchor: "2024-03", type: "all", tone: "gentle" }, "2024-03-10", loadFor("2024-03-10"), choose);
+  assert.equal(modelCalls, 1);
+  // 跨天但 syncRevision 未变：不标 isStale
+  assert.equal(stale(first, ledger, getBriefPeriod("month", "2024-03", "2024-03-11")), false);
+
+  // 其他月份记账导致 syncRevision 变 2，但本月数据指纹未变：刷新直接复用且不调用模型
+  ledger.syncRevision = 2;
+  const reused = await store.generate("owner", { ...ledger }, { mode: "month", anchor: "2024-03", type: "all", tone: "gentle", force: true }, "2024-03-11", loadFor("2024-03-11"), choose);
+  assert.equal(modelCalls, 1);
+  assert.equal(reused.generatedAt, first.generatedAt);
+  assert.equal(reused.syncRevision, 2);
+
+  // 切换 tone 时指纹变化，重新调用模型
+  const sharp = await store.generate("owner", { ...ledger }, { mode: "month", anchor: "2024-03", type: "all", tone: "sharp", force: true }, "2024-03-11", loadFor("2024-03-11"), choose);
+  assert.equal(modelCalls, 2);
+  assert.equal(sharp.tone, "sharp");
 });

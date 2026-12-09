@@ -1,8 +1,9 @@
 // 用户外观：云端只保存可跨设备的偏好，卡片材质仅保存在当前设备。
 const { callCloud } = require('./cloud');
-const DEFAULTS = Object.freeze({ userChosenPrimary: '#F8C91C', skinId: 'none', animationEnabled: true, incomeIsRed: true, materialOpacity: 0.4, materialBlur: 0 });
-const CLOUD_KEYS = ['userChosenPrimary', 'skinId', 'animationEnabled', 'incomeIsRed'];
+const DEFAULTS = Object.freeze({ userChosenPrimary: '#F8C91C', skinId: 'none', animationEnabled: true, incomeIsRed: true, briefTone: 'gentle', materialOpacity: 0.4, materialBlur: 0 });
+const CLOUD_KEYS = ['userChosenPrimary', 'skinId', 'animationEnabled', 'incomeIsRed', 'briefTone'];
 const SKINS = ['none', 'anniversary', 'anniv_cake', 'aurora', 'mountains'];
+const BRIEF_TONES = ['gentle', 'concise', 'sharp'];
 const BOUND = { anniversary: '#F8C91C', anniv_cake: '#FF7A45' };
 const KEY = 'yueji.appearance.v1';
 let owner = '';
@@ -54,6 +55,7 @@ function normalize(input, base) {
   if (!input || typeof input !== 'object') return next;
   if (typeof input.userChosenPrimary === 'string' && /^#[0-9a-f]{6}$/i.test(input.userChosenPrimary)) next.userChosenPrimary = input.userChosenPrimary.toUpperCase();
   if (SKINS.indexOf(input.skinId) >= 0) next.skinId = input.skinId;
+  if (BRIEF_TONES.indexOf(input.briefTone) >= 0) next.briefTone = input.briefTone;
   ['animationEnabled', 'incomeIsRed'].forEach(k => { if (typeof input[k] === 'boolean') next[k] = input[k]; });
   if (typeof input.materialOpacity === 'number' && Number.isFinite(input.materialOpacity)) next.materialOpacity = Math.max(0.1, Math.min(1, input.materialOpacity));
   if (typeof input.materialBlur === 'number' && Number.isFinite(input.materialBlur)) next.materialBlur = Math.max(0, Math.min(16, input.materialBlur));

@@ -28,6 +28,11 @@ const ALL_SKINS = [
   { id:'mountains', name:'山峦', animated:false }
 ];
 const SKINS = ALL_SKINS.filter(item => item.id !== 'anniv_cake');
+const BRIEF_TONE_OPTIONS = [
+  { id: 'gentle', name: '温和（默认）', desc: '先肯定再提醒，延续小蜜蜂温暖语气' },
+  { id: 'concise', name: '简洁', desc: '直奔核心结论，少修饰更干练' },
+  { id: 'sharp', name: '犀利一点', desc: '直指超支与异常，不针对共享账本成员' },
+];
 function hsvToHex(h, s, v) {
   h = ((h % 360) + 360) % 360;
   s /= 100; v /= 100;
@@ -59,7 +64,7 @@ module.exports = {
   data: {
     colors: COLORS, skins: SKINS, filter:'all', settings:{}, locked:false,
     dark:false, showColor:false, keyboardHeight:0, hue:207, saturation:86, brightness:95,
-    draftHex:'#2196F3', hexInput:'#2196F3', section:'overview', showMaterial:false, showScheme:false, skinName:'无', transparency:0
+    draftHex:'#2196F3', hexInput:'#2196F3', section:'overview', showMaterial:false, showScheme:false, showBriefTone:false, briefToneOptions:BRIEF_TONE_OPTIONS, briefToneLabel:'温和（默认）', skinName:'无', transparency:0
   },
   onLoad() {
     const section = this.route.endsWith('/theme') ? 'theme' : this.route.endsWith('/skin') ? 'skin' : 'overview';
@@ -74,7 +79,8 @@ module.exports = {
     // The host currently uses a light page palette; previews must match the page scene.
     const dark = typeof appearance.isDarkMode === 'function' ? appearance.isDarkMode() : false;
     const skin = ALL_SKINS.find(item => item.id === settings.skinId);
-    this.setData({ settings, resolved, dark, locked: resolved.primaryLocked, skinName:skin ? skin.name : '无', transparency:Math.round((1 - settings.materialOpacity) * 100) });
+    const toneOption = BRIEF_TONE_OPTIONS.find(item => item.id === (settings.briefTone || 'gentle')) || BRIEF_TONE_OPTIONS[0];
+    this.setData({ settings, resolved, dark, locked: resolved.primaryLocked, skinName:skin ? skin.name : '无', briefToneLabel: toneOption.name, transparency:Math.round((1 - settings.materialOpacity) * 100) });
   },
   update(patch) { appearance.updateAppearance(patch); this.refresh(appearance.getAppearance()); },
   openSection(e) { const section = e.currentTarget.dataset.section; if (section === 'theme' || section === 'skin') wx.navigateTo({ url:'/pkg-settings/settings/' + section }); },
@@ -82,6 +88,14 @@ module.exports = {
   closeMaterial() { this.setData({ showMaterial:false }); },
   openScheme() { this.setData({ showScheme:true }); },
   closeScheme() { this.setData({ showScheme:false }); },
+  openBriefTone() { this.setData({ showBriefTone:true }); },
+  closeBriefTone() { this.setData({ showBriefTone:false }); },
+  onBriefTone(e) {
+    const tone = e.currentTarget.dataset.value;
+    if (BRIEF_TONE_OPTIONS.some(item => item.id === tone)) {
+      this.update({ briefTone: tone });
+    }
+  },
   onColor(e) { if (!this.data.locked) this.update({ userChosenPrimary:e.currentTarget.dataset.color }); },
   openColor() {
     if (this.data.locked) return;

@@ -54,15 +54,19 @@ test("Gemini 仅接收匿名聚合证据和候选 ID，禁止自由生成财务�
     return { output_text: JSON.stringify({ findingIds: ["category.driver"], actionIds: [] }) };
   } } };
   const result = await chooseFinancialBriefWithGemini({
+    isSharedLedger: true,
+    placeholders: { byFinding: { "category.driver": ["{{category.driver.name}}", "{{category.driver.delta}}"] } },
     evidence: { "category.driver": { value: { name: "private-label", key: "private-key", deltaCents: 5000 } } },
-    findings: [{ findingId: "category.driver", priority: 1, label: "分类变化", tone: "neutral", detail: "private-label" }],
+    findings: [{ findingId: "category.driver", priority: 1, label: "分类变化", tone: "neutral", dimension: "expense", detail: "private-label" }],
     actions: [],
-  }, 1000, client);
+  }, 1000, client, { tone: "sharp" });
   assert.equal(calls[0].model, DEFAULT_INSIGHT_MODEL);
   assert.equal(calls[0].store, false);
   assert.doesNotMatch(calls[0].input, /private-label|private-key/);
   assert.match(calls[0].input, /5000/);
-  assert.deepEqual(calls[0].response_format.schema.required, ["findingIds", "actionIds"]);
+  assert.match(calls[0].input, /\{\{category\.driver\.name\}\}/);
+  assert.match(calls[0].system_instruction, /严禁评价、指责或提及任何家庭成员/);
+  assert.deepEqual(calls[0].response_format.schema.required, ["findingIds", "actionIds", "headline", "summary"]);
   assert.deepEqual(result.parsed.findingIds, ["category.driver"]);
 });
 
@@ -164,6 +168,8 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
   assert.match(analyticsWxml, /class="ai-brief-meters"/);
   assert.match(analyticsWxml, /class="ai-brief-acc-card/);
   assert.match(analyticsWxml, /class="ai-brief-footnote"/);
+  assert.match(analyticsWxml, /class="ai-brief-privacy-note"/);
+  assert.match(analyticsWxml, /不用于训练/);
   assert.match(analyticsWxml, /class="ai-brief-insight-card/);
   assert.match(analyticsWxml, /class="ai-brief-action-list"/);
   assert.match(analyticsWxml, /ai-brief-num-hl/);
@@ -179,11 +185,36 @@ test("analytics 页面契约：包含 ai-brief-card、隐私模式保护、落�
   assert.match(analyticsJs, /onOpenAiBriefSheet/);
   assert.match(analyticsJs, /onCloseAiBriefSheet/);
   assert.match(analyticsJs, /formatAiBriefErrorMessage/);
+  assert.match(analyticsJs, /BRIEF_STATISTICS_TIMEOUT/);
+  assert.match(analyticsJs, /BRIEF_SNAPSHOT_TOO_LARGE/);
+  assert.match(analyticsJs, /INVALID_ANALYSIS_RANGE/);
   assert.match(analyticsJs, /服务暂不可用，请联系管理员或稍后重试/);
+  assert.match(analyticsJs, /type:\s*"all"/);
   assert.match(analyticsWxss, /\.ai-brief-section\s*\{[\s\S]*padding:\s*12rpx var\(--bee-page-inset/);
   assert.match(analyticsWxss, /\.ai-brief-sheet-mask/);
   assert.match(analyticsWxss, /\.ai-brief-acc-card/);
   assert.match(analyticsWxss, /\.ai-brief-insight-card--positive/);
   assert.match(analyticsWxss, /\.ai-brief-action-row/);
   assert.match(analyticsWxss, /\.appearance-skinned \.ai-brief-card/);
+});
+
+test("appearance 与个性化设置支持 briefTone 白名单同步与入口", () => {
+  const appearanceHandler = fs.readFileSync(
+    path.join(__dirname, "../cloudfunctions/yueji/handlers/appearance.handler.js"),
+    "utf8"
+  );
+  const appearanceClient = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/utils/appearance.js"),
+    "utf8"
+  );
+  const personalizeWxml = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/pkg-settings/settings/personalize.wxml"),
+    "utf8"
+  );
+  assert.match(appearanceHandler, /'briefTone'/);
+  assert.match(appearanceHandler, /'gentle',\s*'concise',\s*'sharp'/);
+  assert.match(appearanceClient, /briefTone:\s*'gentle'/);
+  assert.match(appearanceClient, /'briefTone'/);
+  assert.match(personalizeWxml, /财务简报语气/);
+  assert.match(personalizeWxml, /openBriefTone/);
 });

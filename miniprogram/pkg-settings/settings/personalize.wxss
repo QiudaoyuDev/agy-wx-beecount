@@ -79,3 +79,7 @@ page { background:var(--bee-canvas, #F3F4F6); color:var(--bee-text-primary, #262
 .theme-dark .menu-arrow-svg { filter:brightness(0) invert(0.62); }
 
 .check-svg--light { filter: brightness(0) invert(1); }
+.tone-option { padding: 18rpx 0; gap: 16rpx; }
+.tone-option-copy { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tone-option-title { font-size: 26rpx; font-weight: 600; color: var(--bee-text-primary, #26282A); }
+.tone-option-desc { font-size: 22rpx; color: var(--bee-text-secondary, #6B7280); margin-top: 6rpx; line-height: 1.4; }

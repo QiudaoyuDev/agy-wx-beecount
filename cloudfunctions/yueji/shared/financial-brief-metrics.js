@@ -36,6 +36,134 @@ function monthStart(date, offset) {
   value.setUTCMonth(value.getUTCMonth() + offset);
   return value.toISOString().slice(0, 10);
 }
+function addDaysYMD(date, days) {
+  const value = new Date(Date.parse(date + "T00:00:00Z") + days * 86400000);
+  return value.toISOString().slice(0, 10);
+}
+function computeStreak(records, period, today) {
+  const relevantDates = [...new Set(
+    records
+      .filter(row => ["income", "expense"].includes(row.type) && row.date <= period.asOf)
+      .map(row => row.date)
+  )].sort((a, b) => b.localeCompare(a));
+  const dateSet = new Set(relevantDates);
+  let cursor = period.asOf;
+  if (period.asOf === today && !dateSet.has(cursor)) {
+    cursor = addDaysYMD(today, -1);
+  }
+  let currentDays = 0;
+  while (dateSet.has(cursor)) {
+    currentDays += 1;
+    cursor = addDaysYMD(cursor, -1);
+  }
+  const periodDates = [...new Set(
+    within(records, period.periodRange)
+      .filter(row => ["income", "expense"].includes(row.type))
+      .map(row => row.date)
+  )].sort();
+  let maxDaysInPeriod = 0;
+  let run = 0;
+  for (let i = 0; i < periodDates.length; i++) {
+    if (i === 0 || addDaysYMD(periodDates[i - 1], 1) === periodDates[i]) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    if (run > maxDaysInPeriod) maxDaysInPeriod = run;
+  }
+  const days = currentDays >= 7 ? currentDays : maxDaysInPeriod;
+  return { currentDays, maxDaysInPeriod, days };
+}
+function isWithinFivePercent(values) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  return min >= 100 && max - min <= min * 0.05;
+}
+function findBestRecurringTriplet(lists) {
+  let best = null;
+  for (const a of lists[0]) {
+    for (const b of lists[1]) {
+      for (const c of lists[2]) {
+        if (isWithinFivePercent([a, b, c])) {
+          const avg = Math.round((a + b + c) / 3);
+          if (!best || avg > best) best = avg;
+        }
+      }
+    }
+  }
+  return best;
+}
+function computeRecurring(records, period, months) {
+  const windowStarts = period.mode === "month"
+    ? [monthStart(period.anchor + "-01", -2), monthStart(period.anchor + "-01", -1), period.anchor + "-01"]
+    : months.slice(-3).map(item => item.month + "-01");
+  if (windowStarts.length < 3) return { recurring: [], recurringTotalCents: 0 };
+  const monthRanges = windowStarts.map((start, idx) => ({
+    start,
+    end: period.mode === "month" && idx === 2 ? period.periodRange.end : monthStart(start, 1),
+  }));
+  const byCategory = new Map();
+  monthRanges.forEach((range, mIdx) => {
+    const rows = within(records, range).filter(row => row.type === "expense" && row.date <= period.asOf);
+    for (const row of rows) {
+      const key = categoryKey(row);
+      if (!byCategory.has(key)) {
+        byCategory.set(key, { key, name: categoryName(row), lists: [[], [], []] });
+      }
+      const entry = byCategory.get(key);
+      entry.name = categoryName(row) || entry.name;
+      entry.lists[mIdx].push(moneyCents(row.amount));
+    }
+  });
+  const recurring = [];
+  const monthLabels = windowStarts.map(s => s.slice(0, 7));
+  for (const entry of byCategory.values()) {
+    if (entry.lists.some(list => list.length === 0)) continue;
+    let amountCents = findBestRecurringTriplet(entry.lists);
+    if (amountCents === null && entry.lists.every(list => list.length <= 2)) {
+      const totals = entry.lists.map(list => list.reduce((a, b) => a + b, 0));
+      if (isWithinFivePercent(totals)) {
+        amountCents = Math.round((totals[0] + totals[1] + totals[2]) / 3);
+      }
+    }
+    if (amountCents !== null) {
+      recurring.push({ key: entry.key, name: entry.name, amountCents, months: monthLabels });
+    }
+  }
+  recurring.sort((a, b) => b.amountCents - a.amountCents || a.key.localeCompare(b.key));
+  const topRecurring = recurring.slice(0, 5);
+  const recurringTotalCents = topRecurring.reduce((sumVal, item) => sumVal + item.amountCents, 0);
+  return { recurring: topRecurring, recurringTotalCents };
+}
+function computeAnomalies(records, period, expenseCategories) {
+  if (period.mode !== "month" || !period.completeRange || !period.completeRange.start) return [];
+  const histMonths = Array.from({ length: 6 }, (_, i) => {
+    const start = monthStart(period.completeRange.start, i - 6);
+    const rows = within(records, { start, end: monthStart(start, 1) }).filter(row => ["income", "expense"].includes(row.type));
+    const expenseRows = rows.filter(row => row.type === "expense");
+    return { observed: rows.length > 0, expenses: groups(expenseRows, categoryKey, categoryName) };
+  }).filter(item => item.observed);
+  if (histMonths.length < 3) return [];
+  const anomalies = [];
+  for (const item of expenseCategories) {
+    const histAmounts = histMonths.map(m => {
+      const found = m.expenses.find(cat => cat.key === item.key);
+      return found ? found.amountCents : 0;
+    });
+    const baseline = median(histAmounts);
+    if (baseline > 0 && item.amountCents > baseline * 1.5 && item.amountCents - baseline >= 10000) {
+      anomalies.push({
+        key: item.key,
+        name: item.name,
+        currentCents: item.amountCents,
+        baselineMedianCents: Math.round(baseline),
+        deltaCents: Math.round(item.amountCents - baseline),
+        multiple: Number((item.amountCents / baseline).toFixed(2)),
+      });
+    }
+  }
+  return anomalies.sort((a, b) => b.deltaCents - a.deltaCents || a.key.localeCompare(b.key)).slice(0, 3);
+}
 function volatility(values) {
   if (values.length < 3) return null;
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -197,6 +325,33 @@ function buildFinancialMetrics(period, records, ledger = {}, today = period.asOf
     missingAccountCount: current.filter(row => !row.accountId).length,
     missingIncomeMonths: incomeStability.missingMonths,
     insufficientDistribution: expense.length < 5 };
-  return { ...snapshot, categoryDrivers, spendingBehavior, budget, incomeStability, family, trends, dataQuality };
+  const streak = computeStreak(records, period, today);
+  const { recurring, recurringTotalCents } = computeRecurring(records, period, months);
+  const anomalies = computeAnomalies(records, period, expenseCategories);
+  let safeDaily = null;
+  if (period.mode !== "all" && period.completeRange && period.completeRange.start && period.completeRange.end) {
+    const periodTotalDays = (Date.parse(period.completeRange.end) - Date.parse(period.completeRange.start)) / 86400000;
+    const remainingDays = periodTotalDays - snapshot.days;
+    if (remainingDays > 0) {
+      if (budget && budget.amountCents > 0 && budget.remainingDailyCents != null) {
+        safeDaily = {
+          amountCents: Math.round(budget.remainingDailyCents),
+          remainingDays,
+          source: "budget",
+          referenceCents: budget.amountCents,
+        };
+      } else if (period.mode === "month" && trends.medianExpenseCents != null && trends.medianExpenseCents > 0) {
+        const remainingEstimate = Math.max(0, Math.round(trends.medianExpenseCents) - total);
+        safeDaily = {
+          amountCents: Math.round(remainingEstimate / remainingDays),
+          remainingDays,
+          source: "recent_median",
+          referenceCents: Math.round(trends.medianExpenseCents),
+        };
+      }
+    }
+  }
+  return { ...snapshot, categoryDrivers, spendingBehavior, budget, incomeStability, family, trends, dataQuality,
+    streak, recurring, recurringTotalCents, anomalies, safeDaily };
 }
 module.exports = { buildFinancialMetrics, monthStart };

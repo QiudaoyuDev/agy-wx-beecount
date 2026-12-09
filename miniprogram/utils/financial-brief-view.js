@@ -168,6 +168,7 @@ function buildFinancialBriefSections(brief, members = []) {
       row("笔均支出", money(c.averageExpenseCents)),
       row("日均收入", money(c.dailyIncomeCents)),
       row("日均支出", money(c.dailyExpenseCents)),
+      ...(s.streak && s.streak.days >= 2 ? [row("连续记账", count(s.streak.days) + " 天", null, { tone: s.streak.days >= 7 ? "positive" : "" })] : []),
     ], { summary: cashflowSummary, accent: "cashflow" }),
 
     section("drivers", "变化归因", s.comparison ? [
@@ -188,6 +189,12 @@ function buildFinancialBriefSections(brief, members = []) {
         item.state === "zero" && categoryFilter(item, item.key.split(":")[0]) ?
           { ...categoryFilter(item, item.key.split(":")[0]), start: s.comparisonRange.start, end: s.comparisonRange.end } : categoryFilter(item, item.key.split(":")[0]),
         { groupLabel: idx === 0 ? "分类变动明细" : "" }
+      )),
+      ...(s.anomalies || []).map((item, idx) => row(
+        item.name + " · 较近6月中位数",
+        money(item.currentCents) + "（+" + money(item.deltaCents) + "）",
+        categoryFilter(item, "expense"),
+        { groupLabel: idx === 0 ? "基线异常分类" : "", tone: "warn" }
       )),
     ] : [row("对比周期", "不适用")], { summary: driversSummary, accent: "drivers" }),
 
@@ -212,6 +219,12 @@ function buildFinancialBriefSections(brief, members = []) {
         item.id ? { recordId: item.id } : null,
         { groupLabel: idx === 0 ? "大额单笔记录" : "" }
       )),
+      ...(s.recurring || []).map((item, idx) => row(
+        item.name + " · 近3月周期",
+        "月均 " + money(item.amountCents),
+        categoryFilter(item, "expense"),
+        { groupLabel: idx === 0 ? "周期性支出" : "" }
+      )),
       ...accountRows(spending.accounts, "expense", "支出账户分布"),
     ], { summary: spendingSummary, accent: "spending" }),
 
@@ -227,6 +240,12 @@ function buildFinancialBriefSections(brief, members = []) {
         row("超支金额", money(b.overCents), null, { tone: b.overCents > 0 ? "danger" : "" }),
         row("剩余日均可用", money(b.remainingDailyCents)),
         ...(b.projectedCents == null ? [] : [row("按当前日均外推（参考）", money(b.projectedCents))]),
+      ] : []),
+      ...(s.safeDaily && s.safeDaily.remainingDays > 0 ? [
+        row(
+          "剩余日均可花（参考）",
+          money(s.safeDaily.amountCents) + " / 天（余 " + count(s.safeDaily.remainingDays) + " 天 · " + (s.safeDaily.source === "budget" ? "预算口径" : "近3月中位推算") + "）"
+        ),
       ] : []),
       ...(b.categories || []).map((item, idx) => row(
         item.name + " · " + (item.source === "monthly_times_12" ? "月度折算" : b.source === "saved_snapshot" ? "历史快照" : "现行预算"),

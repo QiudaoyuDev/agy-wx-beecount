@@ -695,6 +695,7 @@
           </view>
           <text class="ai-brief-footnote">明细以当前账单为准，账单变动后可能与生成时快照存在差异。</text>
         </view>
+        <text class="ai-brief-privacy-note">隐私保护：仅向模型发送汇总指标，不含备注、账户名和成员信息，不用于训练。</text>
         <view class="ai-brief-scroll-spacer" aria-hidden="true"></view>
       </scroll-view>
 

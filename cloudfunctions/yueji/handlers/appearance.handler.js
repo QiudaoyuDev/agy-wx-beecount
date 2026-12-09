@@ -1,7 +1,8 @@
 const { db, ok, getUser } = require('../shared/helpers');
 const { assertOpenid } = require('../validators/schemas');
-const ALLOWED = ['userChosenPrimary', 'skinId', 'animationEnabled', 'incomeIsRed'];
+const ALLOWED = ['userChosenPrimary', 'skinId', 'animationEnabled', 'incomeIsRed', 'briefTone'];
 const SKINS = ['none', 'anniversary', 'anniv_cake', 'aurora', 'mountains'];
+const BRIEF_TONES = ['gentle', 'concise', 'sharp'];
 
 async function requireUser(openid) {
   assertOpenid(openid);
@@ -22,6 +23,7 @@ async function update(openid, data = {}) {
   const valid = Object.keys(patch).every(k => {
     if (k === 'userChosenPrimary') return typeof patch[k] === 'string' && /^#[0-9a-f]{6}$/i.test(patch[k]);
     if (k === 'skinId') return SKINS.includes(patch[k]);
+    if (k === 'briefTone') return BRIEF_TONES.includes(patch[k]);
     return typeof patch[k] === 'boolean';
   });
   if (!valid) { const error = new Error('无效的外观设置'); error.code = 'INVALID_APPEARANCE'; throw error; }

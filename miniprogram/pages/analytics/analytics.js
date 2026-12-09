@@ -3,6 +3,7 @@
  */
 const app = getApp();
 const { callCloud } = require("../../utils/cloud");
+const { getAppearance } = require("../../utils/appearance");
 const {
   BEE_LINE_ICONS,
   DEFAULT_EXPENSE_CATEGORIES,
@@ -48,8 +49,13 @@ const DEFAULT_ICON_BY_LOWER = new Map();
 function formatAiBriefErrorMessage(error) {
   const code = String((error && error.code) || "").trim();
   if (code === "INVALID_INSIGHT_INPUT") {
-    return "当前周期暂无收支数据，无法生成简报";
+    return "简报参数无效，请刷新页面重试";
   }
+  if (code === "INVALID_ANALYSIS_RANGE") return "所选周期暂不支持生成简报";
+  if (code === "INVALID_ANALYSIS_AMOUNT") return "账单金额数据异常，请核对后重试";
+  if (code === "BRIEF_STATISTICS_TIMEOUT") return "账单数据较多，统计超时，请稍后重试或缩小周期";
+  if (code === "BRIEF_GENERATION_EXPIRED") return "简报生成超时，请重新尝试";
+  if (code === "BRIEF_SNAPSHOT_TOO_LARGE") return "当前周期账单过多，暂无法生成完整简报";
   if (code === "BRIEF_GENERATING") return "简报正在生成，请稍后刷新";
   if (code === "ANALYSIS_SNAPSHOT_CHANGED") return "账单已更新，请重新生成";
   if (code === "READONLY_LEDGER") return "当前账本仅可查看简报";
@@ -284,6 +290,7 @@ Page({
 
   invalidateCache(ledgerId) {
     this._currentAnalysisRes = null;
+    this._loadedAiBriefKey = "";
     const cache = this.getAnalysisCache();
     if (!ledgerId) {
       cache.clear();
@@ -312,7 +319,7 @@ Page({
   },
 
   getAiBriefCacheKey() {
-    return `${this.getCacheKey()}:${this.data.type || "expense"}`;
+    return this.getCacheKey();
   },
 
   getCurrentInsightAnchor() {
@@ -1494,8 +1501,10 @@ Page({
         }
       : null;
     const nextHasData = type === "balance" ? incomeSum > 0 || expenseSum > 0 : categoriesList.length > 0;
-    this._latestAiBriefContext = { ledgerId, mode: this.data.mode, anchor, type };
-    const cachedAiBriefView = cachedAiBrief ? this.buildAiBriefView(cachedAiBrief, membersList) : null;
+    const isBriefGeneratingHere = Boolean(this._loadingAiBriefKey === aiBriefKey && this.data.aiBriefLoading);
+    const alreadyLoadedBrief = Boolean(this._loadedAiBriefKey === aiBriefKey && cachedAiBrief);
+    this._latestAiBriefContext = { ledgerId, mode: this.data.mode, anchor, type: "all" };
+    const cachedAiBriefView = cachedAiBrief ? this.buildAiBriefView(cachedAiBrief, membersList, type) : null;
 
     if (this._periodSwitchTimer) { clearTimeout(this._periodSwitchTimer); this._periodSwitchTimer = null; }
     this.setData({
@@ -1503,7 +1512,7 @@ Page({
       periodSwitching: false,
       refreshing: false,
       loadError: false,
-      aiBriefLoading: false,
+      aiBriefLoading: isBriefGeneratingHere,
       aiBriefCanGenerate: false,
       aiBriefGenerating: false,
       aiBriefError: "",
@@ -1554,12 +1563,12 @@ Page({
       pieGradientStyle,
       hasPieData,
     }, () => {
-      if (ledgerId && !hideAmounts && !this.data.aiBriefLoading) {
+      if (ledgerId && !hideAmounts && !this.data.aiBriefLoading && !alreadyLoadedBrief) {
         this.loadPersistedAiBrief({
           ledgerId,
           mode: this.data.mode,
           anchor,
-          type,
+          type: "all",
           cacheKey: aiBriefKey,
         });
       }
@@ -1883,7 +1892,7 @@ Page({
     this.loadAnalysisData();
   },
 
-  buildAiBriefView(aiBrief, members = this.data.membersList) {
+  buildAiBriefView(aiBrief, members = this.data.membersList, activeType = this.data.type) {
     if (!aiBrief || typeof aiBrief !== "object") return null;
     const {
       buildFinancialBriefSections,
@@ -1897,12 +1906,19 @@ Page({
     const snapshotView = hasCashflowBalance
       ? buildFinancialBriefSnapshotView(aiBrief)
       : { snapshot: [], meters: [] };
+    const rawHighlights = Array.isArray(aiBrief.highlights) ? aiBrief.highlights : [];
+    const orderedHighlights = activeType
+      ? [
+          ...rawHighlights.filter(item => item && item.dimension === activeType),
+          ...rawHighlights.filter(item => !item || item.dimension !== activeType),
+        ]
+      : rawHighlights;
     return {
       snapshot: snapshotView.snapshot,
       snapshotMeters: snapshotView.meters,
       sections: buildFinancialBriefSections(aiBrief, members),
       summarySegments: splitInsightHighlightSegments(aiBrief.summary),
-      highlights: (Array.isArray(aiBrief.highlights) ? aiBrief.highlights : []).map((item) => ({
+      highlights: orderedHighlights.map((item) => ({
         ...item,
         badgeText: formatInsightToneBadge(item.tone),
         detailSegments: splitInsightHighlightSegments(item.detail),
@@ -1938,12 +1954,13 @@ Page({
         }, 2500);
       }
       const insight = res && res.insight ? res.insight : null;
+      this._loadedAiBriefKey = cacheKey;
       if (insight) {
         this.getAiBriefCache().set(cacheKey, insight);
         if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
         this.setData({
           aiBrief: insight,
-          aiBriefView: this.buildAiBriefView(insight),
+          aiBriefView: this.buildAiBriefView(insight, this.data.membersList, this.data.type),
         });
       } else {
         this.getAiBriefCache().delete(cacheKey);
@@ -2003,6 +2020,8 @@ Page({
     const reqId = (this._aiBriefRequestId || 0) + 1;
     this._aiBriefRequestId = reqId;
     const cacheKey = this.getAiBriefCacheKey();
+    this._loadingAiBriefKey = cacheKey;
+    const briefTone = (getAppearance() && getAppearance().briefTone) || "gentle";
 
     this.setData({
       aiBriefLoading: true,
@@ -2012,23 +2031,34 @@ Page({
     });
 
     try {
-      const res = await callCloud("ai/analysis/insight", { ledgerId: ctx.ledgerId, mode: ctx.mode, anchor: ctx.anchor, type: ctx.type, schemaVersion: 2, force: Boolean(this.data.aiBrief) }, {
+      const res = await callCloud("ai/analysis/insight", {
+        ledgerId: ctx.ledgerId,
+        mode: ctx.mode,
+        anchor: ctx.anchor,
+        type: "all",
+        tone: briefTone,
+        schemaVersion: 2,
+        force: Boolean(this.data.aiBrief),
+      }, {
         showError: false,
         timeoutMs: 20000,
       });
+      if (this._loadingAiBriefKey === cacheKey) this._loadingAiBriefKey = "";
       if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
         return;
       }
+      this._loadedAiBriefKey = cacheKey;
       this.getAiBriefCache().set(cacheKey, res);
       if (this.getAiBriefCache().size > 24) this.getAiBriefCache().delete(this.getAiBriefCache().keys().next().value);
       this.setData({
         aiBriefLoading: false,
         aiBriefError: "",
         aiBrief: res,
-        aiBriefView: this.buildAiBriefView(res),
+        aiBriefView: this.buildAiBriefView(res, this.data.membersList, this.data.type),
         showAiBriefSheet: true,
       });
     } catch (error) {
+      if (this._loadingAiBriefKey === cacheKey) this._loadingAiBriefKey = "";
       if (this._unloaded || this._hidden || this.data.hideAmounts || reqId !== this._aiBriefRequestId || this.getAiBriefCacheKey() !== cacheKey) {
         return;
       }

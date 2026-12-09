@@ -33,6 +33,11 @@
         <view class="row-copy"><text class="row-title">收支颜色方案</text><text class="row-subtitle">{{settings.incomeIsRed ? '收入红 · 支出绿' : '收入绿 · 支出红'}}</text></view>
         <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
       </view>
+      <view class="menu-row" bindtap="openBriefTone" role="button" aria-label="财务简报语气">
+        <image class="menu-icon-svg" src="/icons/ui/MessageSquare.svg" mode="aspectFit"></image>
+        <view class="row-copy"><text class="row-title">财务简报语气</text><text class="row-subtitle">{{briefToneLabel}}</text></view>
+        <image class="menu-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit"></image>
+      </view>
     </view>
   </view>
   <block wx:if="{{section === 'theme'}}">
@@ -88,5 +93,16 @@
   </view>
 
   <view class="sheet-done" bindtap="closeScheme">完成</view></view></view>
+  <view wx:if="{{showBriefTone}}" class="overlay" bindtap="closeBriefTone" catchtouchmove="preventTouchMove"><view class="dialog sheet" catchtap="stopTap"><view class="dialog-title">财务简报语气</view>
+  <view class="scheme card">
+    <view wx:for="{{briefToneOptions}}" wx:key="id" class="scheme-option tone-option {{(settings.briefTone || 'gentle') === item.id ? 'scheme-selected' : ''}}" data-value="{{item.id}}" bindtap="onBriefTone" role="button">
+      <view class="tone-option-copy">
+        <text class="tone-option-title">{{item.name}}</text>
+        <text class="tone-option-desc">{{item.desc}}</text>
+      </view>
+      <image wx:if="{{(settings.briefTone || 'gentle') === item.id}}" class="scheme-check-svg" src="/icons/ui/Check.svg" mode="aspectFit" />
+    </view>
+  </view>
+  <view class="sheet-done" bindtap="closeBriefTone">完成</view></view></view>
   <view wx:if="{{showColor}}" class="overlay" bindtap="closeColor" catchtouchmove="preventTouchMove"><view class="dialog" style="margin-bottom: {{keyboardHeight}}px" catchtap="stopTap"><view class="dialog-title">选择自定义颜色</view><view class="draft-preview" style="background:{{draftHex}}"></view><view class="slider-label"><text>色相</text><text>{{hue}}°</text></view><slider min="0" max="360" value="{{hue}}" activeColor="{{draftHex}}" block-size="20" data-key="hue" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>饱和度</text><text>{{saturation}}%</text></view><slider min="0" max="100" value="{{saturation}}" activeColor="{{draftHex}}" block-size="20" data-key="saturation" bindchanging="onHsv" bindchange="onHsv" /><view class="slider-label"><text>亮度</text><text>{{brightness}}%</text></view><slider min="0" max="100" value="{{brightness}}" activeColor="{{draftHex}}" block-size="20" data-key="brightness" bindchanging="onHsv" bindchange="onHsv" /><input class="hex-input" adjust-position="{{false}}" bindkeyboardheightchange="onSheetKeyboardHeightChange" bindblur="onSheetInputBlur" value="{{hexInput}}" maxlength="7" bindinput="onHexInput" placeholder="#RRGGBB" placeholder-class="bee-placeholder" /><view class="dialog-actions"><view class="cancel" bindtap="closeColor">取消</view><view class="confirm" bindtap="confirmColor">选择颜色</view></view></view></view>
 </view>
