@@ -376,8 +376,15 @@ async function getAnalysis(openid, data = {}) {
     }
   }
 
+  const previousWeekFullRange =
+    mode === "week"
+      ? { start: addAnalysisDays(range.start, -7), end: range.start }
+      : null;
+  const previousFetchRange = previousWeekFullRange || previousRange;
+
   let records;
   let previousRecords = [];
+  let previousFullWeekRecords = [];
   if (extendedRecords) {
     records = extendedRecords.filter((record) => record.date >= range.start && record.date < range.end);
     if (previousRange) {
@@ -388,15 +395,22 @@ async function getAnalysis(openid, data = {}) {
   } else {
     const [curRes, prevRes] = await Promise.all([
       getAnalysisRecords(query),
-      previousRange
+      previousFetchRange
         ? getAnalysisRecords({
             ledgerId: ledger._id,
-            date: _.gte(previousRange.start).and(_.lt(previousRange.end)),
+            date: _.gte(previousFetchRange.start).and(_.lt(previousFetchRange.end)),
           })
         : Promise.resolve([]),
     ]);
     records = curRes;
-    previousRecords = prevRes;
+    if (previousWeekFullRange) {
+      previousFullWeekRecords = prevRes;
+      previousRecords = prevRes.filter(
+        (record) => record.date >= previousRange.start && record.date < previousRange.end
+      );
+    } else {
+      previousRecords = prevRes;
+    }
   }
 
   let recentYearRecords = [];
@@ -472,14 +486,27 @@ async function getAnalysis(openid, data = {}) {
   const overview = summarizeAnalysisRecords(records);
   const previousOverview = summarizeAnalysisRecords(previousRecords);
   const expense = overview.expense;
-  const accounts = {},
+  const incomeTotal = overview.income;
+  const expenseAccounts = {},
+    incomeAccounts = {},
     members = {},
     dailyExpense = {};
   records.forEach((record) => {
     const amount = moneyCents(record.amount);
+    if (record.type === "income") {
+      const account = String(record.account || "未设置账户");
+      const acc = incomeAccounts[account] || { amount: 0, recordCount: 0 };
+      acc.amount += amount;
+      acc.recordCount += 1;
+      incomeAccounts[account] = acc;
+      return;
+    }
     if (record.type !== "expense") return;
     const account = String(record.account || "未设置账户");
-    accounts[account] = (accounts[account] || 0) + amount;
+    const acc = expenseAccounts[account] || { amount: 0, recordCount: 0 };
+    acc.amount += amount;
+    acc.recordCount += 1;
+    expenseAccounts[account] = acc;
     const creatorId = String(record.ownerOpenid || "");
     const member = members[creatorId] || { amount: 0, recordCount: 0 };
     member.amount += amount;
@@ -489,11 +516,20 @@ async function getAnalysis(openid, data = {}) {
   });
   const categoryList = groupAnalysisCategories(records, "expense");
   const incomeCategoryList = groupAnalysisCategories(records, "income");
-  const accountList = Object.keys(accounts)
+  const accountList = Object.keys(expenseAccounts)
     .map((name) => ({
       name,
-      amount: accounts[name] / 100,
-      rate: expense ? Math.round(accounts[name] / expense) : 0,
+      amount: expenseAccounts[name].amount / 100,
+      recordCount: expenseAccounts[name].recordCount,
+      rate: expense ? Math.round(expenseAccounts[name].amount / expense) : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
+  const incomeAccountList = Object.keys(incomeAccounts)
+    .map((name) => ({
+      name,
+      amount: incomeAccounts[name].amount / 100,
+      recordCount: incomeAccounts[name].recordCount,
+      rate: incomeTotal ? Math.round(incomeAccounts[name].amount / incomeTotal) : 0,
     }))
     .sort((a, b) => b.amount - a.amount);
   const categoryChanges = (items) => {
@@ -660,7 +696,9 @@ async function getAnalysis(openid, data = {}) {
     ...(dashboard ? { dashboard } : {}),
     recentMonths,
     previousTrend:
-      mode === "week" ? makeAnalysisTrendBuckets("week", previousRange, previousRecords) : [],
+      mode === "week"
+        ? makeAnalysisTrendBuckets("week", previousWeekFullRange, previousFullWeekRecords)
+        : [],
     overview: {
       ...overview,
       dayCount: analysisDayCount,
@@ -758,7 +796,7 @@ async function getAnalysis(openid, data = {}) {
             note: record.note || "",
           }))
         : [],
-    topExpenseRecords: ["month", "year", "all"].includes(mode)
+    topExpenseRecords: ["week", "month", "year", "all"].includes(mode)
       ? records
           .filter((record) => record.type === "expense")
           .sort(
@@ -767,7 +805,7 @@ async function getAnalysis(openid, data = {}) {
               String(right.date || "").localeCompare(String(left.date || "")) ||
               String(right._id || "").localeCompare(String(left._id || ""))
           )
-          .slice(0, 5)
+          .slice(0, 10)
           .map((record) => ({
             _id: record._id,
             date: record.date,
@@ -778,7 +816,7 @@ async function getAnalysis(openid, data = {}) {
             note: record.note || "",
           }))
       : [],
-    topIncomeRecords: ["month", "year", "all"].includes(mode)
+    topIncomeRecords: ["week", "month", "year", "all"].includes(mode)
       ? records
           .filter((record) => record.type === "income")
           .sort(
@@ -787,7 +825,7 @@ async function getAnalysis(openid, data = {}) {
               String(right.date || "").localeCompare(String(left.date || "")) ||
               String(right._id || "").localeCompare(String(left._id || ""))
           )
-          .slice(0, 5)
+          .slice(0, 10)
           .map((record) => ({
             _id: record._id,
             date: record.date,
@@ -803,6 +841,7 @@ async function getAnalysis(openid, data = {}) {
     incomeCategories: enrichedIncomeCategoryList,
     incomeCategoryChart: collapseAnalysisRanking(enrichedIncomeCategoryList),
     accounts: accountList,
+    incomeAccounts: incomeAccountList,
     family: family
       ? {
           ...family,

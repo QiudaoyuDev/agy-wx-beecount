@@ -345,7 +345,7 @@ test('目标页面已按架构规范接入三面板 swiper 或 tab-swipe 公共�
   const analyticsJs = read('miniprogram/pages/analytics/analytics.js');
   assert.match(analyticsWxml, /<swiper[\s\S]*class="analytics-swiper"[\s\S]*bindchange="onSwiperChange"/);
   assert.match(analyticsWxml, /wx:for="\{\{panelModes\}\}"/);
-  assert.match(analyticsWxml, /id="trendWaveCanvas-\{\{panelMode\}\}"/);
+  assert.match(analyticsWxml, /id="barChartCanvas-(week|month|year|\{\{panelMode\}\})"/);
   assert.match(analyticsJs, /onSwiperChange/);
   assert.match(analyticsJs, /switchToMode/);
   assert.match(analyticsJs, /scheduleAdjacentPrefetch/);

@@ -1,28 +1,66 @@
-<!-- 蜜记 - 收支图表分析 (pages/analytics/analytics.wxml) -->
+<!-- 蜜记 - 洞察分析 (pages/analytics/analytics.wxml) -->
 <view class="analytics-page appearance-root {{appearance.skinId && appearance.skinId !== 'none' ? 'appearance-skinned' : ''}} {{darkMode ? 'theme-dark' : ''}}" style="{{appearance.style}};position:relative;z-index:0;">
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
 
-  <!-- 顶部三段时间维度切换 Underline Tab（月 / 年 / 全部） -->
+  <!-- 双层吸顶控制栏：第一层时间维度 (周度 / 月度 / 年度)，第二层账期与视角 -->
   <view class="control-header">
     <view class="mode-tab-bar" role="tablist" aria-label="时间粒度">
       <view class="mode-tab-underline {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{modeIndex * 100}}%);" aria-hidden="true">
         <view class="mode-tab-underline-bar"></view>
       </view>
+      <view class="mode-tab-item {{mode === 'week' ? 'active' : ''}}" bindtap="onModeChange" data-mode="week" role="tab" aria-selected="{{mode === 'week'}}" aria-label="周度">
+        <text class="mode-tab-text">周度</text>
+      </view>
       <view class="mode-tab-item {{mode === 'month' ? 'active' : ''}}" bindtap="onModeChange" data-mode="month" role="tab" aria-selected="{{mode === 'month'}}" aria-label="月度">
-        <text class="mode-tab-text">月</text>
+        <text class="mode-tab-text">月度</text>
       </view>
       <view class="mode-tab-item {{mode === 'year' ? 'active' : ''}}" bindtap="onModeChange" data-mode="year" role="tab" aria-selected="{{mode === 'year'}}" aria-label="年度">
-        <text class="mode-tab-text">年</text>
+        <text class="mode-tab-text">年度</text>
       </view>
-      <view class="mode-tab-item {{mode === 'all' ? 'active' : ''}}" bindtap="onModeChange" data-mode="all" role="tab" aria-selected="{{mode === 'all'}}" aria-label="全部">
-        <text class="mode-tab-text">全部</text>
+    </view>
+
+    <view class="sub-control-row">
+      <view class="period-inline-nav">
+        <view class="period-arrow-btn" hover-class="nav-arrow-hover" bindtap="onPrevPeriod" data-mode="{{mode}}" role="button" aria-label="上一周期">
+          <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <block wx:if="{{mode === 'week'}}">
+          <view class="period-picker-trigger" role="text" aria-label="当前周度 {{panels.week.displayPeriod}}">
+            <text class="current-period-text tabular-nums">{{panels.week.displayPeriod}}</text>
+          </view>
+        </block>
+        <block wx:else>
+          <picker class="period-picker" mode="date" fields="{{mode === 'year' ? 'year' : 'month'}}" value="{{panels[mode].pickerValue}}" end="{{maxPickerDate}}" bindchange="onPickerChange" data-mode="{{mode}}">
+            <view class="period-picker-trigger" hover-class="touch-active" role="button" aria-label="选择账期，当前{{panels[mode].displayPeriod}}">
+              <text class="current-period-text tabular-nums">{{panels[mode].displayPeriod}}</text>
+              <image class="period-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true"></image>
+            </view>
+          </picker>
+        </block>
+        <view class="period-arrow-btn {{!panels[mode].canGoNext ? 'disabled' : ''}}" hover-class="{{panels[mode].canGoNext ? 'nav-arrow-hover' : 'none'}}" bindtap="onNextPeriod" data-mode="{{mode}}" role="button" aria-label="下一周期" aria-disabled="{{!panels[mode].canGoNext}}">
+          <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <view wx:if="{{panels[mode].showBackToCurrent}}" class="back-current-pill" hover-class="touch-active" bindtap="onBackToCurrentPeriod" data-mode="{{mode}}" role="button" aria-label="回到{{panels[mode].backToCurrentLabel}}">
+          <text class="back-current-text">{{panels[mode].backToCurrentLabel}}</text>
+        </view>
+      </view>
+
+      <!-- 收支视角滑动胶囊 (支出 / 收入) -->
+      <view class="perspective-segment" role="tablist" aria-label="统计视角">
+        <view class="perspective-slider tone-{{type}} {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{typeIndex * 100}}%);" aria-hidden="true"></view>
+        <view class="perspective-seg-item {{type === 'expense' ? 'active active-expense' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
+          <text class="perspective-seg-text">支出</text>
+        </view>
+        <view class="perspective-seg-item {{type === 'income' ? 'active active-income' : ''}}" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
+          <text class="perspective-seg-text">收入</text>
+        </view>
       </view>
     </view>
   </view>
 
-  <!-- 统一首屏骨架屏 / 全局错误态 -->
+  <!-- L2 首屏骨架屏 / 全局错误态 -->
   <scroll-view wx:if="{{loading}}" class="analytics-state-scroll" scroll-y>
     <bee-skeleton variant="analytics"
                   appearance-style="{{appearance.style}}"
@@ -37,7 +75,7 @@
                retry-text="重新加载" bind:retry="retryAnalysis" />
   </scroll-view>
 
-  <!-- 真三面板 Swiper 容器（月 / 年 / 全部） -->
+  <!-- 真三面板 Swiper 容器（周度 / 月度 / 年度） -->
   <swiper
     wx:else
     class="analytics-swiper"
@@ -52,55 +90,23 @@
         enable-passive
         enhanced="{{true}}"
         show-scrollbar="{{false}}"
+        scroll-into-view="{{panels[panelMode].scrollIntoViewId}}"
+        scroll-with-animation="{{appearance.animationEnabled}}"
         refresher-enabled="{{true}}"
         refresher-triggered="{{refreshing && mode === panelMode}}"
         bindrefresherrefresh="onPullDownRefresh"
       >
-        <!-- 局部防残存骨架：切周期未命中缓存或面板尚未加载时立即占位，禁止残留旧数字或旧 Canvas -->
+        <!-- L1 局部防残存骨架 -->
         <block wx:if="{{panels[panelMode].periodSwitching || !panels[panelMode].loaded}}">
-          <view class="analytics-card-wrapper">
-            <view class="analytics-summary-card">
-              <view class="card-top-row">
-                <view class="period-inline-nav">
-                  <view wx:if="{{panelMode !== 'all'}}" class="period-arrow-btn disabled" aria-hidden="true">
-                    <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" />
-                  </view>
-                  <text class="current-period-text tabular-nums">{{panels[panelMode].displayPeriod}}</text>
-                  <view wx:if="{{panelMode !== 'all'}}" class="period-arrow-btn disabled" aria-hidden="true">
-                    <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
-                  </view>
-                </view>
-                <view class="perspective-segment" role="tablist" aria-label="统计视角">
-                  <view class="perspective-slider tone-{{type}} {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{typeIndex * 100}}%);" aria-hidden="true"></view>
-                  <view class="perspective-seg-item {{type === 'expense' ? 'active active-expense' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab">
-                    <text class="perspective-seg-text">支出</text>
-                  </view>
-                  <view class="perspective-seg-item {{type === 'income' ? 'active active-income' : ''}}" bindtap="onTypeChange" data-type="income" role="tab">
-                    <text class="perspective-seg-text">收入</text>
-                  </view>
-                  <view class="perspective-seg-item {{type === 'balance' ? 'active active-balance' : ''}}" bindtap="onTypeChange" data-type="balance" role="tab">
-                    <text class="perspective-seg-text">结余</text>
-                  </view>
-                </view>
-              </view>
+          <view class="section-wrap">
+            <view class="hero-card tone-{{type}}">
+              <view class="hero-watermark">{{panels[panelMode].watermark}}</view>
               <view class="shimmer-block shimmer-hero {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view>
-              <view class="card-sub-stats">
-                <view class="sub-stat-item"><view class="shimmer-block shimmer-sub {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view></view>
-                <view class="sub-stat-divider"></view>
-                <view class="sub-stat-item"><view class="shimmer-block shimmer-sub {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view></view>
-              </view>
+              <view class="shimmer-block shimmer-sub {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="margin-top:16rpx;"></view>
             </view>
           </view>
-
-          <view class="ai-brief-section">
-            <view class="ai-brief-card bee-card">
-              <view class="shimmer-block shimmer-kicker {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view>
-              <view class="shimmer-block shimmer-headline {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view>
-            </view>
-          </view>
-
-          <view class="trend-section">
-            <view class="trend-chart-box bee-card">
+          <view class="section-wrap">
+            <view class="bee-card">
               <view class="shimmer-block shimmer-kicker {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view>
               <view class="shimmer-block shimmer-chart {{!appearance.animationEnabled ? 'no-motion' : ''}}"></view>
             </view>
@@ -108,441 +114,689 @@
         </block>
 
         <block wx:else>
-          <!-- 模块 1：统计总览 + 周期内嵌导航 + 滑动视角胶囊 -->
-          <view class="analytics-card-wrapper fade-in">
-            <view class="analytics-summary-card">
-              <view class="card-top-row">
-                <view class="period-inline-nav">
-                  <block wx:if="{{panelMode !== 'all'}}">
-                    <view class="period-arrow-btn" hover-class="nav-arrow-hover" bindtap="onPrevPeriod" data-mode="{{panelMode}}" role="button" aria-label="上一周期">
-                      <image class="nav-arrow-svg" src="/icons/ui/ChevronLeft.svg" mode="aspectFit" aria-hidden="true" />
-                    </view>
-                    <picker class="period-picker" mode="date" fields="{{panelMode === 'year' ? 'year' : 'month'}}" value="{{panels[panelMode].pickerValue}}" end="{{maxPickerDate}}" bindchange="onPickerChange" data-mode="{{panelMode}}">
-                      <view class="period-picker-trigger" hover-class="touch-active" role="button" aria-label="选择账期，当前{{panels[panelMode].displayPeriod}}">
-                        <text class="current-period-text tabular-nums">{{panels[panelMode].displayPeriod}}</text>
-                        <image class="period-dropdown-svg" src="/icons/ui/ChevronDown.svg" mode="aspectFit" aria-hidden="true"></image>
-                      </view>
-                    </picker>
-                    <view class="period-arrow-btn {{!panels[panelMode].canGoNext ? 'disabled' : ''}}" hover-class="{{panels[panelMode].canGoNext ? 'nav-arrow-hover' : 'none'}}" bindtap="onNextPeriod" data-mode="{{panelMode}}" role="button" aria-label="下一周期" aria-disabled="{{!panels[panelMode].canGoNext}}">
-                      <image class="nav-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
-                    </view>
-                    <view wx:if="{{panels[panelMode].showBackToCurrent}}" class="back-current-pill" hover-class="touch-active" bindtap="onBackToCurrentPeriod" data-mode="{{panelMode}}" role="button" aria-label="回到{{panels[panelMode].backToCurrentLabel}}">
-                      <text class="back-current-text">{{panels[panelMode].backToCurrentLabel}}</text>
-                    </view>
-                  </block>
-                  <text wx:else class="summary-period-tag">{{panels[panelMode].allRangeLabel}}</text>
-                </view>
-
-                <!-- 收支视角滑动胶囊 (支出 / 收入 / 结余) -->
-                <view class="perspective-segment" role="tablist" aria-label="统计视角">
-                  <view class="perspective-slider tone-{{type}} {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{typeIndex * 100}}%);" aria-hidden="true"></view>
-                  <view class="perspective-seg-item {{type === 'expense' ? 'active active-expense' : ''}}" bindtap="onTypeChange" data-type="expense" role="tab" aria-selected="{{type === 'expense'}}" aria-label="支出分析">
-                    <text class="perspective-seg-text">支出</text>
-                  </view>
-                  <view class="perspective-seg-item {{type === 'income' ? 'active active-income' : ''}}" bindtap="onTypeChange" data-type="income" role="tab" aria-selected="{{type === 'income'}}" aria-label="收入分析">
-                    <text class="perspective-seg-text">收入</text>
-                  </view>
-                  <view class="perspective-seg-item {{type === 'balance' ? 'active active-balance' : ''}}" bindtap="onTypeChange" data-type="balance" role="tab" aria-selected="{{type === 'balance'}}" aria-label="结余分析">
-                    <text class="perspective-seg-text">结余</text>
-                  </view>
-                </view>
-              </view>
-
-              <text wx:if="{{type === 'balance'}}" class="summary-card-title">当期净结余{{currentLedger && currentLedger.name ? ' · ' + currentLedger.name : ''}}</text>
-
-              <view class="hero-amount-row">
-                <view class="summary-big-amount {{type !== 'balance' ? 'summary-big-amount--lead' : ''}} {{type === 'balance' && panels[panelMode].isNegativeBalance ? 'text-negative' : ''}}" aria-label="{{type === 'expense' ? '总支出' : (type === 'income' ? '总收入' : '当期净结余')}} {{hideAmounts ? '已隐藏' : (panels[panelMode].balanceSign + '¥' + panels[panelMode].totalAmount)}}">
-                  <text class="amount-symbol" wx:if="{{!hideAmounts}}">{{panels[panelMode].balanceSign}}¥</text>
-                  <text class="amount-number amount-font tabular-nums">{{hideAmounts ? '••••' : panels[panelMode].totalAmount}}</text>
-                </view>
+          <!-- 模块 1：Hero 总览卡（极简大字水印 + 较上期胶囊） -->
+          <view class="section-wrap fade-in">
+            <view class="hero-card tone-{{type}}">
+              <text class="hero-watermark tabular-nums" aria-hidden="true">{{panels[panelMode].watermark}}</text>
+              <view class="hero-top-row">
+                <text class="hero-label">{{type === 'income' ? '收入' : '支出'}}</text>
                 <view wx:if="{{panels[panelMode].comparisonBadge.show}}" class="mom-chip mom-chip--{{panels[panelMode].comparisonBadge.tone}}">
                   <text class="tabular-nums">{{panels[panelMode].comparisonBadge.text}}</text>
                 </view>
               </view>
 
-              <view class="card-sub-stats">
-                <view class="sub-stat-item">
-                  <text class="sub-stat-label">记账笔数</text>
-                  <text class="sub-stat-val amount-font tabular-nums">{{panels[panelMode].totalCount}} <text class="unit">笔</text></text>
-                </view>
-                <view class="sub-stat-divider"></view>
-                <view class="sub-stat-item">
-                  <text class="sub-stat-label">{{panels[panelMode].averageLabel}}</text>
-                  <text class="sub-stat-val amount-font tabular-nums">{{hideAmounts ? '••••' : panels[panelMode].averageAmount}}</text>
-                </view>
+              <view class="hero-amount-line" aria-label="{{type === 'income' ? '总收入' : '总支出'}} {{hideAmounts ? '已隐藏' : ('¥' + panels[panelMode].totalAmount)}}">
+                <text class="hero-amount-symbol" wx:if="{{!hideAmounts}}">¥</text>
+                <text class="hero-amount-number amount-font tabular-nums">{{hideAmounts ? '••••' : panels[panelMode].totalAmount}}</text>
               </view>
 
-              <!-- 结余视角：储蓄率与收支构成比例 -->
-              <view class="balance-embedded" wx:if="{{type === 'balance' && panels[panelMode].hasData}}">
-                <view class="balance-ratio-head">
-                  <text class="balance-ratio-note">{{panels[panelMode].balanceTakeaway}}</text>
-                  <view class="savings-rate-pill">
-                    <text class="tabular-nums">储蓄率 {{hideAmounts ? '••••' : panels[panelMode].savingsRate}}</text>
-                  </view>
-                </view>
-                <view class="balance-ratio-bar" aria-hidden="true">
-                  <view class="balance-ratio-inc" style="width: {{panels[panelMode].incomeRatioPct}}%;"></view>
-                  <view class="balance-ratio-exp" style="width: {{panels[panelMode].expenseRatioPct}}%;"></view>
-                </view>
-                <view class="composition-cells-row">
-                  <view class="comp-cell income-cell" hover-class="touch-active" bindtap="onSelectIncome" role="button" aria-label="切换至收入分析">
-                    <view class="comp-cell-header">
-                      <text class="comp-cell-label">收入</text>
-                      <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
-                    </view>
-                    <text class="comp-cell-amount amount-font tabular-nums text-income">{{hideAmounts ? '••••' : ('¥' + panels[panelMode].incomeTotal)}}</text>
-                  </view>
-                  <view class="comp-cell expense-cell" hover-class="touch-active" bindtap="onSelectExpense" role="button" aria-label="切换至支出分析">
-                    <view class="comp-cell-header">
-                      <text class="comp-cell-label">支出</text>
-                      <image class="comp-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
-                    </view>
-                    <text class="comp-cell-amount amount-font tabular-nums text-expense">{{hideAmounts ? '••••' : ('¥' + panels[panelMode].expenseTotal)}}</text>
-                  </view>
-                </view>
+              <view class="hero-meta-row">
+                <text class="hero-meta-left tabular-nums">共 {{panels[panelMode].totalCount}} 笔 · {{panels[panelMode].averageLabel}} {{hideAmounts ? '••••' : panels[panelMode].averageAmount}}</text>
+                <!-- <view wx:if="{{panelMode === 'month' && type === 'expense' && isOwner}}" class="hero-meta-cta" hover-class="touch-active" bindtap="onOpenBudget" role="button">
+                 <text>预算设置</text>
+                  <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                </view> 
+               <text wx:else class="hero-meta-muted">不含转账</text> -->
               </view>
             </view>
           </view>
 
-          <!-- 周期财务简报入口 -->
-          <view class="ai-brief-section fade-in">
+          <!-- 吸顶章节锚点栏（月度 & 年度，带滑动指示条） -->
+          <view wx:if="{{panelMode !== 'week'}}" class="sticky-anchor-bar">
+            <view class="anchor-underline {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{panels[panelMode].activeAnchorIndex * 100}}%);" aria-hidden="true">
+              <view class="anchor-underline-bar"></view>
+            </view>
             <view
-              class="ai-brief-card bee-card {{panels[panelMode].aiBrief && !hideAmounts ? 'ai-brief-card--ready' : ''}}"
-              hover-class="{{!hideAmounts && (panels[panelMode].aiBrief || (panels[panelMode].aiBriefCanGenerate && panelMode !== 'all')) ? 'touch-active' : 'none'}}"
-              bindtap="onOpenAiBrief"
+              wx:for="{{panels[panelMode].anchors}}"
+              wx:key="id"
+              class="anchor-item {{panels[panelMode].activeAnchor === item.id ? 'active' : ''}}"
+              bindtap="onTapAnchor"
               data-mode="{{panelMode}}"
+              data-id="{{item.id}}"
+              data-index="{{index}}"
+              role="button"
             >
-              <view class="ai-brief-header">
-                <view class="ai-brief-title-wrap">
-                  <text class="ai-brief-kicker">{{(panelMode === 'all' ? panels[panelMode].allRangeLabel : panels[panelMode].displayPeriod) + ' · 财务简报'}}</text>
-                  <text wx:if="{{panels[panelMode].aiBrief && (panels[panelMode].aiBrief.isStale || (!panels[panelMode].aiBrief.topicReport && panelMode !== 'all')) && !hideAmounts}}" class="ai-brief-stale-pill">可更新</text>
+              <text>{{item.label}}</text>
+            </view>
+          </view>
+
+          <!-- ==================== 周度（支出 / 收入） ==================== -->
+          <block wx:if="{{panelMode === 'week'}}">
+            <!-- 一周小结：双柱图 + 7 日卡片条 -->
+            <view class="section-wrap fade-in" id="sec-week-summary">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Calendar.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">一周小结</text>
+                  </view>
+                  <view class="section-link" hover-class="touch-active" bindtap="onOpenCalendar" role="button">
+                    <text>日历视图</text>
+                    <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                  </view>
                 </view>
-                <view wx:if="{{panels[panelMode].aiBrief && !hideAmounts}}" class="ai-brief-header-actions">
+                <view class="chart-legend-row">
+                  <view class="legend-item"><view class="legend-dot legend-dot--muted"></view><text>上周</text></view>
+                  <view class="legend-item"><view class="legend-dot legend-dot--{{type}}"></view><text>当周</text></view>
+                </view>
+                <view class="bar-chart-wrap">
+                  <canvas type="2d" id="barChartCanvas-week" class="bar-chart-canvas" />
+                </view>
+                <view class="week-days-strip">
                   <view
-                    wx:if="{{panels[panelMode].aiBriefCanGenerate && panelMode !== 'all' && !panels[panelMode].aiBriefLoading && !panels[panelMode].aiBriefGenerating}}"
-                    class="ai-brief-regen-btn"
-                    hover-class="touch-active"
-                    catchtap="onRegenerateAiBrief"
-                    data-mode="{{panelMode}}"
-                    role="button"
-                    aria-label="重新生成财务简报"
+                    wx:for="{{panels.week.weekDaysStrip}}"
+                    wx:key="date"
+                    class="week-day-cell {{item.isToday ? 'is-today' : ''}} {{item.isFuture ? 'is-future' : ''}}"
+                    hover-class="{{item.isFuture ? 'none' : 'touch-active'}}"
+                    bindtap="onWeekDayTap"
+                    data-date="{{item.date}}"
+                    data-future="{{item.isFuture}}"
                   >
-                    <image class="ai-brief-regen-icon" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
-                    <text>重新生成</text>
-                  </view>
-                  <view class="ai-brief-detail-link" aria-label="查看财务简报" role="button">
-                    <text>详情</text>
-                    <image class="ai-brief-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+                    <text class="week-day-date">{{item.isToday ? '今天' : item.shortDate}}</text>
+                    <text class="week-day-amt tabular-nums">{{item.amountText}}</text>
                   </view>
                 </view>
               </view>
-              <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏</text>
-              <view wx:elif="{{panels[panelMode].aiBriefLoading || panels[panelMode].aiBriefGenerating}}" class="ai-brief-loading-wrap">
-                <bee-loading variant="inline" text="{{panels[panelMode].aiBriefGenerating ? '正在整理账单…' : '正在读取简报…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
-              </view>
-              <text wx:elif="{{panels[panelMode].aiBrief}}" class="ai-brief-headline">{{panels[panelMode].aiBriefTitle}}</text>
-              <view wx:elif="{{panels[panelMode].aiBriefError}}" class="ai-brief-state-row">
-                <text class="ai-brief-state-text">{{panels[panelMode].aiBriefError}}</text>
-                <view class="ai-brief-retry-pill" hover-class="touch-active" catchtap="retryAiBriefRead" data-mode="{{panelMode}}" role="button">重试</view>
-              </view>
-              <view wx:elif="{{panels[panelMode].aiBriefCanGenerate && panelMode !== 'all'}}" class="ai-brief-gen-pill" role="button">打开并生成简报</view>
-              <text wx:else class="ai-brief-state-text">{{panelMode === 'all' ? '请选择月度或年度查看简报' : '本期暂无已保存的简报'}}</text>
             </view>
-          </view>
 
-          <!-- 模块 3：收支趋势波动曲线图（支持点击与按住拖动 Scrubbing） -->
-          <view class="trend-section fade-in" wx:if="{{panels[panelMode].trendBars.length > 0}}">
-            <view class="trend-chart-box bee-card">
-              <view class="trend-card-header">
-                <text class="section-title">{{panelMode === 'month' ? '当月' : (panelMode === 'year' ? '当年' : '全部')}}{{type === 'expense' ? '支出趋势' : (type === 'income' ? '收入趋势' : '结余走势')}}</text>
-                <text wx:if="{{panels[panelMode].trendGranularityLabel}}" class="trend-granularity-tag">{{panels[panelMode].trendGranularityLabel}}</text>
-              </view>
-
-              <!-- 选中节点数值提示条 -->
-              <view class="trend-readout-row" wx:if="{{panels[panelMode].selectedTrendPoint}}">
-                <view class="trend-readout-pill">
-                  <text class="trend-readout-label">{{panels[panelMode].selectedTrendPoint.label}}</text>
-                  <text class="trend-readout-val amount-font tabular-nums {{type === 'income' ? 'text-income' : (type === 'expense' ? 'text-expense' : (panels[panelMode].selectedTrendPoint.isNegative ? 'text-negative' : ''))}}">{{hideAmounts ? '••••' : panels[panelMode].selectedTrendPoint.amount}}</text>
+            <!-- 周度单笔排行 -->
+            <view class="section-wrap fade-in" id="sec-week-rank">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartColumn.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入排行' : '支出排行'}}</text>
+                  </view>
                 </view>
-                <text class="trend-avg-badge amount-font tabular-nums">均值 {{hideAmounts ? '••••' : panels[panelMode].trendAverageFormatted}}</text>
+                <view class="local-empty" wx:if="{{panels.week.topRecordsList.length === 0}}">
+                  <text class="local-empty-text">暂无数据</text>
+                </view>
+                <block wx:else>
+                  <view class="soft-list">
+                    <view
+                      wx:for="{{panels.week.visibleTopRecords}}"
+                      wx:key="_id"
+                      class="soft-row"
+                      hover-class="touch-active"
+                      bindtap="onTopRecordClick"
+                      data-mode="week"
+                      data-index="{{index}}"
+                      role="button"
+                    >
+                      <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                      <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.categoryName}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                      <view class="soft-mid">
+                        <text class="soft-title">{{item.displayTitle}}</text>
+                        <text class="soft-sub">{{item.categoryName}} · {{item.shortDate}} · {{item.account}}</text>
+                      </view>
+                      <view class="soft-right">
+                        <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                        <text class="soft-share tabular-nums">占 {{item.sharePct}}%</text>
+                      </view>
+                    </view>
+                  </view>
+                  <view wx:if="{{panels.week.topRecordsList.length > 3}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandTop" data-mode="week" role="button">
+                    <text>{{panels.week.expandAllTop ? '收起' : '展开全部'}}</text>
+                    <image class="expand-chevron" src="{{panels.week.expandAllTop ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
+                  </view>
+                </block>
               </view>
+            </view>
 
-              <!-- Canvas 2D 平滑波动曲线 + 面积渐变 + 按住拖动 -->
-              <view
-                class="trend-canvas-wrap"
-                data-mode="{{panelMode}}"
-                bindtap="onTrendCanvasTap"
-                bindtouchstart="onTrendCanvasTouchStart"
-                catchtouchmove="onTrendCanvasTouchMove"
-              >
-                <canvas
-                  type="2d"
-                  id="trendWaveCanvas-{{panelMode}}"
-                  class="trend-wave-canvas"
-                  aria-label="近期收支趋势曲线图"
-                />
-              </view>
-
-              <!-- X 轴刻度标签 -->
-              <view class="trend-x-axis">
-                <view
-                  wx:for="{{panels[panelMode].trendXLabels}}"
-                  wx:key="index"
-                  class="trend-x-item {{panels[panelMode].trendSelectedIndex === item.index ? 'active' : ''}}"
-                  bindtap="onSelectTrendPoint"
-                  data-mode="{{panelMode}}"
-                  data-index="{{item.index}}"
-                  role="button"
-                >
-                  <text class="trend-x-label">{{item.label}}</text>
+            <!-- 周度分类（外引线环图 + 对比上周 + 手风琴） -->
+            <view class="section-wrap fade-in" id="sec-week-category" wx:if="{{panels.week.hasData}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入分类' : '支出分类'}}</text>
+                  </view>
+                  <view class="compare-switch-wrap" bindtap="onToggleCompare" data-mode="week" role="switch" aria-checked="{{panels.week.compareEnabled}}">
+                    <text class="compare-switch-label">对比上周</text>
+                    <view class="bee-switch {{panels.week.compareEnabled ? 'on' : ''}}"><view class="bee-switch-knob"></view></view>
+                  </view>
+                </view>
+                <view class="donut-chart-wrap" wx:if="{{panels.week.hasPieData}}">
+                  <canvas type="2d" id="donutChartCanvas-week" class="donut-chart-canvas" data-mode="week" bindtap="onDonutCanvasTap" />
+                </view>
+                <view class="cat-list">
+                  <view wx:for="{{panels.week.visibleCategories}}" wx:key="key" class="cat-row-wrap">
+                    <view class="cat-row" hover-class="touch-active" bindtap="onOpenCategorySheet" data-mode="week" data-key="{{item.key}}" data-name="{{item.name}}" data-category-id="{{item.categoryId}}" data-amount="{{item.amount}}" data-count="{{item.count}}" role="button">
+                      <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                      <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.name}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                      <view class="cat-main">
+                        <view class="cat-top-line">
+                          <text class="cat-name-pct">{{item.name}} <text class="cat-pct-sub tabular-nums">{{item.percent}}</text></text>
+                          <text class="cat-amt-cnt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}} <text class="cnt">({{item.count}}笔)</text></text>
+                        </view>
+                        <view class="cat-sub-line" wx:if="{{panels.week.compareEnabled || item.budgetTag}}">
+                          <text wx:if="{{item.budgetTag}}" class="cat-budget-pill {{item.budgetOver ? 'over' : ''}}">{{item.budgetTag}}</text>
+                          <text wx:else></text>
+                          <text wx:if="{{panels.week.compareEnabled}}" class="cat-delta cat-delta--{{item.deltaTone}} tabular-nums">{{item.deltaCompactText}}</text>
+                        </view>
+                        <view class="cat-progress-track"><view class="cat-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view></view>
+                      </view>
+                      <image class="cat-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{panels.week.categoriesList.length > 5}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandCats" data-mode="week" role="button">
+                  <text>{{panels.week.expandAllCats ? '收起部分分类' : ('展开全部（共 ' + panels.week.categoriesList.length + ' 类）')}}</text>
+                  <image class="expand-chevron" src="{{panels.week.expandAllCats ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
                 </view>
               </view>
             </view>
-          </view>
 
-          <view class="composition-section" wx:if="{{type === 'balance' && !panels[panelMode].hasData && !loading}}">
-            <view class="bee-empty bee-card">
-              <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-              <text class="bee-empty-text">当前周期没有收支记录</text>
-            </view>
-          </view>
-
-          <!-- 模块 4：「花钱去向」合并结构卡（占比环图 + 完整排行 + 滑动归因胶囊） -->
-          <view class="structure-section fade-in" wx:if="{{type !== 'balance'}}">
-            <view class="bee-empty bee-card" wx:if="{{!panels[panelMode].hasData && !loading}}">
-              <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-              <text class="bee-empty-text">当前周期没有收支记录</text>
-            </view>
-
-            <view class="structure-card bee-card" wx:elif="{{panels[panelMode].hasData}}">
-              <view class="structure-header">
-                <text class="section-title">{{type === 'income' ? '收入构成' : '支出构成'}}</text>
-                <view class="dim-tabs dim-tabs--cols-{{dimTabs.length}}" role="tablist" aria-label="归因维度">
-                  <view class="dim-tab-slider {{!appearance.animationEnabled ? 'no-motion' : ''}}" style="transform: translateX({{dimIndex * 100}}%);" aria-hidden="true"></view>
-                  <view
-                    wx:for="{{dimTabs}}"
-                    wx:key="id"
-                    class="dim-tab {{dimTab === item.id ? 'active' : ''}}"
-                    bindtap="onSwitchDimTab"
-                    data-tab="{{item.id}}"
-                    role="tab"
-                    aria-selected="{{dimTab === item.id}}"
-                  >
-                    <text>{{item.label}}</text>
+            <!-- 周度账本成员统计 -->
+            <view class="section-wrap fade-in" wx:if="{{panels.week.membersList.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">账本成员统计</text>
+                  </view>
+                </view>
+                <view class="shared-public-banner" wx:if="{{isSharedLedger && panels.week.familyPublicBanner}}">
+                  <text class="shared-public-label">家庭公共/多人支出占比 <text class="shared-public-strong">{{panels.week.familyPublicBanner.pct}}%</text></text>
+                  <text class="shared-public-amt tabular-nums">{{panels.week.familyPublicBanner.amountText}}</text>
+                </view>
+                <view class="soft-list">
+                  <view wx:for="{{panels.week.membersList}}" wx:key="openid" class="soft-row" hover-class="touch-active" bindtap="onMemberClick" data-mode="week" role="button">
+                    <view class="acc-dot" style="background-color: {{item.color}};"></view>
+                    <view class="soft-mid">
+                      <text class="soft-title">{{item.name}}</text>
+                      <text class="soft-sub">{{item.count}} 笔 · 占 {{item.percent}}</text>
+                    </view>
+                    <view class="soft-right">
+                      <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                    </view>
                   </view>
                 </view>
               </view>
+            </view>
+          </block>
 
-              <!-- 维度 A：分类 -->
-              <block wx:if="{{dimTab === 'category'}}">
-                <view class="pie-card-body pie-card-body--merged" wx:if="{{panels[panelMode].hasPieData}}">
-                  <view class="pie-donut-wrapper pie-donut-wrapper--compact">
-                    <view class="pie-donut-ring pie-donut-ring--compact" style="{{panels[panelMode].pieGradientStyle}}">
-                      <view class="pie-donut-hole pie-donut-hole--compact">
-                        <text class="donut-center-name">{{panels[panelMode].selectedPieItem.name}}</text>
-                        <text class="donut-center-percent amount-font tabular-nums" style="color: {{panels[panelMode].selectedPieItem.color}};">{{panels[panelMode].selectedPieItem.percent}}</text>
-                        <text class="donut-center-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + panels[panelMode].selectedPieItem.amount)}}</text>
+          <!-- ==================== 月度（支出 / 收入） ==================== -->
+          <block wx:elif="{{panelMode === 'month'}}">
+            <!-- 月度小结：一句话摘要 + 指标宫格 + 近 6 月柱图 + 可折叠精简月历 -->
+            <view class="section-wrap fade-in" id="sec-month-summary">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Calendar.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">月度小结</text>
+                  </view>
+                  <view class="section-link" hover-class="touch-active" bindtap="onOpenCalendar" role="button">
+                    <text>日历视图</text>
+                    <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                  </view>
+                </view>
+
+                <!-- 合并后的月度 AI 总结与建议区 -->
+                <view class="summary-ai-box">
+                  <view class="summary-ai-head">
+                    <view class="summary-ai-badge">
+                      <image class="summary-ai-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true" />
+                      <text class="summary-ai-kicker">AI 月度总结与建议</text>
+                    </view>
+                    <view wx:if="{{panels.month.aiBrief && !hideAmounts}}" class="summary-ai-actions">
+                      <view
+                        wx:if="{{panels.month.aiBriefCanGenerate && !panels.month.aiBriefLoading && !panels.month.aiBriefGenerating}}"
+                        class="ai-brief-regen-btn"
+                        hover-class="touch-active"
+                        catchtap="onRegenerateAiBrief"
+                        data-mode="month"
+                        role="button"
+                      >
+                        <image class="ai-brief-regen-icon" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
+                        <text>重新生成</text>
+                      </view>
+                      <view class="ai-brief-detail-link" hover-class="touch-active" bindtap="onOpenAiBrief" data-mode="month" role="button">
+                        <text>完整简报</text>
+                        <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
                       </view>
                     </view>
                   </view>
 
-                  <view class="pie-legend-col pie-legend-col--compact">
-                    <block wx:for="{{panels[panelMode].pieCategories}}" wx:key="key">
-                      <view class="pie-legend-item pie-legend-item--compact {{panels[panelMode].pieSelectedIndex === index ? 'is-selected' : 'is-dimmed'}}" hover-class="touch-active" bindtap="onSelectPieSlice" data-mode="{{panelMode}}" data-index="{{index}}">
-                        <view class="pie-legend-left">
-                          <view class="pie-legend-dot {{panels[panelMode].pieSelectedIndex === index ? 'is-selected' : ''}}" style="background-color: {{item.color}};"></view>
-                          <text class="pie-legend-name">{{item.name}}</text>
-                        </view>
-                        <text class="pie-legend-percent amount-font tabular-nums" style="{{panels[panelMode].pieSelectedIndex === index ? 'color:' + item.color + ';' : ''}}">{{item.percent}}</text>
-                      </view>
-                    </block>
+                  <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏，开启显示后可查看 AI 总结与建议</text>
+                  <view wx:elif="{{panels.month.aiBriefLoading || panels.month.aiBriefGenerating}}" class="ai-brief-loading-wrap">
+                    <bee-loading variant="inline" text="{{panels.month.aiBriefGenerating ? '正在生成月度 AI 总结…' : '正在读取月度总结…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
                   </view>
-                </view>
-
-                <view class="structure-divider" wx:if="{{panels[panelMode].hasPieData}}"></view>
-
-                <view class="ranking-list-merged">
-                  <block wx:for="{{panels[panelMode].categoriesList}}" wx:key="key">
-                    <view
-                      class="ranking-item {{panels[panelMode].selectedPieItem && panels[panelMode].selectedPieItem.key === item.key ? 'ranking-item--linked' : ''}}"
-                      hover-class="touch-active"
-                      bindtap="onCategoryClick"
-                      data-mode="{{panelMode}}"
-                      data-category="{{item.name}}"
-                      role="button"
-                      aria-label="查看{{item.name}}明细"
-                    >
-                      <view wx:if="{{panels[panelMode].selectedPieItem && panels[panelMode].selectedPieItem.key === item.key}}" class="ranking-active-bar" style="background-color: {{item.color}};" aria-hidden="true"></view>
-                      <view class="rank-badge-box">
-                        <view class="rank-badge {{item.rank <= 3 ? 'rank-top' : 'rank-other'}}">
-                          <text class="rank-num amount-font tabular-nums">{{item.rank}}</text>
-                        </view>
-                      </view>
-
-                      <bee-category-icon
-                        class="ranking-cat-badge"
-                        icon="{{item.icon || item.name}}"
-                        src="{{item.iconPath}}"
-                        family="{{item.colorFamily}}"
-                        size="sm"
-                        appearance-style="{{appearance.style}}"
-                      />
-
-                      <view class="ranking-info-col">
-                        <view class="ranking-info-top">
-                          <text class="ranking-cat-name">{{item.name}}</text>
-                          <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}}</text>
-                        </view>
-                        <view class="ranking-info-meta">
-                          <view class="ranking-meta-tags">
-                            <text class="ranking-cat-count">{{item.count}}笔</text>
-                            <text wx:if="{{item.deltaText}}" class="cat-delta-pill cat-delta-pill--{{item.deltaTone}} tabular-nums">{{item.deltaText}}</text>
-                            <text wx:if="{{item.budgetTag}}" class="cat-budget-pill {{item.budgetOver ? 'is-over' : ''}} tabular-nums">{{item.budgetTag}}</text>
-                          </view>
-                          <text class="ranking-percent amount-font tabular-nums" style="{{panels[panelMode].selectedPieItem && panels[panelMode].selectedPieItem.key === item.key ? 'color:' + item.color + ';font-weight:700;' : ''}}">{{item.percent}}</text>
-                        </view>
-                        <view class="cat-progress-track">
-                          <view class="cat-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view>
-                        </view>
-                      </view>
+                  <view wx:elif="{{panels.month.aiBrief}}" class="summary-ai-content" bindtap="onOpenAiBrief" data-mode="month">
+                    <text class="summary-ai-title">{{panels.month.aiBriefTitle}}</text>
+                    <text wx:if="{{panels.month.aiBriefAdvice}}" class="summary-ai-advice">{{panels.month.aiBriefAdvice}}</text>
+                  </view>
+                  <block wx:else>
+                    <view class="insight-bullet" wx:if="{{panels.month.summaryTakeaway}}">
+                      <view class="insight-dot"></view>
+                      <text class="insight-text">
+                        <text>{{panels.month.summaryTakeaway.periodText}}</text>
+                        <text wx:if="{{panels.month.summaryTakeaway.periodHighlight}}" class="highlight-chip tabular-nums">{{panels.month.summaryTakeaway.periodHighlight}}</text>
+                      </text>
+                    </view>
+                    <view wx:if="{{panels.month.aiBriefError}}" class="ai-brief-state-row">
+                      <text class="ai-brief-state-text">{{panels.month.aiBriefError}}</text>
+                      <view class="ai-brief-retry-pill" hover-class="touch-active" catchtap="retryAiBriefRead" data-mode="month" role="button">重试</view>
+                    </view>
+                    <view wx:elif="{{panels.month.aiBriefCanGenerate}}" class="summary-ai-gen-row">
+                      <view class="ai-brief-gen-pill" hover-class="touch-active" catchtap="onRegenerateAiBrief" data-mode="month" role="button">生成 AI 总结与建议</view>
                     </view>
                   </block>
                 </view>
-              </block>
 
-              <!-- 维度 B：资金账户分布 -->
-              <block wx:elif="{{dimTab === 'account'}}">
-                <view class="subview-empty" wx:if="{{panels[panelMode].accountsList.length === 0}}">
-                  <text class="subview-empty-text">当前周期暂无账户分布数据</text>
-                </view>
-                <view class="ranking-list-merged" wx:else>
-                  <view
-                    wx:for="{{panels[panelMode].accountsList}}"
-                    wx:key="name"
-                    class="ranking-item"
-                    hover-class="touch-active"
-                    bindtap="onAccountClick"
-                    data-mode="{{panelMode}}"
-                    data-account="{{item.name}}"
-                    role="button"
-                  >
-                    <view class="ranking-info-col">
-                      <view class="ranking-info-top">
-                        <text class="ranking-cat-name">{{item.name}}</text>
-                        <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                      </view>
-                      <view class="ranking-info-meta">
-                        <view class="ranking-meta-tags">
-                          <text class="ranking-cat-count" wx:if="{{item.count > 0}}">{{item.count}}笔</text>
-                        </view>
-                        <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
-                      </view>
-                      <view class="cat-progress-track">
-                        <view class="cat-progress-fill" style="width: {{item.barWidth}}%; background-color: {{item.color}};"></view>
-                      </view>
-                    </view>
+                <!-- 支出 4 宫格 / 收入 3 宫格 -->
+                <view wx:if="{{type === 'expense'}}" class="kpi-grid">
+                  <view class="kpi-tile" hover-class="touch-active" bindtap="onTapAnchor" data-mode="month" data-id="sec-month-rank" role="button">
+                    <view class="kpi-tile-label"><text>大额支出</text><image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" /></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{panels.month.topRecordsList.length}} 笔</text>
+                  </view>
+                  <view class="kpi-tile" hover-class="touch-active" bindtap="onOpenBudget" role="button">
+                    <view class="kpi-tile-label"><text>预算进度</text><image wx:if="{{isOwner}}" class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" /></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{panels.month.budgetPace.show && panels.month.budgetPace.state !== 'unset' ? (panels.month.budgetPace.usedPct + '%') : '未设置'}}</text>
+                  </view>
+                  <view class="kpi-tile">
+                    <view class="kpi-tile-label"><text>记账天数</text></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{panels.month.activeDayCount}} 天</text>
+                  </view>
+                  <view class="kpi-tile" hover-class="touch-active" bindtap="onTapAnchor" data-mode="month" data-id="sec-month-rank" role="button">
+                    <view class="kpi-tile-label"><text>单笔最高</text></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{hideAmounts ? '••••' : panels.month.maxSingleFormatted}}</text>
                   </view>
                 </view>
-              </block>
-
-              <!-- 维度 C：共享账本成员分布 -->
-              <block wx:elif="{{dimTab === 'member'}}">
-                <view class="shared-public-banner" wx:if="{{panels[panelMode].familyPublicBanner}}">
-                  <text class="shared-public-label">共享家庭公共/多人支出占比 <text class="shared-public-strong">{{panels[panelMode].familyPublicBanner.pct}}%</text></text>
-                  <text class="shared-public-amt tabular-nums">{{panels[panelMode].familyPublicBanner.amountText}}</text>
-                </view>
-                <view class="subview-empty" wx:if="{{panels[panelMode].membersList.length === 0}}">
-                  <text class="subview-empty-text">当前周期暂无成员支出数据</text>
-                </view>
-                <view class="ranking-list-merged" wx:else>
-                  <view
-                    wx:for="{{panels[panelMode].membersList}}"
-                    wx:key="openid"
-                    class="ranking-item"
-                    hover-class="touch-active"
-                    bindtap="onMemberClick"
-                    data-mode="{{panelMode}}"
-                    role="button"
-                  >
-                    <view class="ranking-info-col">
-                      <view class="ranking-info-top">
-                        <text class="ranking-cat-name">{{item.name}}</text>
-                        <text class="ranking-amount amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                      </view>
-                      <view class="ranking-info-meta">
-                        <view class="ranking-meta-tags">
-                          <text class="ranking-cat-count">{{item.count}}笔</text>
-                        </view>
-                        <text class="ranking-percent amount-font tabular-nums">{{item.percent}}</text>
-                      </view>
-                      <view class="cat-progress-track">
-                        <view class="cat-progress-fill" style="width: {{item.barWidth}}%; background-color: {{item.color}};"></view>
-                      </view>
-                    </view>
+                <view wx:else class="kpi-grid cols-3">
+                  <view class="kpi-tile" hover-class="touch-active" bindtap="onTapAnchor" data-mode="month" data-id="sec-month-rank" data-index="2" role="button">
+                    <view class="kpi-tile-label"><text>大额收入</text><image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" /></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{panels.month.topRecordsList.length}} 笔</text>
+                  </view>
+                  <view class="kpi-tile">
+                    <view class="kpi-tile-label"><text>当月结余</text></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + panels.month.balanceTotal)}}</text>
+                  </view>
+                  <view class="kpi-tile">
+                    <view class="kpi-tile-label"><text>储蓄率</text></view>
+                    <text class="kpi-tile-val amount-font tabular-nums">{{hideAmounts ? '••••' : panels.month.savingsRate}}</text>
                   </view>
                 </view>
-              </block>
-            </view>
-          </view>
 
-          <!-- 模块 5：大额支出 / 大额收入独立底部卡片 -->
-          <view class="top-records-section fade-in" wx:if="{{type !== 'balance' && panels[panelMode].hasData && panels[panelMode].topRecordsList.length > 0}}">
-            <view class="top-records-card bee-card">
-              <view class="top-records-header">
-                <text class="section-title">{{type === 'income' ? '大额收入' : '大额支出'}}</text>
-                <text class="top-records-subtag tabular-nums">单笔 Top {{panels[panelMode].topRecordsList.length}}</text>
-              </view>
-
-              <view class="top-sheet-summary" wx:if="{{panels[panelMode].topRecordsSummary}}">
-                <view class="top-sheet-summary-head">
-                  <text class="top-sheet-summary-label">前 {{panels[panelMode].topRecordsSummary.count}} 笔合计 <text class="top-sheet-summary-val tabular-nums">{{panels[panelMode].topRecordsSummary.sumText}}</text></text>
-                  <text class="top-sheet-summary-pct tabular-nums">占当期 {{panels[panelMode].topRecordsSummary.sharePct}}%</text>
+                <!-- 近 6 个月对比柱图 -->
+                <view class="bar-chart-wrap" wx:if="{{panels.month.recent6Months.length > 0}}">
+                  <canvas type="2d" id="barChartCanvas-month" class="bar-chart-canvas" data-mode="month" bindtap="onBarChartTap" />
                 </view>
-                <view class="top-sheet-bar-track">
-                  <view class="top-sheet-bar-fill" style="width: {{panels[panelMode].topRecordsSummary.barPct}}%;"></view>
-                </view>
-              </view>
-
-              <view class="top-records-list top-records-list--standalone">
-                <view
-                  wx:for="{{panels[panelMode].topRecordsList}}"
-                  wx:key="_id"
-                  class="top-record-row"
-                  hover-class="touch-active"
-                  bindtap="onTopRecordClick"
-                  data-mode="{{panelMode}}"
-                  data-index="{{index}}"
-                  role="button"
-                >
-                  <view class="top-record-rank"><text class="tabular-nums">{{item.rank}}</text></view>
-                  <bee-category-icon
-                    class="ranking-cat-badge"
-                    icon="{{item.icon || item.categoryName}}"
-                    src="{{item.iconPath}}"
-                    family="{{item.colorFamily}}"
-                    size="sm"
-                    appearance-style="{{appearance.style}}"
-                  />
-                  <view class="top-record-mid">
-                    <text class="top-record-title">{{item.displayTitle}}</text>
-                    <text class="top-record-meta">{{item.categoryName}} · {{item.date}} · {{item.account}}</text>
-                  </view>
-                  <view class="top-record-right">
-                    <text class="top-record-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
-                    <text class="top-record-share tabular-nums">占 {{item.sharePct}}%</text>
-                  </view>
-                  <image class="top-sheet-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+                <view wx:if="{{panels.month.recent6Months.length > 0}}" class="mean-legend tabular-nums">
+                  <view class="mean-legend-bar"></view>
+                  <text>月{{type === 'income' ? '收入' : '支出'}}均值 {{hideAmounts ? '••••' : panels.month.recent6AvgFormatted}}</text>
                 </view>
               </view>
             </view>
+
+            <!-- 月度分类 -->
+            <view class="section-wrap fade-in" id="sec-month-category">
+              <view class="bee-empty bee-card" wx:if="{{!panels.month.hasData}}">
+                <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
+                <text class="bee-empty-text">当前周期没有收支记录</text>
+              </view>
+              <view class="bee-card" wx:else>
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入分类' : '支出分类'}}</text>
+                  </view>
+                  <view class="compare-switch-wrap" bindtap="onToggleCompare" data-mode="month" role="switch" aria-checked="{{panels.month.compareEnabled}}">
+                    <text class="compare-switch-label">对比上月</text>
+                    <view class="bee-switch {{panels.month.compareEnabled ? 'on' : ''}}"><view class="bee-switch-knob"></view></view>
+                  </view>
+                </view>
+                <view class="insight-bullet" wx:if="{{panels.month.summaryTakeaway && panels.month.summaryTakeaway.categoryHighlight}}">
+                  <view class="insight-dot"></view>
+                  <text class="insight-text">
+                    <text class="highlight-chip">{{panels.month.summaryTakeaway.categoryHighlight}}</text>
+                    <text> {{panels.month.summaryTakeaway.categoryTail}}</text>
+                  </text>
+                </view>
+                <view class="donut-chart-wrap" wx:if="{{panels.month.hasPieData}}">
+                  <canvas type="2d" id="donutChartCanvas-month" class="donut-chart-canvas" data-mode="month" bindtap="onDonutCanvasTap" />
+                </view>
+                <view class="cat-list">
+                  <view wx:for="{{panels.month.visibleCategories}}" wx:key="key" class="cat-row-wrap">
+                    <view class="cat-row" hover-class="touch-active" bindtap="onOpenCategorySheet" data-mode="month" data-key="{{item.key}}" data-name="{{item.name}}" data-category-id="{{item.categoryId}}" data-amount="{{item.amount}}" data-count="{{item.count}}" role="button">
+                      <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                      <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.name}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                      <view class="cat-main">
+                        <view class="cat-top-line">
+                          <text class="cat-name-pct">{{item.name}} <text class="cat-pct-sub tabular-nums">{{item.percent}}</text></text>
+                          <text class="cat-amt-cnt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}} <text class="cnt">({{item.count}}笔)</text></text>
+                        </view>
+                        <view class="cat-sub-line" wx:if="{{panels.month.compareEnabled || item.budgetTag}}">
+                          <text wx:if="{{item.budgetTag}}" class="cat-budget-pill {{item.budgetOver ? 'over' : ''}}">{{item.budgetTag}}</text>
+                          <text wx:else></text>
+                          <text wx:if="{{panels.month.compareEnabled}}" class="cat-delta cat-delta--{{item.deltaTone}} tabular-nums">{{item.deltaCompactText}}</text>
+                        </view>
+                        <view class="cat-progress-track"><view class="cat-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view></view>
+                      </view>
+                      <image class="cat-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{panels.month.categoriesList.length > 5}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandCats" data-mode="month" role="button">
+                  <text>{{panels.month.expandAllCats ? '收起部分分类' : ('展开全部（共 ' + panels.month.categoriesList.length + ' 类）')}}</text>
+                  <image class="expand-chevron" src="{{panels.month.expandAllCats ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
+                </view>
+              </view>
+            </view>
+
+            <!-- 月度单笔排行 -->
+            <view class="section-wrap fade-in" id="sec-month-rank" wx:if="{{panels.month.hasData && panels.month.topRecordsList.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartColumn.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入排行' : '支出排行'}}</text>
+                  </view>
+                </view>
+                <view class="soft-list">
+                  <view wx:for="{{panels.month.visibleTopRecords}}" wx:key="_id" class="soft-row" hover-class="touch-active" bindtap="onTopRecordClick" data-mode="month" data-index="{{index}}" role="button">
+                    <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                    <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.categoryName}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                    <view class="soft-mid">
+                      <text class="soft-title">{{item.displayTitle}}</text>
+                      <text class="soft-sub">{{item.categoryName}} · {{item.shortDate}} · {{item.account}}</text>
+                    </view>
+                    <view class="soft-right">
+                      <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                      <text class="soft-share tabular-nums">占 {{item.sharePct}}%</text>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{panels.month.topRecordsList.length > 3}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandTop" data-mode="month" role="button">
+                  <text>{{panels.month.expandAllTop ? '收起' : '展开全部'}}</text>
+                  <image class="expand-chevron" src="{{panels.month.expandAllTop ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
+                </view>
+              </view>
+            </view>
+
+            <!-- 月度账本成员统计 -->
+            <view class="section-wrap fade-in" wx:if="{{panels.month.membersList.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">账本成员统计</text>
+                  </view>
+                </view>
+                <view class="shared-public-banner" wx:if="{{isSharedLedger && panels.month.familyPublicBanner}}">
+                  <text class="shared-public-label">家庭公共/多人支出占比 <text class="shared-public-strong">{{panels.month.familyPublicBanner.pct}}%</text></text>
+                  <text class="shared-public-amt tabular-nums">{{panels.month.familyPublicBanner.amountText}}</text>
+                </view>
+                <view class="soft-list">
+                  <view wx:for="{{panels.month.membersList}}" wx:key="openid" class="soft-row" hover-class="touch-active" bindtap="onMemberClick" data-mode="month" role="button">
+                    <view class="acc-dot" style="background-color: {{item.color}};"></view>
+                    <view class="soft-mid">
+                      <text class="soft-title">{{item.name}}</text>
+                      <text class="soft-sub">{{item.count}} 笔 · 占 {{item.percent}}</text>
+                    </view>
+                    <view class="soft-right">
+                      <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </block>
+
+          <!-- ==================== 年度（支出 / 收入） ==================== -->
+          <block wx:else>
+            <!-- AI 年度简报 -->
+            <view class="section-wrap fade-in">
+              <view
+                class="ai-brief-card bee-card {{panels.year.aiBrief && !hideAmounts ? 'ai-brief-card--ready' : ''}}"
+                hover-class="{{!hideAmounts && (panels.year.aiBrief || panels.year.aiBriefCanGenerate) ? 'touch-active' : 'none'}}"
+                bindtap="onOpenAiBrief"
+                data-mode="year"
+              >
+                <view class="ai-brief-header">
+                  <view class="ai-brief-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="ai-brief-kicker">{{panels.year.displayPeriod + ' · 财务简报'}}</text>
+                    <text wx:if="{{panels.year.aiBrief && (panels.year.aiBrief.isStale || !panels.year.aiBrief.topicReport) && !hideAmounts}}" class="ai-brief-stale-pill">可更新</text>
+                  </view>
+                  <view wx:if="{{panels.year.aiBrief && !hideAmounts}}" class="ai-brief-header-actions">
+                    <view
+                      wx:if="{{panels.year.aiBriefCanGenerate && !panels.year.aiBriefLoading && !panels.year.aiBriefGenerating}}"
+                      class="ai-brief-regen-btn"
+                      hover-class="touch-active"
+                      catchtap="onRegenerateAiBrief"
+                      data-mode="year"
+                      role="button"
+                    >
+                      <image class="ai-brief-regen-icon" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
+                      <text>重新生成</text>
+                    </view>
+                    <view class="ai-brief-detail-link"><text>详情</text><image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image></view>
+                  </view>
+                </view>
+                <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏</text>
+                <view wx:elif="{{panels.year.aiBriefLoading || panels.year.aiBriefGenerating}}" class="ai-brief-loading-wrap">
+                  <bee-loading variant="inline" text="{{panels.year.aiBriefGenerating ? '正在整理账单…' : '正在读取简报…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+                </view>
+                <text wx:elif="{{panels.year.aiBrief}}" class="ai-brief-headline">{{panels.year.aiBriefTitle}}</text>
+                <view wx:elif="{{panels.year.aiBriefError}}" class="ai-brief-state-row">
+                  <text class="ai-brief-state-text">{{panels.year.aiBriefError}}</text>
+                  <view class="ai-brief-retry-pill" hover-class="touch-active" catchtap="retryAiBriefRead" data-mode="year" role="button">重试</view>
+                </view>
+                <view wx:elif="{{panels.year.aiBriefCanGenerate}}" class="ai-brief-gen-pill" role="button">打开并生成简报</view>
+                <text wx:else class="ai-brief-state-text">本期暂无已保存的简报</text>
+              </view>
+            </view>
+
+            <!-- 年度分类（置于月度对比之前） -->
+            <view class="section-wrap fade-in" id="sec-year-category">
+              <view class="bee-empty bee-card" wx:if="{{!panels.year.hasData}}">
+                <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
+                <text class="bee-empty-text">当前周期没有收支记录</text>
+              </view>
+              <view class="bee-card" wx:else>
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartPie.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入分类' : '支出分类'}}</text>
+                  </view>
+                  <view class="compare-switch-wrap" bindtap="onToggleCompare" data-mode="year" role="switch" aria-checked="{{panels.year.compareEnabled}}">
+                    <text class="compare-switch-label">对比上年</text>
+                    <view class="bee-switch {{panels.year.compareEnabled ? 'on' : ''}}"><view class="bee-switch-knob"></view></view>
+                  </view>
+                </view>
+                <view class="donut-chart-wrap" wx:if="{{panels.year.hasPieData}}">
+                  <canvas type="2d" id="donutChartCanvas-year" class="donut-chart-canvas" data-mode="year" bindtap="onDonutCanvasTap" />
+                </view>
+                <view class="cat-list">
+                  <view wx:for="{{panels.year.visibleCategories}}" wx:key="key" class="cat-row-wrap">
+                    <view class="cat-row" hover-class="touch-active" bindtap="onOpenCategorySheet" data-mode="year" data-key="{{item.key}}" data-name="{{item.name}}" data-category-id="{{item.categoryId}}" data-amount="{{item.amount}}" data-count="{{item.count}}" role="button">
+                      <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                      <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.name}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                      <view class="cat-main">
+                        <view class="cat-top-line">
+                          <text class="cat-name-pct">{{item.name}} <text class="cat-pct-sub tabular-nums">{{item.percent}}</text></text>
+                          <text class="cat-amt-cnt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amount)}} <text class="cnt">({{item.count}}笔)</text></text>
+                        </view>
+                        <view class="cat-sub-line" wx:if="{{panels.year.compareEnabled}}">
+                          <text></text>
+                          <text class="cat-delta cat-delta--{{item.deltaTone}} tabular-nums">{{item.deltaCompactText}}</text>
+                        </view>
+                        <view class="cat-progress-track"><view class="cat-progress-fill" style="width: {{item.rate}}%; background-color: {{item.color}};"></view></view>
+                      </view>
+                      <image class="cat-chevron" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{panels.year.categoriesList.length > 5}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandCats" data-mode="year" role="button">
+                  <text>{{panels.year.expandAllCats ? '收起部分分类' : ('展开全部（共 ' + panels.year.categoriesList.length + ' 类）')}}</text>
+                  <image class="expand-chevron" src="{{panels.year.expandAllCats ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
+                </view>
+              </view>
+            </view>
+
+            <!-- 年度 12 月对比柱图 + 浮动气泡 -->
+            <view class="section-wrap fade-in" id="sec-year-summary" wx:if="{{panels.year.trendBars.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Calendar.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">月度对比</text>
+                  </view>
+                  <!-- <text class="section-link">点击柱体或气泡钻取月份</text> -->
+                </view>
+                <view class="year-chart-stage">
+                  <view
+                    wx:if="{{panels.year.selectedYearBubble}}"
+                    class="year-bubble"
+                    style="left: {{panels.year.selectedYearBubble.leftPct}}%;"
+                    hover-class="touch-active"
+                    bindtap="onYearBubbleDrillTap"
+                    data-month="{{panels.year.selectedYearBubble.monthNum}}"
+                    role="button"
+                  >
+                    <text class="year-bubble-label">{{panels.year.selectedYearBubble.label}}</text>
+                    <view class="year-bubble-val-row">
+                      <text class="year-bubble-amt amount-font tabular-nums">{{hideAmounts ? '••••' : panels.year.selectedYearBubble.amountText}}</text>
+                      <text class="year-bubble-arrow">▶</text>
+                    </view>
+                  </view>
+                  <view class="bar-chart-wrap">
+                    <canvas type="2d" id="barChartCanvas-year" class="bar-chart-canvas bar-chart-canvas--year" data-mode="year" bindtap="onBarChartTap" />
+                  </view>
+                </view>
+                <view class="mean-legend tabular-nums">
+                  <view class="mean-legend-bar"></view>
+                  <text>月{{type === 'income' ? '收入' : '支出'}}均值 {{hideAmounts ? '••••' : panels.year.trendAverageFormatted}}</text>
+                </view>
+              </view>
+            </view>
+
+            <!-- 年度单笔排行 -->
+            <view class="section-wrap fade-in" id="sec-year-rank" wx:if="{{panels.year.hasData && panels.year.topRecordsList.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/ChartColumn.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">{{type === 'income' ? '收入排行' : '支出排行'}}</text>
+                  </view>
+                </view>
+                <view class="soft-list">
+                  <view wx:for="{{panels.year.visibleTopRecords}}" wx:key="_id" class="soft-row" hover-class="touch-active" bindtap="onTopRecordClick" data-mode="year" data-index="{{index}}" role="button">
+                    <text class="rank-num {{item.rank <= 3 ? 'top3' : ''}} tabular-nums">{{item.rank}}</text>
+                    <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || item.categoryName}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+                    <view class="soft-mid">
+                      <text class="soft-title">{{item.displayTitle}}</text>
+                      <text class="soft-sub">{{item.categoryName}} · {{item.shortDate}} · {{item.account}}</text>
+                    </view>
+                    <view class="soft-right">
+                      <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                      <text class="soft-share tabular-nums">占 {{item.sharePct}}%</text>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if="{{panels.year.topRecordsList.length > 3}}" class="expand-all-btn" hover-class="touch-active" bindtap="onToggleExpandTop" data-mode="year" role="button">
+                  <text>{{panels.year.expandAllTop ? '收起' : '展开全部'}}</text>
+                  <image class="expand-chevron" src="{{panels.year.expandAllTop ? '/icons/ui/ChevronUp.svg' : '/icons/ui/ChevronDown.svg'}}" mode="aspectFit" aria-hidden="true" />
+                </view>
+              </view>
+            </view>
+
+            <!-- 年度账本成员统计 -->
+            <view class="section-wrap fade-in" wx:if="{{panels.year.membersList.length > 0}}">
+              <view class="bee-card">
+                <view class="section-head">
+                  <view class="section-title-wrap">
+                    <image class="section-title-icon" src="/icons/ui/Users.svg" mode="aspectFit" aria-hidden="true" />
+                    <text class="section-title">账本成员统计</text>
+                  </view>
+                </view>
+                <view class="shared-public-banner" wx:if="{{isSharedLedger && panels.year.familyPublicBanner}}">
+                  <text class="shared-public-label">家庭公共/多人支出占比 <text class="shared-public-strong">{{panels.year.familyPublicBanner.pct}}%</text></text>
+                  <text class="shared-public-amt tabular-nums">{{panels.year.familyPublicBanner.amountText}}</text>
+                </view>
+                <view class="soft-list">
+                  <view wx:for="{{panels.year.membersList}}" wx:key="openid" class="soft-row" hover-class="touch-active" bindtap="onMemberClick" data-mode="year" role="button">
+                    <view class="acc-dot" style="background-color: {{item.color}};"></view>
+                    <view class="soft-mid">
+                      <text class="soft-title">{{item.name}}</text>
+                      <text class="soft-sub">{{item.count}} 笔 · 占 {{item.percent}}</text>
+                    </view>
+                    <view class="soft-right">
+                      <text class="soft-amt amount-font tabular-nums">{{hideAmounts ? '••••' : ('¥' + item.amountFormatted)}}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </block>
+
+          <view class="list-bottom-tips" aria-hidden="true">
+            <image class="bottom-tip-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+            <text class="bottom-tip-text">我是有底线的～</text>
           </view>
         </block>
 
-        <!-- 底部留白确保不被悬浮 TabBar 遮挡 -->
         <view class="bottom-padding"></view>
       </scroll-view>
     </swiper-item>
   </swiper>
+
+  <!-- 分类明细底部抽屉弹窗（平滑滑入/滑出并避让底部胶囊菜单栏） -->
+  <view wx:if="{{catSheet.visible}}" class="cat-sheet-mask {{catSheet.animOpen ? 'is-open' : ''}} {{!appearance.animationEnabled ? 'no-motion' : ''}}" bindtap="onCloseCategorySheet">
+    <view class="cat-sheet-panel {{catSheet.animOpen ? 'is-open' : ''}} {{!appearance.animationEnabled ? 'no-motion' : ''}}" catchtap="noop" style="{{appearance.style}}">
+      <view class="cat-sheet-header">
+        <text class="cat-sheet-title">{{catSheet.categoryName}} {{catSheet.totalCount}}笔</text>
+        <view class="cat-sheet-close" hover-class="touch-active" bindtap="onCloseCategorySheet" role="button" aria-label="关闭">
+          <image class="cat-sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+      </view>
+
+      <view class="cat-sheet-subrow">
+        <text class="cat-sheet-summary">{{catSheet.categoryName}} {{catSheet.typeLabel}}金额：<text class="tabular-nums">{{hideAmounts ? '••••' : (catSheet.totalAmount + ' 元')}}</text></text>
+        <view class="cat-sheet-sort-pill" hover-class="touch-active" bindtap="onToggleCatSheetSort" role="button">
+          <image class="cat-sheet-sort-svg" src="/icons/ui/ArrowDownUp.svg" mode="aspectFit" aria-hidden="true" />
+          <text>{{catSheet.sortBy === 'amount' ? '按金额排序' : '按时间排序'}}</text>
+        </view>
+      </view>
+
+      <scroll-view class="cat-sheet-scroll" scroll-y enable-passive show-scrollbar="{{false}}">
+        <view wx:if="{{catSheet.loading}}" class="cat-sheet-loading">
+          <bee-loading variant="inline" text="正在加载分类明细…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        </view>
+        <view wx:elif="{{catSheet.records.length === 0}}" class="local-empty">
+          <text class="local-empty-text">暂无明细记录</text>
+        </view>
+        <view wx:else class="cat-sheet-list">
+          <view
+            wx:for="{{catSheet.records}}"
+            wx:key="_id"
+            class="cat-sheet-card"
+            hover-class="touch-active"
+            bindtap="onCatSheetRecordTap"
+            data-index="{{index}}"
+            role="button"
+          >
+            <bee-category-icon class="ranking-cat-badge" icon="{{item.icon || catSheet.categoryName}}" src="{{item.iconPath}}" family="{{item.colorFamily}}" size="sm" appearance-style="{{appearance.style}}" />
+            <view class="cat-sheet-card-mid">
+              <text class="cat-sheet-card-title">{{item.displayTitle}}</text>
+              <text class="cat-sheet-card-sub">{{item.categoryName}} · {{item.account}}</text>
+              <text class="cat-sheet-card-date tabular-nums">{{item.shortDate}}</text>
+            </view>
+            <text class="cat-sheet-card-amt amount-font tabular-nums">{{hideAmounts ? '••••' : item.signedAmount}}</text>
+          </view>
+        </view>
+        <view wx:if="{{!catSheet.loading && catSheet.hasMore}}" class="cat-sheet-more-link" hover-class="touch-active" bindtap="onCategoryClick" data-mode="{{catSheet.mode}}" data-category="{{catSheet.categoryName}}" role="button">
+          <text>前往搜索页查看全部明细</text>
+          <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <view wx:elif="{{!catSheet.loading && catSheet.records.length > 0}}" class="list-bottom-tips cat-sheet-end" aria-hidden="true">
+          <image class="bottom-tip-bee" src="/images/logo_216.png" mode="aspectFit"></image>
+          <text class="bottom-tip-text">我是有底线的～</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
 
   <bee-confirm
     visible="{{rateLimitModal.visible}}"

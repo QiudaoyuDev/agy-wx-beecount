@@ -195,7 +195,15 @@ function groupCategories(records = [], type) {
       const key = categoryId
         ? JSON.stringify(["id", categoryId])
         : JSON.stringify(["legacy", parentCategory, categoryName]);
-      const item = grouped.get(key) || { key, categoryId, categoryName, parentCategory, amount: 0, count: 0 };
+      const item = grouped.get(key) || {
+        key,
+        categoryId,
+        categoryName,
+        parentCategory,
+        amount: 0,
+        count: 0,
+        _records: [],
+      };
       if (categoryName) item.categoryName = categoryName;
       if (parentCategory) item.parentCategory = parentCategory;
       const recordIcon = String(record.categoryIcon || "").trim();
@@ -205,18 +213,39 @@ function groupCategories(records = [], type) {
       item.name = item.categoryName || item.parentCategory || "其他";
       item.amount += moneyCents(record.amount);
       item.count = (item.count || 0) + 1;
+      item._records.push(record);
       total += moneyCents(record.amount);
       grouped.set(key, item);
     });
   return Array.from(grouped.values())
     .filter((item) => item.amount > 0)
-    .map((item) => ({
-      ...item,
-      count: item.count,
-      recordCount: item.count,
-      amount: item.amount / 100,
-      rate: total ? Math.round((item.amount * 100) / total) : 0,
-    }))
+    .map((item) => {
+      const topRecords = item._records
+        .slice()
+        .sort(
+          (left, right) =>
+            Number(right.amount || 0) - Number(left.amount || 0) ||
+            String(right.date || "").localeCompare(String(left.date || "")) ||
+            String(right._id || "").localeCompare(String(left._id || ""))
+        )
+        .slice(0, 3)
+        .map((record) => ({
+          _id: record._id,
+          date: record.date || "",
+          amount: roundMoney(record.amount),
+          note: String(record.note || ""),
+          account: String(record.account || ""),
+        }));
+      const { _records, ...rest } = item;
+      return {
+        ...rest,
+        count: item.count,
+        recordCount: item.count,
+        amount: item.amount / 100,
+        rate: total ? Math.round((item.amount * 100) / total) : 0,
+        topRecords,
+      };
+    })
     .sort((a, b) => b.amount - a.amount);
 }
 

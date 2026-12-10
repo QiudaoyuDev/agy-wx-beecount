@@ -64,8 +64,8 @@ test('Phase 2 & 3 守卫：8 处典型 P0 场景已完成令牌化/深色适配'
 
 test('Phase 2 守卫：analytics.js Canvas 与环形图缺口已响应 darkMode', () => {
   const analyticsJs = fs.readFileSync(path.join(root, 'miniprogram/pages/analytics/analytics.js'), 'utf8');
-  assert.match(analyticsJs, /this\.data\.darkMode\s*\?\s*"#222732"\s*:\s*"#F3F4F5"/);
-  assert.match(analyticsJs, /this\.data\.darkMode\s*\?\s*"#181C23"\s*:\s*"#FFFFFF"/);
+  assert.match(analyticsJs, /dark\s*\?\s*"#181C23"\s*:\s*"#FFFFFF"/);
+  assert.match(analyticsJs, /dark\s*\?\s*"#2A313D"\s*:\s*"#ECEEEF"/);
   assert.match(analyticsJs, /_unsubscribeChartAppearance/);
 });
 

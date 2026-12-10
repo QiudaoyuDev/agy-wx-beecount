@@ -38,7 +38,7 @@ function buildComparisonBadge({ comparison, mode, type, hideAmounts } = {}) {
   if (mode === "all" || !comparison || !comparison.enabled) {
     return { show: false, text: "", tone: "neutral" };
   }
-  const unit = mode === "year" ? "年" : "月";
+  const unit = mode === "week" ? "周" : mode === "year" ? "年" : "月";
   const metricKey = type === "income" ? "income" : type === "balance" ? "balance" : "expense";
   const item = comparison[metricKey];
   if (!item) return { show: false, text: "", tone: "neutral" };
@@ -700,6 +700,219 @@ function buildTrendSeries({ res = {}, mode = "month", type = "expense" } = {}) {
   };
 }
 
+const WEEKDAY_SHORT = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
+function formatYmdUtc(dateObj) {
+  const y = dateObj.getUTCFullYear();
+  const m = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseYmdUtc(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+function getWeekRangeParts(anchorDateStr, todayDateStr) {
+  const todayDate = parseYmdUtc(todayDateStr) || new Date(Date.UTC(2026, 11, 9));
+  const todayStr = formatYmdUtc(todayDate);
+  let base = parseYmdUtc(anchorDateStr) || new Date(todayDate.getTime());
+  if (base.getTime() > todayDate.getTime()) {
+    base = new Date(todayDate.getTime());
+  }
+  const weekday = base.getUTCDay();
+  const monday = new Date(base.getTime());
+  monday.setUTCDate(monday.getUTCDate() - ((weekday + 6) % 7));
+  const sunday = new Date(monday.getTime());
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+
+  const todayWeekday = todayDate.getUTCDay();
+  const currentMonday = new Date(todayDate.getTime());
+  currentMonday.setUTCDate(currentMonday.getUTCDate() - ((todayWeekday + 6) % 7));
+  const currentMondayStr = formatYmdUtc(currentMonday);
+
+  const weekStart = formatYmdUtc(monday);
+  const weekEnd = formatYmdUtc(sunday);
+  const isCurrentWeek = weekStart === currentMondayStr;
+  const canGoNext = weekStart < currentMondayStr;
+  const anchor = isCurrentWeek ? todayStr : weekEnd;
+
+  const jan1 = new Date(Date.UTC(monday.getUTCFullYear(), 0, 1));
+  const dayOfYear = Math.floor((monday.getTime() - jan1.getTime()) / 86400000) + 1;
+  const weekNum = Math.max(1, Math.ceil(dayOfYear / 7));
+  const watermark = `W${String(weekNum).padStart(2, "0")}`;
+
+  const startShort = `${weekStart.slice(5, 7)}.${weekStart.slice(8, 10)}`;
+  const endShort = `${weekEnd.slice(5, 7)}.${weekEnd.slice(8, 10)}`;
+  const displayPeriod = isCurrentWeek ? `本周 ${startShort}-${endShort}` : `${startShort}-${endShort}`;
+
+  const days = [];
+  for (let i = 0; i < 7; i += 1) {
+    const cur = new Date(monday.getTime());
+    cur.setUTCDate(cur.getUTCDate() + i);
+    const date = formatYmdUtc(cur);
+    days.push({
+      date,
+      shortDate: `${date.slice(5, 7)}.${date.slice(8, 10)}`,
+      weekdayLabel: WEEKDAY_SHORT[i],
+      isToday: date === todayStr,
+      isFuture: date > todayStr,
+    });
+  }
+
+  return {
+    weekStart,
+    weekEnd,
+    anchor,
+    displayPeriod,
+    watermark,
+    isCurrentWeek,
+    canGoNext,
+    days,
+  };
+}
+
+function buildMonthCalendarGrid({ year, month, trend = [], type = "expense", todayParts, hideAmounts = false } = {}) {
+  const safeYear = Number(year) || 2026;
+  const safeMonth = Math.max(1, Math.min(12, Number(month) || 1));
+  const daysInMonth = new Date(Date.UTC(safeYear, safeMonth, 0)).getUTCDate();
+  const firstDayUtc = new Date(Date.UTC(safeYear, safeMonth - 1, 1)).getUTCDay();
+  const leadingEmpty = (firstDayUtc + 6) % 7;
+
+  const todayStr =
+    todayParts && todayParts.dateText
+      ? todayParts.dateText
+      : formatYmdUtc(new Date());
+
+  const amountByDate = new Map();
+  (Array.isArray(trend) ? trend : []).forEach((item) => {
+    if (!item || !item.key) return;
+    const val =
+      type === "income"
+        ? toFiniteNumber(item.income, 0)
+        : type === "balance"
+          ? toFiniteNumber(item.income, 0) - toFiniteNumber(item.expense, 0)
+          : toFiniteNumber(item.expense, 0);
+    amountByDate.set(String(item.key), val);
+  });
+
+  const cells = [];
+  for (let i = 0; i < leadingEmpty; i += 1) {
+    cells.push({ empty: true, key: `empty-${i}` });
+  }
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const date = `${safeYear}-${String(safeMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const isToday = date === todayStr;
+    const isFuture = date > todayStr;
+    const amount = amountByDate.has(date) ? amountByDate.get(date) : 0;
+    const hasData = Math.abs(amount) >= 0.01;
+    let amountText = "-";
+    if (isFuture) {
+      amountText = "";
+    } else if (hideAmounts) {
+      amountText = hasData ? "••" : "-";
+    } else if (hasData) {
+      if (Math.abs(amount) >= 10000) {
+        amountText = `${(amount / 10000).toFixed(1)}w`;
+      } else {
+        amountText = String(Math.round(amount));
+      }
+    }
+    cells.push({
+      empty: false,
+      key: date,
+      day: d,
+      date,
+      amount,
+      amountText,
+      hasData,
+      isToday,
+      isFuture,
+    });
+  }
+  return cells;
+}
+
+function buildCategoryDelta(currentAmount, previousAmount, type = "expense", hideAmounts = false) {
+  if (hideAmounts) return { text: "••••", tone: "flat" };
+  const cur = toFiniteNumber(currentAmount, 0);
+  const prev = toFiniteNumber(previousAmount, 0);
+  const diff = cur - prev;
+  if (Math.abs(diff) < 0.01) return { text: "+0.00", tone: "flat" };
+  const sign = diff > 0 ? "+" : "-";
+  const text = `${sign}¥${Math.abs(diff).toFixed(2)}`;
+  const tone =
+    type === "expense"
+      ? diff > 0
+        ? "up"
+        : "down"
+      : diff > 0
+        ? "down"
+        : "up";
+  return { text, tone };
+}
+
+function buildSummaryTakeaway({ mode = "month", type = "expense", overview = {}, comparison = {}, categoriesList = [], hideAmounts = false } = {}) {
+  const unit = mode === "week" ? "上周" : mode === "year" ? "上年" : "上月";
+  const compMetric = type === "income" ? comparison.income : type === "balance" ? comparison.balance : comparison.expense;
+  let periodText = "";
+  let periodHighlight = "";
+
+  if (comparison && comparison.enabled && compMetric && Math.abs(toFiniteNumber(compMetric.delta, 0)) >= 0.01) {
+    const d = toFiniteNumber(compMetric.delta, 0);
+    if (type === "expense") {
+      periodText = d > 0 ? `较${unit}同周期支出增加` : `较${unit}同周期支出减少`;
+      periodHighlight = maskMoney(Math.abs(d), hideAmounts, { compact: false });
+    } else if (type === "income") {
+      periodText = d > 0 ? `较${unit}同周期多收` : `较${unit}同周期少收`;
+      periodHighlight = maskMoney(Math.abs(d), hideAmounts, { compact: false });
+    } else {
+      periodText = d > 0 ? `较${unit}多存` : `较${unit}少存`;
+      periodHighlight = maskMoney(Math.abs(d), hideAmounts, { compact: false });
+    }
+  } else {
+    const count = toFiniteNumber(overview.recordCount, 0);
+    periodText = count > 0 ? `本期累计记账 ${count} 笔` : "本期暂无收支记录";
+  }
+
+  let categoryHighlight = "";
+  let categoryTail = "";
+  if (Array.isArray(categoriesList) && categoriesList.length > 0) {
+    const top = categoriesList[0];
+    categoryHighlight = top.name || "";
+    categoryTail = `占比最高（${top.percent || "0%"}）`;
+  }
+
+  return {
+    periodText,
+    periodHighlight,
+    categoryHighlight,
+    categoryTail,
+  };
+}
+
+function findPeakMonthIndex(trend = [], type = "expense") {
+  const list = Array.isArray(trend) ? trend : [];
+  if (!list.length) return 0;
+  let bestIdx = list.length - 1;
+  let bestVal = -Infinity;
+  list.forEach((item, idx) => {
+    const val =
+      type === "income"
+        ? toFiniteNumber(item && item.income, 0)
+        : type === "balance"
+          ? toFiniteNumber(item && item.income, 0) - toFiniteNumber(item && item.expense, 0)
+          : toFiniteNumber(item && item.expense, 0);
+    if (val > bestVal) {
+      bestVal = val;
+      bestIdx = idx;
+    }
+  });
+  return bestIdx;
+}
+
 module.exports = {
   formatYuan,
   formatCompactYuan,
@@ -710,4 +923,9 @@ module.exports = {
   buildDeepReport,
   buildTopRecordsSummary,
   buildTrendSeries,
+  getWeekRangeParts,
+  buildMonthCalendarGrid,
+  buildCategoryDelta,
+  buildSummaryTakeaway,
+  findPeakMonthIndex,
 };

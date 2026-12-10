@@ -222,6 +222,26 @@
           <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
         </view>
 
+        <view class="menu-divider"></view>
+
+        <!-- 全部历史账单 -->
+        <view
+          class="menu-item"
+          hover-class="menu-item-hover"
+          bindtap="navigateTo"
+          data-url="/pkg-record/record/search?autoFocus=0"
+          role="button"
+          aria-label="全部历史账单"
+        >
+          <view class="menu-icon-box menu-icon-box--annual">
+            <image class="menu-svg-icon" src="/icons/ui/History.svg" mode="aspectFit" aria-hidden="true"></image>
+          </view>
+          <view class="menu-content">
+            <text class="menu-title">全部历史账单</text>
+          </view>
+          <image class="bee-cell-arrow-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
+        </view>
+
       </view>
     </view>
 

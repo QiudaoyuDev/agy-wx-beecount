@@ -52,7 +52,21 @@ function isHistoryYear(yearNum, now = Date.now()) {
   return num < getCurrentYearNum(now);
 }
 
-function getPeriodStaleTimeMs({ mode = 'month', month = '', year = 0, now = Date.now() } = {}) {
+function getCurrentWeekStartStr(now = Date.now()) {
+  const d = new Date(now);
+  const local = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const weekday = local.getUTCDay();
+  local.setUTCDate(local.getUTCDate() - ((weekday + 6) % 7));
+  return local.toISOString().slice(0, 10);
+}
+
+function getPeriodStaleTimeMs({ mode = 'month', month = '', year = 0, weekStart = '', now = Date.now() } = {}) {
+  if (mode === 'week') {
+    const currentWeekStart = getCurrentWeekStartStr(now);
+    return !weekStart || weekStart >= currentWeekStart
+      ? STALE_TIMES.CURRENT_MONTH_MS
+      : STALE_TIMES.HISTORY_PERIOD_MS;
+  }
   if (mode === 'year') {
     return isHistoryYear(year, now) ? STALE_TIMES.HISTORY_PERIOD_MS : STALE_TIMES.CURRENT_MONTH_MS;
   }

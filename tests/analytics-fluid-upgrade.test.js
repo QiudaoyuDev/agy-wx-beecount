@@ -26,34 +26,54 @@ test('app.json 为洞察页预加载 pkg-report 分包且 custom-tab-bar 合并 
   assert.doesNotMatch(beeCardMatch[0], /will-change:/);
 });
 
-test('洞察页具备真三面板 swiper、防残存局部骨架、周期导航上移与 Canvas 缓存/scrubbing', () => {
+test('洞察页具备真三面板 swiper(周/月/年)、防残存局部骨架、吸顶锚点、对比开关、手风琴与 Canvas 图表', () => {
   const analyticsJson = JSON.parse(read('miniprogram/pages/analytics/analytics.json'));
   assert.equal(analyticsJson.enablePullDownRefresh, false);
 
   const wxml = read('miniprogram/pages/analytics/analytics.wxml');
   const js = read('miniprogram/pages/analytics/analytics.js');
   const wxss = read('miniprogram/pages/analytics/analytics.wxss');
+  const mineWxml = read('miniprogram/pages/mine/mine.wxml');
 
   // 三面板 swiper 与内部 scroll-view 刷新
   assert.match(wxml, /<swiper[\s\S]*class="analytics-swiper"[\s\S]*bindchange="onSwiperChange"/);
   assert.match(wxml, /<scroll-view[\s\S]*class="panel-scroll"[\s\S]*refresher-enabled="\{\{true\}\}"/);
-  // 防残存局部骨架
+  // 周度 / 月度 / 年度三维度
+  assert.match(wxml, /data-mode="week"[\s\S]*周度/);
+  assert.match(wxml, /data-mode="month"[\s\S]*月度/);
+  assert.match(wxml, /data-mode="year"[\s\S]*年度/);
+  assert.doesNotMatch(wxml, /data-mode="all"/);
+  assert.match(mineWxml, /全部历史账单/);
+  // 防残存局部骨架与 Hero 导航
   assert.match(wxml, /panels\[panelMode\]\.periodSwitching \|\| !panels\[panelMode\]\.loaded/);
   assert.match(wxml, /shimmer-block shimmer-hero/);
-  // 总览卡内嵌周期导航，移除趋势图底部翻页
   assert.match(wxml, /class="period-inline-nav"/);
-  assert.doesNotMatch(wxml, /trend-nav-footer/);
-  // 滑动胶囊指示器与 Canvas scrubbing
+  assert.match(wxml, /class="hero-watermark/);
+  assert.match(wxml, /class="sticky-anchor-bar"/);
+  // 对比开关、分类底部抽屉弹窗、Canvas 柱图/环图、合并 AI 月度总结、账本成员统计、无结余视角与平滑过渡
+  assert.match(wxml, /bindtap="onToggleCompare"/);
+  assert.match(wxml, /bindtap="onOpenCategorySheet"/);
+  assert.match(wxml, /class="cat-sheet-panel/);
+  assert.match(wxml, /class="anchor-underline/);
+  assert.doesNotMatch(wxml, /data-type="balance"/);
+  assert.match(wxml, /账本成员统计/);
+  assert.doesNotMatch(wxml, /支出方式|入账方式|单笔 Top|top-sheet-summary|bottom-cta-banner/);
+  assert.match(wxml, /我是有底线的～/);
+  assert.match(wxml, /class="summary-ai-box"/);
+  assert.match(wxml, /id="barChartCanvas-week"/);
+  assert.match(wxml, /id="donutChartCanvas-month"/);
+  assert.match(wxml, /class="year-bubble"/);
   assert.match(wxml, /class="perspective-slider/);
-  assert.match(wxml, /class="dim-tab-slider/);
-  assert.match(wxml, /bindtouchstart="onTrendCanvasTouchStart"/);
-  assert.match(wxml, /catchtouchmove="onTrendCanvasTouchMove"/);
 
-  // JS 逻辑：独立面板序号、当年静默预取、Canvas 缓存与插值、移除冗余字段
+  // JS 逻辑：独立面板序号、当年静默预取、Canvas 缓存、实时 rect 命中、稳定 6 月窗口与平滑弹窗
   assert.match(js, /_analysisSeqByMode/);
   assert.match(js, /scheduleAdjacentPrefetch/);
-  assert.match(js, /_trendCanvasCache/);
-  assert.match(js, /onTrendCanvasTouchMove/);
+  assert.match(js, /_chartCanvasCache/);
+  assert.match(js, /_monthBarWindow/);
+  assert.match(js, /keepStructure/);
+  assert.match(js, /animOpen/);
+  assert.match(js, /queryCanvasRect/);
+  assert.match(js, /onYearBubbleDrillTap/);
   assert.match(js, /pendingBriefSnapshot/);
   assert.doesNotMatch(js, /diagnosticItems|deepReport/);
 

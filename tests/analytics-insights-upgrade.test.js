@@ -352,30 +352,147 @@ test('analysis.handler.js: 返回 previousAmount、categoryBudgets、多模式 t
   assert.equal(res.data.topIncomeRecords[0].categoryName, '工资');
 });
 
-test('结构守卫：隐藏蜜记洞察展示，大额独立置底并修复长分类名双行防换行结构', () => {
+test('结构守卫：新版洞察页（周/月/年）、底部抽屉弹窗与账本成员统计对齐', () => {
   const analyticsWxml = read('miniprogram/pages/analytics/analytics.wxml');
   const analyticsWxss = read('miniprogram/pages/analytics/analytics.wxss');
   const analyticsJs = read('miniprogram/pages/analytics/analytics.js');
   const searchJs = read('miniprogram/pkg-record/record/search.js');
 
-  assert.match(analyticsWxml, /class="structure-card bee-card"/);
   assert.doesNotMatch(analyticsWxml, /class="insight-section/);
-  assert.doesNotMatch(analyticsWxml, /class="pie-section/);
-  assert.doesNotMatch(analyticsWxml, /class="ranking-section/);
-  assert.doesNotMatch(analyticsWxml, /class="pace-box/);
-  assert.doesNotMatch(analyticsWxml, /class="pace-unset-strip/);
   assert.doesNotMatch(analyticsWxml, /结余 = 收入 − 支出/);
-  assert.match(analyticsWxml, /class="ranking-active-bar"/);
-  assert.doesNotMatch(analyticsWxml, /ranking-item--highlighted/);
-  assert.doesNotMatch(analyticsWxml, /dimTab === 'top'/);
-  assert.match(analyticsWxml, /class="top-records-section/);
-  assert.match(analyticsWxml, /class="top-records-card bee-card"/);
-  assert.match(analyticsWxml, /class="ranking-info-meta"/);
-  assert.match(analyticsWxml, /class="ranking-meta-tags"/);
-  assert.match(analyticsWxss, /\.ranking-cat-name\s*\{[\s\S]*text-overflow:\s*ellipsis;/);
-  assert.doesNotMatch(analyticsJs, /\{\s*id:\s*"top",\s*label:\s*"大额"\s*\}/);
-  assert.doesNotMatch(analyticsWxml, /trend-sub-pills/);
+  assert.doesNotMatch(analyticsWxml, /data-type="balance"/);
+  assert.match(analyticsWxml, /class="cat-sheet-panel/);
+  assert.doesNotMatch(analyticsWxml, /class="cat-accordion"/);
+  assert.doesNotMatch(analyticsWxml, /class="cal-grid"/);
+  assert.match(analyticsWxml, /账本成员统计/);
+  assert.match(analyticsWxml, /class="week-days-strip"/);
+  assert.match(analyticsWxml, /我是有底线的～/);
+  assert.match(analyticsJs, /pieSelectedIndex:\s*-1/);
+  assert.match(analyticsWxss, /\.cat-name-pct\s*\{[\s\S]*text-overflow:\s*ellipsis;/);
   assert.match(analyticsJs, /require\("\.\.\/\.\.\/utils\/analytics-insights"\)/);
-  assert.match(analyticsJs, /autoTrend:\s*true/);
+  assert.match(analyticsJs, /require\("\.\.\/\.\.\/utils\/analytics-charts"\)/);
   assert.match(searchJs, /options\.accountName/);
+});
+
+test('analytics-insights & data-cache & analytics-charts: 新增周度、日历、差额与环图命中单测', () => {
+  const { getPeriodStaleTimeMs, STALE_TIMES } = require('../miniprogram/utils/data-cache');
+  const { hitTestDonutSlice } = require('../miniprogram/utils/analytics-charts');
+
+  // 1) buildComparisonBadge week
+  const weekBadge = insights.buildComparisonBadge({
+    comparison: { enabled: true, expense: { delta: 120, rate: 15 } },
+    mode: 'week',
+    type: 'expense',
+    hideAmounts: false,
+  });
+  assert.deepEqual(weekBadge, { show: true, text: '较上周 ↑15%', tone: 'up-warn' });
+
+  // 2) getWeekRangeParts
+  const wInfo = insights.getWeekRangeParts('2026-12-09', '2026-12-09');
+  assert.equal(wInfo.weekStart, '2026-12-07');
+  assert.equal(wInfo.weekEnd, '2026-12-13');
+  assert.equal(wInfo.isCurrentWeek, true);
+  assert.equal(wInfo.canGoNext, false);
+  assert.equal(wInfo.days.length, 7);
+  assert.equal(wInfo.days[2].isToday, true);
+  assert.equal(wInfo.days[3].isFuture, true);
+
+  // 3) buildMonthCalendarGrid + hideAmounts
+  const cells = insights.buildMonthCalendarGrid({
+    year: 2026,
+    month: 12,
+    trend: [{ key: '2026-12-07', expense: 1238, income: 0 }],
+    type: 'expense',
+    todayParts: { dateText: '2026-12-09' },
+    hideAmounts: true,
+  });
+  const day7 = cells.find((c) => !c.empty && c.day === 7);
+  assert.equal(day7.amountText, '••');
+
+  // 4) buildCategoryDelta + findPeakMonthIndex
+  assert.deepEqual(insights.buildCategoryDelta(300, 200, 'expense', false), { text: '+¥100.00', tone: 'up' });
+  assert.deepEqual(insights.buildCategoryDelta(300, 200, 'expense', true), { text: '••••', tone: 'flat' });
+  assert.equal(
+    insights.findPeakMonthIndex([{ expense: 100 }, { expense: 500 }, { expense: 200 }], 'expense'),
+    1
+  );
+
+  // 5) data-cache week stale time
+  const nowMs = Date.UTC(2026, 11, 9, 8, 0, 0);
+  assert.equal(getPeriodStaleTimeMs({ mode: 'week', weekStart: '2026-12-07', now: nowMs }), STALE_TIMES.CURRENT_MONTH_MS);
+  assert.equal(getPeriodStaleTimeMs({ mode: 'week', weekStart: '2026-11-30', now: nowMs }), STALE_TIMES.HISTORY_PERIOD_MS);
+
+  // 6) hitTestDonutSlice
+  const geom = {
+    cx: 100,
+    cy: 100,
+    innerR: 30,
+    outerR: 60,
+    slices: [
+      { idx: 0, startAng: -Math.PI / 2, endAng: Math.PI / 2 },
+      { idx: 1, startAng: Math.PI / 2, endAng: 1.5 * Math.PI },
+    ],
+  };
+  assert.equal(hitTestDonutSlice(145, 100, geom), 0);
+  assert.equal(hitTestDonutSlice(55, 100, geom), 1);
+  assert.equal(hitTestDonutSlice(100, 100, geom), -1);
+});
+
+test('analysis.handler.js: week 完整上周桶、incomeAccounts、accounts.recordCount 与分类 topRecords', async () => {
+  let recordScanCalls = 0;
+  const curRows = [
+    { _id: 'r1', ledgerId: 'l1', date: '2026-12-07', type: 'expense', amount: 180, categoryId: 'c1', categoryName: '餐饮', account: '微信', note: '午餐' },
+    { _id: 'r2', ledgerId: 'l1', date: '2026-12-08', type: 'expense', amount: 300, categoryId: 'c1', categoryName: '餐饮', account: '微信', note: '聚餐' },
+    { _id: 'r3', ledgerId: 'l1', date: '2026-12-08', type: 'income', amount: 5000, categoryId: 'c2', categoryName: '工资', account: '招行卡', note: '月薪' },
+  ];
+  const prevRows = [
+    { _id: 'p1', ledgerId: 'l1', date: '2026-11-30', type: 'expense', amount: 100, categoryId: 'c1', categoryName: '餐饮', account: '微信' },
+    { _id: 'p2', ledgerId: 'l1', date: '2026-12-06', type: 'expense', amount: 250, categoryId: 'c1', categoryName: '餐饮', account: '微信' },
+  ];
+  const handler = loadWithMocks('cloudfunctions/yueji/handlers/analysis.handler.js', {
+    '../shared/helpers': {
+      db: {
+        collection: (name) => ({
+          where: (q) => ({
+            field() { return this; },
+            orderBy() { return this; },
+            skip() { return this; },
+            limit() { return this; },
+            async get() {
+              if (name === 'records') {
+                recordScanCalls += 1;
+                const isPrev = q.date && q.date.s === '2026-11-30';
+                return { data: isPrev ? prevRows : curRows };
+              }
+              return { data: [] };
+            },
+          }),
+        }),
+      },
+      _: { gte: (s) => ({ and: (e) => ({ s, e }) }), lt: (e) => e, in: (v) => v },
+      $: {},
+      ok: (d) => ({ success: true, data: d }),
+      getLedgerForUser: async () => ({ _id: 'l1', type: 'personal', syncRevision: 3 }),
+      getLedgerRole: () => 'owner',
+      assertReadable() {},
+      getUsersByOpenids: async () => ({}),
+      getCurrentMonthRange: () => ({ year: 2026, month: 12, day: 9, start: '2026-12-01', end: '2027-01-01' }),
+      makeDateText: (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      addMonth: (y, m, d) => {
+        const dt = new Date(Date.UTC(y, m - 1 + d, 1));
+        return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1 };
+      },
+    },
+  });
+
+  const res = await handler.getAnalysis('u1', { ledgerId: 'l1', mode: 'week', anchor: '2026-12-09', analysisView: true });
+  assert.equal(recordScanCalls, 2);
+  assert.equal(res.data.previousTrend.length, 7);
+  assert.equal(res.data.previousTrend[6].expense, 250);
+  assert.equal(res.data.accounts[0].recordCount, 2);
+  assert.equal(res.data.incomeAccounts[0].name, '招行卡');
+  assert.equal(res.data.incomeAccounts[0].recordCount, 1);
+  assert.equal(res.data.topExpenseRecords.length, 2);
+  assert.equal(res.data.categories[0].topRecords.length, 2);
+  assert.equal(res.data.categories[0].topRecords[0].amount, 300);
 });
