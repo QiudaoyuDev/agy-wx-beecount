@@ -285,6 +285,14 @@ async function parseReceipt(openid, data = {}, deps = {}) {
     downloadFile: deps.downloadFile,
   });
 
+  const beijingToday = getBeijingTodayYMD();
+  if (typeof deps.consumeRateLimit === "function") {
+    await deps.consumeRateLimit({ db, openid, today: beijingToday });
+  } else if (!deps.parseReceiptWithGemini) {
+    const { consumeReceiptRateLimit } = require("../shared/financial-brief-rate-limit");
+    await consumeReceiptRateLimit({ db, openid, today: beijingToday });
+  }
+
   const [categories, accounts] = await Promise.all([
     loadCategoriesFn(ledger._id),
     loadAccountsFn(openid, ledger._id),
@@ -404,6 +412,15 @@ async function parseVoice(openid, data = {}, deps = {}) {
     .map((c) => String(c.name));
   const accountNames = accounts.filter((a) => a && a.name).map((a) => String(a.name));
   const today = isValidCalendarDate(data.today) ? data.today.trim() : getBeijingTodayYMD();
+  const beijingToday = getBeijingTodayYMD();
+  const onBeforeRemoteRequest = async () => {
+    if (typeof deps.consumeRateLimit === "function") {
+      await deps.consumeRateLimit({ db, openid, today: beijingToday });
+    } else if (!deps.parseVoiceWithGemini) {
+      const { consumeVoiceRateLimit } = require("../shared/financial-brief-rate-limit");
+      await consumeVoiceRateLimit({ db, openid, today: beijingToday });
+    }
+  };
 
   const { parsed, model } = await parseVoiceWithGeminiFn({
     transcript,
@@ -411,6 +428,7 @@ async function parseVoice(openid, data = {}, deps = {}) {
     incomeCategories,
     accounts: accountNames,
     today,
+    onBeforeRemoteRequest,
   });
 
   const sanitized = sanitizeVoiceResult(parsed, { categories, accounts });

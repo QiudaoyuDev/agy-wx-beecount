@@ -563,6 +563,7 @@ async function parseVoiceWithGemini({
   client,
   apiKey,
   enableLocalFastPath = true,
+  onBeforeRemoteRequest,
 } = {}) {
   // 1. 简单单笔口语优先走纯离线正则分流（零延迟、零 Token 消耗）
   const transcriptLength = String(transcript || "").length;
@@ -586,6 +587,9 @@ async function parseVoiceWithGemini({
   }
 
   // 2. 复杂长句、多笔交易或含糊表达，放行给大模型
+  if (typeof onBeforeRemoteRequest === "function") {
+    await onBeforeRemoteRequest();
+  }
   const ai = client || getGeminiClient({ apiKey });
   const targetModel = String(
     model ||

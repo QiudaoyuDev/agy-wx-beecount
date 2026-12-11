@@ -455,6 +455,19 @@
     bind:cancel="closeMicPermissionModal"
   ></bee-confirm>
 
+  <bee-confirm
+    visible="{{rateLimitModal.visible}}"
+    title="{{rateLimitModal.title}}"
+    content="{{rateLimitModal.content}}"
+    confirm-text="{{rateLimitModal.confirmText}}"
+    show-cancel="{{false}}"
+    icon="/images/logo_216.png"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+    bind:confirm="onCloseRateLimitModal"
+    bind:cancel="onCloseRateLimitModal"
+  />
+
   <bee-toast
     show="{{toastState.show}}"
     text="{{toastState.text}}"

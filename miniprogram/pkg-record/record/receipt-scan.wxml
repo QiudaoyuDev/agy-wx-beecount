@@ -13,7 +13,6 @@
         <text class="context-ledger-name">{{ledgerName}}</text>
         <text class="ledger-type-tag {{ledgerTypeLabel === '共享' ? 'ledger-type-tag--shared' : ''}}">{{ledgerTypeLabel}}</text>
       </view>
-      <text class="beta-pill">Beta</text>
     </view>
 
     <!-- 访客只读拦截 -->
@@ -78,9 +77,9 @@
           <image class="receipt-thumb" src="{{imagePath}}" mode="aspectFill"></image>
           <view class="receipt-thumb-meta">
             <text class="receipt-thumb-title">{{records.length > 1 ? '共识别 ' + records.length + ' 笔，请核对后记账' : '已识别，请核对后记账'}}</text>
-            <text class="receipt-confidence-tag receipt-confidence-tag--{{overallConfidence}}">
-              {{overallConfidence === 'high' ? '识别置信度高' : (overallConfidence === 'low' ? '置信度较低，请仔细核对' : '请核对识别结果')}}
-            </text>
+            <view class="receipt-confidence-tag receipt-confidence-tag--{{overallConfidence}}">
+              <text>{{overallConfidence === 'high' ? '识别置信度高' : (overallConfidence === 'low' ? '置信度较低，请仔细核对' : '请核对识别结果')}}</text>
+            </view>
           </view>
         </view>
         <view class="receipt-preview-actions">
@@ -416,10 +415,23 @@
     </view>
   </view>
 
+  <bee-confirm
+    visible="{{rateLimitModal.visible}}"
+    title="{{rateLimitModal.title}}"
+    content="{{rateLimitModal.content}}"
+    confirm-text="{{rateLimitModal.confirmText}}"
+    show-cancel="{{false}}"
+    icon="/images/logo_216.png"
+    appearance-style="{{appearance.style}}"
+    dark="{{darkMode}}"
+    bind:confirm="onCloseRateLimitModal"
+    bind:cancel="onCloseRateLimitModal"
+  />
+
   <bee-loading
     variant="overlay"
     show="{{isScanning}}"
-    text="AI 正在识别票据…"
+    text="智能识别票据中…"
     appearance-style="{{appearance.style}}"
     dark="{{darkMode}}"
     animation-enabled="{{appearance.animationEnabled && appearanceVisible}}"

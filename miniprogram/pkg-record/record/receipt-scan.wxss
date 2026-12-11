@@ -87,10 +87,13 @@
 
 .receipt-confidence-tag {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   align-self: flex-start;
   font-size: 20rpx;
+  line-height: 1.2;
   font-weight: 600;
-  padding: 4rpx 12rpx;
+  padding: 6rpx 14rpx;
   border-radius: 999rpx;
 }
 

@@ -168,6 +168,12 @@ Page({
     hideAmounts: false,
     metadataState: "idle",
     canSubmit: false,
+    rateLimitModal: {
+      visible: false,
+      title: "",
+      content: "",
+      confirmText: "知道了",
+    },
     batchLimitExceeded: false,
 
     imagePath: "",
@@ -497,6 +503,11 @@ Page({
     } catch (error) {
       if (this._closed || scanSeq !== this._scanRequestSeq) return;
       const code = (error && error.code) || "";
+      if (code === "RECEIPT_RATE_LIMITED_MINUTE" || code === "RECEIPT_RATE_LIMITED_DAY") {
+        this.setData({ stage: "input", scanError: "" });
+        this.showRateLimitModal(code);
+        return;
+      }
       let message = (error && error.message) || "识图失败，请重试";
       if (code === "AI_NOT_CONFIGURED") {
         message = "AI 识图未配置，请先在云函数环境变量设置 GEMINI_API_KEY";
@@ -512,6 +523,32 @@ Page({
         this.setData({ isScanning: false });
       }
     }
+  },
+
+  showRateLimitModal(code) {
+    if (code === "RECEIPT_RATE_LIMITED_DAY") {
+      this.setData({
+        rateLimitModal: {
+          visible: true,
+          title: "今日识图次数已采满",
+          content: "今天已为你智能识别 50 次票据啦！蜜记小蜜蜂明天继续陪你一起精打细算～",
+          confirmText: "明天再来",
+        },
+      });
+      return;
+    }
+    this.setData({
+      rateLimitModal: {
+        visible: true,
+        title: "小蜜蜂采蜜太勤快啦",
+        content: "1 分钟内最多可智能识图 5 次，让小蜜蜂歇口气，稍等片刻再来识别票据吧～",
+        confirmText: "知道了",
+      },
+    });
+  },
+
+  onCloseRateLimitModal() {
+    this.setData({ "rateLimitModal.visible": false });
   },
 
   resolveTargetIndex(e) {

@@ -312,3 +312,128 @@ test("voice.js: parseWithAi 写入确认态、处理过期响应并保持失败�
     delete require.cache[pagePath];
   }
 });
+
+test("voice: 本地正则命中不触发 AI 限流，真实 AI 请求触发 1 分钟 5 次 / 1 天 50 次限流与弹窗提示", async () => {
+  const { evaluateVoiceRateLimit } = require("../cloudfunctions/yueji/shared/financial-brief-rate-limit");
+  const t0 = Date.UTC(2026, 11, 11, 6, 0, 0);
+  let doc = null;
+  for (let i = 0; i < 5; i += 1) {
+    doc = evaluateVoiceRateLimit(doc, { nowMs: t0 + i * 1000, today: "2026-12-11" });
+  }
+  assert.throws(
+    () => evaluateVoiceRateLimit(doc, { nowMs: t0 + 10000, today: "2026-12-11" }),
+    (err) => err && err.code === "VOICE_RATE_LIMITED_MINUTE"
+  );
+  assert.throws(
+    () => evaluateVoiceRateLimit({ minuteTimestamps: [], dayKey: "2026-12-11", dayCount: 50 }, { nowMs: t0 + 120000, today: "2026-12-11" }),
+    (err) => err && err.code === "VOICE_RATE_LIMITED_DAY"
+  );
+
+  // 1) 本地正则命中时不调用 onBeforeRemoteRequest
+  let quotaConsumedCount = 0;
+  const regexRes = await parseVoiceWithGemini({
+    transcript: "午饭花了35元",
+    expenseCategories: ["餐饮", "其他"],
+    incomeCategories: ["工资"],
+    accounts: ["微信零钱"],
+    today: "2026-12-11",
+    onBeforeRemoteRequest: async () => {
+      quotaConsumedCount += 1;
+    },
+  });
+  assert.equal(regexRes.model, "local-regex");
+  assert.equal(quotaConsumedCount, 0);
+
+  // 2) 复杂长句未命中正则时调用 onBeforeRemoteRequest，超限时阻断 Gemini 调用
+  let remoteApiCalled = false;
+  await assert.rejects(
+    () =>
+      parseVoiceWithGemini({
+        transcript: "昨天下午和同事AA聚餐人均八十八顺便买了杯二十块的奶茶",
+        expenseCategories: ["餐饮", "其他"],
+        incomeCategories: ["工资"],
+        accounts: ["微信零钱"],
+        today: "2026-12-11",
+        onBeforeRemoteRequest: async () => {
+          const err = new Error("minute limited");
+          err.code = "VOICE_RATE_LIMITED_MINUTE";
+          throw err;
+        },
+        client: {
+          interactions: {
+            create: async () => {
+              remoteApiCalled = true;
+              return {};
+            },
+          },
+        },
+      }),
+    (err) => err && err.code === "VOICE_RATE_LIMITED_MINUTE"
+  );
+  assert.equal(remoteApiCalled, false);
+
+  // 3) 前端收到限流错误时展示与财务简报一致的弹窗提示
+  const app = {
+    globalData: { openid: "openid_1", currentLedger: { _id: "ledger_1", role: "owner" } },
+  };
+  const pagePath = require.resolve("../miniprogram/pkg-record/record/voice");
+  const cloud = require("../miniprogram/utils/cloud");
+  let pageCfg;
+  const saved = {
+    getApp: global.getApp,
+    Page: global.Page,
+    wx: global.wx,
+    callCloud: cloud.callCloud,
+  };
+  cloud.callCloud = async (route) => {
+    if (route === "category/list") {
+      return { categories: [{ type: "expense", _id: "cat_food", name: "餐饮" }] };
+    }
+    if (route === "asset/accounts/get") {
+      return { accounts: [{ id: "acc_wx", name: "微信零钱", scope: "personal" }] };
+    }
+    const err = new Error("rate limited");
+    err.code = "VOICE_RATE_LIMITED_MINUTE";
+    throw err;
+  };
+  global.getApp = () => app;
+  global.Page = (cfg) => { pageCfg = cfg; };
+  global.wx = {
+    getStorageSync: () => null,
+    setStorageSync: () => {},
+    removeStorageSync: () => {},
+    showToast: () => {},
+  };
+  delete require.cache[pagePath];
+  require(pagePath);
+  const page = {
+    ...pageCfg,
+    data: JSON.parse(JSON.stringify(pageCfg.data)),
+    setData(patch) {
+      Object.keys(patch).forEach((k) => {
+        if (k.includes(".")) {
+          const [parent, child] = k.split(".");
+          this.data[parent] = { ...(this.data[parent] || {}), [child]: patch[k] };
+        } else {
+          this.data[k] = patch[k];
+        }
+      });
+    },
+  };
+  try {
+    await page.syncLedgerContext();
+    page.setData({ transcript: "昨天聚餐顺便买了杯奶茶" });
+    await page.parseWithAi(page.data.transcript);
+    assert.equal(page.data.rateLimitModal.visible, true);
+    assert.equal(page.data.rateLimitModal.title, "小蜜蜂采蜜太勤快啦");
+    assert.match(page.data.rateLimitModal.content, /5 次/);
+    page.onCloseRateLimitModal();
+    assert.equal(page.data.rateLimitModal.visible, false);
+  } finally {
+    cloud.callCloud = saved.callCloud;
+    global.getApp = saved.getApp;
+    global.Page = saved.Page;
+    global.wx = saved.wx;
+    delete require.cache[pagePath];
+  }
+});

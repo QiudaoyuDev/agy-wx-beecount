@@ -510,7 +510,14 @@ function createReceiptScanPage({ callCloudImpl, ledgerId = "ledger_1" } = {}) {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data)),
     setData(patch) {
-      Object.assign(this.data, patch);
+      Object.keys(patch).forEach((k) => {
+        if (k.includes(".")) {
+          const [parent, child] = k.split(".");
+          this.data[parent] = { ...(this.data[parent] || {}), [child]: patch[k] };
+        } else {
+          this.data[k] = patch[k];
+        }
+      });
     },
   };
   instance._contextKey = `openid_1:${ledgerId}`;
@@ -676,4 +683,96 @@ test("receipt-scan: 选图先压缩上传云存储传 fileID 识别、微调保�
       multiRestore();
     }
   }
+});
+
+test("receipt-scan: 限流 1 分钟 5 次与 1 天 50 次校验、前端弹窗及 UI 文案清理", async () => {
+  const {
+    evaluateReceiptRateLimit,
+    AI_RECORD_RATE_LIMIT_PER_MINUTE,
+    AI_RECORD_RATE_LIMIT_PER_DAY,
+  } = require("../cloudfunctions/yueji/shared/financial-brief-rate-limit");
+
+  assert.equal(AI_RECORD_RATE_LIMIT_PER_MINUTE, 5);
+  assert.equal(AI_RECORD_RATE_LIMIT_PER_DAY, 50);
+
+  const t0 = Date.UTC(2026, 11, 11, 6, 0, 0);
+  let doc = null;
+  for (let i = 0; i < 5; i += 1) {
+    doc = evaluateReceiptRateLimit(doc, { nowMs: t0 + i * 1000, today: "2026-12-11" });
+  }
+  assert.throws(
+    () => evaluateReceiptRateLimit(doc, { nowMs: t0 + 10000, today: "2026-12-11" }),
+    (err) => err && err.code === "RECEIPT_RATE_LIMITED_MINUTE"
+  );
+
+  const nearDayLimit = { minuteTimestamps: [], dayKey: "2026-12-11", dayCount: 50 };
+  assert.throws(
+    () => evaluateReceiptRateLimit(nearDayLimit, { nowMs: t0 + 120000, today: "2026-12-11" }),
+    (err) => err && err.code === "RECEIPT_RATE_LIMITED_DAY"
+  );
+
+  // parseReceipt 在调用模型前校验限流
+  let geminiCalled = false;
+  await assert.rejects(
+    () =>
+      parseReceipt(
+        "openid_1",
+        { ledgerId: "ledger_1", imageBase64: "QUJDRA==", mimeType: "image/png" },
+        {
+          getLedgerForUser: async () => ({ _id: "ledger_1" }),
+          assertLedgerActive: () => {},
+          getLedgerRole: () => "owner",
+          assertWritable: () => {},
+          consumeRateLimit: async () => {
+            const err = new Error("rate limited");
+            err.code = "RECEIPT_RATE_LIMITED_MINUTE";
+            throw err;
+          },
+          parseReceiptWithGemini: async () => {
+            geminiCalled = true;
+            return { parsed: {}, model: "mock" };
+          },
+        }
+      ),
+    (err) => err && err.code === "RECEIPT_RATE_LIMITED_MINUTE"
+  );
+  assert.equal(geminiCalled, false);
+
+  // 前端限流弹窗对齐简报提示
+  const { instance, restore } = createReceiptScanPage({
+    callCloudImpl: async (route) => {
+      if (route === "ai/receipt/parse") {
+        const err = new Error("daily limited");
+        err.code = "RECEIPT_RATE_LIMITED_DAY";
+        throw err;
+      }
+      return {};
+    },
+  });
+  try {
+    await instance.scanImage("wxfile://rate_limit.jpg");
+    assert.equal(instance.data.rateLimitModal.visible, true);
+    assert.equal(instance.data.rateLimitModal.title, "今日识图次数已采满");
+    assert.match(instance.data.rateLimitModal.content, /50 次/);
+    assert.equal(instance.data.rateLimitModal.confirmText, "明天再来");
+    instance.onCloseRateLimitModal();
+    assert.equal(instance.data.rateLimitModal.visible, false);
+  } finally {
+    restore();
+  }
+
+  // 页面 UI 不再包含 Beta 与 "AI 正在识别票据"，且置信度标签使用 view 包裹对齐
+  const wxml = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/pkg-record/record/receipt-scan.wxml"),
+    "utf8"
+  );
+  const wxss = fs.readFileSync(
+    path.join(__dirname, "../miniprogram/pkg-record/record/receipt-scan.wxss"),
+    "utf8"
+  );
+  assert.doesNotMatch(wxml, />Beta</);
+  assert.doesNotMatch(wxml, /AI 正在识别票据/);
+  assert.match(wxml, /智能识别票据中/);
+  assert.match(wxml, /<view class="receipt-confidence-tag/);
+  assert.match(wxss, /align-items:\s*center;/);
 });

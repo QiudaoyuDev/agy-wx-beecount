@@ -332,38 +332,13 @@
                   </view>
                 </view>
 
-                <!-- 合并后的月度 AI 总结与建议区 -->
+                <!-- 合并后的月度总结与建议区 -->
                 <view class="summary-ai-box">
-                  <view class="summary-ai-head">
-                    <view class="summary-ai-badge">
-                      <image class="summary-ai-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true" />
-                      <text class="summary-ai-kicker">AI 月度总结</text>
-                    </view>
-                    <view wx:if="{{panels.month.aiBrief && !hideAmounts}}" class="summary-ai-actions">
-                      <view
-                        wx:if="{{panels.month.aiBriefCanGenerate && !panels.month.aiBriefLoading && !panels.month.aiBriefGenerating}}"
-                        class="ai-brief-regen-btn {{(panels.month.aiBrief.isStale || !panels.month.aiBrief.topicReport) ? 'is-stale' : 'is-icon-only'}}"
-                        hover-class="touch-active"
-                        catchtap="onRegenerateAiBrief"
-                        data-mode="month"
-                        role="button"
-                        aria-label="{{(panels.month.aiBrief.isStale || !panels.month.aiBrief.topicReport) ? '更新简报' : '重新生成'}}"
-                      >
-                        <image class="ai-brief-regen-icon" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
-                        <text wx:if="{{panels.month.aiBrief.isStale || !panels.month.aiBrief.topicReport}}">更新</text>
-                      </view>
-                      <view class="ai-brief-detail-link" hover-class="touch-active" bindtap="onOpenAiBrief" data-mode="month" role="button">
-                        <text>完整简报</text>
-                        <image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image>
-                      </view>
-                    </view>
-                  </view>
-
-                  <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏，开启显示后可查看 AI 总结与建议</text>
+                  <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏，开启显示后可查看总结与建议</text>
                   <view wx:elif="{{panels.month.aiBriefLoading || panels.month.aiBriefGenerating}}" class="ai-brief-loading-wrap">
-                    <bee-loading variant="inline" text="{{panels.month.aiBriefGenerating ? '正在生成月度 AI 总结…' : '正在读取月度总结…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+                    <bee-loading variant="inline" text="{{panels.month.aiBriefGenerating ? '正在生成月度总结…' : '正在读取月度总结…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
                   </view>
-                  <view wx:elif="{{panels.month.aiBrief}}" class="summary-ai-content" bindtap="onOpenAiBrief" data-mode="month">
+                  <view wx:elif="{{panels.month.aiBrief}}" class="summary-ai-content" hover-class="touch-active" bindtap="onOpenAiBrief" data-mode="month" role="button">
                     <text class="summary-ai-title">{{panels.month.aiBriefTitle}}</text>
                     <text wx:if="{{panels.month.aiBriefAdvice}}" class="summary-ai-advice">{{panels.month.aiBriefAdvice}}</text>
                   </view>
@@ -557,22 +532,7 @@
                 <view class="ai-brief-header">
                   <view class="ai-brief-title-wrap">
                     <image class="section-title-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true" />
-                    <text class="ai-brief-kicker">{{panels.year.displayPeriod + ' · 财务简报'}}</text>
-                  </view>
-                  <view wx:if="{{panels.year.aiBrief && !hideAmounts}}" class="ai-brief-header-actions">
-                    <view
-                      wx:if="{{panels.year.aiBriefCanGenerate && !panels.year.aiBriefLoading && !panels.year.aiBriefGenerating}}"
-                      class="ai-brief-regen-btn {{(panels.year.aiBrief.isStale || !panels.year.aiBrief.topicReport) ? 'is-stale' : 'is-icon-only'}}"
-                      hover-class="touch-active"
-                      catchtap="onRegenerateAiBrief"
-                      data-mode="year"
-                      role="button"
-                      aria-label="{{(panels.year.aiBrief.isStale || !panels.year.aiBrief.topicReport) ? '更新简报' : '重新生成'}}"
-                    >
-                      <image class="ai-brief-regen-icon" src="/icons/ui/RefreshCw.svg" mode="aspectFit" aria-hidden="true"></image>
-                      <text wx:if="{{panels.year.aiBrief.isStale || !panels.year.aiBrief.topicReport}}">更新</text>
-                    </view>
-                    <view class="ai-brief-detail-link"><text>完整简报</text><image class="inline-chevron-svg" src="/icons/ui/ChevronRight.svg" mode="aspectFit" aria-hidden="true"></image></view>
+                    <text class="ai-brief-kicker">财务简报</text>
                   </view>
                 </view>
                 <text wx:if="{{hideAmounts}}" class="ai-brief-state-text">金额已隐藏</text>

@@ -248,6 +248,12 @@ Page({
     metadataState: "idle",
     contextChanged: false,
     transcriptDirty: false,
+    rateLimitModal: {
+      visible: false,
+      title: "",
+      content: "",
+      confirmText: "知道了",
+    },
     canSubmit: false,
     notices: [],
     batchLimitExceeded: false,
@@ -870,6 +876,10 @@ Page({
         code: code || "UNKNOWN",
         transcriptLength: text.length,
       });
+      if (code === "VOICE_RATE_LIMITED_MINUTE" || code === "VOICE_RATE_LIMITED_DAY") {
+        this.showRateLimitModal(code);
+        return;
+      }
       let title = (error && error.message) || "AI 解析失败，请重试或改用本地解析";
       if (code === "AI_NOT_CONFIGURED") {
         title = "AI 语音解析未配置，请先设置 GEMINI_API_KEY";
@@ -886,6 +896,32 @@ Page({
         this.setData({ aiParsing: false });
       }
     }
+  },
+
+  showRateLimitModal(code) {
+    if (code === "VOICE_RATE_LIMITED_DAY") {
+      this.setData({
+        rateLimitModal: {
+          visible: true,
+          title: "今日语音解析次数已采满",
+          content: "今天已为你进行 50 次 AI 语音解析啦！可继续使用本地解析，明天小蜜蜂再来帮你整理～",
+          confirmText: "明天再来",
+        },
+      });
+      return;
+    }
+    this.setData({
+      rateLimitModal: {
+        visible: true,
+        title: "小蜜蜂采蜜太勤快啦",
+        content: "1 分钟内最多可使用 5 次 AI 语音解析，让小蜜蜂歇口气，可先使用本地解析或稍等片刻再来～",
+        confirmText: "知道了",
+      },
+    });
+  },
+
+  onCloseRateLimitModal() {
+    this.setData({ "rateLimitModal.visible": false });
   },
 
   toggleTranscriptExpand() {

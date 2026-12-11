@@ -153,7 +153,8 @@ test("财务简报入口保留落库读取，主题和操作由独立分包详�
   assert.match(analytics, /class="ai-brief-card bee-card/);
   assert.match(analytics, /bindtap="onOpenAiBrief"/);
   assert.match(analytics, /hideAmounts/);
-  assert.match(analytics, /aiBrief\.isStale/);
+  assert.doesNotMatch(analytics, /完整简报|AI 月度总结|· 财务简报|ai-brief-regen-btn/);
+  assert.match(detail, /brief\.isStale/);
   assert.doesNotMatch(analytics, /ai-brief-sheet-mask|ai-brief-chips/);
   assert.match(entry, /"ai\/analysis\/insight\/get"/);
   assert.match(entry, /_aiBriefRequestId/);
