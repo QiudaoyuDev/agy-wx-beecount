@@ -94,14 +94,25 @@ function comparisonTopic(snapshot, driver) {
   };
 }
 
+function nextMonthStart(ym) {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  if (!y || !m) return "";
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  return `${String(ny).padStart(4, "0")}-${String(nm).padStart(2, "0")}-01`;
+}
+
 function buildBriefTopics(snapshot) {
   const topics = [];
   const { cashflow = {}, comparison, comparisonRange, budget = {}, recurring = [] } = snapshot;
   const active = budget.source === "current_settings";
   const risk = budgetRisk(budget) && (budget.status !== "fast" ||
     (snapshot.days >= 7 && cashflow.expenseCount >= 5 && snapshot.spendingBehavior.topRecordShare < 0.3));
-  const enough = cashflow.recordCount >= 5 && snapshot.referenceRecordCount >= 5;
-  const driver = enough && comparisonRange && comparison && (snapshot.categoryDrivers || []).find(item =>
+  const hasCurrentEnough = Number(cashflow.recordCount || 0) >= 5;
+  const hasComparison = Boolean(
+    comparisonRange && comparison && hasCurrentEnough && Number(snapshot.referenceRecordCount || 0) >= 5
+  );
+  const driver = hasComparison && (snapshot.categoryDrivers || []).find(item =>
     stableCategory(item.key) && item.significant && Number.isInteger(item.currentCount) && Number.isInteger(item.previousCount) &&
     (cashflow.incomeCount > 0 || !item.key.startsWith("income:")) &&
     (item.currentCount > 0 || item.previousCount > 0) &&
@@ -157,7 +168,7 @@ function buildBriefTopics(snapshot) {
       topics.push({ key: "coverage", reasonCode: "future_income", title: "本期有未来日期的收入",
         explanation: "有 " + future.incomeCount + " 笔收入账单的日期晚于 " + snapshot.asOf + "，未计入截至该日的收支。",
         evidence: {}, actions: [{ kind: "range", range: futureRange, type: "income", label: "查看未来日期的收入账单" }] });
-    } else if (cashflow.expenseCount > 0 && comparisonRange && comparison && comparison.income.previousCents > 0) {
+    } else if (hasComparison && cashflow.expenseCount > 0 && comparisonRange && comparison && comparison.income.previousCents > 0) {
       topics.push({ key: "coverage", reasonCode: "missing_income", title: "上期同期有收入记录，本期截至统计日为零",
         explanation: "上期同期已记录收入 " + money(comparison.income.previousCents) + "。可以核对本期明细是否符合实际到账情况。",
         evidence: {}, actions: [
@@ -166,7 +177,119 @@ function buildBriefTopics(snapshot) {
         ] });
     }
   }
-  return { topics: topics.slice(0, 3).map(topic => ({ ...topic, questions: buildQuestions(topic, snapshot) })), status: topics.length ? "ready" : enough ? "quiet" : "insufficient" };
+  if (hasCurrentEnough && !hasComparison && topics.length < 3) {
+    const periodWord = snapshot.mode === "year" ? "本年" : "本期";
+    const topExp = (snapshot.categoryDrivers || [])
+      .filter(item => item.key && item.key.startsWith("expense:") && item.currentCount > 0 && stableCategory(item.key))
+      .sort((a, b) => b.currentCents - a.currentCents)[0];
+    if (topExp && !topics.some(t => t.key === "self-category:" + topExp.key || t.key === "category:" + topExp.key)) {
+      const sharePct = cashflow.expenseCents > 0 ? Math.round((topExp.currentCents / cashflow.expenseCents) * 100) : 0;
+      topics.push({
+        key: "self-category:" + topExp.key,
+        reasonCode: "self_structure",
+        title: topExp.name + "是" + periodWord + "最大支出",
+        explanation: "累计支出 " + money(topExp.currentCents) + "（" + topExp.currentCount + " 笔，占总支出 " + sharePct + "%）。",
+        evidence: {},
+        evidenceRows: [
+          { label: "分类支出", value: money(topExp.currentCents) },
+          { label: "消费笔数", value: topExp.currentCount + " 笔" },
+          { label: "占总支出", value: sharePct + "%" },
+        ],
+        actions: [categoryAction(snapshot, topExp.key, snapshot.periodRange, "查看分类账单")],
+      });
+    }
+
+    if (topics.length < 3) {
+      const yearMonths = snapshot.mode === "year" && snapshot.trends && Array.isArray(snapshot.trends.months)
+        ? snapshot.trends.months.filter(item => item.month && item.month.startsWith(snapshot.anchor) && item.expenseCount > 0)
+        : [];
+      if (yearMonths.length >= 2) {
+        const peakMonth = [...yearMonths].sort((a, b) => b.expenseCents - a.expenseCents)[0];
+        const avgMonthCents = Math.round(yearMonths.reduce((sum, item) => sum + item.expenseCents, 0) / yearMonths.length);
+        const start = peakMonth.month + "-01";
+        const rawEnd = nextMonthStart(peakMonth.month);
+        const end = snapshot.periodRange && snapshot.periodRange.end && rawEnd > snapshot.periodRange.end
+          ? snapshot.periodRange.end : rawEnd;
+        topics.push({
+          key: "self-peak:" + peakMonth.month,
+          reasonCode: "self_peak",
+          title: peakMonth.month + " 是本年支出峰值月",
+          explanation: "当月支出 " + money(peakMonth.expenseCents) + "，高于有支出月份均值 " + money(avgMonthCents) + "。",
+          evidence: {},
+          evidenceRows: [
+            { label: "峰值月支出", value: money(peakMonth.expenseCents) },
+            { label: "月均支出", value: money(avgMonthCents) },
+            { label: "峰值月笔数", value: peakMonth.expenseCount + " 笔" },
+          ],
+          actions: start && end ? [{ kind: "range", range: { start, end }, type: "expense", label: "查看峰值月支出" }] : [],
+        });
+      } else if (
+        snapshot.spendingBehavior &&
+        snapshot.spendingBehavior.largestRecords &&
+        snapshot.spendingBehavior.largestRecords[0] &&
+        snapshot.spendingBehavior.topRecordShare >= 0.25
+      ) {
+        const largest = snapshot.spendingBehavior.largestRecords[0];
+        const sharePct = Math.round(snapshot.spendingBehavior.topRecordShare * 100);
+        const withoutCents = Math.max(0, cashflow.expenseCents - largest.amountCents);
+        topics.push({
+          key: "self-large:" + (largest.id || largest.date),
+          reasonCode: "self_large",
+          title: "单笔大额支出占比较高",
+          explanation: "最大一笔支出 " + money(largest.amountCents) + "，占总支出 " + sharePct + "%；剔除后其余支出共 " + money(withoutCents) + "。",
+          evidence: {},
+          evidenceRows: [
+            { label: "最大单笔", value: money(largest.amountCents) },
+            { label: "占总支出", value: sharePct + "%" },
+            { label: "剔除后支出", value: money(withoutCents) },
+          ],
+          actions: largest.id ? [{ kind: "record", recordId: largest.id, label: "查看该笔大额账单" }] : [],
+        });
+      }
+    }
+
+    if (topics.length < 3) {
+      if (cashflow.incomeCount > 0) {
+        const saveRatePct = cashflow.saveRate != null ? Math.round(cashflow.saveRate) : 0;
+        const surplusMonths = snapshot.trends && typeof snapshot.trends.surplusMonths === "number"
+          ? snapshot.trends.surplusMonths : null;
+        topics.push({
+          key: "self-balance",
+          reasonCode: "self_balance",
+          title: cashflow.balanceCents >= 0 ? periodWord + "实现净结余" : periodWord + "支出大于收入",
+          explanation: "累计收入 " + money(cashflow.incomeCents) + "，支出 " + money(cashflow.expenseCents) +
+            "，净结余 " + (cashflow.balanceCents < 0 ? "-" : "") + money(cashflow.balanceCents) + "（储蓄率 " + saveRatePct + "%）。",
+          evidence: {},
+          evidenceRows: [
+            { label: "累计收入", value: money(cashflow.incomeCents) },
+            { label: "累计支出", value: money(cashflow.expenseCents) },
+            { label: "净结余", value: (cashflow.balanceCents < 0 ? "-" : "") + money(cashflow.balanceCents) },
+            ...(surplusMonths !== null
+              ? [{ label: "盈余月数", value: surplusMonths + " 个月" }]
+              : [{ label: "储蓄率", value: saveRatePct + "%" }]),
+          ],
+          actions: [{ kind: "range", range: snapshot.periodRange, type: "expense", label: "查看本期支出明细" }],
+        });
+      } else if (cashflow.expenseCount > 0 && !topics.some(t => t.key === "coverage")) {
+        topics.push({
+          key: "self-expense-summary",
+          reasonCode: "self_balance",
+          title: periodWord + "累计支出概览",
+          explanation: "共记录 " + cashflow.expenseCount + " 笔支出合计 " + money(cashflow.expenseCents) + "。补充收入记录后可查看完整储蓄率与结余表现。",
+          evidence: {},
+          evidenceRows: [
+            { label: "累计支出", value: money(cashflow.expenseCents) },
+            { label: "支出笔数", value: cashflow.expenseCount + " 笔" },
+          ],
+          actions: [{ kind: "range", range: snapshot.periodRange, type: "expense", label: "查看本期支出明细" }],
+        });
+      }
+    }
+  }
+  return {
+    topics: topics.slice(0, 3).map(topic => ({ ...topic, questions: buildQuestions(topic, snapshot) })),
+    status: topics.length ? "ready" : hasCurrentEnough ? "quiet" : "insufficient",
+  };
 }
 
 const AI_PRIORITIES = {

@@ -160,7 +160,7 @@ Page({
       } : null,
       topics,
       message: report && !topics.length
-        ? (report.status === "quiet" ? "暂未发现值得处理的变化" : "记录不足，暂无法比较")
+        ? (report.status === "quiet" ? "暂未发现值得处理的变化" : "本期记录较少，多记几笔后再来生成")
         : "",
     });
   },
@@ -215,7 +215,7 @@ Page({
     try {
       const res = await callCloud("ai/analysis/insight", {
         ...this._context, force: Boolean(brief), tone: (getAppearance() || {}).briefTone || "gentle",
-      }, { showError: false, timeoutMs: 20000 });
+      }, { showError: false, timeoutMs: this._context.mode === "year" ? 28000 : 20000 });
       if (request !== this._request || !this.contextActive()) return;
       this.applyBrief(res);
       this.setData({ generating: false });

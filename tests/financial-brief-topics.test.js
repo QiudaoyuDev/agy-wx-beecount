@@ -154,8 +154,8 @@ test("主题简报事务保存模型回退，保留旧客户端字段和既有�
 test("账本只有支出且没有同期收入参照，简报不会把零收入当成重点", () => {
   const snapshot = buildFinancialMetrics(period, rows("2026-12", [20, 30, 40, 50, 60]), {}, today);
   const report = buildBriefTopics(snapshot);
-  assert.equal(report.status, "insufficient");
-  assert.deepEqual(report.topics, []);
+  assert.equal(report.status, "ready");
+  assert.equal(report.topics.some(t => t.reasonCode === "missing_income"), false);
 });
 
 test("本月稍后有收入账单时提示截至日口径，并定位未来收入", () => {
@@ -282,4 +282,36 @@ test("normalizeAiTopicReport 严格校验 actionIds 白名单并在畸形输出�
 
   assert.equal(normalizeAiTopicReport({ headline: "", cardSummary: "x", topics: [] }, actionMap, "month"), null);
   assert.equal(normalizeAiTopicReport(null, actionMap, "month"), null);
+});
+
+test("无去年对比数据时，年度规则兜底输出自身结构/峰值/结余主题；本期不足5笔仍为 insufficient", () => {
+  const yearPeriod = getBriefPeriod("year", "2026", "2026-12-31");
+  const yearRecords = [
+    { _id: "y1", type: "income", amount: 10000, categoryId: "pay", categoryName: "工资", date: "2026-08-01" },
+    { _id: "y2", type: "expense", amount: 1200, categoryId: "food", categoryName: "餐饮", date: "2026-08-10" },
+    { _id: "y3", type: "expense", amount: 800, categoryId: "food", categoryName: "餐饮", date: "2026-09-12" },
+    { _id: "y4", type: "expense", amount: 2500, categoryId: "shop", categoryName: "购物", date: "2026-10-05" },
+    { _id: "y5", type: "expense", amount: 1500, categoryId: "food", categoryName: "餐饮", date: "2026-10-20" },
+    { _id: "y6", type: "expense", amount: 500, categoryId: "food", categoryName: "餐饮", date: "2026-11-02" },
+    { _id: "y7", type: "expense", amount: 600, categoryId: "food", categoryName: "餐饮", date: "2026-11-15" },
+    { _id: "y8", type: "expense", amount: 300, categoryId: "traffic", categoryName: "交通", date: "2026-12-01" },
+    { _id: "y9", type: "expense", amount: 400, categoryId: "traffic", categoryName: "交通", date: "2026-12-08" },
+    { _id: "y10", type: "expense", amount: 200, categoryId: "food", categoryName: "餐饮", date: "2026-12-12" },
+  ];
+  const snap = buildFinancialMetrics(yearPeriod, yearRecords, {}, "2026-12-31");
+  assert.equal(snap.referenceRecordCount, 0);
+  const report = buildBriefTopics(snap);
+  assert.equal(report.status, "ready");
+  assert.ok(report.topics.some(t => t.reasonCode === "self_structure"));
+  assert.ok(report.topics.some(t => t.reasonCode === "self_peak"));
+  assert.ok(report.topics.some(t => t.reasonCode === "self_balance"));
+
+  const sparseSnap = buildFinancialMetrics(yearPeriod, yearRecords.slice(0, 3), {}, "2026-12-31");
+  assert.equal(buildBriefTopics(sparseSnap).status, "insufficient");
+
+  const { payload } = buildAiBriefPayload({ snapshot: snap, records: yearRecords, ledger: {}, tone: "gentle" });
+  assert.equal(payload.hasComparison, false);
+  assert.equal(payload.comparison, null);
+  assert.equal(payload.cashflow.saveRate, snap.cashflow.saveRate);
+  assert.ok(payload.categoryDrivers.every(d => d.previousYuan === undefined && typeof d.share === "number"));
 });

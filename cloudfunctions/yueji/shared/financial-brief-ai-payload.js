@@ -146,7 +146,7 @@ function buildMonthlyBreakdown(periodRecords, anchorYear) {
   }));
 }
 
-function normalizeSnapshotMetrics(snapshot, memberAliasMap) {
+function normalizeSnapshotMetrics(snapshot, memberAliasMap, hasComparison = true) {
   const cf = snapshot.cashflow || {};
   const cmp = snapshot.comparison || {};
   const cmpSide = (side) => side ? {
@@ -177,18 +177,36 @@ function normalizeSnapshotMetrics(snapshot, memberAliasMap) {
     })),
   };
 
-  const categoryDrivers = (snapshot.categoryDrivers || []).slice(0, 12).map((d) => ({
-    name: d.name,
-    type: String(d.key || "").startsWith("income:") ? "income" : "expense",
-    currentYuan: centsToYuan(d.currentCents),
-    previousYuan: centsToYuan(d.previousCents),
-    deltaYuan: centsToYuan(d.deltaCents),
-    rate: roundRate(d.rate),
-    significant: Boolean(d.significant),
-    currentCount: d.currentCount || 0,
-    previousCount: d.previousCount || 0,
-    state: d.state,
-  }));
+  const totalExpenseCents = Number((snapshot.cashflow && snapshot.cashflow.expenseCents) || 0);
+  const totalIncomeCents = Number((snapshot.cashflow && snapshot.cashflow.incomeCents) || 0);
+  const categoryDrivers = hasComparison
+    ? (snapshot.categoryDrivers || []).slice(0, 12).map((d) => ({
+      name: d.name,
+      type: String(d.key || "").startsWith("income:") ? "income" : "expense",
+      currentYuan: centsToYuan(d.currentCents),
+      previousYuan: centsToYuan(d.previousCents),
+      deltaYuan: centsToYuan(d.deltaCents),
+      rate: roundRate(d.rate),
+      significant: Boolean(d.significant),
+      currentCount: d.currentCount || 0,
+      previousCount: d.previousCount || 0,
+      state: d.state,
+    }))
+    : (snapshot.categoryDrivers || [])
+      .filter((d) => (d.currentCount || 0) > 0 || (d.currentCents || 0) > 0)
+      .sort((a, b) => (b.currentCents || 0) - (a.currentCents || 0))
+      .slice(0, 12)
+      .map((d) => {
+        const type = String(d.key || "").startsWith("income:") ? "income" : "expense";
+        const denom = type === "income" ? totalIncomeCents : totalExpenseCents;
+        return {
+          name: d.name,
+          type,
+          currentYuan: centsToYuan(d.currentCents),
+          currentCount: d.currentCount || 0,
+          share: roundRate(denom > 0 ? (d.currentCents || 0) / denom : 0),
+        };
+      });
 
   const incStab = snapshot.incomeStability || {};
   const incomeStability = {
@@ -285,13 +303,13 @@ function normalizeSnapshotMetrics(snapshot, memberAliasMap) {
       incomeCount: cf.incomeCount || 0,
       expenseCount: cf.expenseCount || 0,
       recordCount: cf.recordCount || 0,
-      savingsRate: roundRate(cf.savingsRate),
+      saveRate: roundRate(cf.saveRate !== undefined ? cf.saveRate : cf.savingsRate),
     },
-    comparison: {
+    comparison: hasComparison ? {
       income: cmpSide(cmp.income),
       expense: cmpSide(cmp.expense),
       balance: cmpSide(cmp.balance),
-    },
+    } : null,
     categoryDrivers,
     budget: normBudget,
     incomeStability,
@@ -404,8 +422,13 @@ function buildAiBriefPayload({ snapshot, records = [], ledger = {}, tone = "gent
     (!periodRange.end || r.date < periodRange.end)
   );
 
+  const hasComparison = Boolean(
+    snapshot.comparisonRange && snapshot.comparison && Number(snapshot.referenceRecordCount || 0) >= 5
+  );
+  const referenceRecordCount = Number(snapshot.referenceRecordCount || 0);
+
   const memberAliasMap = buildMemberAliasMap(snapshot, periodRecords);
-  const metrics = normalizeSnapshotMetrics(snapshot, memberAliasMap);
+  const metrics = normalizeSnapshotMetrics(snapshot, memberAliasMap, hasComparison);
   const compactAll = periodRecords.map((r) => toCompactRecord(r, memberAliasMap, isSharedLedger));
 
   let sampledRecords = [];
@@ -415,20 +438,20 @@ function buildAiBriefPayload({ snapshot, records = [], ledger = {}, tone = "gent
   if (snapshot.mode === "year") {
     monthlyBreakdown = buildMonthlyBreakdown(periodRecords, snapshot.anchor);
     const byAmountDesc = [...compactAll].sort((a, b) => b.amountYuan - a.amountYuan);
-    const top30 = byAmountDesc.slice(0, 30);
-    highFrequencyItems = aggregateHighFrequency(compactAll, 30);
+    const top20 = byAmountDesc.slice(0, 20);
+    highFrequencyItems = aggregateHighFrequency(compactAll, 20);
 
     const peakMonth = [...monthlyBreakdown]
       .sort((a, b) => b.expenseYuan - a.expenseYuan)[0];
-    const peakMonthTop20 = peakMonth
+    const peakMonthTop15 = peakMonth
       ? compactAll
         .filter((r) => r.type === "expense" && r.date.startsWith(peakMonth.month))
         .sort((a, b) => b.amountYuan - a.amountYuan)
-        .slice(0, 20)
+        .slice(0, 15)
       : [];
 
     const seen = new Set();
-    for (const r of [...top30, ...peakMonthTop20]) {
+    for (const r of [...top20, ...peakMonthTop15]) {
       const dedupKey = r.id || `${r.date}|${r.amountYuan}|${r.category}|${r.note}`;
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
@@ -469,6 +492,8 @@ function buildAiBriefPayload({ snapshot, records = [], ledger = {}, tone = "gent
     isInProgress,
     remainingDays,
     isSharedLedger,
+    hasComparison,
+    referenceRecordCount,
     periodRange,
     comparisonRange: snapshot.comparisonRange || null,
     ...metrics,

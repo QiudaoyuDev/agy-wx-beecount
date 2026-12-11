@@ -32,7 +32,7 @@ const { assertLedgerActive } = require("./ledger-state");
 
 const SCHEMA_VERSION = 2;
 const METRIC_VERSION = 2;
-const PROMPT_VERSION = 3;
+const PROMPT_VERSION = 4;
 const UNIFIED_TYPE = "all";
 
 function error(code) {
@@ -246,7 +246,7 @@ function createBriefStore({ db, getLedgerRole, prioritizeTopics, generateFullBri
         return { cached: publicBrief(old, current, period) };
       }
       if (old && old.generationState && old.generationState.expiresAt > Date.now()) throw error("BRIEF_GENERATING");
-      const generationState = { token, expiresAt: Date.now() + 25000 };
+      const generationState = { token, expiresAt: Date.now() + 35000 };
       if (old) {
         // CloudBase expands plain objects into nested updates. Replace the field when the prior lease is null.
         await ref.update({ data: { generationState: db.command.set(generationState) } });
@@ -264,23 +264,24 @@ function createBriefStore({ db, getLedgerRole, prioritizeTopics, generateFullBri
     });
     if (acquired.cached) return acquired.cached;
     try {
+      const totalBudgetMs = period.mode === "year" ? 22000 : 15000;
       const rawSnapshot = await loadSnapshot(openid, data, acquired.knownBudget);
       const { _aiRecords, ...snapshot } = rawSnapshot || {};
-      if (Date.now() - started >= 15000) throw error("BRIEF_STATISTICS_TIMEOUT");
+      if (Date.now() - started >= totalBudgetMs) throw error("BRIEF_STATISTICS_TIMEOUT");
       if (snapshot.syncRevision !== revision || snapshot.asOf !== period.asOf) throw error("ANALYSIS_SNAPSHOT_CHANGED");
       if (Buffer.byteLength(JSON.stringify(snapshot)) > 700 * 1024) throw error("BRIEF_SNAPSHOT_TOO_LARGE");
 
       const nextFingerprint = computeInputFingerprint(snapshot, tone);
       const prior = acquired.priorDoc;
       let record;
-      if (
+      const canReusePrior =
         prior &&
         prior.schemaVersion === SCHEMA_VERSION &&
         prior.metricVersion === METRIC_VERSION &&
         prior.promptVersion === PROMPT_VERSION &&
-        (!acquired.useTopics || prior.topicVersion === 1) &&
-        prior.inputFingerprint === nextFingerprint
-      ) {
+        (!acquired.useTopics || (!data.force && prior.topicVersion === 1 && prior.aiTopicReport && prior.topicAiVersion === TOPIC_AI_VERSION)) &&
+        prior.inputFingerprint === nextFingerprint;
+      if (canReusePrior) {
         const { generationState: _gs, _id: _docId, ...restPrior } = prior;
         const keepPriorAi = acquired.useTopics && prior.aiTopicReport && prior.topicAiVersion === TOPIC_AI_VERSION;
         record = {
@@ -298,7 +299,7 @@ function createBriefStore({ db, getLedgerRole, prioritizeTopics, generateFullBri
         const candidates = buildBriefCandidates(snapshot, type);
         let selected;
         let model = "";
-        const remaining = 15000 - (Date.now() - started);
+        const remaining = totalBudgetMs - (Date.now() - started);
         if (!acquired.useTopics && remaining > 1000 && snapshot.cashflow.recordCount >= 5) {
           try {
             const result = await choose(candidates, remaining, { tone });
@@ -330,7 +331,7 @@ function createBriefStore({ db, getLedgerRole, prioritizeTopics, generateFullBri
         };
 
         if (acquired.useTopics && (period.mode === "month" || period.mode === "year")) {
-          const fullRemaining = 15000 - (Date.now() - started);
+          const fullRemaining = totalBudgetMs - (Date.now() - started);
           if (generateFullBrief && fullRemaining > 1500) {
             const modelStarted = Date.now();
             let outcome = "invalid";
@@ -371,7 +372,7 @@ function createBriefStore({ db, getLedgerRole, prioritizeTopics, generateFullBri
           } else if (period.mode === "month" && prioritizeTopics) {
             const report = buildBriefTopics(snapshot);
             const input = buildTopicModelInput(report, enabledTopicScenarios(), tone);
-            const topicRemaining = 15000 - (Date.now() - started);
+            const topicRemaining = totalBudgetMs - (Date.now() - started);
             const fingerprint = input ? topicInputFingerprint(input, report) : "";
             const alreadyTried = record.topicAiVersion === TOPIC_AI_VERSION && record.topicInputFingerprint === fingerprint;
             if (input && !alreadyTried && topicRemaining > 1000) {

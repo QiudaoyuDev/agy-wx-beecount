@@ -259,3 +259,67 @@ test("store.generate 月度与年度均触发 generateFullBrief，剥离 _aiReco
   assert.equal(monthBrief.generationSource, "rules");
   assert.equal(monthBrief.topicReport.source, "rules");
 });
+
+test("store.generate 首次降级为 rules 后再次 force=true 会重新调用 AI，且无去年数据时年度仍产出 annualProfile", async () => {
+  const { createBriefStore } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+  const { getBriefPeriod } = require("../cloudfunctions/yueji/shared/financial-brief-snapshot");
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+
+  const ledger = { _id: "l-retry", syncRevision: 5 };
+  const savedDocs = {};
+  const collection = name => ({ doc(id) {
+    if (name === "ledgers") return { get: async () => ({ data: ledger }) };
+    return {
+      get: async () => ({ data: savedDocs[id] || null }),
+      set: async ({ data }) => { savedDocs[id] = data; },
+      update: async ({ data }) => { savedDocs[id] = { ...(savedDocs[id] || {}), ...data }; },
+    };
+  } });
+  const db = { command: { set: v => v }, runTransaction: fn => fn({ collection }) };
+
+  const today = "2026-12-15";
+  const yearPeriod = getBriefPeriod("year", "2026", today);
+  const yearOnlyRecords = [
+    { _id: "r1", type: "income", amount: 8000, categoryId: "pay", categoryName: "工资", date: "2026-10-01" },
+    { _id: "r2", type: "expense", amount: 1000, categoryId: "food", categoryName: "餐饮", date: "2026-10-05" },
+    { _id: "r3", type: "expense", amount: 1200, categoryId: "food", categoryName: "餐饮", date: "2026-11-05" },
+    { _id: "r4", type: "expense", amount: 600, categoryId: "shop", categoryName: "购物", date: "2026-11-15" },
+    { _id: "r5", type: "expense", amount: 500, categoryId: "food", categoryName: "餐饮", date: "2026-12-02" },
+  ];
+  const snapshot = { ...buildFinancialMetrics(yearPeriod, yearOnlyRecords, ledger, today), syncRevision: 5, _aiRecords: yearOnlyRecords };
+  assert.equal(snapshot.referenceRecordCount, 0);
+
+  let aiCalls = 0;
+  const store = createBriefStore({
+    db,
+    getLedgerRole: () => "owner",
+    generateFullBrief: async ({ payload }) => {
+      aiCalls++;
+      if (aiCalls === 1) throw new Error("MOCK_TIMEOUT");
+      assert.equal(payload.hasComparison, false);
+      return {
+        model: "gemini-4-hydrogen",
+        parsed: {
+          headline: "2026 年度储蓄稳健",
+          cardSummary: "本年结余率良好，餐饮为主要支出。",
+          annualProfile: { keyword: "稳步积累", peakInsight: "11月支出略高", nextYearPlan: "控制餐饮占比" },
+          topics: [{
+            key: "self-food", tag: "高频习惯", title: "餐饮为核心支出",
+            explanation: "本年餐饮累计 ¥2700.00。", advice: "保持当前消费节奏。",
+            evidenceRows: [{ label: "餐饮支出", value: "¥2700.00" }],
+            actionIds: ["cat_exp_0"], questions: [],
+          }],
+        },
+      };
+    },
+  });
+
+  const first = await store.generate("u1", ledger, { mode: "year", anchor: "2026", type: "all", topicVersion: 1 }, today, async () => snapshot);
+  assert.equal(first.generationSource, "rules");
+  assert.equal(first.topicReport.status, "ready");
+
+  const second = await store.generate("u1", ledger, { mode: "year", anchor: "2026", type: "all", topicVersion: 1, force: true }, today, async () => snapshot);
+  assert.equal(aiCalls, 2);
+  assert.equal(second.generationSource, "ai");
+  assert.equal(second.topicReport.annualProfile.keyword, "稳步积累");
+});

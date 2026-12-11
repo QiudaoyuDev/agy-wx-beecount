@@ -822,19 +822,25 @@ async function generateFullFinancialBriefWithGemini(
     "2. actionIds 必须严格从输入 actionCatalog 中选取 1~2 个合法 id，严禁编造未出现的 id。",
     "3. 仅限记账习惯、消费结构与预算管理建议，严禁提供任何理财、股票、基金、保险或借贷推荐。",
     "4. 当 isSharedLedger === true 时，严禁评价、对比、揣测或指责任何家庭成员。",
-    "5. 若样本不足（recordCount < 5），须如实提示样本不足并温和鼓励继续记账，不强行归因。",
+    "5. 仅当本周期自身 cashflow.recordCount < 5 时才提示样本不足并温和鼓励继续记账；不要因为没有上期/去年对比数据而判定样本不足。",
     "6. headline 控制在 18 字以内；cardSummary 为 1~2 句精炼摘要（不超过 80 字），适合在洞察页卡片直接展示。",
     toneGuide,
   ].join("\n");
 
+  const comparisonPrompt = payload && payload.hasComparison === false
+    ? "重要：上一周期无足够对比数据（hasComparison=false），严禁提及「较去年/同比/较上期」或抱怨「记录不足无法比较」。请完全围绕本周期自身数据，从支出结构占比、月度峰值与消费节奏、高频小额习惯、一次性大额占比、储蓄率与预算规划切入，给出完整且有价值的简报。"
+    : "当前存在有效上期对比数据（hasComparison=true），可结合同比/环比变化解释核心驱动因素。";
+
   const modePrompt = mode === "year"
     ? [
       "当前分析周期为【年度】。",
+      comparisonPrompt,
       "请重点分析：全年储蓄率与盈余月数、12 个月收支峰值与低谷成因、全年高频隐形开销大头、收入稳定性与来年预算锚点。",
-      "请输出 3~4 个最有价值的 topics，并且必须输出 annualProfile（包含 keyword 年度关键词、peakInsight 年度节奏与峰值成因、nextYearPlan 来年预算与节奏参考）。",
+      "请输出 3~4 个最有价值的 topics，并且必须输出 annualProfile（即使无去年对比，也要根据本年自身数据输出 keyword 年度关键词、peakInsight 本年峰值月份及成因、nextYearPlan 来年预算与储蓄参考）。",
     ].join("\n")
     : [
       "当前分析周期为【月度】。",
+      comparisonPrompt,
       "请重点分析：区分一次性大额支出与日常消费基线、挖掘备注中的高频小额消费与疑似周期扣款。",
       payload && payload.isInProgress
         ? "当前月份尚未结束（isInProgress=true），请结合 remainingDays 与预算/近期均值给出剩余天数的日均控制建议。"

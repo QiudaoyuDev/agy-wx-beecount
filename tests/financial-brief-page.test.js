@@ -148,4 +148,12 @@ test("analytics.js getBriefTitle 与 getBriefAdvice 优先读取 cardSummary 且
   };
   assert.equal(analyticsPage.getBriefTitle(quietBrief), "暂未发现值得处理的变化");
   assert.equal(analyticsPage.getBriefAdvice(quietBrief), "");
+
+  const insufficientBrief = {
+    headline: "旧标题",
+    summary: "不应回退的旧摘要",
+    topicReport: { status: "insufficient", topics: [] },
+  };
+  assert.equal(analyticsPage.getBriefTitle(insufficientBrief), "本期记录较少，多记几笔后再来生成");
+  assert.equal(analyticsPage.getBriefAdvice(insufficientBrief), "");
 });

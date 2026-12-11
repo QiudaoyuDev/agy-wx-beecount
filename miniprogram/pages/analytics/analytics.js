@@ -2333,7 +2333,7 @@ Page({
     if (report.topics && report.topics.length) {
       return report.headline || brief.headline || report.topics[0].title || "";
     }
-    return report.status === "quiet" ? "暂未发现值得处理的变化" : "记录不足，暂无法比较";
+    return report.status === "quiet" ? "暂未发现值得处理的变化" : "本期记录较少，多记几笔后再来生成";
   },
 
   getBriefAdvice(brief) {
@@ -2423,7 +2423,7 @@ Page({
           force: true,
           tone,
         },
-        { showError: false, timeoutMs: 20000 }
+        { showError: false, timeoutMs: mode === "year" ? 28000 : 20000 }
       );
       if (this._unloaded || this._hidden || this.data.hideAmounts ||
         reqId !== this._aiBriefRequestIds[mode] || this.getAiBriefCacheKey(mode) !== cacheKey) {
