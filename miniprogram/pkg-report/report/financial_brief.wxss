@@ -239,3 +239,102 @@
   color: var(--bee-text-primary);
   font-size: 26rpx;
 }
+
+.brief-annual-card {
+  background: linear-gradient(135deg, var(--bee-surface) 0%, var(--bee-primary-soft-12, rgba(248, 201, 28, 0.12)) 100%);
+  border: 1rpx solid var(--bee-primary-soft-20, rgba(248, 201, 28, 0.22));
+}
+
+.brief-annual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 18rpx;
+}
+
+.brief-annual-kicker {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--bee-text-primary);
+}
+
+.brief-annual-keyword {
+  padding: 6rpx 18rpx;
+  border-radius: 9999rpx;
+  background: var(--bee-primary);
+  color: var(--bee-on-primary);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.brief-annual-row {
+  margin-top: 14rpx;
+}
+
+.brief-annual-label {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--bee-text-secondary);
+  margin-bottom: 4rpx;
+}
+
+.brief-annual-text {
+  display: block;
+  font-size: 27rpx;
+  line-height: 1.55;
+  color: var(--bee-text-primary);
+}
+
+.brief-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+
+.brief-topic-tag {
+  display: inline-block;
+  padding: 6rpx 18rpx;
+  border-radius: 9999rpx;
+  background: var(--bee-soft);
+  color: var(--bee-text-primary);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.brief-tag-row .brief-priority-tag {
+  margin-bottom: 0;
+}
+
+.brief-advice-box {
+  padding: 18rpx 22rpx;
+  margin-bottom: 22rpx;
+  border-radius: var(--bee-radius-control, 26rpx);
+  background: var(--bee-primary-light);
+}
+
+.brief-advice-label {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--bee-accent-ink);
+  margin-bottom: 6rpx;
+}
+
+.brief-advice-text {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.55;
+  color: var(--bee-text-primary);
+}
+
+.brief-source-hint {
+  display: block;
+  margin-top: 18rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--bee-text-secondary);
+}

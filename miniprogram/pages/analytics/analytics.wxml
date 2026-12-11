@@ -338,6 +338,7 @@
                     <view class="summary-ai-badge">
                       <image class="summary-ai-icon" src="/icons/ui/Sparkles.svg" mode="aspectFit" aria-hidden="true" />
                       <text class="summary-ai-kicker">AI 月度总结与建议</text>
+                      <text wx:if="{{panels.month.aiBrief && (panels.month.aiBrief.isStale || !panels.month.aiBrief.topicReport) && !hideAmounts}}" class="ai-brief-stale-pill">可更新</text>
                     </view>
                     <view wx:if="{{panels.month.aiBrief && !hideAmounts}}" class="summary-ai-actions">
                       <view
@@ -578,12 +579,18 @@
                 <view wx:elif="{{panels.year.aiBriefLoading || panels.year.aiBriefGenerating}}" class="ai-brief-loading-wrap">
                   <bee-loading variant="inline" text="{{panels.year.aiBriefGenerating ? '正在整理账单…' : '正在读取简报…'}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
                 </view>
-                <text wx:elif="{{panels.year.aiBrief}}" class="ai-brief-headline">{{panels.year.aiBriefTitle}}</text>
+                <block wx:elif="{{panels.year.aiBrief}}">
+                  <text class="ai-brief-headline">{{panels.year.aiBriefTitle}}</text>
+                  <text wx:if="{{panels.year.aiBriefAdvice}}" class="ai-brief-advice">{{panels.year.aiBriefAdvice}}</text>
+                </block>
                 <view wx:elif="{{panels.year.aiBriefError}}" class="ai-brief-state-row">
                   <text class="ai-brief-state-text">{{panels.year.aiBriefError}}</text>
                   <view class="ai-brief-retry-pill" hover-class="touch-active" catchtap="retryAiBriefRead" data-mode="year" role="button">重试</view>
                 </view>
-                <view wx:elif="{{panels.year.aiBriefCanGenerate}}" class="ai-brief-gen-pill" role="button">打开并生成简报</view>
+                <view wx:elif="{{panels.year.aiBriefCanGenerate}}" class="ai-brief-gen-row">
+                  <view class="ai-brief-gen-pill" hover-class="touch-active" catchtap="onRegenerateAiBrief" data-mode="year" role="button">生成年度简报</view>
+                  <text class="ai-brief-gen-hint">或点击打开并生成简报</text>
+                </view>
                 <text wx:else class="ai-brief-state-text">本期暂无已保存的简报</text>
               </view>
             </view>

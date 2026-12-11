@@ -13,10 +13,31 @@
       <view wx:if="{{brief.legacyText || message}}" class="brief-card">
         <text>{{brief.legacyText || message}}</text>
       </view>
+      <view wx:if="{{brief.annualProfile}}" class="brief-card brief-annual-card">
+        <view class="brief-annual-head">
+          <text class="brief-annual-kicker">年度财务画像</text>
+          <text wx:if="{{brief.annualProfile.keyword}}" class="brief-annual-keyword">{{brief.annualProfile.keyword}}</text>
+        </view>
+        <view wx:if="{{brief.annualProfile.peakInsight}}" class="brief-annual-row">
+          <text class="brief-annual-label">年度节奏与峰值</text>
+          <text class="brief-annual-text">{{brief.annualProfile.peakInsight}}</text>
+        </view>
+        <view wx:if="{{brief.annualProfile.nextYearPlan}}" class="brief-annual-row">
+          <text class="brief-annual-label">来年预算参考</text>
+          <text class="brief-annual-text">{{brief.annualProfile.nextYearPlan}}</text>
+        </view>
+      </view>
       <view wx:for="{{topics}}" wx:key="key" class="brief-card">
-        <text wx:if="{{item.priorityReason}}" class="brief-priority-tag">{{item.priorityReason}}</text>
+        <view wx:if="{{item.tag || item.priorityReason}}" class="brief-tag-row">
+          <text wx:if="{{item.tag}}" class="brief-topic-tag">{{item.tag}}</text>
+          <text wx:if="{{item.priorityReason}}" class="brief-priority-tag">{{item.priorityReason}}</text>
+        </view>
         <text class="brief-heading">{{item.title}}</text>
         <text class="brief-explanation">{{item.explanation}}</text>
+        <view wx:if="{{item.advice}}" class="brief-advice-box">
+          <text class="brief-advice-label">行动建议</text>
+          <text class="brief-advice-text">{{item.advice}}</text>
+        </view>
         <view class="brief-actions-group">
           <button wx:for="{{item.actions}}" wx:for-item="action" wx:for-index="actionIndex" wx:key="label"
             class="brief-button {{index === 0 && actionIndex === 0 ? 'brief-primary' : ''}}"
@@ -59,6 +80,7 @@
     </view>
     <button wx:if="{{canGenerate && !reading && !generating}}"
       class="brief-button brief-primary" hover-class="touch-active" bindtap="generateBrief">{{!brief ? '生成简报' : ((brief.isStale || brief.needsUpgrade) ? '更新简报' : '重新生成简报')}}</button>
+    <text wx:if="{{brief && brief.generationSource === 'rules' && !reading && !generating}}" class="brief-source-hint">当前展示基础规则分析，可点击重新生成尝试 AI 深度分析</text>
   </block>
 
   <bee-confirm

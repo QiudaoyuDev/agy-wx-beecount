@@ -1000,7 +1000,13 @@ async function loadFinancialBriefSnapshot(openid, data, knownBudget = null) {
   const finalLedger = await getLedgerForUser(openid, ledger._id);
   assertReadable(getLedgerRole(openid, finalLedger));
   assertAnalysisSnapshot(finalLedger, revision);
-  return { ...snapshot, ledgerId: ledger._id, syncRevision: revision };
+  const currentPeriodRecords = records.filter((r) =>
+    r &&
+    ["income", "expense"].includes(r.type) &&
+    (!period.periodRange.start || r.date >= period.periodRange.start) &&
+    (!period.periodRange.end || r.date < period.periodRange.end)
+  );
+  return { ...snapshot, ledgerId: ledger._id, syncRevision: revision, _aiRecords: currentPeriodRecords };
 }
 
 module.exports = {

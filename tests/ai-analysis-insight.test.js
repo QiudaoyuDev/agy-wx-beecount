@@ -187,3 +187,75 @@ test("appearance 与个性化设置支持 briefTone 白名单同步与入口", (
   assert.match(personalizeWxml, /财务简报语气/);
   assert.match(personalizeWxml, /openBriefTone/);
 });
+
+test("store.generate 月度与年度均触发 generateFullBrief，剥离 _aiRecords 且异常降级回规则", async () => {
+  const { createBriefStore, publicBrief } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+  const { getBriefPeriod } = require("../cloudfunctions/yueji/shared/financial-brief-snapshot");
+  const { buildFinancialMetrics } = require("../cloudfunctions/yueji/shared/financial-brief-metrics");
+
+  const ledger = { _id: "l-full", syncRevision: 2, budgetEnabled: true, monthlyBudget: 2000 };
+  const savedDocs = {};
+  const collection = name => ({ doc(id) {
+    if (name === "ledgers") return { get: async () => ({ data: ledger }) };
+    return {
+      get: async () => ({ data: savedDocs[id] || null }),
+      set: async ({ data }) => { savedDocs[id] = data; },
+      update: async ({ data }) => { savedDocs[id] = { ...(savedDocs[id] || {}), ...data }; },
+    };
+  } });
+  const db = { command: { set: v => v }, runTransaction: fn => fn({ collection }) };
+
+  const today = "2026-12-15";
+  const yearPeriod = getBriefPeriod("year", "2026", today);
+  const records = [
+    { _id: "yr1", type: "expense", amount: 600, categoryId: "food", categoryName: "餐饮", date: "2026-11-10", note: "聚餐" },
+    { _id: "yr2", type: "expense", amount: 800, categoryId: "food", categoryName: "餐饮", date: "2026-12-03", note: "13800138000 订餐" },
+    { _id: "yr3", type: "income", amount: 5000, categoryId: "pay", categoryName: "工资", date: "2026-12-01", note: "工资" },
+  ];
+  const snapshot = { ...buildFinancialMetrics(yearPeriod, records, ledger, today), syncRevision: 2, _aiRecords: records };
+
+  let calledMode = "";
+  const storeAi = createBriefStore({
+    db,
+    getLedgerRole: () => "owner",
+    generateFullBrief: async ({ mode, payload }) => {
+      calledMode = mode;
+      assert.doesNotMatch(JSON.stringify(payload), /13800138000/);
+      return {
+        model: "gemini-4-hydrogen",
+        parsed: {
+          headline: "2026 年度结余稳健",
+          cardSummary: "全年储蓄率良好，年末餐饮略有抬升。",
+          annualProfile: { keyword: "稳健储蓄", peakInsight: "12月餐饮较高", nextYearPlan: "保持当前节奏" },
+          topics: [{
+            key: "y-food", tag: "消费变化", title: "年末餐饮支出增加",
+            explanation: "12月餐饮支出 ¥800.00。", advice: "适当控制聚餐频次。",
+            evidenceRows: [{ label: "12月餐饮", value: "¥800.00" }],
+            actionIds: ["budget_main"],
+            questions: [{ id: "q1", label: "预算还剩多少？", answer: "预算充足。" }],
+          }],
+        },
+      };
+    },
+  });
+
+  const yearBrief = await storeAi.generate("u1", ledger, { mode: "year", anchor: "2026", type: "all", topicVersion: 1 }, today, async () => snapshot);
+  assert.equal(calledMode, "year");
+  assert.equal(yearBrief.generationSource, "ai");
+  assert.equal(yearBrief.topicReport.annualProfile.keyword, "稳健储蓄");
+  const savedYear = Object.values(savedDocs)[0];
+  assert.equal("_aiRecords" in savedYear.evidenceSnapshot, false);
+  assert.equal(publicBrief(savedYear, ledger, yearPeriod).topicReport.cardSummary, "全年储蓄率良好，年末餐饮略有抬升。");
+
+  // 超时或失败降级回规则
+  const monthPeriod = getBriefPeriod("month", "2026-12", today);
+  const monthSnap = { ...buildFinancialMetrics(monthPeriod, records, ledger, today), syncRevision: 2, _aiRecords: records };
+  const storeFallback = createBriefStore({
+    db,
+    getLedgerRole: () => "owner",
+    generateFullBrief: async () => { throw new Error("TIMEOUT"); },
+  });
+  const monthBrief = await storeFallback.generate("u1", ledger, { mode: "month", anchor: "2026-12", type: "all", topicVersion: 1 }, today, async () => monthSnap);
+  assert.equal(monthBrief.generationSource, "rules");
+  assert.equal(monthBrief.topicReport.source, "rules");
+});

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function loadPage() {
+function loadPage(query = { ledgerId: "ledger-a", mode: "month", anchor: "2026-12" }) {
   let page;
   let privateMode = false;
   let privacyListener;
@@ -29,7 +29,7 @@ function loadPage() {
     wx: { navigateTo: ({ url }) => nav.push(url), showToast() {} },
   });
   page.setData = data => Object.assign(page.data, data);
-  page.onLoad({ ledgerId: "ledger-a", mode: "month", anchor: "2026-12" });
+  page.onLoad(query);
   return { page, pending, nav, calls,
     hide(next) { privateMode = next; privacyListener(next); },
   };
@@ -77,4 +77,75 @@ test("只读访客可打开精确证据和预先计算的问题，撤权后清�
   assert.equal(page.data.brief, null);
   assert.equal(page.data.topics.length, 0);
   page.onUnload();
+});
+
+test("autoGenerate=1 在无缓存且可生成时自动触发一次生成，并正确渲染 annualProfile / advice / evidenceRows", async () => {
+  const { page, pending, calls } = loadPage({ ledgerId: "ledger-a", mode: "year", anchor: "2026", autoGenerate: "1" });
+  const read = page.loadBrief();
+  pending.shift().resolve({ insight: null, canGenerate: true, generating: false });
+  await read;
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].route, "ai/analysis/insight");
+
+  pending.shift().resolve({
+    ledgerId: "ledger-a", mode: "year", anchor: "2026", asOf: "2026-12-15",
+    generationSource: "ai",
+    topicReport: {
+      status: "ready",
+      source: "ai",
+      headline: "年度结余稳健",
+      cardSummary: "全年储蓄表现良好。",
+      annualProfile: { keyword: "稳健储蓄", peakInsight: "12月略高", nextYearPlan: "继续保持" },
+      topics: [{
+        key: "t1", tag: "高频习惯", title: "咖啡消费稳定",
+        explanation: "全年咖啡消费 40 笔。", advice: "每周可自带一次咖啡。",
+        evidenceRows: [{ label: "咖啡合计", value: "¥1000.00" }],
+        actions: [], questions: [],
+      }],
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.brief.annualProfile.keyword, "稳健储蓄");
+  assert.equal(page.data.topics[0].tag, "高频习惯");
+  assert.equal(page.data.topics[0].advice, "每周可自带一次咖啡。");
+  assert.equal(page.data.topics[0].rows[0].label, "咖啡合计");
+  page.onUnload();
+});
+
+test("analytics.js getBriefTitle 与 getBriefAdvice 优先读取 cardSummary 且 quiet/insufficient 不回退旧摘要", () => {
+  let analyticsPage;
+  const file = path.resolve(__dirname, "../miniprogram/pages/analytics/analytics.js");
+  vm.runInNewContext(fs.readFileSync(file, "utf8"), {
+    require: name => {
+      if (name.endsWith("/cloud")) return { callCloud: async () => ({}) };
+      if (name.endsWith("/appearance")) return { getAppearance: () => ({}) };
+      if (name.startsWith(".")) return require(path.resolve(path.dirname(file), name));
+      return require(name);
+    },
+    getApp: () => ({ globalData: {}, getHideAmounts: () => false, subscribeHideAmounts: () => () => {} }),
+    Page: options => { analyticsPage = options; },
+    wx: { getSystemInfoSync: () => ({ windowWidth: 375, statusBarHeight: 20 }) },
+    setTimeout, clearTimeout,
+  });
+
+  const aiBrief = {
+    headline: "旧标题",
+    summary: "旧摘要",
+    topicReport: {
+      status: "ready",
+      headline: "AI 主标题",
+      cardSummary: "AI 卡片精简摘要",
+      topics: [{ title: "主题一", advice: "主题建议", explanation: "主题解释" }],
+    },
+  };
+  assert.equal(analyticsPage.getBriefTitle(aiBrief), "AI 主标题");
+  assert.equal(analyticsPage.getBriefAdvice(aiBrief), "AI 卡片精简摘要");
+
+  const quietBrief = {
+    headline: "旧标题",
+    summary: "不应回退的旧摘要",
+    topicReport: { status: "quiet", topics: [] },
+  };
+  assert.equal(analyticsPage.getBriefTitle(quietBrief), "暂未发现值得处理的变化");
+  assert.equal(analyticsPage.getBriefAdvice(quietBrief), "");
 });

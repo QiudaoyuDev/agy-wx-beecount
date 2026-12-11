@@ -735,6 +735,136 @@ async function prioritizeFinancialBriefWithGemini(input, timeoutMs, client = get
   return { parsed: parseJsonOutput(extractInteractionText(interaction)), model: usedModel };
 }
 
+const FULL_BRIEF_RESPONSE_SCHEMA = {
+  type: "object",
+  required: ["headline", "cardSummary", "topics"],
+  properties: {
+    headline: { type: "string" },
+    cardSummary: { type: "string" },
+    annualProfile: {
+      type: "object",
+      properties: {
+        keyword: { type: "string" },
+        peakInsight: { type: "string" },
+        nextYearPlan: { type: "string" },
+      },
+    },
+    topics: {
+      type: "array",
+      minItems: 1,
+      maxItems: 4,
+      items: {
+        type: "object",
+        required: ["key", "tag", "title", "explanation", "advice", "evidenceRows", "actionIds", "questions"],
+        properties: {
+          key: { type: "string" },
+          tag: {
+            type: "string",
+            enum: ["消费变化", "大额影响", "高频习惯", "预算节奏", "周期支出", "收入与结余", "记账完整度"],
+          },
+          priorityReason: { type: "string" },
+          title: { type: "string" },
+          explanation: { type: "string" },
+          advice: { type: "string" },
+          evidenceRows: {
+            type: "array",
+            maxItems: 4,
+            items: {
+              type: "object",
+              required: ["label", "value"],
+              properties: {
+                label: { type: "string" },
+                value: { type: "string" },
+              },
+            },
+          },
+          actionIds: { type: "array", maxItems: 2, items: { type: "string" } },
+          questions: {
+            type: "array",
+            maxItems: 2,
+            items: {
+              type: "object",
+              required: ["id", "label", "answer"],
+              properties: {
+                id: { type: "string" },
+                label: { type: "string" },
+                answer: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+async function generateFullFinancialBriefWithGemini(
+  { mode = "month", tone = "gentle", payload = {} } = {},
+  timeoutMs,
+  client
+) {
+  const ai = client || getGeminiClient({ timeoutMs });
+  const normalizedTone = ["gentle", "concise", "sharp"].includes(tone) ? tone : "gentle";
+  const isSharedLedger = Boolean(payload && payload.isSharedLedger);
+
+  const toneGuide = normalizedTone === "sharp"
+    ? (isSharedLedger
+      ? "语气要求：直率犀利指出超支或异常，但严禁评价、对比或指责任何家庭成员。"
+      : "语气要求：直率犀利指出超支或异常，若整体健康则干脆肯定。")
+    : normalizedTone === "concise"
+      ? "语气要求：极简干练，直击重点，减少修饰。"
+      : "语气要求：温和陪伴，好坏都说，延续温暖贴心的小蜜蜂风格。";
+
+  const systemInstruction = [
+    "你是蜜记账本的专业个人与家庭财务分析师。请基于脱敏后的统计快照与精选消费流水样本，挖掘真实消费模式（如偶发大额 vs 日常均值、高频小额累积、周期订阅、周末或季节峰值、储蓄质量与预算节奏），输出克制、具体、可落地的中文财务简报。",
+    "强约束：",
+    "1. 所有统计总额、占比、同比环比与日期范围必须严格以输入快照为准，禁止自行重新加总或编造不存在的金额、分类或日期。",
+    "2. actionIds 必须严格从输入 actionCatalog 中选取 1~2 个合法 id，严禁编造未出现的 id。",
+    "3. 仅限记账习惯、消费结构与预算管理建议，严禁提供任何理财、股票、基金、保险或借贷推荐。",
+    "4. 当 isSharedLedger === true 时，严禁评价、对比、揣测或指责任何家庭成员。",
+    "5. 若样本不足（recordCount < 5），须如实提示样本不足并温和鼓励继续记账，不强行归因。",
+    "6. headline 控制在 18 字以内；cardSummary 为 1~2 句精炼摘要（不超过 80 字），适合在洞察页卡片直接展示。",
+    toneGuide,
+  ].join("\n");
+
+  const modePrompt = mode === "year"
+    ? [
+      "当前分析周期为【年度】。",
+      "请重点分析：全年储蓄率与盈余月数、12 个月收支峰值与低谷成因、全年高频隐形开销大头、收入稳定性与来年预算锚点。",
+      "请输出 3~4 个最有价值的 topics，并且必须输出 annualProfile（包含 keyword 年度关键词、peakInsight 年度节奏与峰值成因、nextYearPlan 来年预算与节奏参考）。",
+    ].join("\n")
+    : [
+      "当前分析周期为【月度】。",
+      "请重点分析：区分一次性大额支出与日常消费基线、挖掘备注中的高频小额消费与疑似周期扣款。",
+      payload && payload.isInProgress
+        ? "当前月份尚未结束（isInProgress=true），请结合 remainingDays 与预算/近期均值给出剩余天数的日均控制建议。"
+        : "当前月份已结束（isInProgress=false），请结合本月结构给出下月分类预算配额建议。",
+      "请输出 2~3 个最有价值的 topics。",
+    ].join("\n");
+
+  const model = process.env.GEMINI_INSIGHT_MODEL || DEFAULT_INSIGHT_MODEL;
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
+  const requestBody = {
+    store: false,
+    system_instruction: systemInstruction,
+    input: `${modePrompt}\n\n输入数据(JSON)：\n${JSON.stringify(payload)}`,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: FULL_BRIEF_RESPONSE_SCHEMA,
+    },
+  };
+
+  const { interaction, model: usedModel } = await createInteractionWithFallback(ai, {
+    targetModel: model,
+    fallbackModel,
+    requestBody,
+  });
+
+  const parsed = parseJsonOutput(extractInteractionText(interaction));
+  return { parsed, model: usedModel };
+}
+
 module.exports = {
   DEFAULT_RECEIPT_MODEL,
   DEFAULT_VOICE_MODEL,
@@ -745,6 +875,7 @@ module.exports = {
   RECEIPT_SYSTEM_INSTRUCTION,
   VOICE_SYSTEM_INSTRUCTION,
   VOICE_RESPONSE_SCHEMA,
+  FULL_BRIEF_RESPONSE_SCHEMA,
   createCodeError,
   getGeminiClient,
   buildReceiptPrompt,
@@ -756,4 +887,5 @@ module.exports = {
   parseVoiceWithGemini,
   chooseFinancialBriefWithGemini,
   prioritizeFinancialBriefWithGemini,
+  generateFullFinancialBriefWithGemini,
 };

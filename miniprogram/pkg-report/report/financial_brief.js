@@ -21,9 +21,11 @@ function formatError(error) {
 }
 
 function presentTopic(topic) {
-  const evidence = topic.evidence;
+  const evidence = topic.evidence || {};
   let rows = [];
-  if (Number.isSafeInteger(evidence.currentCents)) {
+  if (Array.isArray(topic.evidenceRows) && topic.evidenceRows.length) {
+    rows = topic.evidenceRows;
+  } else if (Number.isSafeInteger(evidence.currentCents)) {
     rows = [
       { label: "本期 · " + evidence.currentCount + " 笔", value: money(evidence.currentCents) },
       { label: "上一比较期间 · " + evidence.previousCount + " 笔", value: money(evidence.previousCents) },
@@ -38,7 +40,11 @@ function presentTopic(topic) {
     rows = evidence.records.map(row => ({ label: row.date, value: money(row.amountCents) }));
   }
   const budget = evidence.budget;
-  return { ...topic, rows,
+  return {
+    ...topic,
+    tag: topic.tag || "",
+    advice: topic.advice || "",
+    rows,
     budgetText: budget ? (budget.category ? "分类预算" : "账本预算") +
       (budget.remainingCents < 0 ? "超出 " : "剩余 ") + money(Math.abs(budget.remainingCents)) : "",
   };
@@ -65,11 +71,12 @@ Page({
     },
   },
 
-  onLoad({ ledgerId, mode, anchor } = {}) {
+  onLoad({ ledgerId, mode, anchor, autoGenerate } = {}) {
     this._context = { ledgerId, mode, anchor, type: "all", schemaVersion: 2, topicVersion: 1 };
     this._account = app.globalData.openid;
     this._request = 0;
     this._hasInitialSnapshot = false;
+    this._autoGeneratePending = autoGenerate === "1";
     const snapshot = app.globalData && app.globalData.pendingBriefSnapshot;
     if (app.globalData && "pendingBriefSnapshot" in app.globalData) {
       app.globalData.pendingBriefSnapshot = null;
@@ -148,6 +155,8 @@ Page({
         needsUpgrade: !report && this._context.mode !== "all",
         legacyText: report ? "" : (brief.summary || brief.headline),
         comparison: scope ? "比较期间从 " + scope.start + " 起，至 " + scope.end + " 前" : "",
+        annualProfile: (report && report.annualProfile) || null,
+        generationSource: brief.generationSource || (report && report.source) || "",
       } : null,
       topics,
       message: report && !topics.length
@@ -177,10 +186,18 @@ Page({
         { showError: false, timeoutMs: DEFAULT_READ_TIMEOUT_MS });
       if (request !== this._request || !this.contextActive()) return;
       this.applyBrief(result.insight);
+      const canGenerate = Boolean(result.canGenerate && this._context.mode !== "all");
       const generating = Boolean(result.generating && attempt < 10);
-      this.setData({ reading: false, canGenerate: Boolean(result.canGenerate && this._context.mode !== "all"), generating,
+      this.setData({ reading: false, canGenerate, generating,
         errorText: result.generating && !generating ? "简报仍在处理中，可稍后重新读取" : "" });
-      if (generating) this._poll = setTimeout(() => this.loadBrief(attempt + 1), 2500);
+      if (generating) {
+        this._poll = setTimeout(() => this.loadBrief(attempt + 1), 2500);
+      } else if (this._autoGeneratePending) {
+        this._autoGeneratePending = false;
+        if (!result.insight && canGenerate) {
+          this.generateBrief();
+        }
+      }
     } catch (error) {
       if (request !== this._request || !this.contextActive()) return;
       if (PERMISSION_ERRORS.includes(error.code) || PERMISSION_ERRORS.includes(error.message)) this.applyBrief(null);

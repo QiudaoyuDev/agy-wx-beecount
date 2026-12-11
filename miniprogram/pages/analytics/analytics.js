@@ -570,7 +570,16 @@ Page({
       app.globalData.briefUpdatedContext = null;
       const uMode = updatedCtx.mode;
       if (PANEL_MODES.includes(uMode)) {
-        this._loadedAiBriefKeys[uMode] = "";
+        if (this._loadedAiBriefKeys) this._loadedAiBriefKeys[uMode] = "";
+        const openid = app.globalData.openid || "anon";
+        const uKey = updatedCtx.anchor
+          ? `${openid}:${ledgerId}:${uMode}:${updatedCtx.anchor}`
+          : this.getAiBriefCacheKey(uMode);
+        this.getAiBriefCache().delete(uKey);
+        const currentKey = this.getAiBriefCacheKey(uMode);
+        if (currentKey !== uKey) {
+          this.getAiBriefCache().delete(currentKey);
+        }
       }
     }
 
@@ -2321,17 +2330,24 @@ Page({
     if (!brief) return "";
     const report = brief.topicReport;
     if (!report) return brief.headline || "";
-    if (report.topics && report.topics.length) return report.topics[0].title;
+    if (report.topics && report.topics.length) {
+      return report.headline || brief.headline || report.topics[0].title || "";
+    }
     return report.status === "quiet" ? "暂未发现值得处理的变化" : "记录不足，暂无法比较";
   },
 
   getBriefAdvice(brief) {
     if (!brief) return "";
     const report = brief.topicReport;
-    if (report && Array.isArray(report.topics) && report.topics.length) {
+    if (report) {
+      if (!Array.isArray(report.topics) || !report.topics.length) {
+        return "";
+      }
+      if (report.cardSummary) return report.cardSummary;
       const first = report.topics[0];
-      const parts = [first.summary || first.reason || "", first.advice || ""].filter(Boolean);
-      if (parts.length) return parts.join(" ");
+      if (first && (first.advice || first.explanation)) {
+        return first.advice || first.explanation;
+      }
     }
     if (brief.summary) return brief.summary;
     if (Array.isArray(brief.suggestions) && brief.suggestions.length) {
@@ -2471,7 +2487,11 @@ Page({
       };
     }
 
-    const query = ["ledgerId", "mode", "anchor"].map((key) => `${key}=${encodeURIComponent(context[key])}`).join("&");
+    const queryParts = ["ledgerId", "mode", "anchor"].map((key) => `${key}=${encodeURIComponent(context[key])}`);
+    if (!panel.aiBrief && panel.aiBriefCanGenerate) {
+      queryParts.push("autoGenerate=1");
+    }
+    const query = queryParts.join("&");
     this._openingBrief = true;
     wx.navigateTo({
       url: `/pkg-report/report/financial_brief?${query}`,

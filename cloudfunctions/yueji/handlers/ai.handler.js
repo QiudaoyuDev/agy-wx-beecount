@@ -15,6 +15,7 @@ const {
   parseVoiceWithGemini,
   chooseFinancialBriefWithGemini,
   prioritizeFinancialBriefWithGemini,
+  generateFullFinancialBriefWithGemini,
 } = require("../shared/gemini-client");
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -508,7 +509,12 @@ async function generateAnalysisInsight(openid, data = {}, deps = {}) {
       tone = user && user.appearance && user.appearance.briefTone;
     } catch (_) {}
   }
-  const store = deps.store || createBriefStore({ db, getLedgerRole, prioritizeTopics: prioritizeFinancialBriefWithGemini });
+  const store = deps.store || createBriefStore({
+    db,
+    getLedgerRole,
+    prioritizeTopics: prioritizeFinancialBriefWithGemini,
+    generateFullBrief: deps.generateFullBrief || generateFullFinancialBriefWithGemini,
+  });
   const loadSnapshot = deps.loadSnapshot || require("./analysis.handler").loadFinancialBriefSnapshot;
   const chooseFn = deps.chooseFinancialBrief || ((candidates, remaining, options) =>
     chooseFinancialBriefWithGemini(candidates, remaining, undefined, options));

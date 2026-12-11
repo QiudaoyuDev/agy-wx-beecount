@@ -194,3 +194,92 @@ test("账单日期等于简报截至日时，收入计入本期", () => {
   assert.equal(snapshot.cashflow.incomeCents, 300000);
   assert.equal(buildBriefTopics(snapshot).topics.some(topic => /income$/.test(topic.reasonCode)), false);
 });
+
+const { buildAiBriefPayload, sanitizeNote } = require("../cloudfunctions/yueji/shared/financial-brief-ai-payload");
+const { normalizeAiTopicReport } = require("../cloudfunctions/yueji/shared/financial-brief-store");
+
+test("sanitizeNote 与 buildAiBriefPayload 脱敏手机号/卡号/邮箱及家庭成员身份", () => {
+  const masked = sanitizeNote("  联系13812345678 卡号6222021234567890123 邮箱alice@example.com 买菜支出记录超长截断测试  ");
+  assert.doesNotMatch(masked, /13812345678|6222021234567890123|alice@example\.com/);
+  assert.ok(masked.length <= 25);
+
+  const sharedRecords = [
+    {
+      _id: "r1", type: "expense", amount: 180, categoryId: "food", categoryName: "餐饮",
+      date: "2026-12-02", note: "13900001111 外卖", accountId: "acc-secret-1",
+      familyAttribution: { payerOpenid: "openid-alice", consumerKind: "personal", consumerOpenid: "openid-alice" },
+    },
+    {
+      _id: "r2", type: "expense", amount: 320, categoryId: "home", categoryName: "居家",
+      date: "2026-12-05", note: "订单6222021234567890 水电费", accountId: "acc-secret-2",
+      familyAttribution: { payerOpenid: "openid-bob", consumerKind: "public" },
+    },
+  ];
+  const sharedLedger = { _id: "l-shared", type: "shared", budgetEnabled: true, monthlyBudget: 1000 };
+  const snap = buildFinancialMetrics(period, sharedRecords, sharedLedger, today);
+  const { payload, actionMap } = buildAiBriefPayload({ snapshot: snap, records: sharedRecords, ledger: sharedLedger, tone: "gentle" });
+
+  const serialized = JSON.stringify(payload);
+  assert.doesNotMatch(serialized, /openid-alice|openid-bob|acc-secret|13900001111|6222021234567890/);
+  assert.equal(payload.isSharedLedger, true);
+  assert.equal(payload.cashflow.expenseYuan, 500);
+  assert.ok(payload.sampledRecords.some(r => r.consumerKind === "成员A" || r.consumerKind === "public"));
+  assert.ok(actionMap.budget_main && actionMap.budget_main.kind === "budget");
+  assert.ok(actionMap.rec_0 && actionMap.rec_0.kind === "record");
+});
+
+test("buildAiBriefPayload 月度超 120 笔抽样去重与年度 12 月明细抽样", () => {
+  const manyMonthRecords = Array.from({ length: 140 }, (_, i) => ({
+    _id: "m" + i, type: "expense", amount: i === 0 ? 999 : 15,
+    categoryId: i % 2 === 0 ? "food" : "coffee",
+    categoryName: i % 2 === 0 ? "餐饮" : "咖啡",
+    date: "2026-12-" + String((i % 15) + 1).padStart(2, "0"),
+    note: i % 2 === 0 ? "午餐" : "拿铁",
+  }));
+  const monthSnap = buildFinancialMetrics(period, manyMonthRecords, {}, today);
+  const monthPack = buildAiBriefPayload({ snapshot: monthSnap, records: manyMonthRecords, ledger: {}, tone: "concise" });
+  assert.ok(monthPack.payload.sampledRecords.length <= 65);
+  assert.ok(monthPack.payload.highFrequencyItems.length > 0);
+  assert.equal(new Set(monthPack.payload.sampledRecords.map(r => r.id)).size, monthPack.payload.sampledRecords.length);
+
+  const yearPeriod = getBriefPeriod("year", "2026", "2026-12-31");
+  const yearRecords = Array.from({ length: 40 }, (_, i) => ({
+    _id: "y" + i, type: i % 5 === 0 ? "income" : "expense", amount: (i + 1) * 50,
+    categoryId: "shop", categoryName: "购物",
+    date: `2026-${String((i % 12) + 1).padStart(2, "0")}-10`,
+    note: "日常采买",
+  }));
+  const yearSnap = buildFinancialMetrics(yearPeriod, yearRecords, {}, "2026-12-31");
+  const yearPack = buildAiBriefPayload({ snapshot: yearSnap, records: yearRecords, ledger: {}, tone: "gentle" });
+  assert.equal(yearPack.payload.monthlyBreakdown.length, 12);
+  assert.ok(yearPack.payload.sampledRecords.length > 0);
+});
+
+test("normalizeAiTopicReport 严格校验 actionIds 白名单并在畸形输出时返回 null", () => {
+  const actionMap = {
+    budget_main: { kind: "budget", label: "查看本期预算" },
+    cat_exp_0: { kind: "category", type: "expense", categoryId: "food", range: { start: "2026-12-01", end: "2026-12-16" }, label: "查看「餐饮」账单" },
+  };
+  const valid = normalizeAiTopicReport({
+    headline: "本月餐饮支出微增",
+    cardSummary: "餐饮高频小额累计偏高，建议控制外卖频次。",
+    annualProfile: { keyword: "稳中求进", peakInsight: "年末购物峰值", nextYearPlan: "控制非必要消费" },
+    topics: [{
+      key: "t1", tag: "高频习惯", title: "外卖频次偏高",
+      explanation: "本月外卖共 12 笔，合计 ¥480.00。",
+      advice: "每周减少 2 次外卖可节省约 ¥80.00。",
+      evidenceRows: [{ label: "本月外卖", value: "¥480.00" }],
+      actionIds: ["cat_exp_0", "fake_hacked_id", "budget_main"],
+      questions: [{ id: "q1", label: "如何优化？", answer: "可尝试周末备餐。" }],
+    }],
+  }, actionMap, "year");
+
+  assert.equal(valid.source, "ai");
+  assert.equal(valid.annualProfile.keyword, "稳中求进");
+  assert.equal(valid.topics[0].actions.length, 2);
+  assert.equal(valid.topics[0].actions[0].categoryId, "food");
+  assert.equal(valid.topics[0].actions[1].kind, "budget");
+
+  assert.equal(normalizeAiTopicReport({ headline: "", cardSummary: "x", topics: [] }, actionMap, "month"), null);
+  assert.equal(normalizeAiTopicReport(null, actionMap, "month"), null);
+});
