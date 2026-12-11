@@ -141,6 +141,7 @@
     "bee-confirm": "/components/bee-confirm/index",
     "bee-sheet": "/components/bee-action-sheet/index",
     "bee-toast": "/components/bee-toast/index",
-    "bee-category-icon": "/components/bee-category-icon/index"
+    "bee-category-icon": "/components/bee-category-icon/index",
+    "bee-quick-record": "/components/bee-quick-record/index"
   }
 }

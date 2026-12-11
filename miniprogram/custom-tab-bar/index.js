@@ -1,6 +1,7 @@
 // miniprogram/custom-tab-bar/index.js
 const appearance = require('../utils/appearance');
 const { readMigratedStorage } = require('../utils/storage-migration');
+const { quickRecordBus, LONG_PRESS_MS } = require('../utils/quick-record-bus');
 /**
  * 蜜记 - 自定义底部导航栏
  */
@@ -11,6 +12,8 @@ Component({
     modalHidden: false,
     isLoggedIn: false,
     avatarUrl: '',
+    quickMenuOpen: false,
+    centerPressing: false,
     list: [
       {
         pagePath: '/pages/index/index',
@@ -56,10 +59,17 @@ Component({
       this.syncUserInfo();
       this.syncAppearance();
       this._unsubscribeAppearance = appearance.subscribe(() => this.syncAppearance());
+      this._unsubscribeQuickTab = quickRecordBus.subscribeTabBar(({ menuOpen }) => {
+        if (this.data.quickMenuOpen !== menuOpen) {
+          this.setData({ quickMenuOpen: menuOpen });
+        }
+      });
     },
     detached() {
+      this._clearLongPressTimer();
       if (this._unsubscribeLogin) this._unsubscribeLogin();
       if (this._unsubscribeAppearance) this._unsubscribeAppearance();
+      if (this._unsubscribeQuickTab) this._unsubscribeQuickTab();
     }
   },
 
@@ -68,6 +78,15 @@ Component({
       this.syncShowState();
     },
     hide() {
+      this._clearLongPressTimer();
+      this._longPressTriggered = false;
+      this._closingMenuOnTouch = false;
+      if (this.data.centerPressing) {
+        this.setData({ centerPressing: false });
+      }
+      if (this.data.quickMenuOpen) {
+        quickRecordBus.emitOverlay('close-menu');
+      }
       if (this.data.pageVisible !== false) {
         this.setData({ pageVisible: false });
       }
@@ -140,7 +159,136 @@ Component({
       }
     },
 
+    _clearLongPressTimer() {
+      if (this._longPressTimer) {
+        clearTimeout(this._longPressTimer);
+        this._longPressTimer = null;
+      }
+    },
+
+    _openManualEditorFallback(index) {
+      if (this._openingEditor) return;
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      const current = pages && pages.length ? pages[pages.length - 1] : null;
+      const isEditor = current && current.route === 'pages/record/editor';
+      if (isEditor && (current.data?.isSaving || current._leaving)) return;
+      const app = getApp();
+      if (app && app.globalData && !isEditor) {
+        const currentRoute = current && current.route;
+        app.globalData.previousTabPath = currentRoute
+          ? (currentRoute.startsWith('/') ? currentRoute : `/${currentRoute}`)
+          : '/pages/index/index';
+      }
+      if (isEditor && current.startRecordContext) {
+        current.startRecordContext({ type: 'expense' });
+        this.setData({ selected: index });
+        return;
+      }
+      if (app && app.globalData) {
+        app.globalData.pendingRecordContext = { type: 'expense' };
+      }
+      this._openingEditor = true;
+      wx.navigateTo({
+        url: '/pkg-record/record/editor',
+        fail: () => {
+          this.setData({ selected: index });
+          wx.switchTab({
+            url: '/pages/record/editor',
+            fail: (err) => console.error('[TabBar] switchTab failed for editor:', err),
+          });
+        },
+        complete: () => {
+          this._openingEditor = false;
+        },
+      });
+    },
+
+    onCenterTouchStart(e) {
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      const current = pages && pages.length ? pages[pages.length - 1] : null;
+      const isEditor = current && current.route === 'pages/record/editor';
+      if (isEditor) {
+        this._legacyEditorTouch = true;
+        return;
+      }
+      this._legacyEditorTouch = false;
+      if (this.data.quickMenuOpen) {
+        this._closingMenuOnTouch = true;
+        quickRecordBus.emitOverlay('close-menu');
+        return;
+      }
+      this._closingMenuOnTouch = false;
+      this._longPressTriggered = false;
+      const touch = e && e.touches && e.touches[0];
+      const startY = touch && typeof touch.clientY === 'number' ? touch.clientY : 0;
+      this._touchStartY = startY;
+      this.setData({ centerPressing: true });
+      this._clearLongPressTimer();
+      this._longPressTimer = setTimeout(() => {
+        this._longPressTimer = null;
+        this._longPressTriggered = true;
+        this.setData({ centerPressing: false });
+        if (typeof wx.vibrateShort === 'function') {
+          wx.vibrateShort({ type: 'medium', fail() {} });
+        }
+        quickRecordBus.emitOverlay('voice-start', { startY: this._touchStartY });
+      }, LONG_PRESS_MS);
+    },
+
+    onCenterTouchMove(e) {
+      if (this._legacyEditorTouch || this._closingMenuOnTouch) return;
+      const touch = e && e.touches && e.touches[0];
+      const clientY = touch && typeof touch.clientY === 'number' ? touch.clientY : this._touchStartY;
+      if (!this._longPressTriggered) {
+        if (Math.abs(clientY - this._touchStartY) > 24) {
+          this._clearLongPressTimer();
+          if (this.data.centerPressing) this.setData({ centerPressing: false });
+        }
+        return;
+      }
+      quickRecordBus.emitOverlay('voice-move', { clientY });
+    },
+
+    onCenterTouchEnd(e) {
+      this._clearLongPressTimer();
+      if (this.data.centerPressing) {
+        this.setData({ centerPressing: false });
+      }
+      if (this._legacyEditorTouch) {
+        this._legacyEditorTouch = false;
+        const index = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.index : 2;
+        this._openManualEditorFallback(index);
+        return;
+      }
+      if (this._closingMenuOnTouch) {
+        this._closingMenuOnTouch = false;
+        return;
+      }
+      if (this._longPressTriggered) {
+        this._longPressTriggered = false;
+        quickRecordBus.emitOverlay('voice-end', { cancelled: false });
+        return;
+      }
+      quickRecordBus.emitOverlay('toggle-menu');
+    },
+
+    onCenterTouchCancel() {
+      this._clearLongPressTimer();
+      if (this.data.centerPressing) {
+        this.setData({ centerPressing: false });
+      }
+      this._legacyEditorTouch = false;
+      this._closingMenuOnTouch = false;
+      if (this._longPressTriggered) {
+        this._longPressTriggered = false;
+        quickRecordBus.emitOverlay('voice-end', { cancelled: true });
+      }
+    },
+
     switchTab(e) {
+      if (this.data.quickMenuOpen) {
+        quickRecordBus.emitOverlay('close-menu');
+      }
       const { path, index } = e.currentTarget.dataset;
       if (!path) return;
 

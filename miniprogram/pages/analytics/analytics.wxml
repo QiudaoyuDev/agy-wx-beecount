@@ -777,4 +777,5 @@
     bind:confirm="onCloseRateLimitModal"
     bind:cancel="onCloseRateLimitModal"
   />
+  <bee-quick-record appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

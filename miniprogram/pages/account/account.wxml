@@ -364,3 +364,4 @@
     bind:confirm="onCloseAccountNoticeConfirm"
     bind:cancel="onCloseAccountNoticeConfirm"
   ></bee-confirm>
+  <bee-quick-record appearance-style="{{appearance.style}}" dark="{{darkMode}}" />

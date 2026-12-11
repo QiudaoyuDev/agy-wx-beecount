@@ -379,4 +379,5 @@
     </block>
 
   </scroll-view>
+  <bee-quick-record appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

@@ -3,6 +3,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { parseVoiceTranscript } = require("../../utils/voice-record-parser");
+const { consumePendingVoiceTranscript } = require("../../utils/quick-record-bus");
 const {
   getRecordRecognitionManager,
   mapRecordErrorMessage,
@@ -312,6 +313,7 @@ Page({
     }
 
     this.syncLedgerContext();
+    this.consumeIncomingVoiceTranscript();
   },
 
   onShow() {
@@ -325,6 +327,18 @@ Page({
     if (context.key !== this._contextKey || (context.ledger.role === "readonly") !== this.data.isReadonly) {
       this.syncLedgerContext();
     }
+    this.consumeIncomingVoiceTranscript();
+  },
+
+  consumeIncomingVoiceTranscript() {
+    const { openid, ledgerId, ledger } = getVoiceContext();
+    const text = consumePendingVoiceTranscript(app, openid, ledgerId);
+    if (!text) return;
+    if ((ledger && ledger.role === "readonly") || this.data.hideAmounts || this._pendingBatch) {
+      return;
+    }
+    this.setData({ transcript: text, inputFocus: false });
+    this.parseAndPreview(text);
   },
 
   onHide() {

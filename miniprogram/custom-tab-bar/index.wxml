@@ -5,19 +5,20 @@
     <view wx:if="{{skinId === 'anniversary'}}" class="tab-skin tab-stars {{animationEnabled && pageVisible ? '' : 'tab-still'}}"><view class="tab-moon"></view></view>
     <view wx:elif="{{skinId === 'anniv_cake'}}" class="tab-skin tab-cake {{animationEnabled && pageVisible ? '' : 'tab-still'}}"><view class="tab-ribbon"></view><view class="tab-cream"></view></view>
     <block wx:for="{{list}}" wx:key="pagePath">
-      <!-- Center Tab Item: 记账（纯图标主操作按钮） -->
+      <!-- Center Tab Item: 记账（短按三选一，长按语音直录） -->
       <view
         wx:if="{{item.isCenter}}"
         class="bee-tab-item bee-tab-item-center"
         data-path="{{item.pagePath}}"
         data-index="{{index}}"
         aria-label="{{item.text}}"
-        bindtap="switchTab"
-        hover-class="bee-tab-hover"
-        hover-stay-time="120"
+        catch:touchstart="onCenterTouchStart"
+        catch:touchmove="onCenterTouchMove"
+        catch:touchend="onCenterTouchEnd"
+        catch:touchcancel="onCenterTouchCancel"
       >
         <view class="bee-center-wrapper {{selected === index ? 'bee-center-active' : ''}}">
-          <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}}">
+          <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}} {{centerPressing ? 'bee-center-circle-pressing' : ''}} {{quickMenuOpen ? 'bee-center-circle-open' : ''}}">
             <view class="bee-center-plus" aria-hidden="true">
               <view class="bee-center-plus-h"></view>
               <view class="bee-center-plus-v"></view>

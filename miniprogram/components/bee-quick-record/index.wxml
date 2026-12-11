@@ -1,0 +1,100 @@
+<!-- miniprogram/components/bee-quick-record/index.wxml -->
+<view class="bqr-root {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}">
+  <!-- 1. 短按「+」：三选一快捷浮层（无多余描述） -->
+  <view
+    wx:if="{{menuOpen}}"
+    class="bqr-menu-backdrop"
+    bindtap="closeMenu"
+    catchtouchmove="noop"
+  ></view>
+
+  <view wx:if="{{menuOpen}}" class="bqr-launcher" catchtouchmove="noop">
+    <view class="bqr-arc">
+      <view class="bqr-card" hover-class="bqr-card-hover" bindtap="onSelectVoice" role="button" aria-label="语音记账">
+        <view class="bqr-icon-box">
+          <image class="bqr-icon-svg" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <text class="bqr-card-title">语音记账</text>
+      </view>
+
+      <view class="bqr-card bqr-card-center" hover-class="bqr-card-hover" bindtap="onSelectManual" role="button" aria-label="手动记账">
+        <view class="bqr-icon-box bqr-icon-box-primary">
+          <image class="bqr-icon-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <text class="bqr-card-title">手动记账</text>
+      </view>
+
+      <view class="bqr-card" hover-class="bqr-card-hover" bindtap="onSelectScan" role="button" aria-label="识图记账">
+        <view class="bqr-icon-box">
+          <image class="bqr-icon-svg" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <text class="bqr-card-title">识图记账</text>
+      </view>
+    </view>
+
+    <view class="bqr-hint-pill">
+      <image class="bqr-hint-icon" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true" />
+      <text>长按 + 可直接按住说话记账</text>
+    </view>
+  </view>
+
+  <!-- 2. 长按「+」：仿微信全屏语音直录遮罩 -->
+  <view wx:if="{{voiceVisible}}" class="bqr-voice-overlay" catchtouchmove="noop">
+    <view class="bqr-voice-top" style="padding-top: {{voiceTopPadding}}px;">
+      <text class="bqr-voice-timer {{recordSeconds >= 50 ? 'warn' : ''}}">{{recordDurationText}} / 60s</text>
+    </view>
+
+    <view class="bqr-voice-center">
+      <view class="bqr-voice-bubble {{isCancel ? 'cancel-state' : ''}}">
+        <text wx:if="{{liveTranscript}}" class="bqr-voice-text">{{liveTranscript}}</text>
+        <text wx:elif="{{isRecognizing}}" class="bqr-voice-placeholder">正在识别语音内容…</text>
+        <text wx:else class="bqr-voice-placeholder">正在聆听，请说出消费或收入…</text>
+
+        <view class="bqr-wave" aria-hidden="true">
+          <view class="bqr-wave-bar bqr-wave-1"></view>
+          <view class="bqr-wave-bar bqr-wave-2"></view>
+          <view class="bqr-wave-bar bqr-wave-3"></view>
+          <view class="bqr-wave-bar bqr-wave-4"></view>
+          <view class="bqr-wave-bar bqr-wave-5"></view>
+          <view class="bqr-wave-bar bqr-wave-6"></view>
+          <view class="bqr-wave-bar bqr-wave-7"></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="bqr-voice-bottom">
+      <view class="bqr-cancel-wrap">
+        <view class="bqr-cancel-btn {{isCancel ? 'active' : ''}}" bindtap="onTapCancelOverlay" role="button" aria-label="取消录音">
+          <image class="bqr-cancel-icon" src="/icons/ui/X.svg" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <text class="bqr-status-hint {{isCancel ? 'cancel' : ''}}">{{isCancel ? '松开手指，取消发送' : '上滑取消，松开识别记账'}}</text>
+      </view>
+
+      <view class="bqr-voice-dome {{isCancel ? 'dimmed' : ''}}" bindtap="onTapSendOverlay" role="button" aria-label="松开识别记账">
+        <image class="bqr-dome-mic" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true" />
+        <text class="bqr-dome-label">{{isRecognizing ? '正在识别…' : '松开 识别记账'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 麦克风权限提示弹窗 -->
+  <bee-confirm
+    visible="{{showMicPermissionModal}}"
+    title="需要麦克风权限"
+    content="请在系统设置中开启麦克风权限，以使用长按语音直录记账。"
+    confirm-text="去设置"
+    cancel-text="取消"
+    appearance-style="{{appearanceStyle}}"
+    dark="{{dark}}"
+    bind:confirm="onConfirmMicPermission"
+    bind:cancel="onCloseMicPermission"
+  />
+
+  <bee-toast
+    visible="{{toastState.show}}"
+    message="{{toastState.text}}"
+    variant="{{toastState.variant}}"
+    appearance-style="{{appearanceStyle}}"
+    dark="{{dark}}"
+  />
+</view>

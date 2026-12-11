@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "bee-confirm": "/components/bee-confirm/index",
+    "bee-toast": "/components/bee-toast/index"
+  }
+}
