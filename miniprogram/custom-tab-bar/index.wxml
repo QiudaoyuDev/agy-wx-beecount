@@ -19,6 +19,7 @@
       >
         <view class="bee-center-wrapper {{selected === index ? 'bee-center-active' : ''}}">
           <view class="bee-center-circle {{selected === index ? 'bee-center-circle-active' : ''}} {{centerPressing ? 'bee-center-circle-pressing' : ''}} {{quickMenuOpen ? 'bee-center-circle-open' : ''}}">
+            <view class="bee-center-press-ring" aria-hidden="true"></view>
             <view class="bee-center-plus" aria-hidden="true">
               <view class="bee-center-plus-h"></view>
               <view class="bee-center-plus-v"></view>

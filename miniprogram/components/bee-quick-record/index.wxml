@@ -1,40 +1,76 @@
 <!-- miniprogram/components/bee-quick-record/index.wxml -->
 <view class="bqr-root {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}">
-  <!-- 1. 短按「+」：三选一快捷浮层（无多余描述） -->
+  <!-- 1. 短按「+」：常驻双态灵动胶囊滑轨（平滑进出场 + 滑动切换焦点） -->
   <view
-    wx:if="{{menuOpen}}"
-    class="bqr-menu-backdrop"
+    class="bqr-menu-backdrop {{menuOpen ? 'is-open' : ''}}"
     bindtap="closeMenu"
     catchtouchmove="noop"
+    aria-hidden="{{!menuOpen}}"
   ></view>
 
-  <view wx:if="{{menuOpen}}" class="bqr-launcher" catchtouchmove="noop">
-    <view class="bqr-arc">
-      <view class="bqr-card" hover-class="bqr-card-hover" bindtap="onSelectVoice" role="button" aria-label="语音记账">
-        <view class="bqr-icon-box">
-          <image class="bqr-icon-svg" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true" />
+  <view class="bqr-launcher {{menuOpen ? 'is-open' : ''}}" catchtouchmove="noop" aria-hidden="{{!menuOpen}}">
+    <view
+      class="bqr-dock-shell"
+      catch:touchstart="onDockTouchStart"
+      catch:touchmove="onDockTouchMove"
+      catch:touchend="onDockTouchEnd"
+      catch:touchcancel="onDockTouchCancel"
+    >
+      <view class="bqr-dock-track">
+        <view class="bqr-dock-slider" style="transform: translate3d({{activeIndex * 100}}%, 0, 0);" aria-hidden="true">
+          <view class="bqr-dock-slider-inner"></view>
         </view>
-        <text class="bqr-card-title">语音记账</text>
-      </view>
 
-      <view class="bqr-card bqr-card-center" hover-class="bqr-card-hover" bindtap="onSelectManual" role="button" aria-label="手动记账">
-        <view class="bqr-icon-box bqr-icon-box-primary">
-          <image class="bqr-icon-svg" src="/icons/ui/PencilLine.svg" mode="aspectFit" aria-hidden="true" />
+        <view
+          class="bqr-dock-item bqr-dock-item-0 {{activeIndex === 0 ? 'is-active' : ''}}"
+          hover-class="bqr-dock-hover"
+          bindtap="onTapDockItem"
+          data-index="0"
+          data-mode="voice"
+          role="button"
+          aria-label="语音记账"
+        >
+          <view class="bqr-dock-icon-wrap">
+            <image class="bqr-dock-svg" src="/icons/quick-record/voice-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <text class="bqr-dock-title">语音记账</text>
         </view>
-        <text class="bqr-card-title">手动记账</text>
-      </view>
 
-      <view class="bqr-card" hover-class="bqr-card-hover" bindtap="onSelectScan" role="button" aria-label="识图记账">
-        <view class="bqr-icon-box">
-          <image class="bqr-icon-svg" src="/icons/ui/ScanLine.svg" mode="aspectFit" aria-hidden="true" />
+        <view
+          class="bqr-dock-item bqr-dock-item-1 {{activeIndex === 1 ? 'is-active' : ''}}"
+          hover-class="bqr-dock-hover"
+          bindtap="onTapDockItem"
+          data-index="1"
+          data-mode="manual"
+          role="button"
+          aria-label="手动记账"
+        >
+          <view class="bqr-dock-icon-wrap">
+            <image class="bqr-dock-svg" src="/icons/quick-record/manual-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <text class="bqr-dock-title">手动记账</text>
         </view>
-        <text class="bqr-card-title">识图记账</text>
+
+        <view
+          class="bqr-dock-item bqr-dock-item-2 {{activeIndex === 2 ? 'is-active' : ''}}"
+          hover-class="bqr-dock-hover"
+          bindtap="onTapDockItem"
+          data-index="2"
+          data-mode="scan"
+          role="button"
+          aria-label="识图记账"
+        >
+          <view class="bqr-dock-icon-wrap">
+            <image class="bqr-dock-svg" src="/icons/quick-record/scan-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <text class="bqr-dock-title">识图记账</text>
+        </view>
       </view>
     </view>
 
     <view class="bqr-hint-pill">
-      <image class="bqr-hint-icon" src="/icons/ui/Mic.svg" mode="aspectFit" aria-hidden="true" />
-      <text>长按 + 可直接按住说话记账</text>
+      <view class="bqr-hint-dot" aria-hidden="true"></view>
+      <text>左右滑动切换 · 长按 + 直接语音记账</text>
     </view>
   </view>
 

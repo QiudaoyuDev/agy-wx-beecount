@@ -94,6 +94,7 @@
 }
 
 .bee-center-circle {
+  position: relative;
   width: 48px;
   height: 48px;
   border-radius: 24px;
@@ -103,8 +104,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease, background 0.2s ease;
+  transition: transform 0.26s cubic-bezier(0.34, 1.38, 0.64, 1), box-shadow 0.22s ease, background-color 0.22s ease;
   box-sizing: border-box;
+}
+
+.bee-center-press-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--bee-primary, #F8C91C);
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bee-center-circle-pressing .bee-center-press-ring {
+  opacity: 0.9;
+  transform: scale(1.06);
 }
 
 .bee-center-circle-active {
@@ -114,22 +131,29 @@
 }
 
 .bee-center-circle-pressing {
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 
 .bee-center-circle-open {
-  box-shadow: 0 8px 22px var(--bee-primary-soft-60, rgba(248, 201, 28, 0.55)), 0 2px 8px rgba(17, 24, 39, 0.12);
+  background: var(--bee-text-primary, #111827);
+  transform: scale(0.96);
+  box-shadow: 0 8px 22px rgba(17, 24, 39, 0.24);
+}
+
+.theme-dark .bee-center-circle-open {
+  background: #2C3442;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
 
 .bee-center-plus {
   width: 20px;
   height: 20px;
   position: relative;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.3s cubic-bezier(0.34, 1.38, 0.64, 1);
 }
 
 .bee-center-circle-open .bee-center-plus {
-  transform: rotate(45deg);
+  transform: rotate(135deg);
 }
 
 .bee-center-plus-h {
@@ -141,6 +165,7 @@
   border-radius: 2px;
   background: var(--bee-on-primary, #111827);
   transform: translateY(-50%);
+  transition: background-color 0.22s ease;
 }
 
 .bee-center-plus-v {
@@ -152,6 +177,12 @@
   border-radius: 2px;
   background: var(--bee-on-primary, #111827);
   transform: translateX(-50%);
+  transition: background-color 0.22s ease;
+}
+
+.bee-center-circle-open .bee-center-plus-h,
+.bee-center-circle-open .bee-center-plus-v {
+  background: #FFFFFF;
 }
 
 /* Tab Icon */

@@ -31,6 +31,7 @@ Component({
 
   data: {
     menuOpen: false,
+    activeIndex: 1,
     voiceVisible: false,
     isCancel: false,
     isRecognizing: false,
@@ -62,6 +63,10 @@ Component({
       if (this._toastTimer) {
         clearTimeout(this._toastTimer);
         this._toastTimer = null;
+      }
+      if (this._dockNavTimer) {
+        clearTimeout(this._dockNavTimer);
+        this._dockNavTimer = null;
       }
     },
   },
@@ -164,16 +169,132 @@ Component({
       }
     },
 
+    _clearDockNavTimer() {
+      if (this._dockNavTimer) {
+        clearTimeout(this._dockNavTimer);
+        this._dockNavTimer = null;
+      }
+    },
+
     _setMenuOpen(open) {
       const next = Boolean(open);
+      if (!next) {
+        this._clearDockNavTimer();
+        this._dockDragging = false;
+        this._dockMoved = false;
+      }
       if (this.data.menuOpen !== next) {
-        this.setData({ menuOpen: next });
+        const patch = { menuOpen: next };
+        if (next) {
+          patch.activeIndex = 1;
+        }
+        this.setData(patch);
       }
       quickRecordBus.setMenuOpen(next);
     },
 
     closeMenu() {
       this._setMenuOpen(false);
+    },
+
+    _measureDockTrack(cb) {
+      if (typeof this.createSelectorQuery !== 'function') return;
+      this.createSelectorQuery()
+        .select('.bqr-dock-track')
+        .boundingClientRect((rect) => {
+          if (rect && rect.width > 0) {
+            this._dockTrackRect = rect;
+            if (typeof cb === 'function') cb(rect);
+          }
+        })
+        .exec();
+    },
+
+    _setActiveIndexByClientX(clientX) {
+      const rect = this._dockTrackRect;
+      if (!rect || rect.width <= 0) return;
+      const ratio = (clientX - rect.left) / rect.width;
+      const idx = Math.max(0, Math.min(2, Math.floor(ratio * 3)));
+      if (idx !== this.data.activeIndex) {
+        this.setData({ activeIndex: idx });
+        if (typeof wx.vibrateShort === 'function') {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        }
+      }
+    },
+
+    onDockTouchStart(e) {
+      if (!this.data.menuOpen) return;
+      const touch = e && e.touches && e.touches[0];
+      if (!touch) return;
+      this._dockDragging = true;
+      this._dockMoved = false;
+      this._dockStartX = touch.clientX;
+      this._measureDockTrack();
+    },
+
+    onDockTouchMove(e) {
+      if (!this._dockDragging || !this.data.menuOpen) return;
+      const touch = e && e.touches && e.touches[0];
+      if (!touch) return;
+      if (Math.abs(touch.clientX - this._dockStartX) > 10) {
+        this._dockMoved = true;
+        if (this._dockTrackRect) {
+          this._setActiveIndexByClientX(touch.clientX);
+        } else {
+          this._measureDockTrack(() => this._setActiveIndexByClientX(touch.clientX));
+        }
+      }
+    },
+
+    onDockTouchEnd() {
+      this._dockDragging = false;
+      if (this._dockMoved) {
+        this._suppressNextDockTap = true;
+        setTimeout(() => {
+          this._suppressNextDockTap = false;
+        }, 120);
+      }
+      this._dockMoved = false;
+    },
+
+    onDockTouchCancel() {
+      this._dockDragging = false;
+      this._dockMoved = false;
+    },
+
+    _launchMode(mode) {
+      if (mode === 'voice') {
+        this.onSelectVoice();
+      } else if (mode === 'scan') {
+        this.onSelectScan();
+      } else {
+        this.onSelectManual();
+      }
+    },
+
+    onTapDockItem(e) {
+      if (!this.data.menuOpen || this._suppressNextDockTap) return;
+      const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+      const idx = Number(ds.index);
+      const mode = ds.mode || 'manual';
+      if (!Number.isFinite(idx)) {
+        this._launchMode(mode);
+        return;
+      }
+      this._clearDockNavTimer();
+      if (this.data.activeIndex !== idx) {
+        this.setData({ activeIndex: idx });
+        if (typeof wx.vibrateShort === 'function') {
+          wx.vibrateShort({ type: 'light', fail() {} });
+        }
+        this._dockNavTimer = setTimeout(() => {
+          this._dockNavTimer = null;
+          this._launchMode(mode);
+        }, 160);
+      } else {
+        this._launchMode(mode);
+      }
     },
 
     _recordPreviousTab() {
