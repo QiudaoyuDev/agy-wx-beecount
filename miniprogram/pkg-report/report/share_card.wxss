@@ -33,7 +33,7 @@
   min-height: 88rpx;
   background: var(--bee-soft, #F7F7F2);
   padding: 0 28rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   gap: 10rpx;
   border: 1rpx solid var(--bee-border, #E8E7DD);
   box-sizing: border-box;
@@ -51,7 +51,7 @@
 }
 
 .month-pill-arrow {
-  font-size: 18rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #8C8D88);
 }
 
@@ -122,7 +122,7 @@
 .poster-card {
   width: 100%;
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 28rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   box-shadow: var(--bee-shadow-card, 0 16rpx 48rpx rgba(41, 45, 49, 0.06));
   padding: 40rpx 36rpx;
@@ -170,7 +170,7 @@
 }
 
 .brand-subtitle {
-  font-size: 16rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   color: var(--bee-text-secondary, #6B7280);
   letter-spacing: 2rpx;
@@ -187,7 +187,7 @@
   background: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   padding: 6rpx 16rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
 }
 
 /* 月度标题与副标 */
@@ -249,7 +249,7 @@
   display: flex;
   align-items: center;
   background: var(--bee-soft, #F3F4F5);
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 24rpx 28rpx;
   margin-bottom: 24rpx;
 }
@@ -281,7 +281,7 @@
 }
 
 .metric-rate {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   margin-top: 6rpx;
 }
@@ -299,7 +299,7 @@
   align-items: center;
   justify-content: space-between;
   background: var(--bee-soft, #F3F4F5);
-  border-radius: 14rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 16rpx 20rpx;
   margin-bottom: 36rpx;
 }
@@ -311,7 +311,7 @@
 }
 
 .fact-label {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
 }
 
@@ -322,7 +322,7 @@
 }
 
 .fact-dot {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-muted, #9CA3AF);
 }
 
@@ -345,7 +345,7 @@
 }
 
 .ranking-subtitle {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
 }
 
@@ -399,7 +399,7 @@
 }
 
 .ranking-percent {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
 }
 
@@ -407,14 +407,14 @@
   width: 100%;
   height: 8rpx;
   background: var(--bee-divider, #ECEEEF);
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   overflow: hidden;
 }
 
 .ranking-bar-fill {
   height: 100%;
   background: var(--bee-primary);
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   transition: width 0.3s ease;
 }
 
@@ -429,7 +429,7 @@
 .poster-max-expense {
   background: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 18rpx 22rpx;
   margin-bottom: 12rpx;
 }
@@ -442,13 +442,13 @@
 }
 
 .max-badge-label {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   color: var(--bee-text-secondary, #6B7280);
 }
 
 .max-date {
-  font-size: 18rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
 }
 
@@ -473,7 +473,7 @@
 }
 
 .max-note {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -510,7 +510,7 @@
 }
 
 .slogan-desc {
-  font-size: 18rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   margin-top: 4rpx;
   line-height: 1.4;
@@ -524,7 +524,7 @@
 .footer-badge {
   width: 56rpx;
   height: 56rpx;
-  border-radius: 14rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   display: flex;
@@ -565,7 +565,7 @@
   gap: 16rpx;
   border-top: 1rpx solid var(--bee-border, #EAEAEA);
   box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.03);
-  z-index: 100;
+  z-index: var(--bee-z-nav, 100);
 }
 
 .action-btn-copy, .action-btn-save, .action-btn-share {
@@ -707,12 +707,12 @@
   justify-content: center;
   background: var(--bee-surface, #FFFEFA);
   color: var(--bee-text-secondary, #777);
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
 }
 
 .poster-preview-image {
   width: 100%;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   box-shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.08);
 }
 
@@ -778,7 +778,7 @@
 .ranking-column .ranking-item { margin-bottom: 20rpx; }
 .ranking-column .ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-column .ranking-meta-row { gap: 6rpx; }
-.ranking-column .ranking-amount { font-size: 21rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-column .ranking-amount { font-size: var(--bee-font-caption, 22rpx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poster-preview-hint { text-align: center; color: var(--bee-text-secondary, #8c8d88); font-size: 22rpx; padding: 0 16rpx 12rpx; }
 /* 对齐单模板分享弹窗，预览区始终居中。 */
 .poster-modal-mask { padding: 32rpx; background: rgba(0,0,0,.45); }
@@ -870,7 +870,7 @@
   width: 44rpx;
   height: 44rpx;
   flex: none;
-  border-radius: 10rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
 }
 .modal-heading {
   flex: 1;
@@ -890,7 +890,7 @@
   white-space: nowrap;
 }
 .modal-subtitle {
-  font-size: 21rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -978,7 +978,7 @@
   line-height: 1.2;
 }
 .privacy-status-tag {
-  font-size: 19rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   padding: 2rpx 10rpx;
   border-radius: 8rpx;
@@ -993,7 +993,7 @@
   color: var(--bee-text-secondary, #6B7280);
 }
 .privacy-bar-desc {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   line-height: 1.2;
 }
@@ -1054,7 +1054,7 @@
 .modal-action-hint {
   margin-top: 14rpx;
   text-align: center;
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   line-height: 1.4;
   color: var(--bee-text-muted, #9CA3AF);
 }

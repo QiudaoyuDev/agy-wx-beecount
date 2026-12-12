@@ -312,7 +312,7 @@
 }
 
 .relative-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   color: var(--bee-accent-ink, #854D0E);
   padding: 2rpx 10rpx;
@@ -461,7 +461,7 @@
   padding: 0 40rpx;
   height: 72rpx;
   line-height: 72rpx;
-  border-radius: 36rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   box-shadow: 0 6rpx 16rpx var(--bee-primary-soft-30);
 }
 
@@ -529,7 +529,7 @@
 
 .list-footer-retry-pill {
   padding: 12rpx 28rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-surface, #FFFFFF);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   font-size: 24rpx;
@@ -596,7 +596,7 @@
 
 .refresh-banner-retry {
   padding: 8rpx 20rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-surface, #FFFFFF);
   flex-shrink: 0;
 }

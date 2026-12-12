@@ -359,9 +359,7 @@
             <image wx:if="{{item.selected}}" class="tag-checked-svg" src="/icons/ui/Check.svg" mode="aspectFit"></image>
           </view>
         </view>
-        <view wx:if="{{!tagOptions || tagOptions.length === 0}}" class="modal-empty">
-          暂无可选标签
-        </view>
+        <bee-empty wx:if="{{!tagOptions || tagOptions.length === 0}}" title="暂无可选标签" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
       </scroll-view>
       <view class="tag-modal-actions">
         <button class="tag-complete-btn" bindtap="closeTagPicker" hover-class="btn-hover">
@@ -461,4 +459,5 @@
   />
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

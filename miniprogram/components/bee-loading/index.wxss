@@ -368,30 +368,3 @@
 .bee-loading.theme-dark .bee-loading__brand-subtitle {
   color: var(--bee-text-secondary, #94A3B8);
 }
-
-@media (prefers-color-scheme: dark) {
-  .bee-loading--brand {
-    background: var(--bee-canvas-solid, #0E1116);
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-  .bee-loading__brand-logo,
-  .bee-loading__badge {
-    background: var(--bee-surface-solid, #181C23);
-  }
-  .bee-loading__progress {
-    background: var(--bee-soft, #222732);
-  }
-  .bee-loading__card {
-    background: var(--bee-surface-solid, #181C23);
-    color: var(--bee-text-primary, #F3F4F6);
-    box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.45);
-  }
-  .bee-loading__text,
-  .bee-loading__brand-title {
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-  .bee-loading__subtext,
-  .bee-loading__brand-subtitle {
-    color: var(--bee-text-secondary, #94A3B8);
-  }
-}

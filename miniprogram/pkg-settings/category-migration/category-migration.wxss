@@ -72,7 +72,7 @@
 
 .context-right {
   font-size: 24rpx;
-  color: var(--text-muted, #9CA3AF);
+  color: var(--bee-text-muted, #9CA3AF);
   flex-shrink: 0;
 }
 
@@ -220,7 +220,7 @@
 .choice-card {
   min-height: 132rpx;
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 26rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 24rpx 28rpx;
   display: flex;
   align-items: center;
@@ -248,7 +248,7 @@
 .choice-icon-wrap {
   width: 80rpx;
   height: 80rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, rgba(248, 201, 28, 0.12));
   display: flex;
   align-items: center;
@@ -291,13 +291,13 @@
 .count-badge {
   background: var(--bee-soft, #F3F4F5);
   padding: 4rpx 14rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   display: inline-flex;
   align-items: center;
 }
 
 .count-badge-text {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -335,7 +335,7 @@
   background: var(--bee-surface-solid, #FFFFFF);
   box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
-  z-index: 100;
+  z-index: var(--bee-z-nav, 100);
 }
 
 .primary-action-btn {
@@ -346,7 +346,7 @@
   color: var(--bee-on-primary, #382C00) !important;
   font-size: 32rpx;
   font-weight: 600;
-  border-radius: 28rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: none;
   display: flex;
   align-items: center;
@@ -459,7 +459,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 20rpx 16rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   transition: background 0.15s ease;
 }
 
@@ -485,7 +485,7 @@
 .picker-cat-icon-wrap {
   width: 72rpx;
   height: 72rpx;
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -521,7 +521,7 @@
 }
 
 .picker-disabled-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #8C95A5);
   background: var(--bee-soft, #E5E7EB);
   padding: 2rpx 10rpx;

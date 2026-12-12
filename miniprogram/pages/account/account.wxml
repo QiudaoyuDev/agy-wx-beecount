@@ -3,6 +3,7 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
+  <bee-nav-bar title="资产" transparent="{{appearance.skinId && appearance.skinId !== 'none'}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
   <!-- 从记账页经资产 Tab 返回账户明细/账单详情时的无缝过渡层（避免切 Tab 瞬间闪现资产列表） -->
   <view wx:if="{{returningToAccountDetail}}"
         class="detail-return-transition {{appearance.animationEnabled && appearanceVisible ? '' : 'detail-return-transition--still'}}"
@@ -267,13 +268,7 @@
       </view>
     </view>
 
-    <view wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" class="accounts-empty">
-      <text class="accounts-empty-text">{{accountSearch ? '没有找到匹配的账户' : '还没有添加账户'}}</text>
-      <view wx:if="{{!accountSearch}}" class="accounts-empty-cta" hover-class="touch-active" bindtap="onOpenAddAccountPage" role="button" aria-label="新增第一个账户">
-        <image class="add-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-        <text class="accounts-empty-cta-text">新增第一个账户</text>
-      </view>
-    </view>
+    <bee-empty wx:if="{{filteredClassifications.length === 0 && hiddenAccounts.length === 0 && deletedAccounts.length === 0}}" title="{{accountSearch ? '没有找到匹配的账户' : '还没有添加账户'}}" cta-text="{{!accountSearch ? '新增第一个账户' : ''}}" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="onOpenAddAccountPage" />
 
   </block>
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />

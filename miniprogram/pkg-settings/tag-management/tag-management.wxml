@@ -66,23 +66,10 @@
   <bee-error wx:elif="{{loadError}}" message="标签加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="load" />
 
   <!-- 空状态 -->
-  <view wx:elif="{{!tags.length}}" class="empty-state">
-    <view class="empty-illustration-wrap">
-      <image class="empty-illustration" src="/images/logo_216.png" mode="aspectFit" />
-    </view>
-    <text class="empty-title">还没有标签</text>
-    <text class="empty-desc">一键生成涵盖商家、场景与记账方式的 24 个预设标签</text>
-    <view class="empty-action-btn" bindtap="generateDefaults" hover-class="btn-hover">
-      <image class="btn-icon-empty" src="/icons/ui/Layers.svg" mode="aspectFit" />
-      <text>生成 24 个预设标签</text>
-    </view>
-  </view>
+  <bee-empty wx:elif="{{!tags.length}}" title="还没有标签" desc="一键生成涵盖商家、场景与记账方式的 24 个预设标签" cta-text="生成 24 个预设标签" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="generateDefaults" />
 
   <!-- 筛选为空状态（如“未用”Tab 无未用标签） -->
-  <view wx:elif="{{!displayTags.length}}" class="empty-state">
-    <text class="empty-title">暂无未用标签</text>
-    <text class="empty-desc">当前账本下的所有标签均已关联账单记录</text>
-  </view>
+  <bee-empty wx:elif="{{!displayTags.length}}" title="暂无未用标签" desc="当前账本下的所有标签均已关联账单记录" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
 
   <!-- 标签卡片网格列表 -->
   <view wx:else class="tags-grid">
@@ -227,4 +214,5 @@
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

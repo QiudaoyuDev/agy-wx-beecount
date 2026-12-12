@@ -13,7 +13,7 @@
 .bee-empty__art {
   width: 168rpx;
   height: 168rpx;
-  border-radius: 48rpx;
+  border-radius: var(--bee-radius-sheet, 48rpx);
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
@@ -29,7 +29,7 @@
 .bee-empty__art--compact {
   width: 112rpx;
   height: 112rpx;
-  border-radius: 32rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   margin-bottom: 18rpx;
 }
 .bee-empty--compact .bee-empty__icon--compact {
@@ -90,16 +90,4 @@
 }
 .bee-empty.theme-dark .bee-empty__desc {
   color: var(--bee-text-secondary, #94A3B8);
-}
-
-@media (prefers-color-scheme: dark) {
-  .bee-empty__art {
-    background: var(--bee-soft, #222732);
-  }
-  .bee-empty__title {
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-  .bee-empty__desc {
-    color: var(--bee-text-secondary, #94A3B8);
-  }
 }

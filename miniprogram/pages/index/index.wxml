@@ -46,10 +46,7 @@
         role="status"
         aria-label="{{switchingLedgerId ? '正在切换账本' : '正在加载本月账单数据'}}"
         aria-live="polite">
-    <view class="home-loading-visual" aria-hidden="true">
-      <view class="home-loading-ring"></view>
-      <image class="home-loading-logo" src="/images/logo_216.png" mode="aspectFit"></image>
-    </view>
+    <bee-skeleton variant="dashboard" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
     <text class="home-loading-title">{{switchingLedgerId ? '正在切换账本' : '正在加载本月账单'}}</text>
     <text class="home-loading-desc">{{switchingLedgerId ? '同步目标账本收支数据中' : '同步当月收支汇总与明细中'}}</text>
   </view>
@@ -365,43 +362,35 @@
   </view>
 
   <!-- 账单工具与报告 -->
-  <view class="report-sheet-mask appearance-root {{reportSheetDark ? 'report-sheet-dark' : ''}} {{appearance.animationEnabled ? '' : 'report-sheet-still'}} {{overlayClosing === 'report' ? 'overlay-exit' : ''}}"
-        style="{{appearance.style}}"
-        wx:if="{{showReportSheet || overlayClosing === 'report'}}"
-        catchtouchmove="preventTouchMove"
-        bindtap="closeHomeMoreMenu">
-    <view class="report-sheet-panel" catchtap="preventBubble">
-      <view class="sheet-handle-bar"></view>
-      <view class="report-sheet-header">
-        <view class="report-sheet-title-group">
-          <text class="report-sheet-title">账单工具与报告</text>
-          <text class="report-sheet-subtitle">回顾收支，管理你的账本</text>
-        </view>
-        <view class="report-sheet-close" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button" aria-label="关闭更多操作">
-          <image class="sheet-close-svg" src="/icons/ui/X.svg" mode="aspectFit"></image>
-        </view>
+  <bee-sheet
+    use-slot="{{true}}"
+    visible="{{showReportSheet}}"
+    title="账单工具与报告"
+    subtitle="回顾收支，管理你的账本"
+    dark="{{reportSheetDark}}"
+    appearance-style="{{appearance.style}}"
+    bind:cancel="closeHomeMoreMenu"
+  >
+    <view class="report-action-cards">
+      <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="monthly" role="button" aria-label="月度海报分享">
+        <view class="report-icon-box box-monthly"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/Share2.svg" /></view>
+        <view class="report-card-info"><text class="report-card-title">月度海报分享</text><text class="report-card-desc">生成本月收支海报，保存或分享</text></view>
+        <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
       </view>
-      <view class="report-action-cards">
-        <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="monthly" role="button" aria-label="月度海报分享">
-          <view class="report-icon-box box-monthly"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/Share2.svg" /></view>
-          <view class="report-card-info"><text class="report-card-title">月度海报分享</text><text class="report-card-desc">生成本月收支海报，保存或分享</text></view>
-          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
-        </view>
-        <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="annual" role="button" aria-label="年度账单回顾">
-          <view class="report-icon-box box-annual"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/ChartNoAxesCombined.svg" /></view>
-          <view class="report-card-info"><text class="report-card-title">年度账单回顾</text><text class="report-card-desc">查看全年收支与消费趋势</text></view>
-          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
-        </view>
-        <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="ledger" role="button" aria-label="账本管理">
-          <view class="report-icon-box box-ledger"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/BookOpen.svg" /></view>
-          <view class="report-card-info"><text class="report-card-title">账本管理</text><text class="report-card-desc">管理与切换个人或共享账本</text></view>
-          <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
-        </view>
+      <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="annual" role="button" aria-label="年度账单回顾">
+        <view class="report-icon-box box-annual"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/ChartNoAxesCombined.svg" /></view>
+        <view class="report-card-info"><text class="report-card-title">年度账单回顾</text><text class="report-card-desc">查看全年收支与消费趋势</text></view>
+        <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
       </view>
-      <view class="report-sheet-cancel-btn" hover-class="touch-active" bindtap="closeHomeMoreMenu" role="button">取消</view>
+      <view class="report-card-item" hover-class="report-card-active" bindtap="onSelectReportItem" data-type="ledger" role="button" aria-label="账本管理">
+        <view class="report-icon-box box-ledger"><image class="report-card-icon-img" mode="aspectFit" src="/icons/ui/BookOpen.svg" /></view>
+        <view class="report-card-info"><text class="report-card-title">账本管理</text><text class="report-card-desc">管理与切换个人或共享账本</text></view>
+        <image class="report-card-arrow-img" src="/icons/ui/ChevronRight.svg" mode="aspectFit" />
+      </view>
     </view>
-  </view>
+  </bee-sheet>
   </block>
 
   <bee-quick-record appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

@@ -5,6 +5,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const appearance = require("../../utils/appearance");
 const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
+const { showToast } = require('../../utils/toast');
 
 // 后端按码点校验：Array.from(trimmed).length > 8 / 备注 80。
 // 小程序 maxlength 按 UTF-16 计，故输入上限放宽到 2 倍，由 JS 按码点截断，保证 emoji 也能输入 8 个「字符」。
@@ -16,21 +17,7 @@ function limitPoints(value, max) {
   return { value: chars.slice(0, max).join(""), truncated: chars.length > max };
 }
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
-  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
-  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
-    wx.showLoading({ title, mask: true });
-  }
-  return null;
-}
-
-function hideOverlay(page, token) {
-  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
-  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 Page({
   data: {
@@ -252,7 +239,7 @@ Page({
     if (this._switching) return;
 
     if (item._id === this.data.currentLedgerId) {
-      wx.showToast({ title: "当前已在使用该账本", icon: "none" });
+      showToast(this, "当前已在使用该账本");
       return;
     }
 
@@ -271,7 +258,7 @@ Page({
     } catch (err) {
       hideOverlay(this, loadingToken);
       // 写操作超时不等于取消：不盲重试，提示失败并复核列表真实状态。
-      wx.showToast({ title: (err && err.message) || "切换失败，请重试", icon: "none" });
+      showToast(this, (err && err.message) || "切换失败，请重试");
       this.loadLedgers(false);
     } finally {
       this._switching = false;
@@ -286,13 +273,13 @@ Page({
   onInviteMembers() {
     const ledger = app.globalData.currentLedger;
     if (!ledger || !ledger._id) {
-      wx.showToast({ title: "请先选择当前账本", icon: "none" });
+      showToast(this, "请先选择当前账本");
       return;
     }
     const ledgers = this.data.ledgers || [];
     const current = ledgers.find((item) => item._id === ledger._id);
     if (!current || current.role === "unknown") {
-      wx.showToast({ title: "账本信息未就绪，请稍后重试", icon: "none" });
+      showToast(this, "账本信息未就绪，请稍后重试");
       return;
     }
     if (current.role === "owner") {
@@ -350,7 +337,7 @@ Page({
     }
     const target = (this.data.ledgers || []).find((item) => item && item._id === targetId && item.role === "owner");
     if (!target) {
-      wx.showToast({ title: "仅账本所有者可发起邀请", icon: "none" });
+      showToast(this, "仅账本所有者可发起邀请");
       return;
     }
     wx.navigateTo({
@@ -541,17 +528,17 @@ Page({
     const trimmed = (editLedgerName || "").trim();
     if (!trimmed) {
       this.setData({ editNameError: "请输入账本名称" });
-      wx.showToast({ title: "请输入账本名称", icon: "none" });
+      showToast(this, "请输入账本名称");
       return;
     }
     if (countPoints(trimmed) > MAX_NAME_POINTS) {
       this.setData({ editNameError: `账本名称最多 ${MAX_NAME_POINTS} 个字符` });
-      wx.showToast({ title: `账本名称最多${MAX_NAME_POINTS}个字符`, icon: "none" });
+      showToast(this, `账本名称最多${MAX_NAME_POINTS}个字符`);
       return;
     }
     if (countPoints(editLedgerRemark) > MAX_REMARK_POINTS) {
       this.setData({ editRemarkError: `账本描述最多 ${MAX_REMARK_POINTS} 个字符` });
-      wx.showToast({ title: "账本描述过长", icon: "none" });
+      showToast(this, "账本描述过长");
       return;
     }
 
@@ -565,12 +552,12 @@ Page({
 
       if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
       if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(editLedgerId);
-      wx.showToast({ title: "已保存修改", icon: "success" });
+      showToast(this, "已保存修改", { variant: 'success' });
       this.setData({ showEditDialog: false, updating: false, editDialogDirty: false });
       this.loadLedgers(false);
     } catch (err) {
       this.setData({ updating: false });
-      wx.showToast({ title: (err && err.message) || "保存失败，请重试", icon: "none" });
+      showToast(this, (err && err.message) || "保存失败，请重试");
     }
   },
 
@@ -639,7 +626,7 @@ Page({
         await callCloud("ledger/members/leave", { ledgerId: confirmModalItem._id }, { showError: false });
         if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
         if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(confirmModalItem._id);
-        wx.showToast({ title: "已退出账本", icon: "success" });
+        showToast(this, "已退出账本", { variant: 'success' });
 
         // 若退出的是当前账本，重新切换到第一本
         if (confirmModalItem.isActive) {
@@ -652,7 +639,7 @@ Page({
       } else if (confirmModalAction === "delete") {
         await callCloud("ledger/delete", { ledgerId: confirmModalItem._id }, { showError: false });
         if (typeof app.invalidateDomain === "function") app.invalidateDomain("ledgers");
-        wx.showToast({ title: "已删除", icon: "success" });
+        showToast(this, "已删除", { variant: 'success' });
 
         // 若删除的是当前账本，重新拉取并自动激活第一本
         const res = await callCloud("ledger/list", {}, { showError: false });
@@ -660,7 +647,7 @@ Page({
           await callCloud("ledger/current/set", { ledgerId: res.ledgers[0]._id }, { showError: false });
           app.setCurrentLedger(res.ledgers[0]);
           // 自动切换后明确告知，避免用户回到明细页才发现当前账本变了。
-          wx.showToast({ title: `已切换到：${res.ledgers[0].name || "其他账本"}`, icon: "none" });
+          showToast(this, `已切换到：${res.ledgers[0].name || "其他账本"}`);
           if (app.invalidateDashboardCache) app.invalidateDashboardCache(confirmModalItem._id);
         }
       }
@@ -675,10 +662,7 @@ Page({
     } catch (err) {
       console.error("[Ledgers] confirm action error:", err);
       this.setData({ confirmBusy: false });
-      wx.showToast({
-        title: (err && err.message) || "操作失败，请重试",
-        icon: "none",
-      });
+      showToast(this, (err && err.message) || "操作失败，请重试");
     }
   },
 
@@ -865,12 +849,12 @@ Page({
         createdLedgerSummary: null,
       });
       this.scheduleOverlayExit("create", true);
-      wx.showToast({ title: "已创建并切换", icon: "success" });
+      showToast(this, "已创建并切换", { variant: 'success' });
       this.loadLedgers(false);
     } catch (err) {
       if (this._pageUnloaded) return;
       this.setData({ creating: false, createPhase: "idle", creatingLedgerName: "" });
-      wx.showToast({ title: (err && err.message) || "创建失败，请重试", icon: "none" });
+      showToast(this, (err && err.message) || "创建失败，请重试");
     }
   },
 

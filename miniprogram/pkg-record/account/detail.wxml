@@ -163,14 +163,8 @@
       </block>
 
       <!-- 空记录状态 -->
-      <view wx:else class="empty-state bee-card">
-        <image class="empty-svg-icon" src="/icons/ui/Wallet.svg" mode="aspectFit"></image>
-        <text class="empty-title">该账户暂无交易明细</text>
-        <text class="empty-desc">在记账时选取「{{accountName}}」即可记录账户资金变动</text>
-        <button class="btn-primary add-first-btn" bindtap="onAddTransaction">
-          <image class="btn-icon-svg" src="/icons/ui/Plus.svg" mode="aspectFit" />
-          <text>记第一笔账</text>
-        </button>
+      <view wx:else class="bee-card">
+        <bee-empty icon="/icons/ui/Wallet.svg" title="该账户暂无交易明细" desc="在记账时选取「{{accountName}}」即可记录账户资金变动" cta-text="记第一笔账" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="onAddTransaction" />
       </view>
     </view>
   </block>
@@ -178,4 +172,5 @@
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>
 
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

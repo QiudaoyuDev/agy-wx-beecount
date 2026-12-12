@@ -11,6 +11,7 @@ const appearance = require("../../utils/appearance");
 const { dataCache, STALE_TIMES, getPeriodStaleTimeMs } = require("../../utils/data-cache");
 const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
 const { computeSwipeMetrics, removeRecordFromGroupedRecords } = require("../../utils/swipe-delete-helper");
+const { showToast } = require('../../utils/toast');
 
 const HOME_PAGE_SIZE = 25;
 
@@ -1014,7 +1015,7 @@ Page({
         this._loadMoreInFlight = false;
         this.setData({ loadingMore: false, loadMoreError: false });
         if (wx.showToast) {
-          wx.showToast({ title: "账单已更新，已为你刷新最新明细", icon: "none", duration: 1800 });
+          showToast(this, "账单已更新，已为你刷新最新明细");
         }
         await this.loadDashboardData(false, { forceResetPagination: true });
         return;
@@ -1281,7 +1282,7 @@ Page({
       app.setCurrentLedger(selected);
       this.loadDashboardData(true, { forceResetPagination: true });
     } catch (err) {
-      wx.showToast({ title: "切换失败，请重试", icon: "none" });
+      showToast(this, "切换失败，请重试");
       this.loadLedgersList({ force: true });
     } finally {
       this.setData({ switchingLedgerId: "" });
@@ -1543,11 +1544,7 @@ Page({
         openedRecordId: "",
       });
 
-      wx.showToast({
-        title: "已删除",
-        icon: "success",
-        duration: 1500,
-      });
+      showToast(this, "已删除", { variant: 'success', duration: 1500 });
 
       // 播放左滑淡出 + 高度收缩补位动画后，再静默刷新月度汇总与流水
       await this.animateAndRemoveRecord(record.id);
@@ -1555,10 +1552,7 @@ Page({
     } catch (err) {
       console.error("confirmDeleteRecord error:", err);
       this.setData({ deletingLoading: false });
-      wx.showToast({
-        title: (err && err.message) || "删除失败，请重试",
-        icon: "none",
-      });
+      showToast(this, (err && err.message) || "删除失败，请重试");
     }
   },
 

@@ -24,7 +24,7 @@
   justify-content: space-around;
   height: 56px;
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 28px;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
   padding: 0 8rpx;
@@ -54,7 +54,7 @@
   opacity: 0.82;
 }
 
-.tab-skin { position:absolute; inset:0; border-radius:28px; pointer-events:none; overflow:hidden; }
+.tab-skin { position:absolute; inset:0; border-radius: var(--bee-radius-pill, 9999rpx); pointer-events:none; overflow:hidden; }
 .tab-stars { background:linear-gradient(120deg,transparent,rgba(248,201,28,.09),transparent); color:#F8C91C; }
 .tab-moon { position:absolute; left:3%; top:18%; width:12px; height:12px; border-radius:50%; box-shadow:-3px 2px 0 #f8c91c; opacity:.5; }
 .tab-ribbon { position:absolute; z-index:1; left:22%; top:4px; width:56%; height:8px; border-top:2px solid rgba(226,69,60,.45); border-radius:50%; transform-origin:50% 0; }
@@ -67,7 +67,7 @@
   align-items: center;
   justify-content: center;
   padding: 6rpx 24rpx;
-  border-radius: 22px;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: transparent;
   transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s ease;
   box-sizing: border-box;
@@ -97,7 +97,7 @@
   position: relative;
   width: 48px;
   height: 48px;
-  border-radius: 24px;
+  border-radius: 50%;
   background: var(--bee-primary, #F8C91C);
   border: 3px solid var(--bee-surface-solid, #FFFFFF);
   box-shadow: 0 6px 16px var(--bee-primary-soft-40, rgba(248, 201, 28, 0.42)), 0 2px 6px rgba(17, 24, 39, 0.08);
@@ -247,26 +247,4 @@
 
 .theme-dark .tab-cream {
   background: rgba(255, 240, 210, 0.14);
-}
-
-@media (prefers-color-scheme: dark) {
-  .bee-tab-bar {
-    background: var(--bee-surface, #181C23);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.36);
-  }
-  .bee-center-circle {
-    border-color: var(--bee-surface-solid, #181C23);
-  }
-  .bee-tab-label {
-    color: var(--bee-text-secondary, #94A3B8);
-  }
-  .bee-tab-label-active {
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-  .bee-tab-icon-inactive {
-    filter: brightness(0) invert(0.75);
-  }
-  .tab-cream {
-    background: rgba(255, 240, 210, 0.14);
-  }
 }

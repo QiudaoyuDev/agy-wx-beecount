@@ -16,6 +16,7 @@ const {
   buildRecordTimelineConfig,
 } = require('../utils/record-poster');
 const { isShareAccessDeniedError } = require('../../utils/share');
+const { showToast } = require('../../utils/toast');
 
 const FATAL_DETAIL_ERROR_CODES = new Set([
   'RECORD_NOT_FOUND',
@@ -425,7 +426,7 @@ Page({
       data: String(note),
       success: () => {
         if (typeof wx.showToast === 'function') {
-          wx.showToast({ title: '已复制备注', icon: 'none', duration: 1500 });
+          showToast(this, '已复制备注', { duration: 1500 });
         }
       },
     });
@@ -489,17 +490,14 @@ Page({
       app.invalidateDashboardCache(record.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id));
 
       this.setData({ showDeleteModal: false, deletingLoading: false });
-      wx.showToast({ title: '已删除', icon: 'success', duration: 1500 });
+      showToast(this, '已删除', { variant: 'success', duration: 1500 });
       this.notifyPreviousPageRefresh();
 
       setTimeout(() => { wx.navigateBack(); }, 500);
     } catch (err) {
       console.error('[Detail] deleteRecord error:', err);
       this.setData({ deletingLoading: false });
-      wx.showToast({
-        title: (err && err.message) || '删除失败，请重试',
-        icon: 'none',
-      });
+      showToast(this, (err && err.message) || '删除失败，请重试');
     }
   },
 
@@ -577,7 +575,7 @@ Page({
   onTogglePosterPrivacy(e) {
     if (readPrivacySetting() || this.data.hideAmounts) {
       if (typeof wx.showToast === 'function') {
-        wx.showToast({ title: '全局金额隐藏已开启，海报已同步脱敏', icon: 'none' });
+        showToast(this, '全局金额隐藏已开启，海报已同步脱敏');
       }
       return;
     }
@@ -628,7 +626,7 @@ Page({
               fail: () => {
                 if (!isCurrent()) return;
                 this.setData({ generatingPoster: false });
-                if (typeof wx.showToast === 'function') wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+                if (typeof wx.showToast === 'function') showToast(this, '海报生成失败，请重试');
               },
             });
           });
@@ -640,7 +638,7 @@ Page({
     const filePath = this.data.posterPreviewUrl;
     if (!filePath || this.data.generatingPoster) return;
     if (typeof wx.saveImageToPhotosAlbum !== 'function') {
-      wx.showToast({ title: '当前版本暂不支持保存图片', icon: 'none' });
+      showToast(this, '当前版本暂不支持保存图片');
       return;
     }
     wx.saveImageToPhotosAlbum({

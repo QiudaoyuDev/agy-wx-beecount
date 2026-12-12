@@ -11,28 +11,11 @@ const {
   runTabSwipeTransition,
   clearTabSwipeTimers,
 } = require("../../utils/tab-swipe-helper");
+const { showToast } = require('../../utils/toast');
 
 const PRESET_ICONS = BEE_LINE_ICONS.map(name => ({ name, path: `/icons/category/${name}.svg` }));
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === "function") {
-    return page.$showLoading(opts);
-  }
-  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
-  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
-    wx.showLoading({ title, mask: true });
-  }
-  return "__wx_fallback__";
-}
-
-function hideOverlay(page, token) {
-  if (token === undefined || token === null) return;
-  if (page && typeof page.$hideLoading === "function") {
-    page.$hideLoading(token);
-  } else if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 function estimateRowMetrics() {
   let windowWidth = 375;
@@ -439,7 +422,7 @@ Page({
 
   // 打开新建弹窗
   onOpenAddModal() {
-    if (this.data.canCreate === false && !this.data.isOwner) { wx.showToast({ title: "仅账本创建者或成员可新建分类", icon: "none" }); return; }
+    if (this.data.canCreate === false && !this.data.isOwner) { showToast(this, "仅账本创建者或成员可新建分类"); return; }
     if (this._isDragging || this._isSnapping) return;
     this.setData({
       showModal: true,
@@ -454,7 +437,7 @@ Page({
 
   // 点击分类行进行编辑
   onCategoryTap(e) {
-    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可编辑或删除分类", icon: "none" }); return; }
+    if (!this.data.isOwner) { showToast(this, "仅账本创建者可编辑或删除分类"); return; }
     if (this._isDragging || this._isSnapping || this._justDragged) return;
     const item = e.currentTarget.dataset.item;
     if (!item) return;
@@ -745,12 +728,12 @@ Page({
     const trimmed = String(inputName || "").trim();
 
     if (!trimmed) {
-      wx.showToast({ title: "请输入分类名称", icon: "none" });
+      showToast(this, "请输入分类名称");
       return;
     }
 
     if (trimmed.length > 6) {
-      wx.showToast({ title: "分类名称最多6个字", icon: "none" });
+      showToast(this, "分类名称最多6个字");
       return;
     }
 
@@ -774,14 +757,14 @@ Page({
       try { wx.removeStorageSync(`beecount_categories_${ledgerId}_${payload.type}`); } catch (_) {}
       if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(ledgerId);
       hideOverlay(this, loadingToken);
-      wx.showToast({ title: isEditing ? "修改成功" : "添加成功", icon: "success" });
+      showToast(this, isEditing ? "修改成功" : "添加成功", { variant: 'success' });
       this.onCloseModal();
       this.loadCategories(false);
     } catch (err) {
       hideOverlay(this, loadingToken);
       console.error("[CategoryPage] onSaveCategory error:", err);
       const msg = err.message === "CATEGORY_NAME_EXISTS" ? "该分类名称已存在" : (err.message || "保存失败");
-      wx.showToast({ title: msg, icon: "none" });
+      showToast(this, msg);
     }
   },
 
@@ -791,7 +774,7 @@ Page({
     if (!editingCategory) return;
 
     if (editingCategory._id.startsWith("def_") || editingCategory.isOther) {
-      wx.showToast({ title: "系统预设分类不可删除", icon: "none" });
+      showToast(this, "系统预设分类不可删除");
       return;
     }
 
@@ -822,13 +805,13 @@ Page({
         wx.removeStorageSync(`beecount_categories_${ledgerId}_income`);
       } catch (_) {}
       if (typeof app.invalidateDashboardCache === "function") app.invalidateDashboardCache(ledgerId);
-      wx.showToast({ title: "已删除", icon: "success" });
+      showToast(this, "已删除", { variant: 'success' });
       this.setData({ showDeleteConfirm: false, deleteBusy: false });
       this.onCloseModal();
       this.loadCategories(false);
     } catch (err) {
       this.setData({ deleteBusy: false });
-      wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
+      showToast(this, (err && err.message) || "删除失败");
     }
   },
   preventBubble() {},

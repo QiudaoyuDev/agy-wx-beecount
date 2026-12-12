@@ -103,7 +103,7 @@
   justify-content: center;
   background-color: var(--bee-soft, #F3F4F5);
   padding: 6rpx;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   height: 68rpx;
   gap: 4rpx;
   box-sizing: border-box;
@@ -118,7 +118,7 @@
   justify-content: center;
   gap: 8rpx;
   padding: 0 20rpx;
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   font-size: 27rpx;
   font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
@@ -161,7 +161,7 @@
   gap: 10rpx;
   height: 56rpx;
   padding: 0 24rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: var(--bee-soft, #F3F4F5);
   font-size: 26rpx;
   font-weight: 600;
@@ -195,7 +195,7 @@
   align-items: center;
   gap: 10rpx;
   padding: 6rpx 16rpx 6rpx 10rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-soft, #F3F4F5);
 }
 
@@ -227,7 +227,7 @@
   align-items: center;
   gap: 8rpx;
   padding: 4rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-soft, #F3F4F5);
   font-size: 22rpx;
   font-weight: 600;
@@ -288,7 +288,7 @@
 }
 
 .amount-hint-text {
-  font-size: 21rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-muted, #9CA3AF);
 }
 
@@ -343,7 +343,7 @@
 .category-manage-btn {
   min-height: 72rpx;
   padding: 0 28rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   display: inline-flex;
   align-items: center;
   gap: 10rpx;
@@ -385,7 +385,7 @@
   align-items: center;
   justify-content: center;
   padding: 8rpx 4rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
@@ -516,7 +516,7 @@
 
 .dock-meta-card {
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 26rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 12rpx 16rpx 16rpx;
   box-shadow: 0 2rpx 10rpx rgba(17, 24, 39, 0.04);
   display: flex;
@@ -575,7 +575,7 @@
   position: relative;
   width: 60rpx;
   height: 60rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
@@ -600,10 +600,10 @@
   min-width: 30rpx;
   height: 30rpx;
   padding: 0 6rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
-  font-size: 19rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -633,7 +633,7 @@
   width: 100%;
   height: 64rpx;
   padding: 0 12rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
@@ -687,9 +687,9 @@
   display: inline-flex;
   align-items: center;
   padding: 4rpx 12rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   border: 1rpx solid transparent;
-  font-size: 21rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   max-width: 132rpx;
   line-height: 1.2;
@@ -702,7 +702,7 @@
 }
 
 .dock-tag-more {
-  font-size: 21rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   color: var(--bee-text-secondary, #6B7280);
   flex-shrink: 0;
@@ -719,7 +719,7 @@
 .key-btn {
   height: 100%;
   min-height: 76rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-surface, #FFFFFF);
   border: 1rpx solid rgba(17, 24, 39, 0.05);
   box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.10);
@@ -738,10 +738,10 @@
 }
 
 .key-btn-func {
-  background: #E5E7EB;
+  background: var(--bee-divider, #E5E7EB);
   border: 1rpx solid rgba(17, 24, 39, 0.06);
   box-shadow: 0 3rpx 0 rgba(17, 24, 39, 0.10);
-  color: #374151;
+  color: var(--bee-text-primary, #374151);
   font-size: 27rpx;
   font-weight: 600;
 }
@@ -752,10 +752,10 @@
 }
 
 .theme-dark .key-btn-func {
-  background: #2A313D;
+  background: var(--bee-divider, #2A313D);
   border-color: rgba(255, 255, 255, 0.06);
   box-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
-  color: #CBD5E1;
+  color: var(--bee-text-secondary, #CBD5E1);
 }
 
 .theme-dark .key-btn-op {
@@ -804,7 +804,7 @@
   grid-column: 4;
   grid-row: 4 / span 2;
   height: 100%;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   box-shadow: 0 4rpx 0 rgba(17, 24, 39, 0.14);
@@ -856,7 +856,7 @@
 .receipt-preview-stage {
   width: 100%;
   height: 440rpx;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   overflow: hidden;
   display: flex;
@@ -878,7 +878,7 @@
 
 .receipt-modal-btn {
   height: 88rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-primary, #111827);
   font-size: 27rpx;
@@ -974,7 +974,7 @@
 
 .form-content-card {
   background: var(--bee-surface);
-  border-radius: 32rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   padding: 24rpx 24rpx 22rpx;
   box-shadow: 0 6rpx 20rpx rgba(0, 0, 0, 0.04);
 }
@@ -1010,7 +1010,7 @@
   box-sizing: border-box;
   background: var(--bee-canvas, #F5F6F7);
   border: 1.5rpx solid transparent;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 0 10rpx;
   display: flex;
   align-items: center;
@@ -1059,7 +1059,7 @@
   gap: 16rpx;
   padding: 12rpx 14rpx;
   margin-bottom: 14rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-canvas, #F5F6F7);
   border: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.06));
   box-sizing: border-box;
@@ -1068,7 +1068,7 @@
 .receipt-thumb {
   width: 84rpx;
   height: 84rpx;
-  border-radius: 14rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 1rpx solid var(--bee-divider, rgba(17, 24, 39, 0.08));
   flex-shrink: 0;
   display: block;
@@ -1107,7 +1107,7 @@
   min-width: 88rpx;
   min-height: 68rpx;
   padding: 0 20rpx;
-  border-radius: 14rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1127,7 +1127,7 @@
 
 .receipt-action-delete {
   background: rgba(220, 38, 38, 0.08);
-  color: #DC2626;
+  color: var(--bee-danger, #DC2626);
 }
 
 .receipt-del-svg {
@@ -1172,7 +1172,7 @@
   display: flex;
   align-items: center;
   background: var(--bee-canvas, #F5F6F7);
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 18rpx 24rpx;
   border: 1.5rpx solid transparent;
   margin-bottom: 18rpx;
@@ -1214,7 +1214,7 @@
   color: var(--bee-text-secondary);
   background: var(--bee-canvas, #F5F6F7);
   border: 1rpx solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--bee-radius-pill);
   padding: 12rpx 0;
   white-space: nowrap;
   transition: all 0.15s ease;
@@ -1541,7 +1541,7 @@
   background-color: rgba(17, 24, 39, 0.48);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  z-index: 1000;
+  z-index: var(--bee-z-sheet, 1200);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1648,7 +1648,7 @@
 .modal-cat-icon {
   width: 68rpx;
   height: 68rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
@@ -1688,7 +1688,7 @@
 }
 
 .modal-acc-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary);
   background-color: var(--bee-surface, #FFFFFF);
   padding: 2rpx 10rpx;
@@ -1747,7 +1747,7 @@
   line-height: 88rpx;
   font-size: 28rpx;
   font-weight: 600;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   margin: 0;
   padding: 0;
   border: none;
@@ -1769,7 +1769,7 @@
 
 .btn-abandon-hover {
   background-color: var(--bee-danger-soft, rgba(220, 38, 38, 0.08));
-  color: #DC2626;
+  color: var(--bee-danger, #DC2626);
 }
 
 .btn-continue {
@@ -1854,7 +1854,7 @@
   padding: 14rpx 24rpx;
   background: var(--bee-soft, #F8F9FA);
   border: 1.5rpx solid transparent;
-  border-radius: 99rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   color: var(--bee-text-primary, #374151);
   font-size: 26rpx;
   font-weight: 500;
@@ -1933,7 +1933,7 @@
   min-width: 180rpx;
   height: 76rpx;
   padding: 0 36rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-surface, #FFFFFF);
   color: var(--bee-text-secondary, #6B7280);
   font-size: 28rpx;
@@ -1945,12 +1945,12 @@
 }
 
 .modal-acc-scope-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 500;
   color: #0D9488;
   background-color: rgba(13, 148, 136, 0.10);
   padding: 4rpx 12rpx;
-  border-radius: 10rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   margin-left: 10rpx;
   flex-shrink: 0;
 }

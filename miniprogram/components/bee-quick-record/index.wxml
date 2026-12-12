@@ -1,78 +1,66 @@
 <!-- miniprogram/components/bee-quick-record/index.wxml -->
 <view class="bqr-root {{dark ? 'theme-dark' : ''}}" style="{{appearanceStyle}}">
-  <!-- 1. 短按「+」：常驻双态灵动胶囊滑轨（平滑进出场 + 滑动切换焦点） -->
-  <view
-    class="bqr-menu-backdrop {{menuOpen ? 'is-open' : ''}}"
-    bindtap="closeMenu"
-    catchtouchmove="noop"
-    aria-hidden="{{!menuOpen}}"
-  ></view>
-
-  <view class="bqr-launcher {{menuOpen ? 'is-open' : ''}}" catchtouchmove="noop" aria-hidden="{{!menuOpen}}">
+  <!-- 1. 短按「+」：三选一快捷记账浮层（直接点按进入） -->
+  <block wx:if="{{menuOpen}}">
     <view
-      class="bqr-dock-shell"
-      catch:touchstart="onDockTouchStart"
-      catch:touchmove="onDockTouchMove"
-      catch:touchend="onDockTouchEnd"
-      catch:touchcancel="onDockTouchCancel"
-    >
-      <view class="bqr-dock-track">
-        <view class="bqr-dock-slider" style="transform: translate3d({{activeIndex * 100}}%, 0, 0);" aria-hidden="true">
-          <view class="bqr-dock-slider-inner"></view>
-        </view>
+      class="bqr-menu-backdrop"
+      catchtap="closeMenu"
+      catchtouchmove="noop"
+    ></view>
 
-        <view
-          class="bqr-dock-item bqr-dock-item-0 {{activeIndex === 0 ? 'is-active' : ''}}"
-          hover-class="bqr-dock-hover"
-          bindtap="onTapDockItem"
-          data-index="0"
-          data-mode="voice"
-          role="button"
-          aria-label="语音记账"
-        >
-          <view class="bqr-dock-icon-wrap">
-            <image class="bqr-dock-svg" src="/icons/quick-record/voice-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+    <view class="bqr-launcher" catchtouchmove="noop">
+      <view class="bqr-dock-shell">
+        <view class="bqr-dock-track">
+          <view
+            class="bqr-dock-item"
+            hover-class="bqr-dock-hover"
+            hover-stay-time="100"
+            catchtap="onSelectVoice"
+            role="button"
+            aria-label="语音记账"
+          >
+            <view class="bqr-dock-icon-wrap">
+              <image class="bqr-dock-svg" src="/icons/quick-record/voice-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+            </view>
+            <text class="bqr-dock-title">语音记账</text>
           </view>
-          <text class="bqr-dock-title">语音记账</text>
-        </view>
 
-        <view
-          class="bqr-dock-item bqr-dock-item-1 {{activeIndex === 1 ? 'is-active' : ''}}"
-          hover-class="bqr-dock-hover"
-          bindtap="onTapDockItem"
-          data-index="1"
-          data-mode="manual"
-          role="button"
-          aria-label="手动记账"
-        >
-          <view class="bqr-dock-icon-wrap">
-            <image class="bqr-dock-svg" src="/icons/quick-record/manual-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+          <view
+            class="bqr-dock-item bqr-dock-item-primary"
+            hover-class="bqr-dock-hover"
+            hover-stay-time="100"
+            catchtap="onSelectManual"
+            role="button"
+            aria-label="手动记账"
+          >
+            <view class="bqr-dock-icon-wrap">
+              <image class="bqr-dock-svg" src="/icons/quick-record/manual-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+            </view>
+            <text class="bqr-dock-title">手动记账</text>
           </view>
-          <text class="bqr-dock-title">手动记账</text>
-        </view>
 
-        <view
-          class="bqr-dock-item bqr-dock-item-2 {{activeIndex === 2 ? 'is-active' : ''}}"
-          hover-class="bqr-dock-hover"
-          bindtap="onTapDockItem"
-          data-index="2"
-          data-mode="scan"
-          role="button"
-          aria-label="识图记账"
-        >
-          <view class="bqr-dock-icon-wrap">
-            <image class="bqr-dock-svg" src="/icons/quick-record/scan-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+          <view
+            class="bqr-dock-item"
+            hover-class="bqr-dock-hover"
+            hover-stay-time="100"
+            catchtap="onSelectScan"
+            role="button"
+            aria-label="识图记账"
+          >
+            <view class="bqr-dock-icon-wrap">
+              <image class="bqr-dock-svg" src="/icons/quick-record/scan-{{dark ? 'dark' : 'light'}}.svg" mode="aspectFit" aria-hidden="true" />
+            </view>
+            <text class="bqr-dock-title">识图记账</text>
           </view>
-          <text class="bqr-dock-title">识图记账</text>
         </view>
       </view>
-    </view>
 
-    <view class="bqr-hint-pill">
-      <view class="bqr-hint-dot" aria-hidden="true"></view>
-      <text>左右滑动切换 · 长按 + 直接语音记账</text>
+      <view class="bqr-hint-pill">
+        <view class="bqr-hint-dot" aria-hidden="true"></view>
+        <text>长按 + 直接语音记账</text>
+      </view>
     </view>
-  </view>
+  </block>
 
   <!-- 2. 长按「+」：仿微信全屏语音直录遮罩 -->
   <view wx:if="{{voiceVisible}}" class="bqr-voice-overlay" catchtouchmove="noop">

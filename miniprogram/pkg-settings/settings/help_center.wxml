@@ -103,11 +103,7 @@
   </view>
 
   <!-- 搜索无结果空状态 -->
-  <view wx:else class="empty-state">
-    <image class="empty-icon-svg" src="/icons/ui/Search.svg" mode="aspectFit" />
-    <text class="empty-title">未找到相关帮助内容</text>
-    <text class="empty-desc">换个关键词试试，或切换上方分类查看更多指引</text>
-  </view>
+  <bee-empty wx:else icon="/icons/ui/Search.svg" title="未找到相关帮助内容" desc="换个关键词试试，或切换上方分类查看更多指引" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
 
   <!-- 底部安全留白 -->
   <view class="safe-bottom-holder"></view>

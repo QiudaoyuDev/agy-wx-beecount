@@ -1,5 +1,6 @@
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
+const { showToast } = require('../../utils/toast');
 const defaultAvatar = '/images/logo_216.png';
 
 Page({
@@ -36,7 +37,7 @@ Page({
     if (this.data.saving) return;
     const nickName = (this.data.nickName || '').trim();
     if (!nickName || nickName.length > 16) {
-      wx.showToast({ title: nickName ? '昵称最多16个字符' : '昵称不能为空', icon: 'none' });
+      showToast(this, nickName ? '昵称最多16个字符' : '昵称不能为空');
       return;
     }
     this.setData({ saving: true });
@@ -48,10 +49,10 @@ Page({
       if (typeof app.invalidateDomain === 'function') app.invalidateDomain('user');
       try { wx.setStorageSync('user_avatar', app.globalData.user.avatarUrl || avatarUrl); }
       catch (error) { console.warn('头像缓存失败', error); }
-      wx.showToast({ title: '已保存', icon: 'success' });
+      showToast(this, '已保存', { variant: 'success' });
       wx.navigateBack();
     } catch (error) {
-      wx.showToast({ title: (error && error.message) || '保存失败，请重试', icon: 'none' });
+      showToast(this, (error && error.message) || '保存失败，请重试');
     } finally {
       this.setData({ saving: false });
     }

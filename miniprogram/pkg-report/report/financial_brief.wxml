@@ -111,4 +111,5 @@
     bind:confirm="onCloseRateLimitModal"
     bind:cancel="onCloseRateLimitModal"
   />
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

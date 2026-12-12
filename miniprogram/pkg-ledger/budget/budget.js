@@ -14,6 +14,8 @@ const {
   runTabSwipeTransition,
   clearTabSwipeTimers,
 } = require("../../utils/tab-swipe-helper");
+const { showToast } = require('../../utils/toast');
+const { confirmMedium } = require('../../utils/haptics');
 
 function getCurrentBeijingYM() {
   const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -57,21 +59,7 @@ function readHideAmountsFlag() {
   return false;
 }
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
-  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
-  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
-    wx.showLoading({ title, mask: true });
-  }
-  return null;
-}
-
-function hideOverlay(page, token) {
-  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
-  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 Page({
   data: {
@@ -465,7 +453,7 @@ Page({
       const noData = !this.data.ledgerName && !this.data.availableCategories.length;
       this.setData({ loading: false, periodSwitching: false, loadError: noData });
       if (!noData && typeof wx !== "undefined" && wx && typeof wx.showToast === "function") {
-        wx.showToast({ title: (err && err.message) || "加载预算失败", icon: "none" });
+        showToast(this, (err && err.message) || "加载预算失败");
       }
     }
   },
@@ -686,7 +674,7 @@ Page({
   // 打开总预算编辑弹窗（月度或年度）
   onOpenTotalBudgetModal() {
     if (!this.data.isOwner) {
-      wx.showToast({ title: "仅账本所有者可设置预算", icon: "none" });
+      showToast(this, "仅账本所有者可设置预算");
       return;
     }
     const {
@@ -765,13 +753,13 @@ Page({
   // 打开添加分类预算弹窗
   onOpenAddCategoryBudgetModal() {
     if (!this.data.isOwner) {
-      wx.showToast({ title: "仅账本所有者可设置分类预算", icon: "none" });
+      showToast(this, "仅账本所有者可设置分类预算");
       return;
     }
     const cats = this.data.availableCategories || [];
     const firstAvailIdx = cats.findIndex((c) => !c.alreadyBudgeted);
     if (cats.length > 0 && firstAvailIdx === -1) {
-      wx.showToast({ title: "所有支出分类均已设置预算，可直接点击编辑", icon: "none" });
+      showToast(this, "所有支出分类均已设置预算，可直接点击编辑");
       return;
     }
     const idx = firstAvailIdx >= 0 ? firstAvailIdx : 0;
@@ -792,7 +780,7 @@ Page({
   // 编辑已有分类预算
   onEditCategoryBudget(e) {
     if (!this.data.isOwner) {
-      wx.showToast({ title: "仅账本所有者可编辑分类预算", icon: "none" });
+      showToast(this, "仅账本所有者可编辑分类预算");
       return;
     }
     const index = e.currentTarget.dataset.index;
@@ -846,7 +834,7 @@ Page({
     const cat = (this.data.availableCategories || [])[idx];
     if (!cat) return;
     if (cat.alreadyBudgeted) {
-      wx.showToast({ title: "该分类已有预算，请点击列表编辑", icon: "none" });
+      showToast(this, "该分类已有预算，请点击列表编辑");
       return;
     }
     this.setData({
@@ -857,7 +845,7 @@ Page({
 
   onTapQuickChip(e) {
     if (this.data.hideAmounts) {
-      wx.showToast({ title: '已开启金额隐藏，请先关闭后使用快捷参考', icon: 'none' });
+      showToast(this, '已开启金额隐藏，请先关闭后使用快捷参考');
       return;
     }
     const val = e.currentTarget.dataset.value;
@@ -916,7 +904,7 @@ Page({
     );
     const cat = idx >= 0 ? this.data.availableCategories[idx] : null;
     if (cat && cat.alreadyBudgeted) {
-      wx.showToast({ title: "该分类已有预算，请直接点击列表编辑", icon: "none" });
+      showToast(this, "该分类已有预算，请直接点击列表编辑");
       return;
     }
     this.setData({
@@ -938,14 +926,14 @@ Page({
   // 一键根据近3月支出均值智能填充未设预算的分类
   async onSmartSuggestCategories() {
     if (!this.data.isOwner) {
-      wx.showToast({ title: "仅账本所有者可设置分类预算", icon: "none" });
+      showToast(this, "仅账本所有者可设置分类预算");
       return;
     }
     const candidates = (this.data.availableCategories || []).filter(
       (c) => !c.alreadyBudgeted && Number(c.recentAvgExpense || 0) > 0
     );
     if (candidates.length === 0) {
-      wx.showToast({ title: "暂无可智能建议的未设预算分类", icon: "none" });
+      showToast(this, "暂无可智能建议的未设预算分类");
       return;
     }
 
@@ -970,14 +958,14 @@ Page({
         items,
       });
       hideOverlay(this, loadingToken);
-      wx.showToast({ title: `已智能生成 ${items.length} 项分类预算`, icon: "success" });
+      showToast(this, `已智能生成 ${items.length} 项分类预算`, { variant: 'success' });
       if (typeof app.invalidateDashboardCache === "function") {
         app.invalidateDashboardCache(this.data.ledgerId);
       }
       this.loadBudgetData(false);
     } catch (err) {
       hideOverlay(this, loadingToken);
-      wx.showToast({ title: (err && err.message) || "生成失败", icon: "none" });
+      showToast(this, (err && err.message) || "生成失败");
     }
   },
 
@@ -1000,11 +988,11 @@ Page({
     const maxLimit = isMonth ? 999999 : 9999999;
 
     if (isNaN(amount) || amount <= 0) {
-      wx.showToast({ title: "请输入大于0的有效预算金额", icon: "none" });
+      showToast(this, "请输入大于0的有效预算金额");
       return;
     }
     if (amount > maxLimit) {
-      wx.showToast({ title: `预算金额最多不超过 ${maxLimit.toLocaleString()}`, icon: "none" });
+      showToast(this, `预算金额最多不超过 ${maxLimit.toLocaleString()}`);
       return;
     }
 
@@ -1022,7 +1010,7 @@ Page({
         if (!category) {
           hideOverlay(this, loadingToken);
           this.setData({ saving: false });
-          wx.showToast({ title: "请选择分类", icon: "none" });
+          showToast(this, "请选择分类");
           return;
         }
 
@@ -1057,13 +1045,14 @@ Page({
       }
       hideOverlay(this, loadingToken);
       this.setData({ saving: false, showEditModal: false, editingCategoryBudget: null, keyboardHeight: 0 });
-      wx.showToast({ title: "预算保存成功", icon: "success" });
+      confirmMedium();
+      showToast(this, "预算保存成功", { variant: 'success' });
       this.loadBudgetData(false);
     } catch (err) {
       hideOverlay(this, loadingToken);
       this.setData({ saving: false });
       console.error("[BudgetPage] onSaveBudget error:", err);
-      wx.showToast({ title: (err && err.message) || "保存失败，请重试", icon: "none" });
+      showToast(this, (err && err.message) || "保存失败，请重试");
     }
   },
 
@@ -1113,7 +1102,7 @@ Page({
       if (typeof app.invalidateDashboardCache === "function") {
         app.invalidateDashboardCache(ledgerId);
       }
-      wx.showToast({ title: "已删除", icon: "success" });
+      showToast(this, "已删除", { variant: 'success' });
       this.setData({
         showDeleteConfirm: false,
         deleteBusy: false,
@@ -1123,7 +1112,7 @@ Page({
       this.loadBudgetData(false);
     } catch (err) {
       this.setData({ deleteBusy: false });
-      wx.showToast({ title: (err && err.message) || "删除失败", icon: "none" });
+      showToast(this, (err && err.message) || "删除失败");
     }
   },
 

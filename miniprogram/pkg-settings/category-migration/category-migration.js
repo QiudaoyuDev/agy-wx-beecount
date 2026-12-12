@@ -7,6 +7,7 @@ const {
   runTabSwipeTransition,
   clearTabSwipeTimers,
 } = require('../../utils/tab-swipe-helper');
+const { showToast } = require('../../utils/toast');
 
 Page({
   data: {
@@ -92,7 +93,7 @@ Page({
         toCategory,
       });
     } catch (e) {
-      wx.showToast({ title: '分类加载失败', icon: 'none' });
+      showToast(this, '分类加载失败');
     }
   },
 
@@ -135,11 +136,11 @@ Page({
   },
 
   openPicker(e) {
-    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可执行分类迁移", icon: "none" }); return; }
+    if (!this.data.isOwner) { showToast(this, "仅账本创建者可执行分类迁移"); return; }
     if (this.data.busy) return;
     const target = e.currentTarget.dataset.target;
     if (target === 'to' && !this.data.fromCategory) {
-      wx.showToast({ title: '请先选择来源分类', icon: 'none' });
+      showToast(this, '请先选择来源分类');
       return;
     }
 
@@ -194,12 +195,12 @@ Page({
   },
 
   confirmMigration() {
-    if (!this.data.isOwner) { wx.showToast({ title: "仅账本创建者可执行分类迁移", icon: "none" }); return; }
+    if (!this.data.isOwner) { showToast(this, "仅账本创建者可执行分类迁移"); return; }
     const { fromCategory, toCategory, busy } = this.data;
     if (busy || !fromCategory || !toCategory) return;
 
     if (fromCategory._id === toCategory._id) {
-      wx.showToast({ title: '来源和目标不能相同', icon: 'none' });
+      showToast(this, '来源和目标不能相同');
       return;
     }
 
@@ -242,7 +243,7 @@ Page({
       if (typeof app.invalidateDashboardCache === 'function') {
         app.invalidateDashboardCache(ledgerId);
       }
-      wx.showToast({ title: `已成功迁移 ${total} 笔账单`, icon: 'none', duration: 1800 });
+      showToast(this, `已成功迁移 ${total} 笔账单`);
       this.setData({
         confirmVisible: false,
         fromCategory: null,
@@ -250,7 +251,7 @@ Page({
       });
       await this.loadCategories();
     } catch (e) {
-      wx.showToast({ title: (e && e.message) || '迁移失败', icon: 'none' });
+      showToast(this, (e && e.message) || '迁移失败');
     } finally {
       this.setData({ busy: false });
     }

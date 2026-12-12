@@ -83,7 +83,7 @@
   height: 58rpx;
   line-height: 58rpx;
   padding: 0 24rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   font-size: 25rpx;
   font-weight: 600;
   background: var(--bee-soft, #F3F4F5);
@@ -113,7 +113,7 @@
   justify-content: center;
   min-height: 76rpx;
   padding: 0 24rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   gap: 8rpx;
 }
 
@@ -170,7 +170,7 @@
   justify-content: flex-start;
   padding-top: 4rpx;
   box-sizing: border-box;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
 }
 
 .day-cell-hover {
@@ -180,7 +180,7 @@
 .day-badge {
   width: 66rpx;
   height: 66rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,7 +229,7 @@
 }
 
 .micro-amount {
-  font-size: 18rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.4rpx;
@@ -286,7 +286,7 @@
   gap: 8rpx;
   height: 76rpx;
   padding: 0 28rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   box-shadow: 0 4rpx 16rpx var(--bee-primary-soft-35, rgba(248, 201, 28, 0.35));
@@ -342,7 +342,7 @@
 .transfer-icon-badge {
   width: 72rpx;
   height: 72rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;

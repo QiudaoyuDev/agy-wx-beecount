@@ -1,6 +1,7 @@
 const app = getApp();
 const { callCloud, DEFAULT_READ_TIMEOUT_MS } = require("../../utils/cloud");
 const { getAppearance } = require("../../utils/appearance");
+const { showToast } = require('../../utils/toast');
 
 const queryString = params => Object.entries(params)
   .map(([key, value]) => key + "=" + encodeURIComponent(value)).join("&");
@@ -301,6 +302,6 @@ Page({
       if (action.kind === "category" && !params.categoryId) return;
       url = "/pkg-record/record/search?" + queryString(params);
     }
-    if (url) wx.navigateTo({ url, fail: () => wx.showToast({ title: "暂时无法打开相关页面", icon: "none" }) });
+    if (url) wx.navigateTo({ url, fail: () => showToast(this, "暂时无法打开相关页面") });
   },
 });

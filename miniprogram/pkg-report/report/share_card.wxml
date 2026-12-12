@@ -95,7 +95,7 @@
             <view class="ranking-meta-row"><text class="ranking-amount">{{hideAmount ? '****' : '¥' + item.amountFormatted}}</text><text class="ranking-percent">{{item.percent}}%</text></view>
             <view class="ranking-bar-track"><view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view></view>
           </view>
-          <view class="ranking-empty" wx:if="{{!topCategories.length}}">暂无分类明细</view>
+          <bee-empty wx:if="{{!topCategories.length}}" title="暂无分类明细" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
         </view>
         <view class="ranking-column">
           <text class="ranking-title">收入排行</text>
@@ -104,7 +104,7 @@
             <view class="ranking-meta-row"><text class="ranking-amount">{{hideAmount || hideIncome ? '****' : '¥' + item.amountFormatted}}</text><text class="ranking-percent">{{item.percent}}%</text></view>
             <view class="ranking-bar-track"><view class="ranking-bar-fill" style="width: {{item.percent}}%;"></view></view>
           </view>
-          <view class="ranking-empty" wx:if="{{!incomeCategories.length}}">暂无分类明细</view>
+          <bee-empty wx:if="{{!incomeCategories.length}}" title="暂无分类明细" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
         </view>
       </view>
 
@@ -221,4 +221,5 @@
   ></bee-confirm>
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

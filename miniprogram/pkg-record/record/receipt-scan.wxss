@@ -17,7 +17,7 @@
 .receipt-upload-icon-box {
   width: 96rpx;
   height: 96rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: rgba(59, 130, 246, 0.12);
   display: flex;
   align-items: center;
@@ -67,7 +67,7 @@
 .receipt-thumb {
   width: 88rpx;
   height: 88rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-soft, #F3F4F5);
   flex-shrink: 0;
 }
@@ -90,11 +90,11 @@
   align-items: center;
   justify-content: center;
   align-self: flex-start;
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   line-height: 1.2;
   font-weight: 600;
   padding: 6rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
 }
 
 .receipt-confidence-tag--high {

@@ -31,7 +31,6 @@ Component({
 
   data: {
     menuOpen: false,
-    activeIndex: 1,
     voiceVisible: false,
     isCancel: false,
     isRecognizing: false,
@@ -63,10 +62,6 @@ Component({
       if (this._toastTimer) {
         clearTimeout(this._toastTimer);
         this._toastTimer = null;
-      }
-      if (this._dockNavTimer) {
-        clearTimeout(this._dockNavTimer);
-        this._dockNavTimer = null;
       }
     },
   },
@@ -169,132 +164,16 @@ Component({
       }
     },
 
-    _clearDockNavTimer() {
-      if (this._dockNavTimer) {
-        clearTimeout(this._dockNavTimer);
-        this._dockNavTimer = null;
-      }
-    },
-
     _setMenuOpen(open) {
       const next = Boolean(open);
-      if (!next) {
-        this._clearDockNavTimer();
-        this._dockDragging = false;
-        this._dockMoved = false;
-      }
       if (this.data.menuOpen !== next) {
-        const patch = { menuOpen: next };
-        if (next) {
-          patch.activeIndex = 1;
-        }
-        this.setData(patch);
+        this.setData({ menuOpen: next });
       }
       quickRecordBus.setMenuOpen(next);
     },
 
     closeMenu() {
       this._setMenuOpen(false);
-    },
-
-    _measureDockTrack(cb) {
-      if (typeof this.createSelectorQuery !== 'function') return;
-      this.createSelectorQuery()
-        .select('.bqr-dock-track')
-        .boundingClientRect((rect) => {
-          if (rect && rect.width > 0) {
-            this._dockTrackRect = rect;
-            if (typeof cb === 'function') cb(rect);
-          }
-        })
-        .exec();
-    },
-
-    _setActiveIndexByClientX(clientX) {
-      const rect = this._dockTrackRect;
-      if (!rect || rect.width <= 0) return;
-      const ratio = (clientX - rect.left) / rect.width;
-      const idx = Math.max(0, Math.min(2, Math.floor(ratio * 3)));
-      if (idx !== this.data.activeIndex) {
-        this.setData({ activeIndex: idx });
-        if (typeof wx.vibrateShort === 'function') {
-          wx.vibrateShort({ type: 'light', fail() {} });
-        }
-      }
-    },
-
-    onDockTouchStart(e) {
-      if (!this.data.menuOpen) return;
-      const touch = e && e.touches && e.touches[0];
-      if (!touch) return;
-      this._dockDragging = true;
-      this._dockMoved = false;
-      this._dockStartX = touch.clientX;
-      this._measureDockTrack();
-    },
-
-    onDockTouchMove(e) {
-      if (!this._dockDragging || !this.data.menuOpen) return;
-      const touch = e && e.touches && e.touches[0];
-      if (!touch) return;
-      if (Math.abs(touch.clientX - this._dockStartX) > 10) {
-        this._dockMoved = true;
-        if (this._dockTrackRect) {
-          this._setActiveIndexByClientX(touch.clientX);
-        } else {
-          this._measureDockTrack(() => this._setActiveIndexByClientX(touch.clientX));
-        }
-      }
-    },
-
-    onDockTouchEnd() {
-      this._dockDragging = false;
-      if (this._dockMoved) {
-        this._suppressNextDockTap = true;
-        setTimeout(() => {
-          this._suppressNextDockTap = false;
-        }, 120);
-      }
-      this._dockMoved = false;
-    },
-
-    onDockTouchCancel() {
-      this._dockDragging = false;
-      this._dockMoved = false;
-    },
-
-    _launchMode(mode) {
-      if (mode === 'voice') {
-        this.onSelectVoice();
-      } else if (mode === 'scan') {
-        this.onSelectScan();
-      } else {
-        this.onSelectManual();
-      }
-    },
-
-    onTapDockItem(e) {
-      if (!this.data.menuOpen || this._suppressNextDockTap) return;
-      const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
-      const idx = Number(ds.index);
-      const mode = ds.mode || 'manual';
-      if (!Number.isFinite(idx)) {
-        this._launchMode(mode);
-        return;
-      }
-      this._clearDockNavTimer();
-      if (this.data.activeIndex !== idx) {
-        this.setData({ activeIndex: idx });
-        if (typeof wx.vibrateShort === 'function') {
-          wx.vibrateShort({ type: 'light', fail() {} });
-        }
-        this._dockNavTimer = setTimeout(() => {
-          this._dockNavTimer = null;
-          this._launchMode(mode);
-        }, 160);
-      } else {
-        this._launchMode(mode);
-      }
     },
 
     _recordPreviousTab() {
@@ -399,19 +278,11 @@ Component({
       this._started = false;
       this._releasedBeforeStart = false;
       this._cancelled = false;
-      this._recordStartedAt = Date.now();
+      this._checkingPermission = true;
 
-      this.setData({
-        voiceVisible: true,
-        isCancel: false,
-        isRecognizing: false,
-        liveTranscript: '',
-        recordSeconds: 0,
-        recordDurationText: '00:00',
-        voiceTopPadding: this._computeVoiceTopPadding(),
-      });
-
+      // 先校验/申请麦克风权限，确认已授权后再弹出语音录入界面
       const perm = await ensureRecordPermission();
+      this._checkingPermission = false;
       if (token !== this._voiceSessionToken || !this._isPageActive) return;
 
       if (!perm.granted) {
@@ -426,6 +297,7 @@ Component({
 
       if (this._releasedBeforeStart) {
         this._abortVoiceSession(true);
+        this._showToast('已获得麦克风权限，请再次长按 + 开始语音记账', 'success');
         return;
       }
 
@@ -435,6 +307,17 @@ Component({
         this._showToast('当前环境暂不支持语音识别，请点击进入语音页输入', 'info');
         return;
       }
+
+      this._recordStartedAt = Date.now();
+      this.setData({
+        voiceVisible: true,
+        isCancel: false,
+        isRecognizing: false,
+        liveTranscript: '',
+        recordSeconds: 0,
+        recordDurationText: '00:00',
+        voiceTopPadding: this._computeVoiceTopPadding(),
+      });
 
       const isActive = () => token === this._voiceSessionToken && this._isPageActive;
       manager.onStart = () => {
@@ -513,6 +396,10 @@ Component({
     },
 
     _endVoiceSession(forceCancel) {
+      if (this._checkingPermission) {
+        this._releasedBeforeStart = true;
+        return;
+      }
       if (!this.data.voiceVisible) return;
       const shouldCancel = Boolean(forceCancel) || this.data.isCancel;
       if (!this._started) {
@@ -561,6 +448,7 @@ Component({
       this._started = false;
       this._releasedBeforeStart = false;
       this._cancelled = false;
+      this._checkingPermission = false;
       this._recoManager = null;
     },
 

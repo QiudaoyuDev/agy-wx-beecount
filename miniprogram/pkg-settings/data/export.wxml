@@ -174,4 +174,5 @@
     bind:cancel="onCloseCopyModal"
   ></bee-confirm>
 
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

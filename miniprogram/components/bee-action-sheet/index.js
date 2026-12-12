@@ -69,6 +69,14 @@ Component({
       type: Number,
       value: 0,
     },
+    hideHeader: {
+      type: Boolean,
+      value: false,
+    },
+    maxHeight: {
+      type: String,
+      value: '',
+    },
   },
   data: {
     innerShow: false,

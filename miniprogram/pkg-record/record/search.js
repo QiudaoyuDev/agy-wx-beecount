@@ -6,6 +6,7 @@ const { formatAmount, formatDate } = require('../../utils/format');
 const { getCategoryMeta } = require('../../utils/icons');
 const { navigateToRecordDetail } = require('../../utils/record-detail-nav');
 const { computeSwipeMetrics } = require('../../utils/swipe-delete-helper');
+const { showToast } = require('../../utils/toast');
 
 const ACCOUNT_OPTIONS = ['全部账户'];
 const DATE_RANGE_OPTIONS = ['全部时间', '今天', '本周', '本月', '上月', '今年'];
@@ -654,7 +655,7 @@ Page({
     const { customStart, customEnd } = this.data;
     if (!customStart || !customEnd) return;
     if (customStart > customEnd) {
-      wx.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' });
+      showToast(this, '开始日期不能晚于结束日期');
       return;
     }
     const rangeText = `${customStart} 至 ${customEnd}`;
@@ -1009,7 +1010,7 @@ Page({
       if (typeof app.invalidateDashboardCache === 'function') {
         app.invalidateDashboardCache(record.ledgerId || this.data.ledgerId || (app.globalData.currentLedger && app.globalData.currentLedger._id));
       }
-      wx.showToast({ title: '已删除', icon: 'success' });
+      showToast(this, '已删除', { variant: 'success' });
 
       this.setData({
         showDeleteConfirm: false,
@@ -1027,10 +1028,7 @@ Page({
       }
     } catch (err) {
       console.error('[Search] delete record error:', err);
-      wx.showToast({
-        title: err.message || '删除失败，请重试',
-        icon: 'none',
-      });
+      showToast(this, err.message || '删除失败，请重试');
       this.setData({ deleteBusy: false });
     }
   },

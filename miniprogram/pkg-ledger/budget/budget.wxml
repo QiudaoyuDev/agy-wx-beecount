@@ -75,18 +75,9 @@
       </view>
 
     <!-- 1. 未开启/未设置总预算的空状态 -->
-    <view wx:if="{{!activeTotalEnabled}}" class="empty-budget-card bee-card">
-      <view class="empty-icon-wrap">
-        <image class="empty-icon-svg" src="/icons/ui/Wallet.svg" mode="aspectFit" aria-hidden="true" />
-      </view>
-      <view class="empty-title">{{period === 'month' ? '尚未设置月度总预算' : '尚未设置年度总预算'}}</view>
-      <view class="empty-desc">
-        {{period === 'month' ? '设定本月支出上限，随时掌握剩余可用额度与消费节奏' : '规划全年支出目标，直观跟踪十二个月的消费进度'}}
-      </view>
-      <button wx:if="{{isOwner}}" class="btn-primary add-budget-btn" bindtap="onOpenTotalBudgetModal" role="button" aria-label="{{period === 'month' ? '添加月度总预算' : '添加年度总预算'}}">
-        <text>{{period === 'month' ? '设置月度总预算' : '设置年度总预算'}}</text>
-      </button>
-      <view wx:else class="editor-tip">当前账本由所有者统一管理预算设置</view>
+    <view wx:if="{{!activeTotalEnabled}}" class="bee-card">
+      <bee-empty icon="/icons/ui/Wallet.svg" title="{{period === 'month' ? '尚未设置月度总预算' : '尚未设置年度总预算'}}" desc="{{period === 'month' ? '设定本月支出上限，随时掌握剩余可用额度与消费节奏' : '规划全年支出目标，直观跟踪十二个月的消费进度'}}" cta-text="{{isOwner ? (period === 'month' ? '设置月度总预算' : '设置年度总预算') : ''}}" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="onOpenTotalBudgetModal" />
+      <view wx:if="{{!isOwner}}" class="editor-tip">当前账本由所有者统一管理预算设置</view>
     </view>
 
     <!-- 2. 总预算概览主角卡片 (已设置) -->
@@ -387,4 +378,5 @@
 
   <bee-loading variant="overlay" show="{{globalLoading.show}}" text="{{globalLoading.text}}" sub-text="{{globalLoading.subText}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
 
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

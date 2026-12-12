@@ -2,6 +2,7 @@ const app = getApp();
 const { callCloud } = require('../../utils/cloud');
 const appearance = require('../../utils/appearance');
 const { buildAppShareConfig, buildInviteShareConfig, buildInviteCopyText } = require('../../utils/share');
+const { showToast } = require('../../utils/toast');
 
 const MEMBERS_CACHE_TTL_MS = 30000;
 const _membersCache = new Map();
@@ -162,14 +163,14 @@ Page({
           if (app.globalData.currentLedger && app.globalData.currentLedger._id === ledgerId) {
             app.setCurrentLedger(null);
             if (app.globalData.user) app.globalData.user.currentLedgerId = '';
-            try { const list = await callCloud('ledger/list', {}, { showError: false }); if (list.ledgers && list.ledgers.length) { await callCloud('ledger/current/set', { ledgerId: list.ledgers[0]._id }, { showError: false }); app.setCurrentLedger(list.ledgers[0]); } } catch (_) { wx.showToast({ title: '已退出，请重新选择账本', icon: 'none' }); }
+            try { const list = await callCloud('ledger/list', {}, { showError: false }); if (list.ledgers && list.ledgers.length) { await callCloud('ledger/current/set', { ledgerId: list.ledgers[0]._id }, { showError: false }); app.setCurrentLedger(list.ledgers[0]); } } catch (_) { showToast(this, '已退出，请重新选择账本'); }
           }
           wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/index/index' }) });
         } else {
           _membersCache.delete(getMembersCacheKey(ledgerId));
           await this.loadMembers({ silent: true });
         }
-      } catch (error) { if (!this._unloaded) wx.showToast({ title: error.message || '操作失败，请重试', icon: 'none' }); }
+      } catch (error) { if (!this._unloaded) showToast(this, error.message || '操作失败，请重试'); }
       finally { if (typeof this.$hideLoading === "function") this.$hideLoading(loadingToken); if (!this._unloaded) this.setData({ busy: false }); }
     };
 
@@ -256,7 +257,7 @@ Page({
         }, 1800);
       },
       fail: () => {
-        if (!this._unloaded) wx.showToast({ title: '复制失败，请重试', icon: 'none' });
+        if (!this._unloaded) showToast(this, '复制失败，请重试');
       },
     });
   },

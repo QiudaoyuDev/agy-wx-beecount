@@ -93,20 +93,3 @@
   background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16));
   border-color: rgba(248, 113, 113, 0.28);
 }
-
-@media (prefers-color-scheme: dark) {
-  .bee-error__title {
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-  .bee-error__desc,
-  .bee-error__bar-extra {
-    color: var(--bee-text-secondary, #94A3B8);
-  }
-  .bee-error__bar-text {
-    color: #FCA5A5;
-  }
-  .bee-error--bar {
-    background: var(--bee-danger-soft, rgba(248, 113, 113, 0.16));
-    border-color: rgba(248, 113, 113, 0.28);
-  }
-}

@@ -7,6 +7,7 @@ const { formatAmount, formatDate, formatRelativeDate } = require("../../utils/fo
 const { getCategoryMeta } = require("../../utils/icons");
 const { readMigratedStorage } = require("../../utils/storage-migration");
 const { navigateToRecordDetail } = require("../../utils/record-detail-nav");
+const { showToast } = require('../../utils/toast');
 
 const ACCOUNT_RECORDS_PAGE_SIZE = 25;
 
@@ -261,7 +262,7 @@ Page({
 
   onAccountSettings() {
     if (!this.data.canManageAccount) {
-      wx.showToast({ title: "只读成员无法编辑共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法编辑共享账本账户");
       return;
     }
     const accountId = this.data.accountId;
@@ -297,7 +298,7 @@ Page({
       url: `/pkg-record/account/edit?id=${encodeURIComponent(accountId)}&name=${encodeURIComponent(this.data.account.name || this.data.accountName || "")}${scopeQuery}`,
       fail: () => {
         if (app && app.globalData) app.globalData.pendingAccountEditSnapshot = null;
-        wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" });
+        showToast(this, "无法打开账户设置，请重试");
       },
       complete: () => { this._openingAccountSettings = false; },
     });
@@ -520,7 +521,7 @@ Page({
       if (!reset && err && (err.code === "ASSET_RECORD_SNAPSHOT_CHANGED" || err.code === "INVALID_RECORD_CURSOR")) {
         this.setData({ loadingMore: false, loadMoreError: false });
         if (typeof wx !== "undefined" && typeof wx.showToast === "function") {
-          wx.showToast({ title: "流水已更新，已为你刷新最新明细", icon: "none" });
+          showToast(this, "流水已更新，已为你刷新最新明细");
         }
         this.loadAccountInfo();
         await this.loadAccountTransactions({ reset: true, showLoading: false });
@@ -601,7 +602,7 @@ Page({
       url: '/pkg-record/record/editor',
       fail: () => {
         if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
-        wx.showToast({ title: '无法打开记账页，请重试', icon: 'none' });
+        showToast(this, '无法打开记账页，请重试');
       },
       complete: () => { this._openingRecordEditor = false; },
     });
@@ -634,7 +635,7 @@ Page({
       url: '/pkg-record/record/editor',
       fail: () => {
         if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
-        wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+        showToast(this, '无法打开转账，请重试');
       },
       complete: () => { this._openingTransfer = false; },
     });

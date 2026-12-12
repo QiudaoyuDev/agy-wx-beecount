@@ -3,6 +3,7 @@
   <view aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden;pointer-events:none;z-index:-1;">
     <appearance dark="{{darkMode}}" style="display:block;width:100%;height:100%;" skin="{{appearance.skinId}}" primary="{{appearance.primaryColor}}" reduced-motion="{{!appearance.animationEnabled || !appearanceVisible}}" />
   </view>
+  <bee-nav-bar title="洞察" transparent="{{appearance.skinId && appearance.skinId !== 'none'}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
 
   <!-- 双层吸顶控制栏：第一层时间维度 (周度 / 月度 / 年度)，第二层账期与视角 -->
   <view class="control-header">
@@ -407,10 +408,7 @@
 
             <!-- 月度分类 -->
             <view class="section-wrap fade-in" id="sec-month-category">
-              <view class="bee-empty bee-card" wx:if="{{!panels.month.hasData}}">
-                <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-                <text class="bee-empty-text">当前周期没有收支记录</text>
-              </view>
+              <view class="bee-card" wx:if="{{!panels.month.hasData}}"><bee-empty title="当前周期没有收支记录" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" /></view>
               <view class="bee-card" wx:else>
                 <view class="section-head">
                   <view class="section-title-wrap">
@@ -557,10 +555,7 @@
 
             <!-- 年度分类（置于月度对比之前） -->
             <view class="section-wrap fade-in" id="sec-year-category">
-              <view class="bee-empty bee-card" wx:if="{{!panels.year.hasData}}">
-                <image class="bee-empty-icon" src="/images/logo_216.png" mode="aspectFit"></image>
-                <text class="bee-empty-text">当前周期没有收支记录</text>
-              </view>
+              <view class="bee-card" wx:if="{{!panels.year.hasData}}"><bee-empty title="当前周期没有收支记录" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" /></view>
               <view class="bee-card" wx:else>
                 <view class="section-head">
                   <view class="section-title-wrap">
@@ -778,4 +773,5 @@
     bind:cancel="onCloseRateLimitModal"
   />
   <bee-quick-record appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

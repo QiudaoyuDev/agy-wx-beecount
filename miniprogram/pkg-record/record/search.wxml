@@ -214,26 +214,7 @@
     </view>
 
     <!-- 空状态 (未找到结果 / 无记录) -->
-    <view
-      class="search-empty-state {{!appearance.animationEnabled || !appearanceVisible ? 'search-empty-state--still' : ''}}"
-      wx:elif="{{hasSearched}}"
-      role="status"
-      aria-label="{{isFiltered ? '抱歉，没有找到匹配的账单' : '暂无账单记录'}}"
-    >
-      <image class="search-empty-illustration" src="/pkg-record/assets/search-empty.svg" mode="aspectFit" aria-hidden="true"></image>
-      <text class="search-empty-desc search-empty-desc--primary">{{isFiltered ? (appliedKeyword ? '抱歉，没有找到匹配的账单，换个词试试~' : '当前筛选条件下暂无账单，换个条件试试~') : '当前账本还没有账单记录，快去记一笔吧~'}}</text>
-
-      <view
-        class="search-empty-cta"
-        wx:if="{{isFiltered}}"
-        bindtap="resetFilters"
-        hover-class="search-empty-cta--hover"
-        role="button"
-        aria-label="重置全部筛选"
-      >
-        <text>重置全部筛选</text>
-      </view>
-    </view>
+    <bee-empty wx:elif="{{hasSearched}}" icon="/pkg-record/assets/search-empty.svg" title="{{isFiltered ? '没有找到匹配的账单' : '暂无账单记录'}}" desc="{{isFiltered ? (appliedKeyword ? '抱歉，没有找到匹配的账单，换个词试试~' : '当前筛选条件下暂无账单，换个条件试试~') : '当前账本还没有账单记录，快去记一笔吧~'}}" cta-text="{{isFiltered ? '重置全部筛选' : ''}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="resetFilters" />
   </scroll-view>
 
   <!-- 自定义删除确认弹窗 (bee-confirm) -->
@@ -385,4 +366,5 @@
       </view>
     </view>
   </view>
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

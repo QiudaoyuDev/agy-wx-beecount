@@ -320,10 +320,7 @@
 
   <!-- 错误或记录不存在状态 -->
   <view class="empty-state" wx:else>
-    <image class="empty-svg" src="/icons/ui/Info.svg" mode="aspectFit"></image>
-    <text class="empty-title">{{loadError ? '账单加载失败' : '账单不存在或已被删除'}}</text>
-    <text wx:if="{{loadError}}" class="empty-desc">{{loadError}}</text>
-    <button class="empty-back-btn" bindtap="onRetryLoad">重新加载</button>
+    <bee-empty icon="/icons/ui/Info.svg" title="{{loadError ? '账单加载失败' : '账单不存在或已被删除'}}" desc="{{loadError || ''}}" cta-text="重新加载" dark="{{darkMode}}" appearance-style="{{appearance.style}}" bind:action="onRetryLoad" />
     <button class="empty-back-btn empty-secondary" bindtap="goBack">返回上一页</button>
   </view>
 
@@ -374,4 +371,5 @@
       </view>
     </view>
   </bee-confirm>
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

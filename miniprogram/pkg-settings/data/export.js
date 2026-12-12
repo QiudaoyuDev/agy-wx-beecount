@@ -5,6 +5,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { fetchAllRecords, addOneDayYMD } = require("../../utils/record-pager");
 const { formatAmount, toCSV, formatDate } = require("../../utils/format");
+const { showToast } = require('../../utils/toast');
 
 Page({
   data: {
@@ -166,7 +167,7 @@ Page({
   async onExportCSV() {
     const { ledgerId, startDate, endDate, rangeOption } = this.data;
     if (!ledgerId) {
-      wx.showToast({ title: "未获取到有效账本", icon: "none" });
+      showToast(this, "未获取到有效账本");
       return;
     }
 
@@ -205,7 +206,7 @@ Page({
       this.setData({ exportProgress: 85 });
 
       if (allRecords.length === 0) {
-        wx.showToast({ title: "所选时间段暂无账单记录", icon: "none" });
+        showToast(this, "所选时间段暂无账单记录");
         this.setData({
           isExporting: false,
           exportProgress: 0,
@@ -259,11 +260,11 @@ Page({
         csvPreviewLines: previewLines,
       });
 
-      wx.showToast({ title: `成功导出 ${allRecords.length} 笔账单`, icon: "success" });
+      showToast(this, `成功导出 ${allRecords.length} 笔账单`, { variant: 'success' });
     } catch (err) {
       console.error("[ExportPage] onExportCSV error:", err);
       this.setData({ isExporting: false, exportProgress: 0 });
-      wx.showToast({ title: err.message || "导出失败，请重试", icon: "none" });
+      showToast(this, err.message || "导出失败，请重试");
     }
   },
 
@@ -307,12 +308,12 @@ Page({
         },
         fail: (writeErr) => {
           console.error("writeFile fail:", writeErr);
-          wx.showToast({ title: "保存文件失败", icon: "none" });
+          showToast(this, "保存文件失败");
         },
       });
     } catch (e) {
       console.error("Save file error:", e);
-      wx.showToast({ title: "环境不支持文件落地", icon: "none" });
+      showToast(this, "环境不支持文件落地");
     }
   },
 
@@ -333,7 +334,7 @@ Page({
         success: () => console.log("Open document success"),
         fail: (openErr) => {
           console.warn("openDocument fail:", openErr);
-          wx.showToast({ title: "已保存至本地环境", icon: "success" });
+          showToast(this, "已保存至本地环境", { variant: 'success' });
         },
       });
     } else if (actionId === "copyPath") {

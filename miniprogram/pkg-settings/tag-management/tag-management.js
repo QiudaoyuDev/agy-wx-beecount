@@ -1,5 +1,6 @@
 const app = getApp();
 const { callCloud } = require('../../utils/cloud');
+const { showToast } = require('../../utils/toast');
 
 const PRESET_COLORS = [
   '#FF5722', '#E91E63', '#9C27B0', '#673AB7', '#3F51B5',
@@ -8,25 +9,7 @@ const PRESET_COLORS = [
   '#607D8B', '#F44336', '#00E676', '#FF4081', '#536DFE'
 ];
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === 'function') {
-    return page.$showLoading(opts);
-  }
-  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
-  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
-    wx.showLoading({ title, mask: true });
-  }
-  return '__wx_fallback__';
-}
-
-function hideOverlay(page, token) {
-  if (token === undefined || token === null) return;
-  if (page && typeof page.$hideLoading === 'function') {
-    page.$hideLoading(token);
-  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 function computeTagView(tags, activeTab) {
   const list = Array.isArray(tags) ? tags : [];
@@ -121,12 +104,12 @@ Page({
       });
     } catch (e) {
       this.setData({ loading: false, loadError: !this.data.tags.length });
-      if (this.data.tags.length) wx.showToast({ title: '标签加载失败', icon: 'none' });
+      if (this.data.tags.length) showToast(this, '标签加载失败');
     }
   },
 
   promptGenerateDefaults() {
-    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可管理标签', icon: 'none' }); return; }
+    if (!this.data.isOwner) { showToast(this, '仅账本创建者可管理标签'); return; }
     if (!this.data.tags.length) {
       this.generateDefaults();
     } else {
@@ -157,20 +140,16 @@ Page({
       this.load(this.data.ledgerId, { silent: true });
       const count = res.created || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
-      wx.showToast({
-        title: count > 0 ? `已新增 ${count} 个预设标签` : '预设标签已全部存在',
-        icon: 'none',
-        duration: 1500,
-      });
+      showToast(this, count > 0 ? `已新增 ${count} 个预设标签` : '预设标签已全部存在', { duration: 1500 });
     } catch (e) {
       hideOverlay(this, loadingToken);
       this.setData({ actionBusy: false });
-      wx.showToast({ title: e.message || '生成失败', icon: 'none' });
+      showToast(this, e.message || '生成失败');
     }
   },
 
   openAdd() {
-    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可新建标签', icon: 'none' }); return; }
+    if (!this.data.isOwner) { showToast(this, '仅账本创建者可新建标签'); return; }
     const randomIndex = Math.floor(Math.random() * this.data.presetColors.length);
     const randomColor = this.data.presetColors[randomIndex] || '#FF9800';
     this.setData({
@@ -183,7 +162,7 @@ Page({
   },
 
   openEdit(e) {
-    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可编辑标签', icon: 'none' }); return; }
+    if (!this.data.isOwner) { showToast(this, '仅账本创建者可编辑标签'); return; }
     const item = e.currentTarget.dataset.item;
     if (!item) return;
     this.setData({
@@ -226,11 +205,11 @@ Page({
   async save() {
     const name = (this.data.name || '').trim();
     if (!name) {
-      wx.showToast({ title: '请输入标签名称', icon: 'none' });
+      showToast(this, '请输入标签名称');
       return;
     }
     if (name.length > 20) {
-      wx.showToast({ title: '标签名称最多20字', icon: 'none' });
+      showToast(this, '标签名称最多20字');
       return;
     }
 
@@ -250,13 +229,13 @@ Page({
       this.closeModal();
       this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
-      wx.showToast({ title: '保存成功', icon: 'none', duration: 1500 });
+      showToast(this, '保存成功', { duration: 1500 });
     } catch (e) {
       hideOverlay(this, loadingToken);
       const msg = e.code === 'TAG_NAME_EXISTS' || e.message === 'TAG_NAME_EXISTS'
         ? '标签名称已存在'
         : (e.message || '保存失败');
-      wx.showToast({ title: msg, icon: 'none' });
+      showToast(this, msg);
     }
   },
 
@@ -265,7 +244,7 @@ Page({
   },
 
   remove(e) {
-    if (!this.data.isOwner) { wx.showToast({ title: '仅账本创建者可删除标签', icon: 'none' }); return; }
+    if (!this.data.isOwner) { showToast(this, '仅账本创建者可删除标签'); return; }
     const item = e.currentTarget.dataset.item;
     if (!item) return;
     this.setData({
@@ -302,13 +281,13 @@ Page({
       }
       this.load(this.data.ledgerId, { silent: true });
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
-      wx.showToast({ title: '已删除', icon: 'none', duration: 1500 });
+      showToast(this, '已删除', { duration: 1500 });
     } catch (err) {
       this.setData({ actionBusy: false });
       const msg = err.code === 'TAG_IN_USE' || err.message === 'TAG_IN_USE'
         ? '该标签已被账单使用，不能删除'
         : (err.message || '删除失败');
-      wx.showToast({ title: msg, icon: 'none' });
+      showToast(this, msg);
     }
   },
 
@@ -336,14 +315,10 @@ Page({
       this.load(this.data.ledgerId, { silent: true });
       const count = res.cleared || 0;
       try { wx.vibrateShort({ type: 'light' }); } catch (_) {}
-      wx.showToast({
-        title: count > 0 ? `已清理 ${count} 个未用标签` : '暂无未引用的标签',
-        icon: 'none',
-        duration: 1500,
-      });
+      showToast(this, count > 0 ? `已清理 ${count} 个未用标签` : '暂无未引用的标签', { duration: 1500 });
     } catch (e) {
       this.setData({ actionBusy: false });
-      wx.showToast({ title: e.message || '清理失败', icon: 'none' });
+      showToast(this, e.message || '清理失败');
     }
   },
 });

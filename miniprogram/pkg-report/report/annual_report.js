@@ -11,26 +11,9 @@ const {
   buildAnnualReportShareConfig,
 } = require('../utils/share-card-image');
 const { drawTightLogo, isShareAccessDeniedError } = require('../../utils/share');
+const { showToast } = require('../../utils/toast');
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === 'function') {
-    return page.$showLoading(opts);
-  }
-  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
-  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
-    wx.showLoading({ title, mask: true });
-  }
-  return '__wx_fallback__';
-}
-
-function hideOverlay(page, token) {
-  if (token === undefined || token === null) return;
-  if (page && typeof page.$hideLoading === 'function') {
-    page.$hideLoading(token);
-  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 /**
  * 辅助绘制圆角矩形
@@ -719,7 +702,7 @@ Page({
         if (!res || !res[0] || !res[0].node) {
           clearPosterLoading();
           rollback();
-          wx.showToast({ title: '无法获取画布，请重试', icon: 'none' });
+          showToast(this, '无法获取画布，请重试');
           return;
         }
 
@@ -753,7 +736,7 @@ Page({
                 if (`${latest.primaryColor}:${latest.incomeColor}:${latest.expenseColor}` !== paletteKey || posterPrivacy !== this.data.hidePosterAmount || posterIncomePrivacy !== this.data.hidePosterIncome) {
                   this.setData({ posterPreviewUrl: '' });
                   rollback();
-                  wx.showToast({ title: '主题已变化，请重新生成海报', icon: 'none' });
+                  showToast(this, '主题已变化，请重新生成海报');
                   return;
                 }
                 this._posterRequestId = requestId;
@@ -775,7 +758,7 @@ Page({
                 clearPosterLoading();
                 rollback();
                 console.error('[AnnualReport] canvasToTempFilePath fail:', err);
-                wx.showToast({ title: '海报导出失败，请重试', icon: 'none' });
+                showToast(this, '海报导出失败，请重试');
               },
             });
           }, isCurrent);
@@ -784,7 +767,7 @@ Page({
           clearPosterLoading();
           rollback();
           console.error('[AnnualReport] drawPosterOnCanvas error:', e);
-          wx.showToast({ title: '海报绘制异常', icon: 'none' });
+          showToast(this, '海报绘制异常');
         }
       });
   },
@@ -866,7 +849,7 @@ Page({
     const palette = appearance.getResolvedAppearance();
     if (`${palette.primaryColor}:${palette.incomeColor}:${palette.expenseColor}` !== this._posterPaletteKey) {
       this.setData({ posterPreviewUrl: '' });
-      wx.showToast({ title: '主题已变化，请重新生成海报', icon: 'none' });
+      showToast(this, '主题已变化，请重新生成海报');
       return;
     }
     this.saveImageToAlbum(this.data.posterPreviewUrl);
@@ -1313,7 +1296,7 @@ Page({
    */
   saveImageToAlbum(filePath) {
     if (!filePath || typeof wx.saveImageToPhotosAlbum !== 'function') {
-      wx.showToast({ title: '当前版本暂不支持保存图片', icon: 'none' });
+      showToast(this, '当前版本暂不支持保存图片');
       return;
     }
     const showGuide = (title, content, confirmText, showCancel, action) => {
@@ -1329,7 +1312,7 @@ Page({
     wx.saveImageToPhotosAlbum({
       filePath,
       success: () => {
-        wx.showToast({ title: '海报已保存到相册', icon: 'success', duration: 2500 });
+        showToast(this, '海报已保存到相册', { variant: 'success', duration: 2500 });
       },
       fail: (err) => {
         console.warn('[AnnualReport] saveImageToPhotosAlbum fail:', err);

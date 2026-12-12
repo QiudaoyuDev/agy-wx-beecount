@@ -8,6 +8,8 @@ const { readMigratedStorage } = require("../../utils/storage-migration");
 const { dataCache, STALE_TIMES } = require("../../utils/data-cache");
 
 const { ACCOUNT_TYPES, ACCOUNT_TYPE_ORDER, accountTypeKey } = require("../../utils/account-types");
+const { showToast } = require('../../utils/toast');
+const { warnHeavy } = require('../../utils/haptics');
 
 const DETAIL_RETURN_HANDOFF_MAX_AGE_MS = 5000;
 const DETAIL_RETURN_PREPARE_FALLBACK_MS = 200;
@@ -46,21 +48,7 @@ function compareAccountsByCreatedAt(a, b) {
   return (a._originalIndex || 0) - (b._originalIndex || 0);
 }
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === "function") return page.$showLoading(opts);
-  const title = typeof opts === "string" ? opts : (opts && opts.text) || "加载中…";
-  if (typeof wx !== "undefined" && typeof wx.showLoading === "function") {
-    wx.showLoading({ title, mask: true });
-  }
-  return null;
-}
-
-function hideOverlay(page, token) {
-  if (page && typeof page.$hideLoading === "function") return page.$hideLoading(token);
-  if (typeof wx !== "undefined" && typeof wx.hideLoading === "function") {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 // 内存级净资产走势缓存，避免跨 Tab / 切回资产页时折线/柱状图重新加载闪烁
 let _trendMemoryCache = {
@@ -240,7 +228,7 @@ Page({
       if (!loaded || pending.openid !== app.globalData.openid) return;
       const account = this.data.allAccounts.find(item => item.id === pending.accountId);
       if (!account) {
-        wx.showToast({ title: "账户已不可用，请刷新后重试", icon: "none" });
+        showToast(this, "账户已不可用，请刷新后重试");
         return;
       }
       this.onEditAccountPage({ currentTarget: { dataset: { account } } });
@@ -663,7 +651,7 @@ Page({
       const locallyDeleted = this._locallyDeletedAccountIds || new Set();
       this.calculateAndSetAccounts(Array.isArray(cached) ? cached.filter(account => !locallyDeleted.has(account.id)) : []);
       this.setData({ loadError: !Array.isArray(cached) || cached.length === 0 });
-      if (wx.showToast) wx.showToast({ title: "云端账户加载失败，显示本地缓存", icon: "none" });
+      if (wx.showToast) showToast(this, "云端账户加载失败，显示本地缓存");
       return false;
     }
   },
@@ -1012,7 +1000,7 @@ Page({
   onOpenAddAccountPage() {
     wx.navigateTo({
       url: "/pkg-record/account/edit?mode=create",
-      fail: () => wx.showToast({ title: "无法打开新增账户，请重试", icon: "none" }),
+      fail: () => showToast(this, "无法打开新增账户，请重试"),
     });
   },
 
@@ -1021,7 +1009,7 @@ Page({
     if (!account || !account.id) return;
     const scopeCtx = this.getAccountScopeContext(account);
     if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法编辑共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法编辑共享账本账户");
       return;
     }
     const scopeQuery = scopeCtx.scope === "ledger" && scopeCtx.ledgerId
@@ -1029,7 +1017,7 @@ Page({
       : "";
     wx.navigateTo({
       url: `/pkg-record/account/edit?id=${encodeURIComponent(account.id)}&name=${encodeURIComponent(account.name || "")}${scopeQuery}`,
-      fail: () => wx.showToast({ title: "无法打开账户设置，请重试", icon: "none" }),
+      fail: () => showToast(this, "无法打开账户设置，请重试"),
     });
   },
 
@@ -1080,7 +1068,7 @@ Page({
           url: '/pages/record/editor',
           fail: () => {
             if (app.globalData.pendingRecordContext === context) app.globalData.pendingRecordContext = null;
-            wx.showToast({ title: '无法打开转账，请重试', icon: 'none' });
+            showToast(this, '无法打开转账，请重试');
           },
         });
       },
@@ -1128,7 +1116,7 @@ Page({
     if (!account || !account.id || this._unhidingAccount) return;
     const scopeCtx = this.getAccountScopeContext(account);
     if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法管理共享账本账户");
       return;
     }
     this._unhidingAccount = true;
@@ -1167,7 +1155,7 @@ Page({
       this.showBrandToast("已取消隐藏", "success");
     } catch (err) {
       if (openid !== app.globalData.openid) return;
-      wx.showToast({ title: (err && err.message) || "取消隐藏失败", icon: "none" });
+      showToast(this, (err && err.message) || "取消隐藏失败");
       if (err && err.code === "ASSET_ACCOUNT_CONFLICT") {
         this.loadAccounts(false);
       }
@@ -1197,7 +1185,7 @@ Page({
     if (!target || this.data.accountStateBusy || !this.data.showAccountPurgeConfirm) return;
     const scopeCtx = this.getAccountScopeContext(target);
     if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法删除共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法删除共享账本账户");
       return;
     }
     const openid = app.globalData.openid;
@@ -1234,7 +1222,7 @@ Page({
       } else if (!error.code || error.code === "CLOUD_TIMEOUT") {
         this.openAccountNotice("操作结果待确认", "网络连接异常，删除可能仍在处理中。请稍后刷新账户列表核对结果。");
       } else {
-        wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
+        showToast(this, error.message || "操作失败，请重试");
         if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_NOT_FOUND" || error.code === "ASSET_ACCOUNT_NOT_DELETED") this.loadAccounts(false);
       }
     }
@@ -1261,9 +1249,10 @@ Page({
   async onConfirmAccountStateChange(deleted) {
     const target = this.data.accountStateTarget;
     if (!target || this.data.accountStateBusy) return;
+    if (deleted) warnHeavy();
     const scopeCtx = this.getAccountScopeContext(target);
     if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法管理共享账本账户");
       return;
     }
     this.setData({ accountStateBusy: true });
@@ -1331,7 +1320,7 @@ Page({
     } catch (error) {
       if (openid !== app.globalData.openid) return;
       this.setData({ accountStateBusy: false });
-      wx.showToast({ title: error.message || "操作失败，请重试", icon: "none" });
+      showToast(this, error.message || "操作失败，请重试");
       if (error.code === "ASSET_ACCOUNT_CONFLICT" || error.code === "ASSET_ACCOUNT_RESULT_UNKNOWN") {
         this.setData({ showAccountDeleteConfirm: false, showAccountRestoreConfirm: false });
         this.setModalTabBarHidden(false);
@@ -1371,7 +1360,7 @@ Page({
     if (!editingAccount || hideBusy) return;
     const scopeCtx = this.getAccountScopeContext(editingAccount);
     if (!scopeCtx.canWrite) {
-      wx.showToast({ title: "只读成员无法管理共享账本账户", icon: "none" });
+      showToast(this, "只读成员无法管理共享账本账户");
       return;
     }
 
@@ -1410,7 +1399,7 @@ Page({
       this.setModalTabBarHidden(false);
     } catch (err) {
       this.setData({ hideBusy: false });
-      wx.showToast({ title: (err && err.message) || "隐藏失败", icon: "none" });
+      showToast(this, (err && err.message) || "隐藏失败");
     }
   },
 });

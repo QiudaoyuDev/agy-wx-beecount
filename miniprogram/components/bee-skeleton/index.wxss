@@ -13,7 +13,7 @@
   position: relative;
   overflow: hidden;
   background: var(--bee-skeleton-base, var(--bee-soft, #F3F4F5));
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
 }
 .bs-line::after, .bs-pill::after, .bs-icon::after, .bs-metric::after,
 .bs-section-title::after, .bs-record-date::after, .bs-avatar::after,
@@ -29,9 +29,9 @@
 
 /* 通用尺寸 */
 .bs-header { display: flex; align-items: center; justify-content: space-between; }
-.bs-brand { width: 176rpx; height: 34rpx; border-radius: 18rpx; }
-.bs-tool { width: 104rpx; height: 46rpx; border-radius: 24rpx; }
-.bs-section-title { width: 176rpx; height: 30rpx; margin: 42rpx 4rpx 22rpx; border-radius: 16rpx; }
+.bs-brand { width: 176rpx; height: 34rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-tool { width: 104rpx; height: 46rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-section-title { width: 176rpx; height: 30rpx; margin: 42rpx 4rpx 22rpx; border-radius: var(--bee-radius-control, 24rpx); }
 
 /* dashboard 汇总卡 */
 .bs-summary {
@@ -40,21 +40,21 @@
   border-radius: var(--bee-radius-card, 44rpx);
   background: var(--bee-surface-solid, #FFFFFF);
 }
-.bs-month { width: 148rpx; height: 24rpx; border-radius: 14rpx; }
-.bs-amount { width: 310rpx; height: 66rpx; margin-top: 30rpx; border-radius: 20rpx; }
+.bs-month { width: 148rpx; height: 24rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-amount { width: 310rpx; height: 66rpx; margin-top: 30rpx; border-radius: var(--bee-radius-control, 24rpx); }
 .bs-metrics { display: flex; gap: 24rpx; margin-top: 34rpx; }
-.bs-metric { width: 50%; height: 54rpx; border-radius: 16rpx; }
+.bs-metric { width: 50%; height: 54rpx; border-radius: var(--bee-radius-control, 24rpx); }
 
 /* 记录卡片（dashboard 与 list 共用） */
 .bs-record-card { overflow: hidden; margin-bottom: 24rpx; border-radius: var(--bee-radius-control, 26rpx); background: var(--bee-surface, #FFFFFF); }
-.bs-record-date { width: 150rpx; height: 26rpx; margin: 24rpx; border-radius: 14rpx; }
+.bs-record-date { width: 150rpx; height: 26rpx; margin: 24rpx; border-radius: var(--bee-radius-control, 24rpx); }
 .bs-record-row { display: flex; align-items: center; min-height: 124rpx; padding: 22rpx 24rpx; box-sizing: border-box; border-top: 1rpx solid var(--bee-divider, #ECEEEF); }
 .bs-record-row:first-child { border-top: none; }
-.bs-icon { width: 64rpx; height: 64rpx; flex: 0 0 64rpx; border-radius: 20rpx; }
+.bs-icon { width: 64rpx; height: 64rpx; flex: 0 0 64rpx; border-radius: var(--bee-radius-control, 24rpx); }
 .bs-record-copy { min-width: 0; flex: 1; padding-left: 20rpx; }
-.bs-record-title { width: 72%; height: 24rpx; border-radius: 12rpx; }
-.bs-record-note { width: 48%; height: 20rpx; margin-top: 14rpx; border-radius: 10rpx; }
-.bs-record-amount { width: 100rpx; height: 24rpx; border-radius: 12rpx; flex: 0 0 100rpx; }
+.bs-record-title { width: 72%; height: 24rpx; border-radius: var(--bee-radius-xs, 12rpx); }
+.bs-record-note { width: 48%; height: 20rpx; margin-top: 14rpx; border-radius: var(--bee-radius-xs, 12rpx); }
+.bs-record-amount { width: 100rpx; height: 24rpx; border-radius: var(--bee-radius-xs, 12rpx); flex: 0 0 100rpx; }
 
 /* profile 骨架 */
 .bs-profile-card {
@@ -63,8 +63,8 @@
 }
 .bs-avatar { width: 112rpx; height: 112rpx; flex: 0 0 112rpx; border-radius: 50%; }
 .bs-profile-copy { flex: 1; padding-left: 26rpx; }
-.bs-profile-name { width: 240rpx; height: 32rpx; border-radius: 16rpx; }
-.bs-profile-sub { width: 180rpx; height: 22rpx; margin-top: 18rpx; border-radius: 12rpx; }
+.bs-profile-name { width: 240rpx; height: 32rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-profile-sub { width: 180rpx; height: 22rpx; margin-top: 18rpx; border-radius: var(--bee-radius-xs, 12rpx); }
 .bs-stats { display: flex; gap: 20rpx; margin: 24rpx 0; }
 .bs-stat { flex: 1; height: 120rpx; border-radius: var(--bee-radius-control, 26rpx); }
 .bs-menu { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; margin-bottom: 16rpx; border-radius: var(--bee-radius-control, 26rpx); background: var(--bee-surface, #FFFFFF); }
@@ -95,19 +95,19 @@
   background: var(--bee-surface-solid, #FFFFFF);
 }
 .bs-legend-row { display: flex; align-items: center; justify-content: center; gap: 18rpx; margin-top: 30rpx; }
-.bs-legend-pill { width: 132rpx; height: 34rpx; border-radius: 999rpx; }
-.bs-rank-title { width: 44%; height: 24rpx; border-radius: 12rpx; }
-.bs-rank-bar { width: 78%; height: 16rpx; margin-top: 16rpx; border-radius: 999rpx; }
+.bs-legend-pill { width: 132rpx; height: 34rpx; border-radius: var(--bee-radius-pill, 9999rpx); }
+.bs-rank-title { width: 44%; height: 24rpx; border-radius: var(--bee-radius-xs, 12rpx); }
+.bs-rank-bar { width: 78%; height: 16rpx; margin-top: 16rpx; border-radius: var(--bee-radius-pill, 9999rpx); }
 
 /* assets 骨架 */
 .bs-assets-summary { margin-top: 0; margin-bottom: 24rpx; }
-.bs-assets-label { width: 144rpx; height: 24rpx; border-radius: 14rpx; }
-.bs-assets-net { width: 320rpx; height: 68rpx; margin-top: 24rpx; border-radius: 20rpx; }
+.bs-assets-label { width: 144rpx; height: 24rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-assets-net { width: 320rpx; height: 68rpx; margin-top: 24rpx; border-radius: var(--bee-radius-control, 24rpx); }
 
 /* calendar 骨架 */
 .bs-cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; }
-.bs-cal-month { width: 200rpx; height: 32rpx; border-radius: 16rpx; }
-.bs-cal-action { width: 96rpx; height: 42rpx; border-radius: 999rpx; }
+.bs-cal-month { width: 200rpx; height: 32rpx; border-radius: var(--bee-radius-control, 24rpx); }
+.bs-cal-action { width: 96rpx; height: 42rpx; border-radius: var(--bee-radius-pill, 9999rpx); }
 .bs-cal-card {
   padding: 24rpx 20rpx;
   margin-bottom: 24rpx;
@@ -116,7 +116,7 @@
 }
 .bs-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14rpx; margin-bottom: 14rpx; }
 .bs-cal-row:last-child { margin-bottom: 0; }
-.bs-cal-cell { height: 68rpx; border-radius: 16rpx; }
+.bs-cal-cell { height: 68rpx; border-radius: var(--bee-radius-control, 24rpx); }
 
 /* 动效降级 */
 .bee-skeleton--still .bs-line::after,
@@ -138,19 +138,9 @@
 @keyframes bee-skeleton-shimmer { to { transform: translateX(100%); } }
 
 .bee-skeleton.theme-dark {
-  --bee-surface: #181C23;
-  --bee-soft: #222732;
-  --bee-divider: #2A313D;
-  --bee-skeleton-base: #222732;
+  --bee-surface: var(--bee-surface, #181C23);
+  --bee-soft: var(--bee-skeleton-base, #222732);
+  --bee-divider: var(--bee-divider, #2A313D);
+  --bee-skeleton-base: var(--bee-skeleton-base, #222732);
   --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
-}
-
-@media (prefers-color-scheme: dark) {
-  .bee-skeleton {
-    --bee-surface: #181C23;
-    --bee-soft: #222732;
-    --bee-divider: #2A313D;
-    --bee-skeleton-base: #222732;
-    --bee-skeleton-shimmer: rgba(255, 255, 255, 0.08);
-  }
 }

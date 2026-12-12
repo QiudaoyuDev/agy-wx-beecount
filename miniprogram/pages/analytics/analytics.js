@@ -23,6 +23,7 @@ const {
   buildSummaryTakeaway,
   findPeakMonthIndex,
 } = require("../../utils/analytics-insights");
+const { showToast } = require('../../utils/toast');
 const {
   drawWeekDualBarChart,
   drawMonthRecentBarChart,
@@ -1031,7 +1032,7 @@ Page({
           loadError: !hasAnyPanel && !hasFallback,
         });
         if ((hasAnyPanel || hasFallback) && wx.showToast) {
-          wx.showToast({ title: "刷新失败，请稍后重试", icon: "none" });
+          showToast(this, "刷新失败，请稍后重试");
         }
       } else {
         this.setData({ refreshing: false });
@@ -2460,7 +2461,7 @@ Page({
         return;
       }
       if (wx.showToast) {
-        wx.showToast({ title: "简报生成失败，请稍后重试", icon: "none" });
+        showToast(this, "简报生成失败，请稍后重试");
       }
     }
   },
@@ -2496,7 +2497,7 @@ Page({
     wx.navigateTo({
       url: `/pkg-report/report/financial_brief?${query}`,
       complete: () => { this._openingBrief = false; },
-      fail: () => wx.showToast({ title: "暂时无法打开财务简报", icon: "none" }),
+      fail: () => showToast(this, "暂时无法打开财务简报"),
     });
   },
 

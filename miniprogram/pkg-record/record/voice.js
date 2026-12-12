@@ -4,6 +4,7 @@ const { callCloud } = require("../../utils/cloud");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryMeta } = require("../../utils/icons");
 const { parseVoiceTranscript } = require("../../utils/voice-record-parser");
 const { consumePendingVoiceTranscript } = require("../../utils/quick-record-bus");
+const { confirmMedium, warnHeavy } = require("../../utils/haptics");
 const {
   getRecordRecognitionManager,
   mapRecordErrorMessage,
@@ -537,17 +538,17 @@ Page({
       success: (res) => {
         const text = String((res && res.data) || "").trim();
         if (!text) {
-          wx.showToast({ title: "剪贴板暂无可用文本", icon: "none" });
+          this.showBrandToast("剪贴板暂无可用文本");
           return;
         }
         if (text.length > 400) {
-          wx.showToast({ title: "原文超过 400 字，请拆开后粘贴", icon: "none" });
+          this.showBrandToast("原文超过 400 字，请拆开后粘贴");
           return;
         }
         this.setData({ transcript: text });
       },
       fail: () => {
-        wx.showToast({ title: "读取剪贴板失败，请手动粘贴", icon: "none" });
+        this.showBrandToast("读取剪贴板失败，请手动粘贴");
       },
     });
   },
@@ -793,11 +794,11 @@ Page({
     if (this.data.isReadonly || this._pendingBatch || this._sending || this.data.aiParsing) return;
     const text = String(rawText || "").trim();
     if (!text) {
-      wx.showToast({ title: "请先输入或说出需要记账的内容", icon: "none" });
+      this.showBrandToast("请先输入或说出需要记账的内容");
       return;
     }
     if (text.length > 400) {
-      wx.showToast({ title: "原文超过 400 字，请拆开后解析", icon: "none" });
+      this.showBrandToast("原文超过 400 字，请拆开后解析");
       return;
     }
     const context = getVoiceContext();
@@ -834,7 +835,7 @@ Page({
         noticeCount: rawNotices.length,
       });
       if (!rawRecords.length && !rawNotices.length) {
-        wx.showToast({ title: "AI 未识别出可入账内容，请换个说法", icon: "none" });
+        this.showBrandToast("AI 未识别出可入账内容，请换个说法");
         return;
       }
 
@@ -1047,7 +1048,7 @@ Page({
 
   onAddEmptyRecord() {
     if (this.data.records.length >= MAX_BATCH_SIZE) {
-      wx.showToast({ title: "一次最多记 30 笔，请分批记账", icon: "none" });
+      this.showBrandToast("一次最多记 30 笔，请分批记账");
       return;
     }
     const def = this.data.expenseCategories[0] || { name: "餐饮" };
@@ -1149,7 +1150,8 @@ Page({
       return;
     }
     if (!this.data.canSubmit || this.data.transcript.trim() !== this._previewText) {
-      wx.showToast({ title: "请先处理待确认的条目", icon: "none" });
+      warnHeavy();
+      this.showBrandToast("请先处理待确认的条目");
       return;
     }
     const reviewed = this.data.records;
@@ -1188,6 +1190,7 @@ Page({
       return;
     }
     this._pendingBatch = payload;
+    confirmMedium();
     await this.sendPendingBatch(context, payload, reviewed);
   },
 
@@ -1300,7 +1303,7 @@ Page({
       url: "/pkg-record/record/editor",
       fail: () => {
         if (app.globalData.pendingRecordContext === pending) app.globalData.pendingRecordContext = null;
-        wx.showToast({ title: "无法打开转账，请重试", icon: "none" });
+        this.showBrandToast("无法打开转账，请重试");
       },
       complete: () => { this._openingTransfer = false; },
     });

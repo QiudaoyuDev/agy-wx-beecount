@@ -1,4 +1,5 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "洞察",
   "enablePullDownRefresh": false,
   "usingComponents": {

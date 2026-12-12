@@ -1,0 +1,19 @@
+<view class="bee-nav-wrap" style="{{appearanceStyle}}">
+  <view
+    class="bee-nav-bar {{dark ? 'theme-dark' : ''}} {{transparent ? 'bee-nav-bar--transparent' : ''}} {{frosted && !transparent ? 'bee-nav-bar--frosted' : ''}}"
+    style="padding-top: {{statusBarHeight}}px; height: {{totalHeight}}px;"
+  >
+    <view class="bee-nav-inner" style="height: {{navBarHeight}}px; padding-right: {{capsuleInsetRight}}px;">
+      <view class="bee-nav-left">
+        <slot name="left"></slot>
+      </view>
+      <view class="bee-nav-title-wrap {{align === 'left' ? 'bee-nav-title-wrap--left' : ''}}">
+        <text class="bee-nav-title">{{title}}</text>
+      </view>
+      <view class="bee-nav-right">
+        <slot name="right"></slot>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{placeholder}}" class="bee-nav-placeholder" style="height: {{totalHeight}}px;"></view>
+</view>

@@ -14,4 +14,5 @@
     </view>
   </view>
   <button class="save-button" bindtap="saveProfile" loading="{{saving}}" disabled="{{saving}}">{{saving ? '保存中...' : '保存资料'}}</button>
+  <bee-toast show="{{beeToast.show}}" text="{{beeToast.text}}" variant="{{beeToast.variant}}" appearance-style="{{appearance.style}}" dark="{{darkMode}}" />
 </view>

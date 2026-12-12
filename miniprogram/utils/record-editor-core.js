@@ -1,3 +1,5 @@
+const { showToast } = require('./toast');
+const { tapLight, confirmMedium, warnHeavy } = require('./haptics');
 // miniprogram/utils/record-editor-core.js
 // 记账编辑页核心定义工厂（供主包 Tab 页 pages/record/editor 与分包栈页 pkg-record/record/editor 共用）。
 
@@ -13,21 +15,7 @@ const LEGACY_ACCOUNT_ICONS = {
   '现金': '/icons/account/cash.svg',
 };
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === 'function') return page.$showLoading(opts);
-  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
-  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
-    wx.showLoading({ title, mask: true });
-  }
-  return null;
-}
-
-function hideOverlay(page, token) {
-  if (page && typeof page.$hideLoading === 'function') return page.$hideLoading(token);
-  if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("./loading");
 
 function getCategoryCacheKey(ledgerId, type) {
   return `beecount_categories_${ledgerId || 'default'}_${type}`;
@@ -634,7 +622,7 @@ return {
       currentIds.splice(index, 1);
     } else {
       if (currentIds.length >= 8) {
-        wx.showToast({ title: '最多选择8个标签', icon: 'none' });
+        showToast(this, '最多选择8个标签');
         return;
       }
       currentIds.push(id);
@@ -772,7 +760,7 @@ return {
           if (this.data.entryStep === 'form' && current.id && !matched) {
             this.setData({ categories: mapped, selectedCategory: {}, entryStep: 'category' });
             this.syncTabBarForStep();
-            wx.showToast({ title: '原分类已不可用，请重新选择', icon: 'none' });
+            showToast(this, '原分类已不可用，请重新选择');
             return;
           }
 
@@ -1047,7 +1035,7 @@ return {
           this.resetForm();
         }
         console.warn('[Editor] return navigation failed:', error);
-        wx.showToast({ title: '返回失败，请重试', icon: 'none' });
+        showToast(this, '返回失败，请重试');
       },
     };
 
@@ -1449,6 +1437,7 @@ return {
    * 数字键盘按键点击（支持 + - × ÷ 四则运算）
    */
   onKeyTap(e) {
+    tapLight();
     const key = e.currentTarget.dataset.key;
     this._draftDirty = true;
 
@@ -1553,7 +1542,7 @@ return {
     } else if (op === '÷' || op === '/') {
       if (!b) {
         if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
-          wx.showToast({ title: '除数不能为 0', icon: 'none' });
+          showToast(this, '除数不能为 0');
         }
         return a;
       }
@@ -1878,7 +1867,7 @@ return {
     }
 
     if (!amount || isNaN(amount) || amount <= 0) {
-      wx.showToast({ title: '请输入有效金额', icon: 'none' });
+      showToast(this, '请输入有效金额');
       return;
     }
 
@@ -1892,7 +1881,7 @@ return {
         ledgerId = current._id;
         this.setData({ ledgerId });
       } else {
-        wx.showToast({ title: '账本未就绪，请稍后', icon: 'none' });
+        showToast(this, '账本未就绪，请稍后');
         return;
       }
     }
@@ -1900,11 +1889,11 @@ return {
     // 3. 转账模式账户校验
     if (this.data.recordType === 'transfer') {
       if (!this.data.fromAccountId || !this.data.toAccountId) {
-        wx.showToast({ title: '请选择转出和转入账户', icon: 'none' });
+        showToast(this, '请选择转出和转入账户');
         return;
       }
       if (this.data.fromAccountId === this.data.toAccountId) {
-        wx.showToast({ title: '转出和转入账户不能相同', icon: 'none' });
+        showToast(this, '转出和转入账户不能相同');
         return;
       }
     }
@@ -2004,7 +1993,8 @@ return {
       hideOverlay(this, loadingToken);
 
       if (continueAdding) {
-        wx.showToast({ title: '已保存', icon: 'success' });
+        confirmMedium();
+        showToast(this, '已保存', { variant: 'success' });
         this._draftDirty = false;
         this._editBaselineSnapshot = null;
         // 重置金额、运算符和备注，保持当前分类与账户，以便快速记下一笔
@@ -2028,7 +2018,8 @@ return {
         });
         this.syncBackGuard();
       } else {
-        wx.showToast({ title: '保存成功', icon: 'success' });
+        confirmMedium();
+        showToast(this, '保存成功', { variant: 'success' });
         this._savedForExit = true;
         this.navigateAfterExit();
       }
@@ -2037,11 +2028,8 @@ return {
       this.setData({ isSaving: false });
       this.syncBackGuard();
       console.error('[Editor] saveRecord error:', err);
-      wx.showToast({
-        title: err.message || '保存失败，请重试',
-        icon: 'none',
-        duration: 2500,
-      });
+      warnHeavy();
+      showToast(this, err.message || '保存失败，请重试', { duration: 2500 });
     }
   },
 };

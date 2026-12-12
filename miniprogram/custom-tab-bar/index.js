@@ -18,33 +18,33 @@ Component({
       {
         pagePath: '/pages/index/index',
         text: '明细',
-        iconPath: '/images/tabbar/detail.png',
-        selectedIconPath: '/images/tabbar/detail_active.png'
+        iconPath: '/icons/tabbar/receipt.svg',
+        selectedIconPath: '/icons/tabbar/receipt_active.svg'
       },
       {
         pagePath: '/pages/analytics/analytics',
         text: '洞察',
-        iconPath: '/images/tabbar/chart.png',
-        selectedIconPath: '/images/tabbar/chart_active.png'
+        iconPath: '/icons/tabbar/chart.svg',
+        selectedIconPath: '/icons/tabbar/chart_active.svg'
       },
       {
         pagePath: '/pages/record/editor',
         text: '记账',
-        iconPath: '/images/tabbar/add.png',
-        selectedIconPath: '/images/tabbar/add_active.png',
+        iconPath: '/icons/tabbar/add.svg',
+        selectedIconPath: '/icons/tabbar/add_active.svg',
         isCenter: true
       },
       {
         pagePath: '/pages/account/account',
         text: '资产',
-        iconPath: '/images/tabbar/account.png',
-        selectedIconPath: '/images/tabbar/account_active.png'
+        iconPath: '/icons/tabbar/wallet.svg',
+        selectedIconPath: '/icons/tabbar/wallet_active.svg'
       },
       {
         pagePath: '/pages/mine/mine',
         text: '我的',
-        iconPath: '/images/tabbar/mine.png',
-        selectedIconPath: '/images/tabbar/mine_active.png'
+        iconPath: '/icons/tabbar/mine.svg',
+        selectedIconPath: '/icons/tabbar/mine_active.svg'
       }
     ]
   },

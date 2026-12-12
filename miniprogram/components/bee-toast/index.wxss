@@ -17,7 +17,7 @@
   gap: 14rpx;
   max-width: 100%;
   padding: 20rpx 32rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-surface-solid, #FFFFFF);
   color: var(--bee-text-primary, #111827);
   border: 1.5rpx solid var(--bee-divider, rgba(17, 24, 39, 0.08));
@@ -64,19 +64,6 @@
 .bee-toast-wrap.theme-dark .bee-toast__text {
   color: var(--bee-text-primary, #F3F4F6);
 }
-
-@media (prefers-color-scheme: dark) {
-  .bee-toast {
-    background: var(--bee-surface-elevated, #202632);
-    color: var(--bee-text-primary, #F3F4F6);
-    border-color: var(--bee-border, #2A313D);
-    box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.45);
-  }
-  .bee-toast__text {
-    color: var(--bee-text-primary, #F3F4F6);
-  }
-}
-
 @keyframes beeToastIn {
   from {
     opacity: 0;

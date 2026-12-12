@@ -11,26 +11,9 @@ const {
   buildMonthlyReportShareConfig,
 } = require('../utils/share-card-image');
 const { drawTightLogo, isShareAccessDeniedError } = require('../../utils/share');
+const { showToast } = require('../../utils/toast');
 
-function showOverlay(page, opts) {
-  if (page && typeof page.$showLoading === 'function') {
-    return page.$showLoading(opts);
-  }
-  const title = typeof opts === 'string' ? opts : (opts && opts.text) || '加载中…';
-  if (typeof wx !== 'undefined' && typeof wx.showLoading === 'function') {
-    wx.showLoading({ title, mask: true });
-  }
-  return '__wx_fallback__';
-}
-
-function hideOverlay(page, token) {
-  if (token === undefined || token === null) return;
-  if (page && typeof page.$hideLoading === 'function') {
-    page.$hideLoading(token);
-  } else if (typeof wx !== 'undefined' && typeof wx.hideLoading === 'function') {
-    wx.hideLoading();
-  }
-}
+const { showPageLoading: showOverlay, hidePageLoading: hideOverlay } = require("../../utils/loading");
 
 function globalAmountsHidden() {
   try { return !!readMigratedStorage('hideAmounts'); }
@@ -478,7 +461,7 @@ Page({
         return;
       }
       this.setData({ loading: false, reportError: true, posterPreviewUrl: '', showPosterModal: false });
-      wx.showToast({ title: '月度报告加载失败，请重试', icon: 'none' });
+      showToast(this, '月度报告加载失败，请重试');
     }
   },
 
@@ -519,7 +502,7 @@ Page({
         if (!res || !res[0] || !res[0].node) {
           clearPosterLoading();
           this.setData({ generatingPoster: false });
-          wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+          showToast(this, '海报生成失败，请重试');
           return;
         }
 
@@ -551,7 +534,7 @@ Page({
                 const currentKey = `${current.primaryColor}:${current.incomeColor}:${current.expenseColor}:${this.data.hideAmount}:${this.data.hideIncome}:${this.data.ledgerId}:${this.data.selectedMonth}:${this._reportVersion}`;
                 if (currentKey !== posterKey || reportRequest !== this._reportRequest || this.data.loading || this.data.reportError) {
                   this.setData({ generatingPoster: false, posterPreviewUrl: '' });
-                  wx.showToast({ title: '设置已变化，请重新生成海报', icon: 'none' });
+                  showToast(this, '设置已变化，请重新生成海报');
                   return;
                 }
                 this._posterKey = posterKey;
@@ -563,7 +546,7 @@ Page({
                 clearPosterLoading();
                 console.error('canvasToTempFilePath fail:', err);
                 this.setData({ generatingPoster: false });
-                wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+                showToast(this, '海报生成失败，请重试');
               },
             });
           }, isCurrent);
@@ -572,7 +555,7 @@ Page({
           clearPosterLoading();
           console.error('drawPosterOnCanvas error:', e);
           this.setData({ generatingPoster: false });
-          wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+          showToast(this, '海报生成失败，请重试');
         }
       });
   },
@@ -587,7 +570,7 @@ Page({
     }
     this._posterKey = '';
     this.setData({ posterPreviewUrl: '', generatingPoster: false });
-    wx.showToast({ title: '海报已失效，请重试', icon: 'none' });
+    showToast(this, '海报已失效，请重试');
   },
 
   closePosterModal() {
@@ -608,7 +591,7 @@ Page({
     const currentKey = `${current.primaryColor}:${current.incomeColor}:${current.expenseColor}:${this.data.hideAmount}:${this.data.hideIncome}:${this.data.ledgerId}:${this.data.selectedMonth}:${this._reportVersion}`;
     if (currentKey !== this._posterKey) {
       this.setData({ posterPreviewUrl: '', showPosterModal: false });
-      wx.showToast({ title: '设置已变化，请重新生成海报', icon: 'none' });
+      showToast(this, '设置已变化，请重新生成海报');
       return;
     }
     this.saveImageToAlbum(this.data.posterPreviewUrl);
@@ -880,7 +863,7 @@ Page({
    */
   saveImageToAlbum(filePath) {
     if (!filePath || typeof wx.saveImageToPhotosAlbum !== 'function') {
-      wx.showToast({ title: '当前版本暂不支持保存图片', icon: 'none' });
+      showToast(this, '当前版本暂不支持保存图片');
       return;
     }
     const showGuide = (title, content, confirmText, showCancel, action) => {
@@ -896,7 +879,7 @@ Page({
     wx.saveImageToPhotosAlbum({
       filePath,
       success: () => {
-        wx.showToast({ title: '海报已保存到相册', icon: 'success', duration: 2500 });
+        showToast(this, '海报已保存到相册', { variant: 'success', duration: 2500 });
       },
       fail: (err) => {
         console.warn('[ShareCard] saveImageToPhotosAlbum fail:', err);

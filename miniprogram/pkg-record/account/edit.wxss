@@ -25,7 +25,7 @@
 /* 负债/透支用独立警示色，不再复用支出语义色 */
 .text-expense-hint { color: var(--bee-liability, #D97706) !important; }
 .sign-toggle-wrap { display: flex; align-items: center; margin-right: 14rpx; flex-shrink: 0; }
-.sign-toggle-pill { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 56rpx; padding: 0 20rpx; background: var(--bee-surface, #ffffff); border: 1rpx solid var(--bee-divider, #ECEEEF); border-radius: 16rpx; box-sizing: border-box; color: var(--bee-text-primary, #111827); transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.sign-toggle-pill { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 56rpx; padding: 0 20rpx; background: var(--bee-surface, #ffffff); border: 1rpx solid var(--bee-divider, #ECEEEF); border-radius: var(--bee-radius-control, 24rpx); box-sizing: border-box; color: var(--bee-text-primary, #111827); transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 .sign-toggle-pill::after { content: ""; position: absolute; inset: -16rpx -8rpx; }
 .sign-toggle-pill.neg { background: var(--bee-liability-soft, rgba(217, 119, 6, 0.12)); border-color: rgba(217, 119, 6, 0.35); color: var(--bee-liability, #D97706); }
 .sign-toggle-text { font-size: 24rpx; font-weight: 600; line-height: 1; }
@@ -95,7 +95,7 @@
   min-width: 0;
   border: 2rpx solid var(--bee-divider, #ECEEEF);
   background-color: var(--bee-surface, #FFFFFF);
-  border-radius: 26rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 20rpx;
   box-sizing: border-box;
   display: flex;
@@ -145,7 +145,7 @@
   color: var(--bee-text-secondary, #6B7280);
   background-color: var(--bee-soft, #F3F4F5);
   padding: 16rpx 20rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   line-height: 1.5;
 }
 
@@ -153,7 +153,7 @@
   margin-top: 20rpx;
   padding: 20rpx;
   background-color: var(--bee-soft, #F3F4F5);
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   display: flex;
   flex-direction: column;
   gap: 16rpx;
@@ -181,7 +181,7 @@
   display: inline-flex;
   background-color: var(--bee-surface, #FFFFFF);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   overflow: hidden;
 }
 
@@ -228,7 +228,7 @@
   justify-content: space-between;
   padding: 18rpx 20rpx;
   background-color: var(--bee-surface, #FFFFFF);
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
 }
 
 .scope-ledger-left {
@@ -241,7 +241,7 @@
 .scope-check {
   width: 32rpx;
   height: 32rpx;
-  border-radius: 10rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   border: 2rpx solid var(--bee-border-strong, #D1D5DB);
   display: flex;
   align-items: center;
@@ -323,7 +323,7 @@
   align-items: center;
   gap: 4rpx;
   padding: 14rpx 20rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: rgba(13, 148, 136, 0.10);
   flex-shrink: 0;
 }

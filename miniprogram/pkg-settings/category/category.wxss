@@ -230,7 +230,7 @@
   align-items: center;
   padding: 0 12rpx 0 24rpx;
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 1rpx solid var(--bee-divider, #ECEEEF));
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.02);
   position: relative;
@@ -250,7 +250,7 @@
   backdrop-filter: none;
   box-shadow: 0 20rpx 44rpx rgba(17, 24, 39, 0.16), 0 4rpx 12rpx rgba(17, 24, 39, 0.08), 0 0 0 2rpx var(--bee-primary, #FFC72C);
   border-color: var(--bee-primary, #FFC72C);
-  z-index: 100;
+  z-index: var(--bee-z-nav, 100);
 }
 
 .row-icon-badge {
@@ -282,7 +282,7 @@
   color: var(--bee-text-muted, #9CA3AF);
   background: var(--bee-soft, #F3F4F5);
   padding: 4rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   flex-shrink: 0;
   line-height: 1.4;
 }
@@ -313,7 +313,7 @@
 .add-row-btn {
   height: 104rpx;
   box-sizing: border-box;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 2rpx dashed var(--bee-border-strong, #D1D5DB);
   background: var(--bee-surface, #FFFFFF);
   display: flex;
@@ -453,7 +453,7 @@
 .preview-icon-circle {
   width: 96rpx;
   height: 96rpx;
-  border-radius: 28rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
@@ -518,7 +518,7 @@
   gap: 12rpx;
   padding: 14rpx 16rpx;
   background: var(--bee-soft, #F3F4F5);
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 2rpx solid transparent;
   box-sizing: border-box;
   transition: border-color var(--bee-transition-fast, 0.15s ease), background var(--bee-transition-fast, 0.15s ease);
@@ -532,7 +532,7 @@
 .family-swatch-dot {
   width: 36rpx;
   height: 36rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   border-width: 1rpx;
   border-style: solid;
   display: flex;
@@ -575,7 +575,7 @@
   align-items: center;
   justify-content: center;
   background: var(--bee-surface-solid, #FFFFFF);
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   transition: transform var(--bee-transition-fast, 0.15s ease), background var(--bee-transition-fast, 0.15s ease);
 }
 

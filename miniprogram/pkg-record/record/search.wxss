@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   background: var(--bee-input-bg, #F3F4F5);
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   padding: 14rpx 28rpx;
   margin-bottom: 0;
   border: 1rpx solid transparent;
@@ -65,7 +65,7 @@
   font-size: 28rpx;
   font-weight: 600;
   color: var(--bee-text-primary, #111827);
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   transition: opacity 0.15s ease;
 }
 
@@ -132,7 +132,7 @@
   font-size: 24rpx;
   font-weight: 500;
   color: var(--bee-text-secondary, #6B7280);
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -172,7 +172,7 @@
   height: 56rpx;
   box-sizing: border-box;
   background: transparent;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   padding: 0 8rpx;
   gap: 6rpx;
   transition: background-color 0.15s ease;
@@ -243,7 +243,7 @@
   align-items: center;
   justify-content: space-around;
   background: var(--bee-primary-light, #FFF8E1);
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 16rpx 24rpx;
   margin-top: 16rpx;
   border: 1rpx solid var(--bee-primary-soft-40);
@@ -306,7 +306,7 @@
 .swipe-cell-wrapper {
   position: relative;
   overflow: hidden;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: transparent;
   margin-bottom: 16rpx;
 }
@@ -347,7 +347,7 @@
 
 .swipe-actions-right.swipe-delete-armed,
 .swipe-actions-right.swipe-delete-armed .swipe-delete-btn {
-  background-color: #B91C1C;
+  background-color: var(--bee-danger, #B91C1C);
 }
 
 .swipe-del-svg {
@@ -374,7 +374,7 @@
   display: flex;
   align-items: center;
   background: var(--bee-surface, #FFFFFF);
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 24rpx 28rpx;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.03);
   margin-bottom: 0;
@@ -483,7 +483,7 @@
 }
 
 .meta-badge {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   padding: 2rpx 10rpx;
   border-radius: 6rpx;
 }
@@ -618,7 +618,7 @@
   min-width: 256rpx;
   min-height: 80rpx;
   padding: 0 44rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
@@ -671,7 +671,7 @@
   color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
   font-weight: 600;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   padding: 14rpx 48rpx;
   display: inline-flex;
   align-items: center;
@@ -691,7 +691,7 @@
 .loading-spinner {
   width: 48rpx;
   height: 48rpx;
-  border: 4rpx solid #F0F0F0;
+  border: 4rpx solid var(--bee-divider, #F0F0F0);
   border-top-color: var(--bee-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -782,7 +782,7 @@
 }
 
 .search-confirm-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   background-color: rgba(0, 0, 0, 0.04);
   padding: 2rpx 10rpx;
@@ -805,27 +805,10 @@
   margin-left: 16rpx;
 }
 
-@media (prefers-color-scheme: dark) {
-  .search-confirm-card {
-    background-color: #242932;
-  }
-  .search-confirm-badge {
+.search-confirm-badge {
   flex-shrink: 0;
   margin-right: 18rpx;
 }
-
-.search-confirm-icon {
-    background: #181B20;
-  }
-  .search-confirm-cat {
-    color: #F1F3F5;
-  }
-  .search-confirm-tag {
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #B3BAC5;
-  }
-}
-
 /* =======================================================
    方向 A：账户与时间筛选专属底部抽屉 (Bee Filter Sheet)
    ======================================================= */
@@ -941,7 +924,7 @@
 .account-grid-card {
   background: var(--bee-soft, #F8FAFC);
   border: 2rpx solid var(--bee-divider, #F1F5F9);
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 20rpx 18rpx;
   display: flex;
   align-items: center;
@@ -960,7 +943,7 @@
 .account-card-icon-wrap {
   width: 60rpx;
   height: 60rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background: var(--bee-surface, #FFFFFF);
   display: flex;
   align-items: center;
@@ -992,7 +975,7 @@
 }
 
 .account-card-tag {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-muted, #9CA3AF);
 }
 
@@ -1005,7 +988,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 700;
   position: absolute;
   right: 12rpx;
@@ -1034,7 +1017,7 @@
 .time-pill-chip {
   background: var(--bee-soft, #F8FAFC);
   border: 2rpx solid var(--bee-divider, #E2E8F0);
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 20rpx 8rpx;
   text-align: center;
   font-size: 26rpx;
@@ -1068,7 +1051,7 @@
 .custom-date-range-box {
   background: var(--bee-soft, #F8FAFC);
   border: 2rpx dashed var(--bee-border-strong, #CBD5E1);
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 22rpx 24rpx;
   margin-top: 8rpx;
   box-sizing: border-box;
@@ -1089,7 +1072,7 @@
 
 .custom-range-tip {
   font-size: 22rpx;
-  color: #3B82F6;
+  color: var(--bee-transfer, #3B82F6);
   font-weight: 500;
 }
 
@@ -1107,7 +1090,7 @@
 .picker-btn-inner {
   background: var(--bee-surface, #FFFFFF);
   border: 2rpx solid var(--bee-divider, #E2E8F0);
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 16rpx 20rpx;
   display: flex;
   align-items: center;
@@ -1130,41 +1113,6 @@
   color: var(--bee-text-muted, #9CA3AF);
   font-weight: 600;
 }
-
-@media (prefers-color-scheme: dark) {
-  .filter-sheet-panel {
-    background: #1E232B;
-    box-shadow: 0 -8rpx 36rpx rgba(0, 0, 0, 0.35);
-  }
-  .filter-sheet-close {
-    background: #2C323D;
-  }
-  .account-grid-card {
-    background: #252A33;
-    border-color: #313844;
-  }
-  .account-card-icon-wrap {
-    background: #1E232B;
-  }
-  .account-grid-card.card-selected {
-    background: #2E2A1E;
-    border-color: var(--bee-primary, #F8C91C);
-  }
-  .time-pill-chip {
-    background: #252A33;
-    border-color: #313844;
-    color: #CBD5E1;
-  }
-  .custom-date-range-box {
-    background: #252A33;
-    border-color: #475569;
-  }
-  .picker-btn-inner {
-    background: #1E232B;
-    border-color: #384252;
-  }
-}
-
 .theme-dark .search-confirm-card,
 .theme-dark .filter-sheet-panel {
   background: var(--bee-surface, #181C23);

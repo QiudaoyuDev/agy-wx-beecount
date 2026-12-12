@@ -60,7 +60,7 @@
 .profile-setting-box {
   width: 64rpx;
   height: 64rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-soft, #F3F4F5);
   display: flex;
   align-items: center;
@@ -167,7 +167,7 @@
 .user-no-tag {
   background-color: var(--bee-soft, #F3F4F5);
   padding: 8rpx 14rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -178,7 +178,7 @@
   position: relative;
   background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
   padding: 8rpx 12rpx 8rpx 14rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -239,7 +239,7 @@
 }
 
 .stat-cell--interactive {
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
 }
 
 .stat-number {
@@ -312,7 +312,7 @@
   width: 68rpx;
   height: 68rpx;
   min-width: 68rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-soft, #F3F4F5);
   border: 1rpx solid var(--bee-divider, #ECEEEF);
   display: flex;
@@ -486,11 +486,11 @@
 }
 
 .menu-beta-badge {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 700;
   line-height: 1.2;
   padding: 2rpx 12rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: rgba(248, 201, 28, 0.18);
   color: var(--bee-accent-ink, #854D0E);
   border: 1rpx solid rgba(248, 201, 28, 0.45);

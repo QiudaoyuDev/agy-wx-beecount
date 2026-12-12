@@ -209,7 +209,7 @@ button.ledger-entry-btn,
 
 .theme-dark .ledger-entry-bar {
   background: var(--bee-surface, #24292e);
-  border-color: #3b4147;
+  border-color: var(--bee-divider, #3b4147);
   box-shadow: none;
 }
 
@@ -218,17 +218,17 @@ button.ledger-entry-btn,
 }
 
 .theme-dark .ledger-tool-btn {
-  background: #2f353b;
-  border-color: #3b4147;
-  color: #f1f2f3;
+  background: var(--bee-soft, #2f353b);
+  border-color: var(--bee-divider, #3b4147);
+  color: var(--bee-text-primary, #f1f2f3);
 }
 
 .theme-dark .ledger-tool-label {
-  color: #f1f2f3;
+  color: var(--bee-text-primary, #f1f2f3);
 }
 
 .theme-dark .ledger-tool-btn.touch-active {
-  background: #3a4148;
+  background: var(--bee-soft-hover, #3a4148);
 }
 
 .theme-dark .ledger-tool-svg {
@@ -241,7 +241,7 @@ button.ledger-entry-btn,
 }
 
 .theme-dark .footer-slogan-text {
-  color: var(--text-secondary, #a9afb5);
+  color: var(--bee-text-secondary, #a9afb5);
 }
 
 /* 加载态统一由全局 bee-loading 组件承担（见 ledgers.wxml），
@@ -277,7 +277,7 @@ button.ledger-entry-btn,
 .ledger-icon-box {
   width: 88rpx;
   height: 88rpx;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -326,17 +326,17 @@ button.ledger-entry-btn,
   align-items: center;
   background-color: rgba(248, 201, 28, 0.2);
   padding: 4rpx 14rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
 }
 
 .badge-dot {
-  font-size: 14rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: #D48806;
   margin-right: 6rpx;
 }
 
 .badge-text {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 700;
   color: var(--bee-accent-ink, #854D0E);
 }
@@ -389,7 +389,7 @@ button.ledger-entry-btn,
 .meta-chip {
   background-color: var(--bee-soft, #F3F4F5);
   padding: 6rpx 14rpx;
-  border-radius: 10rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
 }
 
 .chip-label {
@@ -478,7 +478,7 @@ button.ledger-entry-btn,
 .sheet-grabber {
   width: 72rpx;
   height: 8rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: rgba(156, 163, 175, 0.45);
   margin: 4rpx auto 20rpx;
   flex-shrink: 0;
@@ -583,7 +583,7 @@ button.ledger-entry-btn,
   align-items: center;
   height: 92rpx;
   padding: 8rpx;
-  border-radius: 28rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-soft, #F1F3F5);
   box-sizing: border-box;
 }
@@ -594,7 +594,7 @@ button.ledger-entry-btn,
   bottom: 8rpx;
   left: 8rpx;
   width: calc(50% - 8rpx);
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-surface, #FFFFFF);
   box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.08);
   transform: translateX(0);
@@ -614,7 +614,7 @@ button.ledger-entry-btn,
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  border-radius: 22rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
 }
 
 .type-segment-svg {
@@ -644,7 +644,7 @@ button.ledger-entry-btn,
 .type-hint-banner {
   margin-top: 14rpx;
   padding: 14rpx 22rpx;
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.14));
   display: flex;
   align-items: center;
@@ -670,7 +670,7 @@ button.ledger-entry-btn,
 /* 方向 1：一体化分组白卡（账本名称 + 用途描述） */
 .form-group-card {
   background-color: var(--bee-soft, #F6F7F9);
-  border-radius: 32rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   border: 2rpx solid var(--bee-divider, #ECEEEF);
   overflow: hidden;
   transition: background-color 0.18s ease, border-color 0.18s ease;
@@ -710,11 +710,11 @@ button.ledger-entry-btn,
 }
 
 .form-opt-pill {
-  font-size: 20rpx;
+  font-size: var(--bee-font-caption, 22rpx);
   color: var(--bee-text-secondary, #6B7280);
   background-color: rgba(15, 23, 42, 0.05);
   padding: 2rpx 12rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
 }
 
 .form-group-divider {
@@ -895,7 +895,7 @@ button.ledger-entry-btn,
 .create-success-pill {
   margin-top: 18rpx;
   padding: 10rpx 26rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.16));
   color: var(--bee-text-primary, #111827);
   font-size: 25rpx;
@@ -907,7 +907,7 @@ button.ledger-entry-btn,
   min-width: 240rpx;
   height: 76rpx;
   padding: 0 36rpx;
-  border-radius: 999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: var(--bee-soft, #F3F4F5);
   color: var(--bee-text-primary, #111827);
   font-size: 26rpx;
@@ -1042,7 +1042,7 @@ button.ledger-entry-btn,
   width: 34rpx;
   height: 34rpx;
   border-radius: 50%;
-  border: 3rpx solid #9CA3AF;
+  border: 3rpx solid var(--bee-text-muted, #9CA3AF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1222,38 +1222,38 @@ button.ledger-entry-btn,
 .card-action-btn, .current-indicator { min-height: 88rpx; }
 
 /* Theme-aware ledger module refinement & modal high-readability frosted surface */
-.theme-dark.ledgers-page { color: var(--bee-text-primary, #F3F4F6); background-color: var(--bee-canvas, #0E1116); --text-primary: var(--bee-text-primary, #F3F4F6); --text-secondary: var(--bee-text-secondary, #94A3B8); --border-color: var(--bee-divider, #2A313D); --bee-surface: #181C23; --bee-soft: #222732; --bee-divider: #2A313D; --bee-border: #2A313D; }
+.theme-dark.ledgers-page { color: var(--bee-text-primary, #F3F4F6); background-color: var(--bee-canvas, #0E1116); }
 .theme-dark .ledger-card { background: var(--bee-surface, #24292e); border-color: var(--bee-divider, #3b4147); }
-.theme-dark .modal-sheet { background-color: #181B20; border-color: rgba(255, 255, 255, 0.09); }
+.theme-dark .modal-sheet { background-color: var(--bee-surface, #181B20); border-color: rgba(255, 255, 255, 0.09); }
 .theme-dark .ledger-card.active-card { border-color: var(--bee-primary, #f8c91c); background: linear-gradient(110deg, rgba(248,201,28,.14), var(--bee-surface, #24292e) 58%); box-shadow: inset 5rpx 0 0 var(--bee-primary, #f8c91c); }
 .theme-dark .personal-icon-box, .theme-dark .shared-icon-box, .theme-dark .type-option { background: var(--bee-soft, #30363c); border-color: var(--bee-border, #3b4147); }
 .theme-dark .type-option.selected { background: var(--bee-primary-soft-20, rgba(248, 201, 28, 0.18)); border-color: var(--bee-primary, #f8c91c); }
-.theme-dark .type-segmented { background-color: #252A32; }
-.theme-dark .type-segmented-thumb { background-color: #343B46; box-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.36); }
-.theme-dark .type-segment-label { color: #9CA3AF; }
-.theme-dark .type-segment-item.selected .type-segment-label { color: #F9FAFB; }
+.theme-dark .type-segmented { background-color: var(--bee-soft, #252A32); }
+.theme-dark .type-segmented-thumb { background-color: var(--bee-surface-elevated, #343B46); box-shadow: 0 4rpx 14rpx rgba(0, 0, 0, 0.36); }
+.theme-dark .type-segment-label { color: var(--bee-text-secondary, #9CA3AF); }
+.theme-dark .type-segment-item.selected .type-segment-label { color: var(--bee-text-primary, #F9FAFB); }
 .theme-dark .type-hint-banner { background-color: rgba(248, 201, 28, 0.14); }
-.theme-dark .type-hint-text { color: #F3F4F6; }
-.theme-dark .form-group-card { background-color: #232830; border-color: #353B45; }
-.theme-dark .form-group-card.is-focused { background-color: #1F242C; border-color: var(--bee-primary, #f8c91c); }
+.theme-dark .type-hint-text { color: var(--bee-text-primary, #F3F4F6); }
+.theme-dark .form-group-card { background-color: var(--bee-soft, #232830); border-color: var(--bee-border-strong, #353B45); }
+.theme-dark .form-group-card.is-focused { background-color: var(--bee-surface-elevated, #1F242C); border-color: var(--bee-primary, #f8c91c); }
 .theme-dark .form-group-divider { background-color: rgba(255, 255, 255, 0.08); }
-.theme-dark .form-group-label, .theme-dark .form-opt-pill { color: #A8B0BC; }
+.theme-dark .form-group-label, .theme-dark .form-opt-pill { color: var(--bee-text-secondary, #A8B0BC); }
 .theme-dark .form-opt-pill { background-color: rgba(255, 255, 255, 0.08); }
-.theme-dark .form-group-input, .theme-dark .form-group-textarea, .theme-dark .form-group-static { color: #F3F4F6; }
-.theme-dark .create-status-title, .theme-dark .create-success-pill { color: #F3F4F6; }
-.theme-dark .create-status-desc { color: #A8B0BC; }
-.theme-dark .create-success-btn { background-color: #2B313B; color: #F3F4F6; }
+.theme-dark .form-group-input, .theme-dark .form-group-textarea, .theme-dark .form-group-static { color: var(--bee-text-primary, #F3F4F6); }
+.theme-dark .create-status-title, .theme-dark .create-success-pill { color: var(--bee-text-primary, #F3F4F6); }
+.theme-dark .create-status-desc { color: var(--bee-text-secondary, #A8B0BC); }
+.theme-dark .create-success-btn { background-color: var(--bee-surface-elevated, #2B313B); color: var(--bee-text-primary, #F3F4F6); }
 .theme-dark .card-divider { background: var(--bee-divider, #3b4147); }
-.theme-dark .form-input, .theme-dark .sheet-close-btn, .theme-dark .btn-cancel { background-color: var(--bee-soft, #30363c); color: #F1F3F5; }
+.theme-dark .form-input, .theme-dark .sheet-close-btn, .theme-dark .btn-cancel { background-color: var(--bee-soft, #30363c); color: var(--bee-text-primary, #F1F3F5); }
 .theme-dark .form-input { color: var(--bee-text-primary, #f1f2f3); }
-.theme-dark .input-placeholder { color: #8A93A2; }
+.theme-dark .input-placeholder { color: var(--bee-placeholder, #8A93A2); }
 .theme-dark .option-subtitle,
 .theme-dark .sheet-slogan,
 .theme-dark .sheet-target-name,
 .theme-dark .type-locked-note,
 .theme-dark .form-meta-hint,
 .theme-dark .form-counter,
-.theme-dark .form-opt-tag { color: #A8B0BC; }
+.theme-dark .form-opt-tag { color: var(--bee-text-secondary, #A8B0BC); }
 .theme-dark .btn-submit { background: var(--bee-primary, #f8c91c); color: var(--bee-on-primary, #111827); }
 .appearance-skinned .modal-sheet { background-color: rgba(255, 255, 255, 0.94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 .appearance-skinned.theme-dark .modal-sheet { background-color: rgba(24, 27, 32, 0.94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }

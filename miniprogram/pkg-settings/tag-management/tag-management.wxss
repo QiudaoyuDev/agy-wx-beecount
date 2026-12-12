@@ -152,7 +152,7 @@
 .quiet-icon-btn {
   height: 60rpx;
   padding: 0 16rpx;
-  border-radius: 16rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   background-color: transparent;
   color: var(--bee-text-secondary, #6B7280);
   font-size: 24rpx;
@@ -172,7 +172,7 @@
 .primary-compact-btn {
   height: 64rpx;
   padding: 0 26rpx 0 22rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background-color: var(--bee-primary, #F8C91C);
   color: var(--bee-on-primary, #111827);
   border: 1rpx solid rgba(17, 24, 39, 0.06);
@@ -309,7 +309,7 @@
   gap: 12rpx;
   height: 80rpx;
   padding: 0 40rpx;
-  border-radius: 40rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   background-color: var(--bee-primary, #f5a623);
   color: var(--bee-on-primary, #111827);
   font-size: 28rpx;
@@ -331,7 +331,7 @@
 
 .tag-card {
   background-color: var(--bee-surface, #ffffff);
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   padding: 24rpx;
   display: flex;
   align-items: center;
@@ -383,8 +383,8 @@
   display: inline-flex;
   align-self: flex-start;
   padding: 2rpx 10rpx;
-  border-radius: 10rpx;
-  font-size: 20rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
+  font-size: var(--bee-font-caption, 22rpx);
   font-weight: 500;
 }
 
@@ -451,7 +451,7 @@
 .modal-sheet {
   width: 100%;
   background-color: var(--bee-surface, #ffffff);
-  border-radius: 36rpx 36rpx 0 0;
+  border-radius: var(--bee-radius-sheet, 48rpx) var(--bee-radius-sheet, 48rpx) 0 0;
   padding: 36rpx 36rpx calc(48rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   animation: slideUp 0.25s ease-out;
@@ -510,7 +510,7 @@
   margin-bottom: 28rpx;
   padding: 14rpx 20rpx;
   background-color: var(--bee-soft, rgba(0, 0, 0, 0.025));
-  border-radius: 20rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 1rpx solid var(--bee-divider, rgba(0, 0, 0, 0.04));
 }
 
@@ -526,7 +526,7 @@
   align-items: center;
   gap: 12rpx;
   padding: 8rpx 24rpx;
-  border-radius: 32rpx;
+  border-radius: var(--bee-radius-card, 36rpx);
   border: 1.5rpx solid;
   max-width: 380rpx;
 }
@@ -551,7 +551,7 @@
   width: 100%;
   height: 84rpx;
   padding: 0 24rpx;
-  border-radius: 18rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   border: 1.5rpx solid var(--bee-border, #e5e8ed);
   background-color: var(--bee-canvas, #fbfcfd);
   font-size: 28rpx;
@@ -614,7 +614,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 24rpx;
+  border-radius: var(--bee-radius-control, 24rpx);
   font-size: 30rpx;
   font-weight: 600;
   transition: opacity 0.15s ease;

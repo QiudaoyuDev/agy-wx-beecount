@@ -1,4 +1,5 @@
 const appearance = require('../../utils/appearance');
+const { showToast } = require('../../utils/toast');
 
 // 预设主题色名称与色值。
 function isDarkColorHex(hex) {
@@ -130,10 +131,10 @@ module.exports = {
     this.setData(hex ? { hexInput:value, draftHex:hex, ...displayHsv(this.draftHsv) } : { hexInput:value });
   },
   confirmColor() {
-    if (appearance.getResolvedAppearance().primaryLocked) { this.closeColor(); wx.showToast({ title:'当前皮肤使用固定配色', icon:'none' }); return; }
+    if (appearance.getResolvedAppearance().primaryLocked) { this.closeColor(); showToast(this, '当前皮肤使用固定配色'); return; }
     let hex = String(this.data.hexInput || '').trim().toUpperCase();
     if (/^[0-9A-F]{6}$/.test(hex)) hex = '#' + hex;
-    if (!/^#[0-9A-F]{6}$/.test(hex)) { wx.showToast({ title:'请输入 6 位十六进制颜色', icon:'none' }); return; }
+    if (!/^#[0-9A-F]{6}$/.test(hex)) { showToast(this, '请输入 6 位十六进制颜色'); return; }
     this.update({ userChosenPrimary:hex }); this.closeColor();
   },
   onFilter(e) { this.setData({ filter:e.currentTarget.dataset.value }); },

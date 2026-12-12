@@ -6,6 +6,7 @@ const app = getApp();
 const { callCloud } = require("../../utils/cloud");
 const { ACCOUNT_TYPES, accountTypeKey } = require("../../utils/account-types");
 const { readMigratedStorage } = require("../../utils/storage-migration");
+const { showToast } = require('../../utils/toast');
 
 function choicesFor(category) {
   return ACCOUNT_TYPES.map((type, index) => ({ ...type, index })).filter((type) => type.category === category);
@@ -165,7 +166,7 @@ Page({
     const nextScope = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.scope;
     if ((nextScope !== "personal" && nextScope !== "ledger") || nextScope === this.data.accountScope) return;
     if (nextScope === "ledger" && !this.data.writableLedgerChoices.length) {
-      wx.showToast({ title: "暂无可绑定的账本", icon: "none" });
+      showToast(this, "暂无可绑定的账本");
       return;
     }
     this.setData({ accountScope: nextScope });
@@ -238,11 +239,11 @@ Page({
   onOpenMigrateToLedger() {
     if (this.data.mode !== "edit" || this.data.accountScope !== "personal" || this.data.migratingScope || this.data.saving) return;
     if (this._dirty) {
-      wx.showToast({ title: "请先保存当前修改后再转换归属", icon: "none" });
+      showToast(this, "请先保存当前修改后再转换归属");
       return;
     }
     if (!this.data.ownerLedgerSheetItems || !this.data.ownerLedgerSheetItems.length) {
-      wx.showToast({ title: "暂无由你创建的账本", icon: "none" });
+      showToast(this, "暂无由你创建的账本");
       return;
     }
     this.setData({ showMigrateSheet: true });
@@ -342,7 +343,7 @@ Page({
       if (error && error.code === "ASSET_ACCOUNT_CONFLICT") {
         await this.refreshAssetRevision();
       }
-      wx.showToast({ title: (error && error.message) || "转换失败，请稍后重试", icon: "none" });
+      showToast(this, (error && error.message) || "转换失败，请稍后重试");
     }
   },
 
@@ -531,9 +532,9 @@ Page({
     const name = String(this.data.inputName || "").trim();
     const rawAmount = Number(this.data.inputBalance);
     const type = ACCOUNT_TYPES[this.data.selectedTypeIndex];
-    if (!name) return wx.showToast({ title: "请输入账户名称", icon: "none" });
-    if (name.length > 12) return wx.showToast({ title: "账户名称最多12个字", icon: "none" });
-    if (!type || !Number.isFinite(rawAmount)) return wx.showToast({ title: "请输入有效金额", icon: "none" });
+    if (!name) return showToast(this, "请输入账户名称");
+    if (name.length > 12) return showToast(this, "账户名称最多12个字");
+    if (!type || !Number.isFinite(rawAmount)) return showToast(this, "请输入有效金额");
     if (this.data.mode === "edit" && !this.data.account) return;
 
     const isNegative = !!this.data.isNegative;
@@ -541,10 +542,10 @@ Page({
 
     const isPersonalScope = this.data.accountScope !== "ledger";
     if (!isPersonalScope && !this.data.targetLedgerId) {
-      return wx.showToast({ title: "请选择所属账本", icon: "none" });
+      return showToast(this, "请选择所属账本");
     }
     if (isPersonalScope && !this.data.allowAllLedgers && (!this.data.allowedLedgerIds || !this.data.allowedLedgerIds.length)) {
-      return wx.showToast({ title: "请至少选择一个适用账本", icon: "none" });
+      return showToast(this, "请至少选择一个适用账本");
     }
     const nextAllowedLedgerIds = isPersonalScope
       ? (this.data.allowAllLedgers ? null : this.data.allowedLedgerIds.slice())
@@ -570,10 +571,10 @@ Page({
         ...(isPersonalScope ? { allowedLedgerIds: nextAllowedLedgerIds } : {}),
       };
       const index = updatedList.findIndex((item) => item.id === current.id);
-      if (index < 0) return wx.showToast({ title: "账户已不可用，请返回刷新", icon: "none" });
+      if (index < 0) return showToast(this, "账户已不可用，请返回刷新");
       updatedList[index] = next;
     } else {
-      if (updatedList.filter((item) => !item.hidden).length >= 16) return wx.showToast({ title: "最多支持创建16个账户", icon: "none" });
+      if (updatedList.filter((item) => !item.hidden).length >= 16) return showToast(this, "最多支持创建16个账户");
       updatedList.push({
         id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         name, typeKey: type.key, typeName: type.label, category: type.category,
@@ -594,14 +595,14 @@ Page({
       if (typeof app.invalidateDomain === "function") {
         app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
       }
-      wx.showToast({ title: this.data.mode === "edit" ? "已保存" : "已创建", icon: "success" });
+      showToast(this, this.data.mode === "edit" ? "已保存" : "已创建", { variant: 'success' });
       this.setData({ saving: false, assetRevision: Number(saved.revision || 0) });
       this._dirty = false;
       wx.navigateBack();
     } catch (error) {
       this.setData({ saving: false });
       await this.refreshAssetRevision();
-      wx.showToast({ title: error.message || "保存失败", icon: "none" });
+      showToast(this, error.message || "保存失败");
     }
   },
 
@@ -660,12 +661,12 @@ Page({
         if (typeof app.invalidateDomain === "function") {
           app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
         }
-        wx.showToast({ title: "账户已删除", icon: "success" });
+        showToast(this, "账户已删除", { variant: 'success' });
         this.setData({ showStateConfirm: false });
         this.navigateBackToAssets();
       }
     } catch (error) {
-      wx.showToast({ title: error.message || "操作失败", icon: "none" });
+      showToast(this, error.message || "操作失败");
     } finally {
       this.setData({ accountStateBusy: false, stateConfirmAction: "" });
     }
@@ -678,12 +679,12 @@ Page({
       if (typeof app.invalidateDomain === "function") {
         app.invalidateDomain("asset", this.data.accountScope === "ledger" ? this.data.targetLedgerId : app.globalData.openid);
       }
-      wx.showToast({ title: successTitle, icon: "success" });
+      showToast(this, successTitle, { variant: 'success' });
       this.setData({ showStateConfirm: false });
       wx.navigateBack();
     } catch (error) {
       await this.refreshAssetRevision();
-      wx.showToast({ title: error.message || "操作失败", icon: "none" });
+      showToast(this, error.message || "操作失败");
     }
   },
 });

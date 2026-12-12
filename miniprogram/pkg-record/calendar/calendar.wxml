@@ -140,17 +140,15 @@
 
       <!-- 切月未命中缓存时的轻量局部加载态（仅超过 150ms 才展示，日历框保持可交互） -->
       <view class="day-loading-card bee-card" wx:elif="{{monthLoading}}" role="status" aria-live="polite" aria-label="正在加载当月账单">
-        <bee-loading variant="inline" text="正在同步当月账单…" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
+        <bee-skeleton variant="calendar" appearance-style="{{appearance.style}}" dark="{{darkMode}}" animation-enabled="{{appearance.animationEnabled && appearanceVisible}}" />
       </view>
 
       <view class="day-loading-card bee-card" wx:elif="{{loadError}}">
         <bee-error message="当月账单加载失败" desc="请检查网络后重试" appearance-style="{{appearance.style}}" dark="{{darkMode}}" retry-text="重试" bind:retry="loadMonthData" />
       </view>
       <!-- 当天无记录的空状态 -->
-      <view class="day-empty-card bee-card" wx:else>
-        <image class="day-empty-bee" src="/images/logo_216.png" mode="aspectFit" />
-        <text class="empty-title">当天没有账单</text>
-        <text class="empty-desc">点击右上角「在该日记账」快速记录</text>
+      <view class="bee-card" wx:else>
+        <bee-empty title="当天没有账单" desc="点击右上角「在该日记账」快速记录" compact="{{true}}" dark="{{darkMode}}" appearance-style="{{appearance.style}}" />
       </view>
     </view>
   </block>

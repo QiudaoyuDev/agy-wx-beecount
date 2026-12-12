@@ -40,20 +40,27 @@ page {
   --bee-danger: #DC2626;
   --bee-danger-soft: rgba(220, 38, 38, 0.08);
 
-  /* 尺寸与圆角规范 (Dimensions & Radii - 750rpx 设计稿标准) */
-  --bee-radius-card: 44rpx;     /* 22px */
-  --bee-radius-control: 26rpx;  /* 13px */
-  --bee-radius-button: 30rpx;   /* 15px */
-  --bee-radius-sheet: 50rpx;    /* 25px */
+  /* 尺寸与圆角规范 (Dimensions & Radii - 4 级标准 + 抽屉顶圆角) */
+  --bee-radius-xs: 12rpx;       /* 标签/徽章 */
+  --bee-radius-control: 24rpx;  /* 按钮/输入框/次级控件 */
+  --bee-radius-card: 36rpx;     /* 标准卡片 */
+  --bee-radius-sheet: 48rpx;    /* 底部抽屉顶圆角 */
+  --bee-radius-pill: 9999rpx;   /* 全胶囊 */
+  --bee-radius-button: var(--bee-radius-control);
+  --bee-button-radius: var(--bee-radius-control);
+  --bee-card-radius-compact: var(--bee-radius-card);
   --bee-page-inset: 34rpx;      /* 17px */
   --bee-touch-target: 88rpx;    /* 44px 最小触控区域 */
-
-  /* 五屏统一规格（P2）：不改动全站旧令牌，供本轮优化页面显式引用。 */
   --bee-button-height: 88rpx;
-  --bee-button-radius: 24rpx;
-  --bee-card-radius-compact: 32rpx;
   --bee-overlay-bg: rgba(15, 23, 42, 0.48);
   --bee-overlay-blur: blur(8px);
+
+  /* 标准字号规范 (Font Scale - 全站可读性底线 22rpx) */
+  --bee-font-caption: 22rpx;
+  --bee-font-sub: 26rpx;
+  --bee-font-body: 28rpx;
+  --bee-font-title: 34rpx;
+  --bee-font-hero: 48rpx;
 
   /* 阴影规范 (Shadows: 纯色扁平风格，零外边框，柔和微阴影) */
   --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
@@ -87,80 +94,15 @@ page {
   --bee-z-toast: 12000;
   --bee-tabbar-clearance: calc(156rpx + env(safe-area-inset-bottom));
 
-  /* =======================================================
-     2. 别名与向下兼容层 (Backward Compatibility Aliases)
-     ======================================================= */
-  --surface: var(--bee-surface);
-  --background: var(--bee-canvas);
-  --surface-alt: var(--bee-soft);
-
-  --honey-gold: var(--bee-primary);
-  --honey-gold-light: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
-  --honey-gold-hover: #EAB308;
-  --energy-orange: #EA580C;
-  --paper-ivory: #FEFCE8;
-
-  --text-primary: var(--bee-text-primary);
-  --text-secondary: var(--bee-text-secondary);
-  --text-muted: var(--bee-text-muted);
-  --text-white: #FFFFFF;
-
-  /* 历史别名（已弃用）：名称与实际色值方向相反，仅为兼容 budget.wxss 等旧调用方保留。
-     新代码一律使用 --bee-income / --bee-expense，不要根据别名名称推断金额颜色；
-     负债与危险操作改用 --bee-liability / --bee-danger。 */
-  --expense-red: var(--bee-expense);
-  --expense-light: var(--bee-expense-light, rgba(67, 160, 71, 0.1));
-  --income-green: var(--bee-income);
-  --income-light: var(--bee-income-light, rgba(229, 57, 53, 0.1));
-  --danger-red: var(--bee-danger);
-  --liability-amber: var(--bee-liability);
-  --transfer-blue: var(--bee-transfer);
-  --transfer-light: var(--bee-transfer-soft);
-
-  --border-color: var(--bee-divider);
-  --border-color-dark: var(--bee-border-strong);
-  --shadow-sm: var(--bee-shadow-subtle);
-  --shadow-md: var(--bee-shadow-card);
-
-  --radius-xs: 8rpx;
-  --radius-sm: var(--bee-radius-control);
-  --radius-md: var(--bee-radius-button);
-  --radius-lg: var(--bee-radius-card);
-  --radius-full: 9999rpx;
-
-  --transition-fast: var(--bee-transition-fast);
-  --transition-normal: var(--bee-transition-normal);
-
   /* 系统基础配置 */
   background-color: var(--bee-canvas);
   color: var(--bee-text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-  font-size: 28rpx;
+  font-size: var(--bee-font-body);
   line-height: 1.5;
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
-}
-
-/* 别名在外观根节点重新解析，跟随该节点覆盖的动态令牌。 */
-.appearance-root {
-  --surface: var(--bee-surface);
-  --background: var(--bee-canvas);
-  --surface-alt: var(--bee-soft);
-  --honey-gold: var(--bee-primary);
-  --honey-gold-light: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
-  --text-primary: var(--bee-text-primary);
-  --text-secondary: var(--bee-text-secondary);
-  --text-muted: var(--bee-text-muted);
-  --border-color: var(--bee-divider);
-  --border-color-dark: var(--bee-border-strong);
-  --transfer-light: var(--bee-transfer-soft);
-  --expense-red: var(--bee-expense);
-  --expense-light: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
-  --income-green: var(--bee-income);
-  --income-light: var(--bee-income-light, rgba(239, 68, 68, 0.1));
-  --danger-red: var(--bee-danger);
-  --liability-amber: var(--bee-liability);
 }
 
 /* 全局深色模式语义令牌：同时响应系统偏好与页面级 .theme-dark 类 */
@@ -197,15 +139,6 @@ page {
   --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
   --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
   --bee-shadow-floating: 0 8rpx 32rpx rgba(0, 0, 0, 0.45);
-  --surface: var(--bee-surface);
-  --background: var(--bee-canvas);
-  --surface-alt: var(--bee-soft);
-  --text-primary: var(--bee-text-primary);
-  --text-secondary: var(--bee-text-secondary);
-  --text-muted: var(--bee-text-muted);
-  --border-color: var(--bee-divider);
-  --border-color-dark: var(--bee-border-strong);
-  --transfer-light: var(--bee-transfer-soft);
   background-color: var(--bee-canvas);
   color: var(--bee-text-primary);
 }
@@ -244,15 +177,6 @@ page {
     --bee-shadow-subtle: 0 4rpx 20rpx rgba(0, 0, 0, 0.32);
     --bee-shadow-card: 0 6rpx 24rpx rgba(0, 0, 0, 0.38);
     --bee-shadow-floating: 0 8rpx 32rpx rgba(0, 0, 0, 0.45);
-    --surface: var(--bee-surface);
-    --background: var(--bee-canvas);
-    --surface-alt: var(--bee-soft);
-    --text-primary: var(--bee-text-primary);
-    --text-secondary: var(--bee-text-secondary);
-    --text-muted: var(--bee-text-muted);
-    --border-color: var(--bee-divider);
-    --border-color-dark: var(--bee-border-strong);
-    --transfer-light: var(--bee-transfer-soft);
     background-color: var(--bee-canvas);
     color: var(--bee-text-primary);
   }
@@ -266,7 +190,6 @@ view, text, image, input, textarea {
    3. 全局数字排版与等宽数字体系 (Tabular Figures)
    ======================================================= */
 .tabular-nums,
-.bee-numeric,
 .amount-font {
   font-family: -apple-system, BlinkMacSystemFont, "DIN Alternate", "SF Pro Display", "Roboto Mono", "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
@@ -316,21 +239,7 @@ view, text, image, input, textarea {
 }
 
 /* =======================================================
-   5. 全局页面容器与间距 (Page Inset)
-   ======================================================= */
-.bee-page {
-  padding-left: var(--bee-page-inset);
-  padding-right: var(--bee-page-inset);
-  box-sizing: border-box;
-}
-
-.bee-page-padded {
-  padding: 0 var(--bee-page-inset) calc(144rpx + env(safe-area-inset-bottom)) var(--bee-page-inset);
-  box-sizing: border-box;
-}
-
-/* =======================================================
-   6. 卡片体系
+   5. 卡片体系
    ======================================================= */
 .bee-card {
   background: var(--bee-surface);
@@ -343,41 +252,9 @@ view, text, image, input, textarea {
   transition: transform var(--bee-transition-fast), box-shadow var(--bee-transition-fast);
 }
 
-.appearance-skinned .bee-card,
-.appearance-skinned .bee-card-flat {
+.appearance-skinned .bee-card {
   -webkit-backdrop-filter: var(--bee-card-blur);
   backdrop-filter: var(--bee-card-blur);
-}
-
-.bee-card-hover {
-  transform: translateY(-2rpx);
-  box-shadow: var(--bee-shadow-card);
-}
-
-.bee-card-flat {
-  background: var(--bee-surface);
-  border-radius: var(--bee-radius-card);
-  padding: 32rpx;
-  margin-bottom: 24rpx;
-  border: none;
-  box-shadow: var(--bee-shadow-subtle);
-}
-
-/* 品牌强调卡片 (黄金卡片) */
-.bee-card-gold {
-  background: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
-  border: 2rpx solid var(--bee-primary);
-  border-radius: var(--bee-radius-card);
-  padding: 32rpx;
-  box-shadow: var(--bee-shadow-subtle);
-}
-
-/* 次级嵌套卡片 */
-.bee-card-soft {
-  background: var(--bee-soft);
-  border-radius: var(--bee-radius-control);
-  padding: 24rpx;
-  border: none;
 }
 
 /* 底部弹窗容器规范 (Sheet) */
@@ -475,7 +352,7 @@ button::after {
 }
 
 .btn-round {
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill);
 }
 
 .btn-block {
@@ -488,155 +365,6 @@ button::after {
   padding: 0 24rpx;
   border-radius: var(--bee-radius-control);
   line-height: 1;
-}
-
-/* =======================================================
-   8. 控件与输入框 (Controls & Inputs: 26rpx 圆角)
-   ======================================================= */
-.bee-control {
-  border-radius: var(--bee-radius-control);
-}
-
-.bee-input {
-  background-color: var(--bee-soft);
-  border-radius: var(--bee-radius-control);
-  padding: 20rpx 28rpx;
-  font-size: 28rpx;
-  color: var(--bee-text-primary);
-  border: none;
-  outline: none;
-}
-
-/* =======================================================
-   9. 列表与单元格 (Cells & Lists)
-   ======================================================= */
-.bee-cell-group {
-  background: var(--bee-surface);
-  border-radius: var(--bee-radius-card);
-  overflow: hidden;
-  margin-bottom: 24rpx;
-  border: none;
-  box-shadow: var(--bee-shadow-subtle);
-}
-
-.bee-cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 32rpx;
-  border-bottom: 1rpx solid var(--bee-divider);
-  transition: background-color var(--bee-transition-fast);
-}
-
-.bee-cell:last-child {
-  border-bottom: none;
-}
-
-.bee-cell-active {
-  background-color: var(--bee-soft);
-}
-
-.bee-cell-title {
-  font-size: 30rpx;
-  color: var(--bee-text-primary);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.bee-cell-desc {
-  font-size: 24rpx;
-  color: var(--bee-text-secondary);
-  margin-top: 6rpx;
-  line-height: 1.3;
-}
-
-.bee-cell-value {
-  font-size: 28rpx;
-  color: var(--bee-text-secondary);
-  line-height: 1;
-}
-
-.bee-cell-arrow {
-  color: var(--bee-text-muted);
-  font-size: 28rpx;
-  margin-left: 12rpx;
-  line-height: 1;
-}
-
-/* =======================================================
-   10. 标签与角标 (Badges & Tags)
-   ======================================================= */
-.bee-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6rpx 16rpx;
-  border-radius: var(--bee-radius-control);
-  font-size: 22rpx;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.bee-tag-expense {
-  background-color: var(--bee-expense-light, rgba(34, 197, 94, 0.1));
-  color: var(--bee-expense);
-}
-
-.bee-tag-income {
-  background-color: var(--bee-income-light, rgba(239, 68, 68, 0.1));
-  color: var(--bee-income);
-}
-
-.bee-tag-transfer {
-  background-color: rgba(59, 130, 246, 0.1);
-  color: var(--bee-transfer);
-}
-
-.bee-tag-gold {
-  background-color: var(--bee-primary-light, rgba(248, 201, 28, 0.12));
-  color: var(--bee-text-primary);
-}
-
-/* =======================================================
-   11. 矢量图标通用样式 (Vector SVG Icon Utilities)
-   ======================================================= */
-.bee-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-.bee-icon-xs {
-  width: 28rpx;
-  height: 28rpx;
-}
-
-.bee-icon-sm {
-  width: 36rpx;
-  height: 36rpx;
-}
-
-.bee-icon-md {
-  width: 44rpx;
-  height: 44rpx;
-}
-
-.bee-icon-lg {
-  width: 56rpx;
-  height: 56rpx;
-}
-
-.bee-icon-xl {
-  width: 80rpx;
-  height: 80rpx;
-}
-
-.bee-icon-image {
-  width: 100%;
-  height: 100%;
-  display: block;
 }
 
 /* =======================================================
@@ -741,49 +469,6 @@ scroll-view::-webkit-scrollbar {
   color: transparent;
 }
 
-/* =======================================================
-   16. 统一分段控件体系 (BeeSegmented Control System)
-   ======================================================= */
-.bee-segmented {
-  display: flex;
-  background-color: var(--bee-soft, #F3F4F5);
-  border-radius: var(--bee-radius-control, 26rpx);
-  padding: 6rpx;
-  box-sizing: border-box;
-  align-items: center;
-}
-
-.bee-segmented-item {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 64rpx;
-  min-height: 64rpx;
-  border-radius: var(--bee-radius-control, 26rpx);
-  font-size: 26rpx;
-  font-weight: 500;
-  color: var(--bee-text-secondary, #6B7280);
-  transition: all var(--bee-transition-fast);
-  line-height: 1;
-  box-sizing: border-box;
-}
-
-.bee-segmented-item.active {
-  background-color: var(--bee-surface, #FFFFFF);
-  color: var(--bee-text-primary, #111827);
-  font-weight: 700;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
-}
-
-.bee-segmented-pill {
-  border-radius: var(--radius-full, 9999rpx);
-}
-
-.bee-segmented-pill .bee-segmented-item {
-  border-radius: var(--radius-full, 9999rpx);
-}
-
 /* 资产净值状态色：正资产为中性主文本色，负债与负净资产为预警红 */
 .text-asset-positive {
   color: var(--bee-text-primary, #111827);
@@ -801,30 +486,12 @@ scroll-view::-webkit-scrollbar {
   color: var(--bee-placeholder);
 }
 
-.theme-dark .bee-icon-adaptive {
-  filter: brightness(0) invert(0.92);
-}
-
-.bee-icon-on-danger {
-  filter: brightness(0) invert(1);
-}
-
 .primary-ink-light .bee-icon-on-primary {
   filter: brightness(0) invert(1);
-}
-
-.theme-dark .bee-icon-adaptive-muted {
-  filter: brightness(0) invert(0.62);
 }
 
 @media (prefers-color-scheme: dark) {
   .text-liability-warn {
     color: #F87171;
-  }
-  .bee-icon-adaptive {
-    filter: brightness(0) invert(0.92);
-  }
-  .bee-icon-adaptive-muted {
-    filter: brightness(0) invert(0.62);
   }
 }

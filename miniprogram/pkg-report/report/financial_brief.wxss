@@ -38,7 +38,7 @@
 .brief-stale-action {
   flex-shrink: 0;
   padding: 8rpx 20rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-liability);
   color: #FFFFFF;
   font-size: 22rpx;
@@ -67,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   padding: 6rpx 16rpx;
-  border-radius: 12rpx;
+  border-radius: var(--bee-radius-xs, 12rpx);
   background: var(--bee-primary-light);
   color: var(--bee-accent-ink);
   font-size: 22rpx;
@@ -298,7 +298,7 @@
   max-width: 100%;
   box-sizing: border-box;
   padding: 12rpx 22rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   border: 1rpx solid var(--bee-divider);
   background: var(--bee-soft);
   color: var(--bee-text-secondary);
@@ -350,7 +350,7 @@
 
 .brief-annual-keyword {
   padding: 6rpx 18rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--bee-radius-pill, 9999rpx);
   background: var(--bee-primary);
   color: var(--bee-on-primary);
   font-size: 22rpx;
